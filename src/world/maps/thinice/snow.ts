@@ -115,8 +115,8 @@ function lay(g: Kit, at: Bed, deep: Deep, [n, m]: V2 = [1, 1]) {
   const side = (cells: V2[]) => { for (let i = 0; i + 1 < cells.length; i++) { const [[p, q], [r, s]] = [cells[i]!, cells[i + 1]!], A = low[p]![q]!, B = low[r]![s]!, C = top[r]![s]!, D = top[p]![q]!, L = Math.hypot(B[0] - A[0], B[2] - A[2]) || 1, N: V3 = [-(B[2] - A[2]) / L, 0, (B[0] - A[0]) / L], out = N[0] * (A[0] - mid[0]) + N[2] * (A[2] - mid[2]) > 0; g.poly("snow", out ? [A, B, C, D] : [B, A, D, C], out ? N : [-N[0], 0, -N[2]], out ? [[0, A[1]], [L, B[1]], [L, C[1]], [0, D[1]]] : [[L, B[1]], [0, A[1]], [0, D[1]], [L, C[1]]]); } };
   for (const e of [0, m]) side(Array.from({ length: n + 1 }, (_, i): V2 => [i, e])); for (const e of [0, n]) side(Array.from({ length: m + 1 }, (_, i): V2 => [e, i]));
 }
-/** One lump of it that slides off when it's shot. `far` is how many metres it is from the middle of it to clear air. */
-export function clod(k: Kit, at: Bed, deep: Deep, far: number, fine: V2 = [3, 3]) { const a = at(0.5, 0), b = at(0.5, 1); loose(k, "snow", (g) => lay(g, at, deep, fine), { slope: { down: [b[0] - a[0], b[1] - a[1], b[2] - a[2]], far } }); }
+/** One lump of it that slides off when it's shot. `far` is how many metres it is from the middle of it to clear air, and as a `slab` it takes the rest of the roof with it. */
+export function clod(k: Kit, at: Bed, deep: Deep, far: number, fine: V2 = [3, 3], kind: "snow" | "slab" = "snow") { const a = at(0.5, 0), b = at(0.5, 1); loose(k, kind, (g) => lay(g, at, deep, fine), { slope: { down: [b[0] - a[0], b[1] - a[1], b[2] - a[2]], far } }); }
 /** How thick snow lies on a slope: as `thick` says where it meets the rest, and up and down from there to a soft edge. */
 const lying = (thick: number) => (p: V3, v: number) => thick * mix(1, (0.72 + 0.5 * noise(p[0] * 1.7 + 3, p[2] * 1.7)) * (v > 0.99 ? 0.75 : 1), smooth(0, 0.35, v));
 /** From `a` to `b` in lumps about as wide as each other. */

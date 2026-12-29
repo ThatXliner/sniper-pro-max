@@ -69,7 +69,7 @@ export class Nav {
   nearest(p: THREE.Vector3, reach = 5, also?: Set<number> | true, tilt = 2.5, fits?: (i: number) => boolean): number {
     const CELL = this.cell, cx = Math.floor((p.x - this.min.x) / CELL), cz = Math.floor((p.z - this.min.z) / CELL); let best = -1, bd = Infinity;
     for (let r = 0; r <= reach; r++) {
-      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || cx + dx < 0 || cx + dx >= this.nx) continue;
         for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) { if (this.region[i] !== this.main && also !== true && !also?.has(this.region[i]!)) continue; const d = (this.x[i]! - p.x) ** 2 + (this.z[i]! - p.z) ** 2 + ((this.y[i]! - p.y) * tilt) ** 2; if (d < bd && (!fits || fits(i))) { bd = d; best = i; } } }
       if (best >= 0 && bd < 1.5) break;
     }

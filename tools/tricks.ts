@@ -58,7 +58,7 @@ export function match(map: MapDef, world: Collision, nav: Nav, physics: Physics,
         const { body } = f, speed = body.speed / (body.mobility || 1), a = air.get(b);
         if (body.prone) { prone += STEP; const k = `${b.brain.do}/${f.trick ?? closing.find((c) => c.b === b)?.trick ?? "-"}`; flat[k] = (flat[k] ?? 0) + STEP; }
         if (b.brain.do === "travel" && speed > 0.6) { travel += STEP; far += speed * STEP; }
-        if (b.flee && now > b.flee.at) { flee += STEP; if (body.prone) fleeProne += STEP; }
+        if (b.flee && now > b.flee.at) { flee += STEP; if (body.prone && f.trick !== "link") fleeProne += STEP; }
         if (body.airborne) { if (!a) air.set(b, { v: speed, yaw: body.yaw, turn: 0, trick: f.trick }); else { a.turn += Math.abs(turned(body.yaw - a.yaw)); a.yaw = body.yaw; } }
         else if (a) { air.delete(b); if (a.turn > CARVE && body.move.at !== "mantle") carves.push({ gain: speed - a.v, turn: a.turn, trick: a.trick }); }
         if (!o && f.trick) { o = { trick: f.trick, secs: 0, gone: 0, mean: 0, top: 0, carried: 0, prone: 0, stalled: 0, missed: false, b, life: b.life, from: body.pos.clone(), ended: -1, landed: 0, flew: false, down: false, sum: 0 }; open.set(b, o); }

@@ -140,6 +140,20 @@ test("Green Stone's trees all burst where a round finds their leaves, and every 
   const k = buildKit(await loadMap("greenstone")), c = new Collision(k.soup), l = new LooseThings(k.looseThings, c), trees = [...new Set(l.list.flatMap((t) => (t.crown ? [t.crown] : [])))]; expect(trees.length).toBeGreaterThanOrEqual(12);
   for (const crown of trees) { l.clear(); const i = l.list.findIndex((t) => t.crown === crown); l.strike(i, V(...crown.clumps[0]!), V(0.2, 0, 0.2)); run(l, 0.1); const { sheets } = l.falls.get(i)!.way!; expect(sheets.length).toBeGreaterThan(crown.many * 0.3); for (const s of sheets) expect(s.floor).toBeLessThan(s.from.y + 0.1); run(l, 24, 30); expect(l.moving).toBe(false); }
 });
+/** Snow along two flat roofs a metre apart, eight lumps a side on each, three metres up. */
+const train = () => { const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -30, 30); for (const z0 of [-10.5, 0.5]) for (const e of [-1, 1]) for (let i = 0; i < 8; i++) clod(k, (u, v) => [e * v, 3 - v * 0.2, z0 + (i + u) * 1.2], () => 0.12, 0.7, [3, 3], "slab"); return k; };
+test("snow on something long all goes when any of it does, the nearest first, off both sides, and what's across a gap stays", () => {
+  const k = train(), hit = V(0.5, 3, 1), push = V(0.3, 0, 0); for (const how of ["round", "blast"]) {
+    const l = open(k), mine = l.list.flatMap((t, i) => (t.at[2] > 0 ? [i] : [])); if (how === "round") { const t = l.meet(V(0.5, 6, 1), V(0, -1, 0), 9)!; l.strike(t.i, t.point, push); } else l.blast(hit.clone().setY(3.6), 1, 0.9, () => true);
+    expect(off(l)).toEqual(mine); const moved = (i: number) => spot(l, i).p.distanceTo(V(...l.list[i]!.at)) > 0.01; run(l, 0.35); const soon = mine.filter(moved); expect(soon.length).toBeGreaterThan(0); expect(soon.length).toBeLessThan(mine.length); expect(Math.max(...soon.map((i) => l.list[i]!.at[2]))).toBeLessThan(6);
+    run(l, 8); expect(l.moving).toBe(false); for (const i of mine) { const { p } = spot(l, i); expect(p.y).toBeLessThan(0.3); expect(Math.sign(p.x)).toBe(Math.sign(l.list[i]!.at[0])); } const clip = open(k); clip.load(l.save()); expect(rows(clip)).toEqual(rows(l)); l.clear(); expect(off(l)).toEqual([]);
+  }
+});
+test("Cold Halt's five snowy roofs each lose all their snow to one round, and only their own", async () => {
+  const k = buildKit(await loadMap("coldhalt")), l = open(k), slabs = l.list.filter((t) => t.kind.runs).length; let gone = 0;
+  for (const [x, z, long] of [[-4.4, -18.9, 9], [-4.4, 0, 9], [-4.4, 18.9, 9], [4.4, -11.9, 5], [4.4, 11.9, 5]] as const) { l.clear(); const t = l.meet(V(x + 0.3, 9, z + 3), V(0, -1, 0), 9)!; l.strike(t.i, t.point, V(0, -0.3, 0)); const went = off(l); gone += went.length; expect(went.length).toBeGreaterThan(long * 1.5); for (const i of went) { expect(Math.abs(l.list[i]!.at[0] - x)).toBeLessThan(1.5); expect(Math.abs(l.list[i]!.at[2] - z)).toBeLessThan(long); } }
+  expect(gone).toBe(slabs);
+});
 test("something the map always had can be made to come off without moving what feet and bullets go by", () => {
   const pot = (k: Kit) => k.box("wood", 0, 0.3, 0, 0.4, 0.6, 0.4), plain = new Kit(), k = new Kit(); pot(plain); comesOff(k, "pot", () => pot(k)); expect(k.looseThings.length).toBe(1); expect(JSON.stringify(k.soup)).toBe(JSON.stringify(plain.soup));
   const heard: string[] = [], l = open(k, heard), t = l.meet(V(0, 0.3, 5), V(0, 0, -1), 9)!; l.strike(t.i, t.point, V(0, 0, -0.3)); run(l, 0.2); expect(l.whole(0)).toBe(false); expect(heard).toContain("pot_smash");

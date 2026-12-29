@@ -152,6 +152,15 @@ test("a clapperboard claps shut at once, eases open again, and can be clapped ag
   const hit = () => f.strike(b.lights.length, V(0.5, 1, 0), OUT); hit(); const shut = at(0.06); expect(shut).not.toBe(open); expect(at(0.3)).toBe(shut); const half = at(0.6); expect(half).not.toBe(shut); expect(half).not.toBe(open); expect(at(1)).toBe(open); hit(); expect(at(0.06)).toBe(shut); expect(heard).toEqual(["slate_clap", "slate_clap"]);
   f.clear(); fit.show(f); expect(now()).toBe(open);
 });
+test("a round into a steam engine's pipe lets a jet out of the hole for a few seconds, too thin to hide anybody, and it can be hit again", async () => {
+  const k = buildKit(await loadMap("coldhalt")), b = board(k), puffs: { pos: THREE.Vector3; vel: THREE.Vector3; life: number; size: number; grow: number; alpha: number; drag: number; left: number }[] = [], heard: string[] = []; expect(b.works.filter((w) => w.steam).length).toBe(4);
+  const f = new Fixtures(b, { emit: (o: never) => puffs.push({ ...(o as (typeof puffs)[number]), left: (o as { life: number }).life }) } as unknown as Fx, (cue) => heard.push(cue)), from = V(0.2, 2.2, -37), hit = f.meet(from, V(-3.5, 3.01, -39).sub(from).normalize(), 9)!; expect(b.works[hit.who - b.lights.length]!.steam).toBe(true);
+  f.strike(hit.who, hit.point, hit.normal); expect(heard).toEqual(["steam_hiss"]); let far = 0;
+  for (let i = 0; i < 360; i++) { f.update(1 / 60); for (const p of puffs) { p.left -= 1 / 60; p.vel.multiplyScalar(Math.exp(-p.drag / 60)); p.pos.addScaledVector(p.vel, 1 / 60); if (p.left > 0) far = Math.max(far, p.pos.distanceTo(hit.point) + p.size + p.grow * (p.life - p.left)); } }
+  // a person is 1.8 high, and what spreads at all is never more than half as thick as a wall
+  expect(puffs.length).toBeGreaterThan(100); expect(far).toBeGreaterThan(0.6); expect(far).toBeLessThan(2.6); for (const p of puffs) { const wide = p.size + p.grow * p.life; expect(wide).toBeLessThan(0.5); if (wide > 0.1) expect(p.alpha).toBeLessThanOrEqual(0.5); }
+  expect(f.moving).toBe(false); const n = puffs.length; f.update(1); expect(puffs.length).toBe(n); f.strike(hit.who, hit.point, hit.normal); expect(heard.length).toBe(2); f.update(0.5); expect(puffs.length).toBeGreaterThan(n);
+});
 /** Something to fire Barrett rounds with, which lets each fly for half a second. */
 function range(k: Kit, f: Fixtures) {
   const fx = { impact() {}, whiz() {}, tracer() {}, puff() {}, trail() {}, streak() {} } as unknown as Fx, gun = GUNS.find((g) => g.id === "barrett")!, me = { id: 1, human: true, team: 0, alive: true, pos: V(0, 0, 0) } as unknown as Actor;

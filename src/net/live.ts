@@ -176,6 +176,7 @@ export class Live implements Cast {
   private busy(b: Puppet, s: Stage) { const { act, at } = b.manner, was = act === b.hand && at >= b.handAt ? b.handAt : b.manner.from; if (act !== "idle" && at > was) s.hands(b, act, was, at); b.hand = act; b.handAt = at; }
   scare(at: THREE.Vector3) { this.send({ t: "land", p: flat(at) }); }
   blind() { /* the server blinds its own bots when it hears the bang */ }
+  fog() { /* and sees the smoke go up */ }
   stagger() { /* and shoves them about */ }
   heard() { /* the server hears it too, from the shot itself */ }
   did(_: Person, a: Deed, s: Start) { this.send({ t: "act", a, had: s.had, from: s.from }); }
