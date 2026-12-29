@@ -216,7 +216,7 @@ export interface Knife {
   /** what it sounds like when it isn't a knife: the cue of a swing, and of a hit. Blunt things don't cut. */ sound?: { swing: string; hit: string };
 }
 export const KNIVES: Knife[] = [
-  { id: "kabar", name: "KA-BAR", blurb: "Plain, dependable, and all the knife most people need. A quick stab, so put it on them.", swing: 0.46, reach: 2.3, arc: 16, cleave: false, front: 120, back: 240, move: 1.2, window: [0.17, 0.46] },
+  { id: "kabar", name: "KA-BAR", blurb: "Plain, dependable, and all the knife most people need. A quick stab, so put it on them.", swing: 0.46, reach: 1.9, arc: 16, cleave: false, front: 120, back: 240, move: 1.2, window: [0, 0.38] },
   { id: "karambit", name: "Karambit", blurb: "Curled like a tiger's claw. A scratch from the front, backstab galore from behind.", swing: 0.26, reach: 2.0, arc: 14, cleave: false, front: 60, back: 240, move: 1.3, window: [0.17, 0.49] },
   { id: "kukri", name: "Kukri", blurb: "Made for hacking through jungle. Heavy to carry, and one cut goes through everyone in front of you.", swing: 0.66, reach: 2.5, arc: 40, cleave: true, front: 140, back: 260, move: 1.14, window: [0.17, 0.46] },
   { id: "machete", name: "Machete", blurb: "Outreaches every blade, but only where you point it.", swing: 0.6, reach: 2.75, arc: 12, cleave: false, front: 130, back: 250, move: 1.16, window: [0.17, 0.64], sound: { swing: "machete_swing", hit: "knife_hit" } },

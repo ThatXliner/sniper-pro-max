@@ -15,7 +15,15 @@ function play(id: string, arcs: (t: number) => string[], fps = 60) {
   return hits;
 }
 
-test("nothing is hit while a weapon is still being drawn back, before it starts forward", () => { for (const k of [...KNIVES, RIFLES.find((r) => r.id === "musket")!.flint!.bayonet]) { const s = new Swing<string>(k); expect(k.window[0]).toBeGreaterThan(0.15); expect(s.live(0, 0.1)).toBe(false); } });
+test("a KA-BAR stabs the moment you press, and everything else only once it has been drawn back and starts forward", () => {
+  expect(new Swing<string>(knife("kabar")).live(0, 0)).toBe(true);
+  for (const k of [...KNIVES, RIFLES.find((r) => r.id === "musket")!.flint!.bayonet]) if (k.id !== "kabar") { expect(k.window[0]).toBeGreaterThan(0.15); expect(new Swing<string>(k).live(0, 0.1)).toBe(false); }
+});
+test("a KA-BAR pays for killing from the front in one stab by having to get close: only the bottle, which breaks, reaches less", () => {
+  const kabar = knife("kabar"), oneStab = KNIVES.filter((k) => k.front >= 100);
+  for (const k of oneStab) if (k.id !== "kabar" && !k.breaks) expect(k.reach).toBeGreaterThan(kabar.reach);
+  expect(knife("bottle").reach).toBeLessThan(kabar.reach);
+});
 test("the arc is shut before its window opens and after it closes", () => {
   const s = new Swing<string>(knife("bat")), [open, close] = knife("bat").window;
   expect(s.live(0, open - 0.01)).toBe(false); expect(s.live(0, open)).toBe(true); expect(s.live(close - 0.01, close + 0.05)).toBe(true); expect(s.live(close + 0.001, close + 0.05)).toBe(false);

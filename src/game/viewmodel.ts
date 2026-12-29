@@ -340,7 +340,7 @@ export class ViewModel {
       const S = SWUNG[this.style], [open, close] = this.cut, wind = seg(act.t, 0, open + 0.02, OUT) * (1 - seg(act.t, open + 0.02, close - 0.12, IN)), cut = seg(act.t, open, close - 0.08, IN) * (1 - seg(act.t, close, 1));
       pos.add(S.windPos.clone().multiplyScalar(wind)).add(S.cutPos.clone().multiplyScalar(cut)); rot.add(S.windRot.clone().multiplyScalar(wind)).add(S.cutRot.clone().multiplyScalar(cut));
     } else if (act.kind === "swing") {
-      const [open, close] = this.cut, wind = seg(act.t, 0, open + 0.01, OUT) * (1 - seg(act.t, open + 0.01, open + 0.19, IN)), cut = seg(act.t, open, open + 0.23, IN) * (1 - seg(act.t, close, 1)), side = act.n % 2 ? -1 : 1;
+      const [open, close] = this.cut, wind = Math.min(1, open / 0.17) * seg(act.t, 0, open + 0.01, OUT) * (1 - seg(act.t, open + 0.01, open + 0.19, IN)), cut = seg(act.t, open, open + 0.23, IN) * (1 - seg(act.t, close, 1)), side = act.n % 2 ? -1 : 1;
       if (act.n % 3 === 2) { pos.add(v(0.02, -0.01, 0.1).multiplyScalar(wind)).add(v(-0.13, 0.06, -0.22).multiplyScalar(cut)); rot.add(v(back ? 0.3 : -0.3, 0.12, back ? 0.5 : -0.25).multiplyScalar(cut)); }
       else { pos.add(v(0.1 * side, 0.07, 0.04).multiplyScalar(wind)).add(v(side > 0 ? -0.26 : 0.03, side > 0 ? 0.0 : 0.07, -0.12).multiplyScalar(cut)); rot.add(v(0.12, -0.35 * side, -0.7 * side).multiplyScalar(wind)).add(v(-0.1, 0.4 * side, 1.25 * side).multiplyScalar(cut)); }
     }
