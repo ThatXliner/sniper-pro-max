@@ -65,7 +65,7 @@ test("nobody hears the cues of somebody who's dead, or of anything a screen make
   expect(readUp('{"t":"cue","kind":"pulse"}')).toEqual({ t: "cue", kind: "pulse" });
 });
 test("only what others should notice goes out: no footsteps, no tucks, and a double jump is a jump", () => {
-  expect(cueOf("double")).toBe("jump"); for (const e of ["step", "tuck", "walljump", "hook", "unhook", "blink", "glide", "drop"] as const) expect(cueOf(e)).toBeNull();
+  expect(cueOf("double")).toBe("jump"); for (const e of ["step", "tuck", "walljump", "hook", "unhook", "blink", "glide"] as const) expect(cueOf(e)).toBeNull();
   for (const k of OWN) expect(cueOf(k)).toBe(k);
 });
 test("every cue plays a recording that ships", () => { for (const sound of Object.values(HEARD)) expect((cues as string[]).some((c) => c.replace(/\d+$/, "") === sound)).toBe(true); });

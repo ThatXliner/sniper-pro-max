@@ -31,7 +31,7 @@ const SLIP = 0.55;
 const BUMP = 0.5;
 /** The tallest kerb, step or lip of trim you walk up without a jump. */
 const RISER = 0.45, /** how far short of a step's face your middle is when your foot rests on its edge */ EDGE = 0.2;
-/** Gravity, as a share, while you float on a throw: off a rope or up an updraft, until you land or tap jump to drop. */
+/** Gravity, as a share, while you float on a throw: off a rope until you land, or up a gust until it tops out. */
 const FLOAT = 0.35;
 /** How far over the lip of a roof your feet have to pass, for a throw aimed onto it. */
 const LIP = 0.3;
@@ -45,14 +45,16 @@ const SHOVE = 7.475;
 export const JUMP_BUFFER = 0.13;
 /** The least a jump off a wall leaves at, out from the wall's face, however close along it you look (radians). */
 const OFF_WALL = Math.PI / 4;
-/** An updraft clears eight metres, and a glide falls this fast. */
 /** Metres a step covers. The view dips once in each. */
 const STEP = 2.15;
 /** How far above the hook the top of a wall can be, and still be climbed when you get there, and how far from the wall you can be when you look for it. */
 const HOOK_TOP = 5, HOOKED = 3.5;
 /** The hop off the end of a rope: up, on top of what you had. Let go with rope still to reel and you're thrown where you're looking instead, SLING m/s for each metre of rope left or each metre already reeled, whichever is more, up to FLING: an early let-go throws as far as ever, and waiting out the reel earns as much, and lifts you by up to LOFT more on top of the hop. Never faster than LAUNCH. */
 const POP = 8.5, LOFT = 10, SLING = 0.8, FLING = 22, LAUNCH = 34;
-const LIFT = Math.sqrt(2 * G * 0.35 * 8), GLIDE = -2.4;
+/** A gust looking straight up clears eight metres (LIFT m/s up). Looking level it's a burst of BURST m/s more forward, never past BURST_TOP, with RISE m/s up; in between it blends the two. */
+const LIFT = Math.sqrt(2 * G * FLOAT * 8), RISE = 11, BURST = 17, BURST_TOP = 20;
+/** A glide falls this fast and runs at GLIDE_RUN m/s the way you look, picking speed up at GLIDE_PICK a second and turning up to GLIDE_TURN radians a second. More than that, off a gust, bleeds away at GLIDE_BLEED m/s a second. */
+const GLIDE = -3, GLIDE_RUN = 13, GLIDE_PICK = 3, GLIDE_TURN = 2.2, GLIDE_BLEED = 1.5;
 const up = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
 /** How a mantle goes. `out` is how far it backs off first, along `ox, oz`, to get round a lip overhead, and `over` how much higher than the top it goes, to clear a rail there. */
@@ -80,7 +82,7 @@ export type Move =
   | ({ at: "mantle"; since: number; exit: THREE.Vector3; /** tucked up small, to go through a window */ low?: boolean } & Climb)
   | { at: "hook"; since: number; to: THREE.Vector3; len: number; /** the rope when it bit */ from: number };
 
-export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | /** off a wall: 1, or 0 when it's the one you just used */ "walljump" | "hook" | /** you let go of the rope: how hard it threw you, 0 to 1 */ "unhook" | "double" | "blink" | /** you started holding a glide, on a fall of your own */ "glide" | /** a tap of jump let go of the glide an updraft gave you */ "drop";
+export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | /** off a wall: 1, or 0 when it's the one you just used */ "walljump" | "hook" | /** you let go of the rope: how hard it threw you, 0 to 1 */ "unhook" | "double" | "blink" | /** you started holding a glide, on a fall of your own */ "glide";
 
 export class Player {
   pos = new THREE.Vector3();
@@ -94,7 +96,7 @@ export class Player {
   /** 0 to 1. `tireless` keeps it full. */
   stamina = 1; tireless = false;
   /** holding jump on the way down slows the fall */
-  glider = false; /** an updraft glides you down by itself until you tap jump or touch something */ floating = false; /** jump went down to let go of a glide and hasn't come up yet, so holding it on doesn't glide */ private letGo = false; private gliding = false;
+  glider = false; /** on the way up a gust, floating until it tops out */ floating = false; private gliding = false;
   /** how fast stamina comes back, as a multiple */
   fresh = 1;
   /** how many times as far stamina goes */
@@ -125,7 +127,7 @@ export class Player {
   dir(out = new THREE.Vector3()) { return out.set(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch)); }
   eyePos(out = new THREE.Vector3()) { return out.set(this.pos.x, this.pos.y + this.eye, this.pos.z); }
 
-  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.sound.copy(p); this.came.copy(p); this.look = 0; this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = this.flat = false; this.pace = 0; this.stamina = 1; this.floating = this.letGo = this.gliding = false; }
+  spawn(p: THREE.Vector3, yaw: number) { this.pos.copy(p); this.sound.copy(p); this.came.copy(p); this.look = 0; this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; this.move = { at: "air", since: 0, dived: true }; this.height = STAND; this.eye = 1.62; this.crouched = this.slideNext = this.flat = false; this.pace = 0; this.stamina = 1; this.floating = this.gliding = false; }
   /** Stands you here at once, at rest, with nothing left over from before. The same jump from the same spot always starts the same way. */
   place(at: THREE.Vector3, yaw: number, pitch: number) {
     this.spawn(at, yaw); this.pitch = pitch; this.move = { at: "ground" }; this.c = newContact(); this.jumps = 1; this.squeezed = false;
@@ -143,8 +145,7 @@ export class Player {
     const wish = new THREE.Vector3(side * Math.cos(this.yaw) - fwd * Math.sin(this.yaw), 0, -side * Math.sin(this.yaw) - fwd * Math.cos(this.yaw));
     if (wish.lengthSq() > 0) wish.normalize();
     const sprint = !!inp?.down.has("sprint") && fwd > 0 && aiming < 0.3;
-    if (inp?.take("jump")) { if (this.floating && this.move.at === "air") { this.floating = false; this.letGo = true; this.move.flung = false; this.onEvent("drop", 1); } else if (this.flat && this.grounded) this.flat = false; else this.buffered = JUMP_BUFFER * this.agile; }
-    if (!inp?.down.has("jump")) this.letGo = false;
+    if (inp?.take("jump")) { if (this.flat && this.grounded) this.flat = false; else this.buffered = JUMP_BUFFER * this.agile; }
     if (inp?.take("sprint")) {
       this.getUp();
       // you only get up off the floor: once you've dived you stay flat until you land
@@ -266,10 +267,15 @@ export class Player {
     }
   }
 
-  /** A glider's fall: held jump, or an updraft's, slows you to GLIDE. */
+  /** A glider's fall, while jump is held: it eases to GLIDE and turns into speed the way you look, steering as you turn. A gust floats you until it tops out, and then you fall at full weight unless you hold jump. */
   private glide(dt: number, m: Extract<Move, { at: "air" }>, holdJump: boolean) {
-    const held = holdJump && !this.letGo, glide = this.glider && (this.floating || held) && this.vel.y < GLIDE && m.since > 0.2;
-    if (glide) this.vel.y += (GLIDE - this.vel.y) * (1 - Math.exp(-14 * dt)); if (glide && held && !this.floating && !this.gliding) this.onEvent("glide", 1); this.gliding = glide;
+    const { vel } = this; if (this.floating && vel.y <= 0) { this.floating = false; m.flung = false; }
+    const glide = this.glider && holdJump && !this.floating && vel.y < GLIDE && m.since > 0.2; if (glide && !this.gliding) this.onEvent("glide", 1); this.gliding = glide; if (!glide) return;
+    // the wing holds you up: this step's gravity is taken back, so the fall settles on GLIDE itself
+    vel.y += G * this.gravity * dt; vel.y += (GLIDE - vel.y) * (1 - Math.exp(-8 * dt));
+    const s = Math.hypot(vel.x, vel.z), look = Math.atan2(-Math.sin(this.yaw), -Math.cos(this.yaw)), was = s > 0.1 ? Math.atan2(vel.x, vel.z) : look;
+    const turn = THREE.MathUtils.clamp(THREE.MathUtils.euclideanModulo(look - was + Math.PI, Math.PI * 2) - Math.PI, -GLIDE_TURN * dt, GLIDE_TURN * dt), to = s < GLIDE_RUN ? s + (GLIDE_RUN - s) * (1 - Math.exp(-GLIDE_PICK * dt)) : Math.max(GLIDE_RUN, s - GLIDE_BLEED * dt);
+    vel.x = Math.sin(was + turn) * to; vel.z = Math.cos(was + turn) * to;
   }
 
   /** The ground, a slide and the air, by the rules in core.ts. True when a climb has begun and the step is over. */
@@ -303,7 +309,7 @@ export class Player {
     else if (this.buffered > 0 && this.tryMantle(wish)) return true;
     else if (this.buffered > 0 && this.legs === "flow" && m.since > 0.08 && this.kick(wish, mob)) { /* off the wall, or about to be */ }
     // a press that lands within the buffer is the next hop, not a double jump
-    else if (this.buffered > 0 && this.legs === "flow" && this.jumps > 0 && m.since > 0.08 && !this.landsWithin(this.buffered) && this.spend(DOUBLE_COST)) { this.jumps--; this.jump(Math.max(vel.y, JUMP * 0.95)); vel.addScaledVector(wish, 1.6); this.onEvent("double", 1); }
+    else if (this.buffered > 0 && this.legs === "flow" && this.jumps > 0 && !this.floating && m.since > 0.08 && !this.landsWithin(this.buffered) && this.spend(DOUBLE_COST)) { this.jumps--; this.jump(Math.max(vel.y, JUMP * 0.95)); vel.addScaledVector(wish, 1.6); this.onEvent("double", 1); }
     return holdJump && fwd > 0 && vel.y < 7 && this.move.at === "air" && this.tryMantle(wish);
   }
   /** Whether falling as you are reaches the floor within `t` seconds. Public so the tutorial can see a landing coming. */
@@ -543,8 +549,10 @@ export class Player {
     } return false;
   }
 
-  /** Straight up, keeping your speed. Gravity goes easy until you land, and a glider glides the way down by itself. */
-  lift() { this.vel.y = LIFT; this.crouched = this.slideNext = this.flat = false; this.coyote = this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0, dived: false, flung: true }; this.floating = this.glider; }
+  /** A gust, the way you look: straight up looking up, a burst forward with a little lift looking level or down, a blend between. Gravity goes easy until it tops out. */
+  lift() {
+    const s = THREE.MathUtils.clamp(this.pitch / (Math.PI / 2), 0, 1), d = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)), along = this.vel.dot(d);
+    this.vel.y = RISE + (LIFT - RISE) * s; this.vel.addScaledVector(d, Math.max(0, Math.min(BURST * (1 - s), BURST_TOP - along))); this.crouched = this.slideNext = this.flat = false; this.coyote = this.buffered = 0; this.jumps = 1; this.move = { at: "air", since: 0, dived: false, flung: true }; this.floating = true; }
   /** Something heavy landed next to you. It takes you off your feet, or the floor would stop you at once. */
   knock(push: THREE.Vector3, up: number) { this.vel.add(push); if (!this.grounded) return; this.vel.y = up; this.move = { at: "air", since: 0.05, dived: false }; }
   hook(to: THREE.Vector3) { this.flat = false; this.move = { at: "hook", since: 0, to, len: 0, from: this.eyePos().distanceTo(to) }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
