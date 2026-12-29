@@ -2,9 +2,9 @@ import { expect, test } from "bun:test";
 import { RATES, sweep } from "../tools/flow";
 
 for (const hz of RATES) {
-  test(`at ${hz} Hz a slide accepts jump or Shift throughout, without throwing away its speed`, () => {
-    for (const to of ["jump", "stand"] as const) {
-      const { attempts } = sweep({ from: "slide", to }, hz);
+  test(`at ${hz} Hz jump or Shift gets you up out of a slide anywhere in it, without throwing away its speed`, () => {
+    for (const variant of ["by jump", undefined] as const) {
+      const { attempts } = sweep({ from: "slide", to: "stand", variant }, hz);
       const sliding = attempts.filter((a) => a.afterEnd < -20);
       expect(sliding.length).toBeGreaterThan(hz / 2);
       expect(sliding.filter((a) => a.result !== "OK" || a.delay !== 0 || a.below !== 0)).toEqual([]);

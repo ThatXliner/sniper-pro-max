@@ -14,13 +14,13 @@ const POST = 0.3, WATCH = 0.55, WALK_PACE = WALK * 0.95;
 const FIXTURES = ["flat", "wall", "ledge", "high ledge", "hook"] as const;
 type Fixture = (typeof FIXTURES)[number];
 type Move = "walk" | "sprint" | "crouch" | "slide" | "jump" | "double" | "tuck" | "landing" | "prone" | "super" | "wall run" | "wall kick" | "mantle" | "fire" | "release" | "carve" | "stand";
-export interface Join { from: Move; to: Move; fixture?: Fixture; variant?: "diagonal" | "tool" | "same wall" | "slow" | "slide hop" }
+export interface Join { from: Move; to: Move; fixture?: Fixture; variant?: "diagonal" | "tool" | "same wall" | "slow" | "slide hop" | "by jump" }
 
 const flat: Partial<Record<Move, Move[]>> = {
   walk: ["sprint", "crouch", "slide", "jump", "prone"],
   sprint: ["walk", "slide", "jump", "prone", "carve"],
   crouch: ["walk", "sprint", "slide", "jump", "prone"],
-  slide: ["crouch", "jump", "prone", "stand", "carve"],
+  slide: ["crouch", "prone", "stand", "carve"],
   jump: ["double", "tuck", "super", "landing", "carve"],
   double: ["double", "tuck", "super", "landing", "carve"],
   tuck: ["tuck", "double", "super", "landing", "stand", "carve"],
@@ -33,6 +33,8 @@ const flat: Partial<Record<Move, Move[]>> = {
 export const JOINS: Join[] = [
   ...Object.entries(flat).flatMap(([from, targets]) => targets.map((to) => ({ from: from as Move, to }))),
   { from: "sprint", to: "slide", variant: "diagonal" },
+  // jump in a slide gets you up, as Shift does; the next press jumps
+  { from: "slide", to: "stand", variant: "by jump" },
   { from: "jump", to: "tuck", variant: "diagonal" },
   { from: "jump", to: "tuck", variant: "slow" },
   { from: "jump", to: "sprint", variant: "slide hop" },
@@ -132,9 +134,11 @@ function driver(join: Join, hz: number, tireless = false) {
     else seconds(0.65);
     if (from === "sprint") { press("sprint"); return tick(); }
     if (from === "slide" || from === "stand") {
-      down.delete("sprint"); press("slide"); const start = tick();
+      // a jump that gets you up keeps Shift held through the slide, the way a slide out of a sprint goes: let go, and you'd get up into a walk
+      if (join.variant !== "by jump") down.delete("sprint");
+      press("slide"); const start = tick();
       if (from === "slide") return start;
-      seconds(0.14); press("sprint"); return tick();
+      seconds(0.14); press(join.variant === "by jump" ? "jump" : "sprint"); return tick();
     }
     if (from === "fire" || from === "release") {
       aimHook(); const start = tick(true);
@@ -160,14 +164,14 @@ function driver(join: Join, hz: number, tireless = false) {
     if (join.variant === "same wall") { p.yaw = -Math.PI / 2; hold("forward"); }
   }
   function settleSource() {
-    if (join.to === "stand" || join.to === "sprint") down.delete("sprint");
+    if ((join.to === "stand" && join.variant !== "by jump") || join.to === "sprint") down.delete("sprint");
     if (join.to === "wall run") hold();
   }
   function startTarget() {
     switch (join.to) {
       case "walk":
         hold("forward"); if (p.ducked) press("slide"); break;
-      case "sprint": case "stand": hold("forward"); press("sprint"); break;
+      case "sprint": case "stand": hold("forward"); press(join.variant === "by jump" ? "jump" : "sprint"); break;
       case "crouch": case "slide": case "tuck":
         if (join.variant === "diagonal") hold("forward", "right");
         press("slide"); break;
