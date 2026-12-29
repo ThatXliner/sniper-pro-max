@@ -4,6 +4,7 @@ import { linear, vertex } from "../../kit";
 import type { V2, V3 } from "../../parts/forms";
 import { blend, lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
 import { batch, noise, stick } from "../../parts/mesh";
+import { loose } from "../../parts/loose";
 import { bottle, duck, mug, posy, scrap } from "../../parts/odds";
 import { place } from "../../parts/plan";
 import { block, box, disc, endOn, front, line, pale, rect, ring, say, shape, slabOn, top, type Flat } from "./draw";
@@ -127,7 +128,7 @@ export function bed(k: Kit, x: number, z: number, yaw: number, tint: number) {
     for (const s of [-1, 1]) box(g, "woodLight", [s * 0.72 - 0.02, s * 0.72 + 0.02, 0.17, 0.33, 0.09, 2.08], wood, "XxY"); box(g, "woodLight", [-0.74, 0.74, 0.17, 0.44, 2.06, 2.1], wood, "XxYZ"); for (const s of [-1, 1]) box(g, "woodLight", [s * 0.69 - 0.035, s * 0.69 + 0.035, 0, 0.17, 2.02, 2.09], wood, "XxZz");
     box(g, "cloth", [-0.69, 0.69, 0.3, 0.52, 0.09, 2.05], 0xe8e4d8, "XxYZ"); drape(g, 1.42, 0.555, 0.72, 2.07, 0.25, tint, 0xf4eee0, l); for (const s of [-1, 1]) pillow(g, [s * 0.34, 0.5, 0.36], 0.6, 0.15, 0.4, s * 0.06, 0xf8f4ea, l);
     // tucked in: the duck gets the good side
-    duck(g, [-0.32, 0.615, 0.36], 0.3, 1.5);
+    loose(g, "duck", (q) => duck(q, [-0.32, 0.615, 0.36], 0.3, 1.5));
   });
 }
 export function wardrobe(k: Kit, x: number, z: number, yaw: number, tint: number) {

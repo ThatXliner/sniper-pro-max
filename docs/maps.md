@@ -106,6 +106,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 **hung.ts.** `hung(k, pivot, draw, o)` swings from its pivot. `light` lets somebody running by stir it, and `soft` makes a hit thud instead of ring. It gives back its number, for a machine's `bells` and for `loose` things that hang on it.
 - `light` with a `yoke` and the pivot at its foot is a painted flat that rocks away from whoever runs along it.
 - `mount` names something solid it hangs from. That never moves, so people can stand on it, but a shot or a hard landing there sets the rest going: `const on = hung(k, [x, top, z], () => strings(k), { toll: "crystal", most: 0.03, mount: { at: [x, y, z], outline: [[2, 0], [2, 0.3]] } });`
+- A door that stands open: `hung(k, hinge, drawDoor, { hinge: ["flap_creak", 0.3], light: true, solid: true, most: 0.3, beat: 3 })`. It only goes round its hinge, and gives a little as somebody runs by, which only they hear. Something big and flat takes `rocks: true` and `yoke`, the way its face looks, and rocks from end to end.
 - `spins` winds it up by whole turns that it makes as it runs down, and a shared `train` sets off everything on the same clockwork: `hung(k, top, planet, { spins: 3, train: "sky", cry: ["clockwork", 1.2] }); hung(k, hub, hoop, { spins: -5, train: "sky" });`
 - `flats(k, [{ lo, hi, along, most }])`, called when the map is drawn, makes everything inside each box wobble on its foot. Keep `most`, in metres, to a few centimetres, or people will see bullets stop beside it.
 - `piecemeal()` in hand.ts makes a sign die a letter at a time: the one that's hit goes, then the others flicker out after it. Draw each letter through what it returns, numbered from 1. Two faces of one letter share a number.
@@ -116,6 +117,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - Snow on something long goes all at once as `clod(k, at, deep, far, fine, "slab")`, lump after lump away from the hit. A gap of more than 0.3 m stops it. For another sort of thing that does that, say `runs`, in metres a second.
 - `comesOff(k, "pot", () => k.cyl(...))` does the same for something the map already has. Feet, bullets and the bake go by it as before.
 - `ware(k, "jug_01", x, y, z)` puts down a small model that smashes or gets knocked over. The models are in `WARES`.
+- `wallTile` is a few tiles off a wall. Draw them a few millimetres clear of it with the bare bed behind, as `looseTiles` in deepend/pool.ts does.
 - `pine(k, p, { snow: true })` drops its snow when it's shot, on every map. For another kind of tree, wrap what draws it in `laden(k, p, height, width, draw)`.
 
 **Thin ice.** Say where it is in the map's plan, beside `ambience`. Shots and grenades crack it, the cracks stay until the next round, and it creaks under whoever walks on it, for them alone. It's still as solid as you built it.
@@ -123,10 +125,11 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - Draw and build the ice yourself, level, as far as you say it goes. The cracks stop at the edges you give.
 
 **machine.ts.** `machine(k, secs, parts, o)` is something a hit sets going for a while: a tap, a fan, a baggage belt.
-- Parts: `turns`, `slides`, `shifts`, `snaps` (a clapperboard), `spins` (a fan that coasts to a stop), `sways` (leans away from the hit and rocks back), `drops` (out of sight until it falls to where you drew it, then hangs like anything `hung`) and `runs`, which only shows while the machine goes. Lamps that come on light nothing round them, since that's baked.
+- Parts: `turns`, `slides`, `shifts`, `snaps` (a clapperboard), `spins` (a fan that coasts to a stop), `sways` (leans away from the hit and rocks back), `falls` (a target: flat away from the hit, and back up at the end), `drops` (out of sight until it falls to where you drew it, then hangs like anything `hung`) and `runs`, which only shows while the machine goes. Lamps that come on light nothing round them, since that's baked.
 - What has to be hit: any part, or only the `button` if there is one. With `bells: [gong]` it's a knock on something `hung`. `feel` draws a fatter shape for something thin, such as a wire, and `hull: hullOf(lo, hi)` is a plain box. `under` is how far behind the wall that stops the bullet a part may be.
 - `cue` is what's heard as it starts and `hum` for as long as it goes. `spills` throws out coins, water or snow, which comes in two coughs before it gets going, `sparks` is for something live, and `steam` lets a thin jet out wherever it's hit, too thin to hide anybody.
 - A pipe that hisses: `machine(k, 5, [], { cue: "steam_hiss", steam: true, feel: () => rod(k, a, b, 0.09, 0) })`. Every steam `locomotive` has one down each side.
+- A target: `machine(k, 2.6, [falls([x, top, z], [1, 0, 0], 0.25, drawBoard)], { cue: "hit_wood" })`. Anything made of wood spits splinters by itself.
 - `once` leaves it as it ended until the next round. `spread: { speed, dust }` has it run outward from the hit, that many metres a second, and lets a blast set it off.
 - `rides(line, from, belt, by, draw, "suitcase")` takes something along a line, corners and all, and it can be shot on the way. Draw it at `onLine(line, from)`: `const t = onLine(line, 4); machine(k, 20, [button([0, 0, 1], knob), rides(line, 4, lengthOf(line), lengthOf(line), () => crate(k, t.at, t.yaw), "suitcase")], { hum: "belt_run" });`
 - A ceiling that lets a mask down: `machine(k, 8, [button([0, 1, 0], drawCeiling, 0), drops([x, top, z], [1, 0, 0], 0.45, drawMask, { light: true, soft: true }, { secs: 5 })], { once: true, spread: { speed: 8, dust: 0xd8c09a } })`.
