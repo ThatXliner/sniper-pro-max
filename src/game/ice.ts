@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Block } from "../engine/world";
 import { LAYER, lit } from "../engine/lighting";
+import { seen } from "../engine/water";
 import type { Fx } from "./fx";
 import { WALL, grown, lift, middle, since, stand, type Part, type Plan } from "./wall";
 
@@ -18,7 +19,7 @@ const VEINS = /* glsl */ `{ float broad = spmNoise( vSpmPos * 1.7 ), vein = abs(
  * The sheet can fill the screen, so each kind of noise is only worked out where it shows.
  */
 const CLEAR = /* glsl */ `
-  float iceFrost; { vec3 p = vSpmPos, n = normalize( vSpmN ), eye = cameraPosition - p; float up = vSpmObj.y * vTall, under = vTall - up, x = vSpmObj.x;
+  float iceFrost, iceGlint = 0.0; vec4 iceBend = vec4( 0.0 ); { vec3 p = vSpmPos, n = normalize( vSpmN ), eye = cameraPosition - p; float up = vSpmObj.y * vTall, under = vTall - up, x = vSpmObj.x;
     vec2 by = x < 0.0 ? vJoin.xy : vJoin.zw; float joined = step( by.x, up + 0.01 ) * step( up - 0.01, by.y ), side = step( 0.5, abs( vSpmObjN.x ) ), top = step( 0.5, vSpmObjN.y );
     if ( side * joined > 0.5 ) discard;
     vec2 uv = top > 0.5 ? p.xz : vec2( dot( p.xz, normalize( vec2( -n.z, n.x ) ) ), p.y );
@@ -37,19 +38,31 @@ const CLEAR = /* glsl */ `
         lines = smoothstep( 0.05, 0.0, d2 - d1 ) * some * 0.16 * smoothstep( 1.3, 0.3, up ) * ( 1.0 - far ); } }
     /* far off the grain is finer than a dot, so it's drawn as what it averages to, and the sheet as a little thicker so it's still there */
     float rim = pow( 1.0 - abs( dot( normalize( eye ), n ) ), 4.0 ), fine = mix( frost, 0.6, far );
-    diffuseColor.rgb = mix( vec3( 0.8, 0.9, 0.98 ), vec3( 0.95, 0.98, 1.0 ), iceFrost );
-    diffuseColor.a = mix( clamp( 0.03 + 0.06 * far + iceFrost * ( 0.16 + 0.55 * fine ) + lines + rim * 0.1, 0.0, 1.0 ), 0.45 + 0.3 * fine, top ); }`;
+    /* metres to the rim: the open ends, the sides of a gap, the foot and the crest. A line drawn there is kept a couple of dots wide, so from afar the wall still has an outline */
+    float dot1 = length( fwidth( p ) ), toEnd = joined > 0.5 || top > 0.5 ? 9.0 : side > 0.5 ? 0.0 : ( 0.5 - abs( x ) ) * vWide, toRim = min( toEnd, min( up, under ) ), away = smoothstep( 4.0, 14.0, length( eye ) );
+    float line = smoothstep( max( 0.035, 3.0 * dot1 ), 0.0, toRim ) * away;
+    /* like a thick rounded rim: the middle is plain air to aim through, and the band at the rim shows what lies just past it, as the rim of a lens would, red and blue a little apart.
+       It's last frame's picture, which has this ice in it, so it only ever looks past the rim: drawn from its own picture, the ice would feed on itself */
+    float band = max( 0.3, 7.0 * dot1 );
+    if ( toRim < band && top + side < 0.5 ) { float s = toRim / band, eEnd = pow( max( 1.0 - toEnd / band, 0.0 ), 2.0 ), eFoot = pow( max( 1.0 - up / band, 0.0 ), 2.0 ), eTop = pow( max( 1.0 - under / band, 0.0 ), 2.0 );
+      vec3 past = sign( x ) * vAlong * eEnd + vec3( 0.0, eTop - eFoot, 0.0 ); float reach = toRim + max( 0.04, 2.5 * dot1 ), deep = 1.4 * toRim;
+      if ( dot( past, past ) > 1e-4 ) { past = normalize( past ); vec4 r = uSeenFrom * vec4( p + past * ( reach + deep * 0.85 ), 1.0 ), g = uSeenFrom * vec4( p + past * ( reach + deep ), 1.0 ), b = uSeenFrom * vec4( p + past * ( reach + deep * 1.15 ), 1.0 );
+        if ( r.w > 0.0 && b.w > 0.0 ) { vec2 ur = r.xy / r.w * 0.5 + 0.5, ug = g.xy / g.w * 0.5 + 0.5, ub = b.xy / b.w * 0.5 + 0.5, edge = min( min( ur, ub ), 1.0 - max( ur, ub ) );
+          iceBend = vec4( textureLod( uSeen, ur, 0.0 ).r, textureLod( uSeen, ug, 0.0 ).g, textureLod( uSeen, ub, 0.0 ).b, pow( 1.0 - s, 2.0 ) * smoothstep( 0.0, 0.02, min( edge.x, edge.y ) ) ); } }
+      iceGlint = smoothstep( max( 0.025, 1.2 * dot1 ), 0.0, toRim ) * ( 0.55 + 0.45 * max( eTop, eEnd ) ); }
+    diffuseColor.rgb = mix( mix( vec3( 0.8, 0.9, 0.98 ), vec3( 0.95, 0.98, 1.0 ), iceFrost ), vec3( 0.5, 0.75, 1.0 ), line );
+    diffuseColor.a = mix( clamp( 0.03 + 0.06 * far + iceFrost * ( 0.16 + 0.55 * fine ) * ( 1.0 + 0.5 * away ) + line * 0.7 + lines + rim * 0.1, 0.0, 1.0 ), 0.45 + 0.3 * fine, top ); }`;
 /** Lets a material read `vJoin` and `vTall`, roughens it where it's frosted, and lets what shines off it show however clear it is. */
 function sheet(m: THREE.MeshStandardMaterial) {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
-    base.call(m, s, r);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aJoin; varying vec4 vJoin; varying float vTall;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvJoin = aJoin; vTall = length( instanceMatrix[ 1 ].xyz );");
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vJoin; varying float vTall;")
+    base.call(m, s, r); Object.assign(s.uniforms, seen);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aJoin; varying vec4 vJoin; varying float vTall; varying float vWide; varying vec3 vAlong;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvJoin = aJoin; vTall = length( instanceMatrix[ 1 ].xyz ); vWide = length( instanceMatrix[ 0 ].xyz ); vAlong = normalize( mat3( modelMatrix ) * instanceMatrix[ 0 ].xyz );");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vJoin; varying float vTall; varying float vWide; varying vec3 vAlong; uniform highp sampler2D uSeen; uniform mat4 uSeenFrom;")
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, 0.55, iceFrost );")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize( normal + vec3( sin( dot( vSpmPos, vec3( 1.7, 0.9, 1.3 ) ) ) + sin( dot( vSpmPos, vec3( -0.6, 2.3, 0.8 ) ) ), sin( dot( vSpmPos, vec3( 1.1, -1.4, -1.9 ) ) ) + sin( dot( vSpmPos, vec3( 2.6, 0.5, -0.7 ) ) ), 0.0 ) * 0.035 );")
-      .replace("#include <opaque_fragment>", "outgoingLight = ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance ) * diffuseColor.a + reflectedLight.directSpecular + reflectedLight.indirectSpecular * 2.5;\n#include <opaque_fragment>")
+      .replace("#include <opaque_fragment>", "outgoingLight = ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance ) * diffuseColor.a + reflectedLight.directSpecular + reflectedLight.indirectSpecular * 2.5 + min( iceBend.rgb, vec3( 6.0 ) ) * ( 1.0 - diffuseColor.a ) * iceBend.a + iceGlint * 2.0 * ( reflectedLight.indirectDiffuse + reflectedLight.directDiffuse + 0.2 ); diffuseColor.a += ( 1.0 - diffuseColor.a ) * iceBend.a;\n#include <opaque_fragment>")
       .replace("#include <premultiplied_alpha_fragment>", "");
   };
   m.customProgramCacheKey = () => `sheet${key}`;

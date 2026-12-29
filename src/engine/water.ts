@@ -79,6 +79,8 @@ const still = {
 };
 const TIDE = /* glsl */ `float tideNow() { return sin( uTime * 0.62 ) * 0.02 + sin( uTime * 0.27 + 1.3 ) * 0.014; }`;
 
+/** What was on the screen a moment ago and where it was seen from, for anything else that bends what is behind it. */
+export const seen = { uSeen: still.uSeen, uSeenFrom: still.uSeenFrom };
 /** Hands the water its map: what lies under it and where it ends. */
 export function setShore(shore: Shore | null) {
   still.uShore.value?.dispose(); still.uShore.value = shore?.map ?? null; still.uTide.value = shore?.tide ?? -1e4;
