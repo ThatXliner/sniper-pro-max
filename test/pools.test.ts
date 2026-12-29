@@ -20,6 +20,10 @@ const POOLS: Pool[] = [
   { name: "the fountain", map: "viaduct", at: [33.9, 27.6], water: 0.53, deep: 0.3, reach: [2.6, 1.8], jump: true },
   { name: "the spring", map: "staredown", at: [-8, 77.4], water: 0.545, deep: 0.26, reach: [1.6, 1.6], jump: true },
   { name: "the paddling pool", map: "rooftops", at: [4.2, 4.8], water: 6.25, deep: 0.19, reach: [1.3, 1.3], jump: true },
+  { name: "the park fountain", map: "blockparty", at: [48.6, 24], water: 0.62, deep: 0.42, reach: [5.4, 4.8] },
+  { name: "the other park fountain", map: "blockparty", at: [-48.6, -24], water: 0.62, deep: 0.42, reach: [5.4, 4.8] },
+  { name: "the bowl over it", map: "blockparty", at: [48.1, 23], water: 2.17, deep: 0.09, reach: [2.9, 1.8], jump: true },
+  { name: "the duck tank", map: "blockparty", at: [-20.3, 17.5], water: 0.67, deep: 0.3, reach: [1.1, 1.1], jump: true },
 ];
 const SIDES = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4), DOWN = new THREE.Vector3(0, -1, 0);
 const keys = (down: Set<Action>, jump = false) => ({ down, take: (a: Action) => jump && a === "jump", axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) }) as unknown as Input;
@@ -36,4 +40,9 @@ for (const p of POOLS) describe(`${p.name} on ${p.map}`, () => {
   test("a bot that's in it knows the way out, and nothing lies over the water", async () => {
     const { def, world } = await load(), nav = new Nav(world, def), home = new THREE.Vector3(...def.spawns[0]![0]!); expect(nav.path(new THREE.Vector3(x, p.water - p.deep, z), home)).not.toBeNull(); expect(world.cast(new THREE.Vector3(x, p.water + 0.5, z), DOWN, 2)!.distance).toBeGreaterThan(p.deep + 0.5);
   });
+});
+
+test("a bathtub on Block Party is too narrow to stand down in, and never holds on to whoever lands in it", async () => {
+  const world = new Collision(buildKit(await loadMap("blockparty")).soup);
+  for (const s of [1, -1]) for (const along of [-0.5, 0, 0.5]) { const w = new Player(world); w.spawn(new THREE.Vector3(s * -31.12, 4.1, s * (57.85 + along)), 0); for (let t = 0; t < 1; t += 1 / 60) w.update(1 / 60, keys(new Set()), 0, 1); expect(w.pos.y).toBeGreaterThan(3.75); w.yaw = s > 0 ? -Math.PI / 2 : Math.PI / 2; let t = 0; for (; t < 2 && w.pos.y > 3.5; t += 1 / 60) w.update(1 / 60, keys(new Set<Action>(["forward"]), true), 0, 1); expect({ s, along, y: w.pos.y < 3.5 }).toEqual({ s, along, y: true }); }
 });

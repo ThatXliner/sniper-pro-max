@@ -362,7 +362,8 @@ export class Pipeline {
         /* the world is drawn in toward where you're going, and springs back round you when you're there */
         if ( uVeilAt.w > 0.0 ) uv += ( heart - c ) * uVeilAt.w * ( uVeil.y * ( 1.0 - uVeil.w ) * 0.34 * smoothstep( 0.0, 0.5, length( c - heart ) ) );
         vec3 col;
-        float ca = 0.0012 * r2 * 4.0 + uBlink * 0.02 + uHurt * 0.004;
+        /* how far red and blue part: only when something happens to you, so a far head is as sharp at the edge of the screen as in the middle */
+        float ca = uBlink * 0.02 + uHurt * 0.004;
         /* Extra speed effects pull the colours further apart, and the blur toward where you're heading */
         ca += uRush.x * 0.01 * smoothstep( 0.01, 0.22, r2 );
         if ( uBlink > 0.01 || uSpeed > 0.01 || uRush.x > 0.01 ) {
@@ -370,7 +371,7 @@ export class Pipeline {
           for ( int i = 0; i < 8; i++ ) { float f = ( float( i ) + hash( vUv + uTime ) ) / 8.0; col += world( uv - zoom * f * smoothstep( 0.02, 0.3, r2 ) ); }
           col /= 8.0;
         } else col = world( uv );
-        col.r = mix( col.r, world( uv + c * ca ).r, 0.8 ); col.b = mix( col.b, world( uv - c * ca ).b, 0.8 );
+        if ( ca > 0.0 ) { col.r = mix( col.r, world( uv + c * ca ).r, 0.8 ); col.b = mix( col.b, world( uv - c * ca ).b, 0.8 ); }
         /* the light smears into a rainbow as you go, and comes back together once you're there. The split keeps that in what's left when the colour has drained away. There's nothing to see of it while the dark is shut */
         vec3 split = vec3( 1.0 );
         if ( uVeilAt.w > 0.0 && ( uVeil.y < 1.0 || uVeil.w > 0.0 ) ) {
