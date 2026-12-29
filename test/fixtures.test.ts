@@ -162,8 +162,12 @@ test("a ringing bell shakes dust from the near arch first, then the far one, and
   expect(Math.min(...from(5))).toBeLessThan(0.3); expect(Math.min(...from(25))).toBeGreaterThan(0.7); expect(Math.max(...all.map((p) => p.t - 1))).toBeLessThan(2.5); expect(f.moving).toBe(false);
   const n = all.length; f.toll(0, V(0, 8, 0)); run(0.3); f.clear(); const cut = all.length; expect(cut).toBeGreaterThan(n); run(2); expect(all.length).toBe(cut); // a new round
 });
-test("a clip that opens while the dust falls goes on with it", () => {
-  const b = board(arches()), a = falls(b), c = falls(b); a.f.toll(0, V(0, 8, 0)); a.run(0.5); c.f.load(a.f.save()); c.run(2); expect(c.all.some((p) => p.x > 20)).toBe(true);
+test("a clip hears a bell ring in the middle of it and brings the dust down too, and one that opens while it falls goes on with it", async () => {
+  const b = board(arches()), live = falls(b).f, reel = new Reel({} as Audio, { clips: true, tool: "none", name: "" } as Settings, () => []), me = new Proxy({} as Me, { get: (_, n) => (n === "flags" ? FLAG.alive : 0) }); reel.begin("lastorders", 7); reel.tape.watch({ fixtures: live });
+  const play = (secs: number) => { for (let i = 0; i < secs * 60; i++) { reel.tick(1 / 60); live.update(1 / 60); reel.frame(me, [], false); } }; play(5); live.toll(0, V(0, 8, 0)); play(5);
+  const s = read(await unpack(await pack({ map: "lastorders", shape: 7, format: 0, who: "", ...reel.tape.cut(reel.tape.now - 7, reel.tape.now)! }))), rings = s.events.filter((q) => q.op === "fixtures.strike"); expect(rings.length).toBe(1);
+  const clip = falls(b); clip.f.strike(...(rings[0]!.args as [number, THREE.Vector3, THREE.Vector3])); clip.run(4); for (const x of [5, 25]) expect(clip.all.some((p) => Math.abs(p.x - x) < 2)).toBe(true);
+  const a = falls(b), late = falls(b); a.f.toll(0, V(0, 8, 0)); a.run(0.5); late.f.load(a.f.save()); late.run(2); expect(late.all.some((p) => p.x > 20)).toBe(true);
 });
 test("one shot at Evensong's good bell brings dust down on both halves, never so much that nothing else is drawn", async () => {
   const k = buildKit(await loadMap("evensong")), b = board(k), rung = b.works.filter((w) => w.rung !== undefined); expect(rung.length).toBe(1); expect(k.bells[rung[0]!.rung!]!.toll).toBe("church");
