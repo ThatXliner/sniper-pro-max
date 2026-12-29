@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import type { Kit, LooseKind, LooseThing, Part, PropPlacement } from "../kit";
+import type { PropId } from "../props";
 import { seen, sizes } from "./hand";
 import { cross, mix, unit, type V3 } from "./mesh";
 
@@ -86,3 +87,15 @@ export function leafy(k: Kit, draw: () => void, { leaf = 0.16, many = 90, times 
   const thing: LooseThing = { kind: LOOSE.leafy, at: lo.map((v, i) => (v + hi[i]!) / 2) as V3, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half: lo.map((v, i) => (hi[i]! - v) / 2 + CLUMP) as V3, far: 0, drawn: new Map(), crown: { clumps, r: CLUMP, leaf, many, tint, spray: [Math.floor(b.uv[from * 2]! * 4), Math.floor(b.uv[from * 2 + 1]! * 4)] } };
   for (let i = 0; i < times; i++) k.looseThings.push({ ...thing });
 }
+/** The same for something the map has always had: `draw` puts it down as it did before, on the map's own dice, and feet and the bake go by it as they did. */
+export function comesOff(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: () => void) { const was: LooseThing["drawn"] = new Map(); k.apart(was, draw); loose(k, kind, (g) => { for (const [s, b] of was) g.batches.set(s, b); }); }
+
+const JUG: LooseKind = { ...LOOSE.pot, bits: [{ n: 14, size: 0.07, hex: 0xd8d0c0 }, { n: 8, size: 0.035, hex: 0xb8ae9c }], dust: { n: 5, hex: 0xd8d0c0 } };
+/** The small models that stand about on tables and floors, how each goes when it's shot, and how big round and high it is. */
+const WARES = {
+  wicker_basket_01: [LOOSE.basket, 0.25, 0.18], brass_vase_03: [LOOSE.brass, 0.08, 0.36], jug_01: [JUG, 0.14, 0.3], antique_ceramic_vase_01: [JUG, 0.13, 0.44], watering_can_metal_01: [LOOSE.brass, 0.2, 0.2],
+  garden_gnome: [{ ...LOOSE.pot, bits: [{ n: 8, size: 0.07, hex: 0xc02a20 }, { n: 10, size: 0.065, hex: 0x8a9a20 }, { n: 8, size: 0.05, hex: 0xe8e4e0 }, { n: 5, size: 0.05, hex: 0x3a5aa0 }], dust: { n: 7, hex: 0xe8dccc } }, 0.12, 0.6],
+  rubber_duck_toy: [{ ...LOOSE.duck, flies: 2.2 }, 0.12, 0.28],
+} as const satisfies Partial<Record<PropId, readonly [LooseKind, r: number, high: number]>>;
+/** Puts down one of those models, for somebody to knock off or smash. */
+export function ware(k: Kit, id: keyof typeof WARES, x: number, y: number, z: number, yaw = 0, scale = 1) { const [kind, r, high] = WARES[id]; k.prop(id, x, y, z, yaw, scale); loose(k, kind, undefined, { prop: k.props.at(-1)!, size: [r * scale, high * scale] }); }

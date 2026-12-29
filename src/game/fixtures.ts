@@ -63,11 +63,11 @@ export class Fixtures {
   /** Whether the `n`th thing that hangs is still packed away in its machine. */
   stowed(n: number) { const q = this.packed.get(n), h = q && this.hits[q.i]; return !!q && (!h || (h.age < q.w.secs && h.age <= opens(q.w, q.p, h.point))); }
 
-  /** Something hits light or machine `i`. `out` is which way that side of it faces. A light that's out stays out, and a machine that's running runs on. */
-  strike(i: number, point: THREE.Vector3, out: THREE.Vector3) {
-    if (i >= this.hits.length || this.out(i)) return; const { lights, works } = this.board, work = works[i - lights.length]; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
-    if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.sparks) this.spark(point, out, 26, true); return; }
-    this.fail(i, point); const now = this.fresh; if (now <= SPARKS) this.spark(point, out, 14); if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, 0.45); }
+  /** Something hits light or machine `i`. `out` is which way that side of it faces. A light that's out stays out, and a machine that's running runs on. Says whether it hides what's behind it, as a window does. */
+  strike(i: number, point: THREE.Vector3, out: THREE.Vector3): boolean {
+    const { lights, works } = this.board, pane = lights[i]?.pane ?? false; if (i >= this.hits.length || this.out(i)) return pane; const work = works[i - lights.length]; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
+    if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.sparks) this.spark(point, out, 26, true); return pane; }
+    this.fail(i, point); const now = this.fresh; if (now <= SPARKS) { this.spark(point, out, pane ? 4 : 14); if (pane) this.shards(point, out); } if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, pane ? 0.9 : 0.45); } return pane;
   }
   /** Whether `i` has been hit, or its turn has come. */
   private out(i: number) { const h = this.hits[i]; return !!h && h.age >= 0; }
@@ -129,6 +129,12 @@ export class Fixtures {
   private spark(at: THREE.Vector3, out: THREE.Vector3, n: number, live = false) {
     if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02); if (live) this.fx.emit({ pos, color: 0xc8e0ff, life: 0.12, size: 0.25 + 0.012 * n, glow: 16 });
     for (let i = 0; i < n; i++) this.fx.emit({ pos, vel: new THREE.Vector3(r() * 2.4, r() * 1.6, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.6), color: live ? (i % 3 ? 0xa8d0ff : 0xffffff) : i % 3 ? 0xffb45a : 0xfff0d0, life: (0.35 + Math.random() * 0.5) * (live ? 1.5 : 1), size: live ? 0.022 : 0.007, glow: 9, drag: 0.8, grav: 9, stretch: 0.014 });
+  }
+
+  /** Glass out of a window, falling down the front of the house. */
+  private shards(at: THREE.Vector3, out: THREE.Vector3) {
+    if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5;
+    for (let i = 0; i < 26; i++) { const long = 0.025 + Math.random() ** 2 * 0.1; this.fx.bit(4, new THREE.Vector3(r(), r(), r()).multiplyScalar(0.25).addScaledVector(out, 0.08).add(at), new THREE.Vector3(r() * 2.4, r() * 2, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.5), new THREE.Vector3(long, 0.006, long * (0.4 + Math.random() * 0.4)), 2.5 + Math.random(), 0, 0xe4f2f4); }
   }
 
   /** Whatever isn't as it was built, as rows of numbers, for a clip that starts here. */

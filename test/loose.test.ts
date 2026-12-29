@@ -15,7 +15,7 @@ import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
 import { buildKit, loadMap } from "../src/world/build";
 import { Kit, type Batch, type LooseKind } from "../src/world/kit";
 import { jungleTree } from "../src/world/parts/green";
-import { crumbles, leafy, LOOSE, loose } from "../src/world/parts/loose";
+import { comesOff, crumbles, leafy, LOOSE, loose, ware } from "../src/world/parts/loose";
 import { place } from "../src/world/parts/plan";
 import { clod, crest } from "../src/world/maps/thinice/snow";
 import { luck } from "../src/world/parts/hand";
@@ -139,4 +139,16 @@ test("old stone pours dust from wherever it's shot, keeps the mark, and can be s
 test("Green Stone's trees all burst where a round finds their leaves, and every leaf ends up lying on something", async () => {
   const k = buildKit(await loadMap("greenstone")), c = new Collision(k.soup), l = new LooseThings(k.looseThings, c), trees = [...new Set(l.list.flatMap((t) => (t.crown ? [t.crown] : [])))]; expect(trees.length).toBeGreaterThanOrEqual(12);
   for (const crown of trees) { l.clear(); const i = l.list.findIndex((t) => t.crown === crown); l.strike(i, V(...crown.clumps[0]!), V(0.2, 0, 0.2)); run(l, 0.1); const { sheets } = l.falls.get(i)!.way!; expect(sheets.length).toBeGreaterThan(crown.many * 0.3); for (const s of sheets) expect(s.floor).toBeLessThan(s.from.y + 0.1); run(l, 24, 30); expect(l.moving).toBe(false); }
+});
+test("something the map always had can be made to come off without moving what feet and bullets go by", () => {
+  const pot = (k: Kit) => k.box("wood", 0, 0.3, 0, 0.4, 0.6, 0.4), plain = new Kit(), k = new Kit(); pot(plain); comesOff(k, "pot", () => pot(k)); expect(k.looseThings.length).toBe(1); expect(JSON.stringify(k.soup)).toBe(JSON.stringify(plain.soup));
+  const heard: string[] = [], l = open(k, heard), t = l.meet(V(0, 0.3, 5), V(0, 0, -1), 9)!; l.strike(t.i, t.point, V(0, 0, -0.3)); run(l, 0.2); expect(l.whole(0)).toBe(false); expect(heard).toContain("pot_smash");
+});
+test("a jug smashes and a watering can is knocked over, and a new round has both back", () => {
+  const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -9, 9); ware(k, "jug_01", -1, 0, 0); ware(k, "watering_can_metal_01", 1, 0, 0); const l = open(k); for (const x of [-1, 1]) { const t = l.meet(V(x, 0.1, 5), V(0, 0, -1), 9)!; l.strike(t.i, t.point, V(0, 0, -0.3)); } run(l, 6);
+  expect(off(l)).toEqual([0, 1]); expect(spot(l, 0).size).toBe(0); expect(spot(l, 1).size).toBe(1); l.clear(); expect(off(l)).toEqual([]);
+});
+test("Blue Hour's pots, bottles and jugs can all be shot off, and none of it hangs in the air after", async () => {
+  const k = buildKit(await loadMap("rooftops")), l = new LooseThings(k.looseThings, new Collision(k.soup)); expect(l.list.length).toBeGreaterThan(80); l.list.forEach((t, i) => l.shed(i, V(...t.at), V(0.1, 0, 0.1), 0)); run(l, 12, 30); expect(l.moving).toBe(false);
+  const c = new Collision(k.soup); l.list.forEach((_, i) => { const s = spot(l, i); if (s.size) expect(c.cast(s.p.clone().add(V(0, 0.3, 0)), V(0, -1, 0), 0.8)).not.toBeNull(); });
 });
