@@ -1,8 +1,10 @@
 /** The close-up side of the pool hall: cubicles, columns, ladders, benches, and what stands about on the tiles. All of it is only drawn. What stops feet and bullets is still the plain shape in deepend.ts. */
 import type { Kit } from "../../kit";
 import type { V3 } from "../../parts/forms";
-import { blend, lathe, luck, lump, near, uneven, type Luck } from "../../parts/hand";
+import { blend, lathe, luck, lump, near, seen, uneven, type Luck } from "../../parts/hand";
 import { placed, rgb, skin } from "../../parts/mesh";
+import { hung } from "../../parts/hung";
+import { loose } from "../../parts/loose";
 import { duck, write } from "../../parts/odds";
 import { bit, cloth, disc, face, rod } from "./draw";
 
@@ -43,10 +45,10 @@ export function cubicleRow(g: Kit, a: number, b: number, n: number, z0: number, 
     const x = a + w * (i + 0.5), l = luck([x, 0, z0], 7), no = first + i, h = w / 2 - 0.05, dw = w - 0.12;
     for (const [p, q] of [[z1 - 0.46, z1 - 0.25], [z1 - 0.23, z1 - 0.02]] as const) bit(g, "wood", [x - h, x + h, 0.44, 0.48, p, q], 0xd8a880, "xXZ", { grain: "x", slide: l(0, 3) });
     if (!open(i)) { placed(g, [x, 0, z0 + 0.004], PI, () => door(g, dw, 0.25, H - 0.07, tint, no, l)); if (l.one(3)) towel(g, x + l(-0.2, 0.2), H - 0.045, z0 + 0.004, 0.42, 0.032, [l(0.4, 0.6), 0.3], l.pick([WHITE, 0xe8b8a0, 0xa8c8d0]), l.pick([0xb8402c, 0x3a6a8a])); if (l.one(3)) for (const e of [-1, 1]) shoe(g, x + e * 0.08, 0, z0 + 0.4, PI + e * 0.15, 0x4a3024); continue; }
-    placed(g, [x - w / 2 + 0.075, 0, z0 - w / 2 + 0.03], -PI / 2, () => door(g, dw, 0.25, H - 0.07, tint, no, l));
+    hung(g, [x - w / 2 + 0.075, H, z0 - 0.03], () => placed(g, [x - w / 2 + 0.075, 0, z0 - w / 2 + 0.03], -PI / 2, () => door(g, dw, 0.25, H - 0.07, tint, no, l)), { hinge: ["flap_creak", 0.3, 1.2], cry: ["flap_creak", 0.8, 1.2], light: true, solid: true, weight: 0.6, most: 0.3, beat: 3 });
     bit(g, "paint", [x - 0.36, x + 0.36, 1.6, 1.67, z1 - 0.025, z1], WHITE, "Z"); for (const e of [-0.24, 0, 0.24]) bit(g, "paint", [x + e - 0.012, x + e + 0.012, 1.6, 1.63, z1 - 0.085, z1 - 0.025], BRASS, "Z");
     // what whoever changed in here went home without
-    const left = i % 9 === 4 ? 0 : l.pick([1, 2, 3, 4]); if (left < 2) costume(g, [x + 0.24, 1.6, z1 - 0.05], l.pick([0xb8382c, 0x2f4a7a, tint])); if (left !== 2) { const c = l.pick([WHITE, 0xe8b8a0, 0xa8c8d0]); for (const [p, q, t] of [[0.16, 0.0, c], [0.13, 0.045, blend(c, 0xffffff, 0.3)]] as const) bit(g, "limewash", [x - 0.24 - p, x - 0.24 + p, 0.48 + q, 0.525 + q, z1 - 0.36, z1 - 0.12], t, "y"); } if (left > 1) for (const e of [-1, 1]) shoe(g, x + 0.2 + e * 0.07, 0, z1 - 0.32, PI + e * l(0.05, 0.4), l.pick([0x3a2a22, 0x6a3a22, 0xd8d0c0])); if (left === 4) duck(g, [x + 0.1, 0.48, z1 - 0.2], l(0, 6), 1.1);
+    const left = i % 9 === 4 ? 0 : l.pick([1, 2, 3, 4]); if (left < 2) costume(g, [x + 0.24, 1.6, z1 - 0.05], l.pick([0xb8382c, 0x2f4a7a, tint])); if (left !== 2) { const c = l.pick([WHITE, 0xe8b8a0, 0xa8c8d0]); for (const [p, q, t] of [[0.16, 0.0, c], [0.13, 0.045, blend(c, 0xffffff, 0.3)]] as const) bit(g, "limewash", [x - 0.24 - p, x - 0.24 + p, 0.48 + q, 0.525 + q, z1 - 0.36, z1 - 0.12], t, "y"); } if (left > 1) for (const e of [-1, 1]) shoe(g, x + 0.2 + e * 0.07, 0, z1 - 0.32, PI + e * l(0.05, 0.4), l.pick([0x3a2a22, 0x6a3a22, 0xd8d0c0])); if (left === 4) { const yaw = l(0, 6); loose(g, "duck", (q) => duck(q, [x + 0.1, 0.48, z1 - 0.2], yaw, 1.1)); }
   }
 }
 
@@ -104,7 +106,7 @@ export function scales(g: Kit, x: number, z: number, tint: number) {
 export function towelCounter(g: Kit, x0: number, x1: number, z0: number, z1: number, h: number, l: Luck) {
   panelled(g, [x0, x1, 0, h, z0, z1], MAHOGANY, 4, 1); bit(g, "marble", [x0 - 0.1, x1 + 0.1, h, h + 0.07, z0 - 0.05, z1 + 0.05], 0xffffff, "");
   for (const [x, n] of [[x0 + 0.4, 5], [x0 + 0.85, 3]] as const) for (let i = 0; i < n; i++) { const c = l.pick([WHITE, WHITE, 0xe8c8b0, 0xa8c8c8]), d = l(-0.012, 0.012); bit(g, "limewash", [x - 0.18 + d, x + 0.18 + d, h + 0.07 + i * 0.05, h + 0.115 + i * 0.05, (z0 + z1) / 2 - 0.15 + d, (z0 + z1) / 2 + 0.15], c, "y"); }
-  bell(g, [x1 - 0.5, h + 0.07, z0 + 0.2]); duck(g, [x1 - 0.16, h + 0.07, z1 - 0.2], 2.6, 1.1);
+  bell(g, [x1 - 0.5, h + 0.07, z0 + 0.2]); loose(g, "duck", (q) => duck(q, [x1 - 0.16, h + 0.07, z1 - 0.2], 2.6, 1.1));
 }
 export const bell = (g: Kit, p: V3) => { lathe(g, "paint", p, [[0.06, 0], [0.06, 0.015], [0.052, 0.018], [0.04, 0.05], [0.008, 0.062], [0.008, 0.075], [0, 0.08]], { seg: 10, tint: (_, j) => rgb(j < 2 ? INK : BRASS) }); };
 /** A joiner's box: panels standing out between their rails on all four sides, on a dark plinth. `nx` and `nz` are how many to a side. */
@@ -136,4 +138,22 @@ export function coal(g: Kit, heaps: readonly (readonly [number, number, number])
     skin(g, "rubble", P, { closed: true, solid: false, soup: false, tint: 0x46464e, uv: (i, j) => [(i / N) * 9 * s, [0, 0.42, 0.9, 1.35][j]! * s * 1.6] });
   }
   for (let i = 0; i < 34; i++) { const [x, z, s] = heaps[i % heaps.length]!, a = l(0, 6.28), q = i % 3 ? l(0.3, 0.9) : l(0.95, 1.25), h = y + Math.max(0, (1.02 - q) * 0.86 * s), r = l(0.05, 0.15); lump(g, "paint", [x + Math.cos(a) * q * s, h, z + Math.sin(a) * q * s], [r, r * 0.75, r * 0.9], tone(l), { seg: 5, rows: 2, yaw: a, dent: uneven(l, 0.2) }); }
+}
+
+/** One tile of the scan, wide and high, and where its grout runs. */
+const TILE = [0.04545, 0.15] as const, GROUT = [0.006, -0.0176] as const;
+/**
+ * Tiles that have come away from the pool wall and only just stay up: `spots` are the middles of the patches, along the wall and up. `at` is where the wall is and `way` which way it looks.
+ * They're the wall's own tiles over again, a few millimetres out, so nobody can tell which they are until one is hit. Behind them is the bed they were set in.
+ */
+export function looseTiles(k: Kit, way: "x-" | "x+" | "z-", at: number, spots: readonly (readonly [a: number, y: number, wide?: number, rows?: number])[], tint: number) {
+  const out = way[1] === "+" ? 1 : -1, lies = (a: number, b: number, y0: number, y1: number, o: number, deep: number) => { const p = at + out * o, q = p - out * deep, lo = Math.min(p, q), hi = Math.max(p, q); return way[0] === "x" ? [lo, hi, y0, y1, a, b] as const : [a, b, y0, y1, lo, hi] as const; }, only = way === "x-" ? "XyYzZ" : way === "x+" ? "xyYzZ" : "xXyYZ";
+  for (const [a, y, wide = 0.5, rows = 5] of spots) {
+    const l = luck([a, y, at], 23), first = Math.round((y - GROUT[1]) / TILE[1] - rows / 2);
+    for (let j = 0; j < rows; j++) {
+      const up = GROUT[1] + (first + j) * TILE[1], off = (2 * (j + 0.5)) / rows - 1, half = wide * Math.sqrt(1 - off * off * 0.8), end = Math.round((a + half * l(0.75, 1.1) - GROUT[0]) / TILE[0]), start = Math.round((a - half * l(0.75, 1.1) - GROUT[0]) / TILE[0]), x = (i: number) => GROUT[0] + i * TILE[0];
+      seen(k, (g) => { const bed = l(0.82, 1); bit(g, "concrete", lies(x(start), x(end), up, up + TILE[1], 0.0015, 0.001), blend(0x000000, 0xf0e2c8, bed), only); bit(g, "concrete", lies(x(start), x(end), up + TILE[1] - 0.012, up + TILE[1], 0.0025, 0.0005), 0x8a7c68, only); });
+      for (let i = start; i < end; ) { const n = Math.min(end - i, 1 + Math.floor(l(0, 3.99))), from = i; loose(k, "wallTile", (g) => { const all = lies(x(from), x(from + n), up, up + TILE[1], 0.005, 0.0045), hid = way === "x-" ? "X" : way === "x+" ? "x" : "Z"; bit(g, "whiteTile", all, tint, hid); bit(g, "concrete", all, 0xe8dcc8, "xXyYzZ".replace(hid, "")); }); i += n; }
+    }
+  }
 }
