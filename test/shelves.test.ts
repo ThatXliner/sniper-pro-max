@@ -1,9 +1,13 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
+import type { Audio } from "../src/engine/audio";
 import { BooksDrawn } from "../src/engine/shelves";
 import { Collision } from "../src/engine/world";
 import { LooseThings } from "../src/game/loose";
+import type { Settings } from "../src/game/config";
+import { Reel } from "../src/game/reel";
 import { booksIn, Shelf } from "../src/game/shelves";
+import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
 import { buildKit, loadMap } from "../src/world/build";
 import { Kit, type Batch } from "../src/world/kit";
 import { books, type Volume } from "../src/world/parts/books";
@@ -37,6 +41,12 @@ test("a blast empties part of a shelf but only where it can reach, and never all
 });
 test("a clip that starts halfway through the fall ends up with the same books in the same places", () => {
   const k = shelves(), a = open(k), b = open(k); shoot(a, 30); run(a.l, 0.4); b.l.load(a.l.save()); run(a.l, 20); run(b.l, 20); expect(where(b.l)).toEqual(where(a.l));
+});
+test("a saved clip shows the same books come down as the match did, also far along a big library's shelves", async () => {
+  const k = buildKit(await loadMap("readingroom")), it = open(k), { l, shelf } = it, last = shelf.count - 400, reel = new Reel({} as Audio, { clips: true, tool: "none", name: "" } as Settings, () => []), me = new Proxy({} as Me, { get: (_, n) => (n === "flags" ? FLAG.alive : 0) }); reel.begin("readingroom", 7); reel.tape.watch({ loose: l });
+  const play = (secs: number) => { for (let i = 0; i < secs * 60; i++) { reel.tick(1 / 60); l.update(1 / 60); reel.frame(me, [], false); } }, hit = (i: number) => l.strike(l.list.length + i, V(...shelf.middle(i)), V(0.1, 0, -0.2)); play(4); hit(300); play(4); hit(last); play(4);
+  const now = reel.tape.now, clip = read(await unpack(await pack({ map: "readingroom", shape: 7, format: 0, who: "", ...reel.tape.cut(now - 5, now)! }))), first = clip.roll.pieces[0]!, q = new LooseThings(k.looseThings, new Collision(k.soup), null, undefined, undefined, shelf); let t = first.from; q.load(first.start.loose ?? []); expect(q.whole(l.list.length + 300)).toBe(false); expect(q.whole(l.list.length + last)).toBe(true);
+  for (const e of clip.events) { if (!e.op.startsWith("loose.")) continue; q.update(e.t - t); t = e.t; (q as unknown as Record<string, (...a: unknown[]) => void>)[e.op.slice(6)]!(...e.args); } run(l, 20); run(q, 20); const a = where(l), b = where(q); expect(b.map(([i]) => i)).toEqual(a.map(([i]) => i)); a.forEach((p, n) => expect(V(p[1]!, p[2]!, p[3]!).distanceTo(V(b[n]![1]!, b[n]![2]!, b[n]![3]!))).toBeLessThan(0.1));
 });
 test("nothing extra is drawn until one falls, and a new round has every shelf exactly as it was, also with a clip in between", () => {
   const k = shelves(), it = open(k), clip = new LooseThings(k.looseThings, new Collision(k.soup), null, undefined, undefined, it.shelf), wall = new THREE.Float32BufferAttribute(k.batches.get("books")!.pos, 3), was = [...wall.array], group = new THREE.Group(), drawn = new BooksDrawn(it.shelf, wall, group, mesh);
