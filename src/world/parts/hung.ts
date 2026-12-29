@@ -13,7 +13,8 @@ export interface Hang {
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry?: Hung["cry"];
   /** bullets stop on it, or on something plain inside it */ solid?: boolean; /** cloth or rubber, so a round into it thuds and doesn't spark */ soft?: boolean;
   /** something solid it hangs from, which stays where it is but passes a knock on: where the middle of its foot is, and its outline from there up as [radius, height] */ mount?: Hung["mount"];
-  /** it's a boat, see `afloat` */ afloat?: boolean; /** the cable it hangs from, as `cable` gives it */ strung?: Strung; /** where people can stand on it */ seat?: Hung["seat"];
+  /** it's a boat, see `afloat` */ afloat?: boolean; /** it's a wheel on an axle through the pivot: a windmill's sails. A hit shoves it round, harder the farther out, and it's heavy */ wheel?: Hung["wheel"];
+  /** the cable it hangs from, as `cable` gives it */ strung?: Strung; /** where people can stand on it */ seat?: Hung["seat"];
   /** it's a door that stands open: `pivot` is its hinge and it only goes round that, to and fro. This is how it creaks */ hinge?: Cry;
   /** it's flat and big, and rocks from end to end however it's hit. `yoke` is the way its face looks */ rocks?: boolean;
 }
@@ -26,7 +27,7 @@ export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}): number 
   if (k.still) { draw(); return -1; } const body = new Map<SurfaceId, Batch>(); k.apart(body, draw); let lo = Infinity, hi = -Infinity, out = 0.03, ux = 0, uz = 0;
   for (const { pos } of body.values()) for (let i = 0; i < pos.length; i += 3) { lo = Math.min(lo, pos[i + 1]!); hi = Math.max(hi, pos[i + 1]!); ux += pos[i]! - pivot[0]; uz += pos[i + 2]! - pivot[2]; out = Math.max(out, Math.hypot(pos[i]! - pivot[0], pos[i + 2]! - pivot[2])); }
   if (hi < lo) return -1; const stands = o.afloat || (lo + hi) / 2 > pivot[1], foot = stands ? pivot[1] : lo, tall = Math.max(0.05, hi - foot);
-  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.hinge ? [ux / Math.hypot(ux, uz), uz / Math.hypot(ux, uz)] : (o.yoke ?? null), weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, hinge: o.hinge, rocks: o.rocks, spins: o.spins, train: o.train, afloat: o.afloat }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, mount: o.mount ?? null }) - 1;
+  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.hinge ? [ux / Math.hypot(ux, uz), uz / Math.hypot(ux, uz)] : (o.yoke ?? null), weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, hinge: o.hinge, rocks: o.rocks, spins: o.spins, train: o.train, afloat: o.afloat }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, wheel: o.wheel, mount: o.mount ?? null }) - 1;
 }
 /**
  * A boat on the water, lying along `yaw`. `p` is its middle, at the water line. It rolls when it's shot, when somebody jumps on or off `deck`, and as the rings from a bell go under it.

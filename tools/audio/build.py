@@ -471,6 +471,9 @@ out("bag_roll", BAG(423702, 8455865, .2, 3.3, 90), -18, 80, i=.02, o=.6)
 out("steam_hiss", pk(flt(S(freesound(575649, 575, 2061858, "steam"), 26.05, 5.4), 260)), -20, 80, i=.006, o=2.6)
 # a rudder knocked about on dry hinges, both CC0 and at the speed they were made: Metal Creak 1 by ingudios, and a wooden gate's wire (Creaking Metal Wire of Wooden Gate) by qubodup
 for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257, .08, 1.6), (861827, 71257, 1.76, .62)), 1): out(f"flap_creak{i}", LOOSE(n, user, a, d, 140), -19, 80, i=.01, o=.2)
+# a windmill's sails shoved round, and creaking as they turn, one real windmill (S30-12 Windmill turning and creaking) by craigsmith, CC0 and at the speed it was made
+out("mill_jerk", LOOSE(675532, 2524442, 9.5, 1.4, 60), -17, 80, i=.004, o=.4)
+for i, (a, d) in enumerate(((7.42, .95), (8.72, .68), (12.5, .75), (11.05, .9)), 1): out(f"mill_creak{i}", LOOSE(675532, 2524442, a, d, 60), -20, 80, i=.02, o=.2)
 # a neon sign that has been shot, buzzing until its last letter goes: a real sign (neon sign buzz hum frizzy mono3) by kyles, CC0, at the speed it was recorded
 out("neon_buzz", flt(S(freesound(637729, 637, 612689, "lastorders"), 8, 4.4), 90), -25, 72, i=.004, o=2.4)
 

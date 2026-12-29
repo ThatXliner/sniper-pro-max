@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Room, type Ground, type Guest } from "../server/room";
 import { Collision } from "../src/engine/world";
-import { HEAL, PAINTS, RIFLES, fade } from "../src/game/config";
+import { HEAL, NADES, PAINTS, RIFLES, fade } from "../src/game/config";
 import { DEEDS } from "../src/game/manner";
 import { Nav } from "../src/game/nav";
 import { BREAK, GOAL, IDLE, RULES, SEATS, TICKS, cleanName, readUp, type Down } from "../src/net/protocol";
@@ -98,7 +98,7 @@ describe("a live room", () => {
     room.hear(a.g, readUp(JSON.stringify({ t: "shot", o: [0, 1, 0], d: [0, 0, 1], speed: 75, w: "ramrod", left: 5, drop: 14, quiet: false }))!); expect(b.last("shot")).toMatchObject({ id: a.g.id, w: "ramrod", speed: 75, drop: 14, left: 5 });
     for (const [gun, most] of [["Brown Bess", 300], ["Ramrod", 300], ["Bayonet", 240]] as const) { far(room, a.g); far(room, b.g); shoot(room, a.g, b.g, { gun }); expect(b.last("hurt")).toMatchObject({ gun, damage: most, hp: 0 }); expect(a.last("kill")).toMatchObject({ gun }); run(room, 5); }
   });
-  test("bots kill with guns you can pick", () => { const room = new Room("t", ground), a = enter(room, "a"); run(room, 90); const names = new Set(RIFLES.map((r) => r.name)), feed = a.got.filter((m) => m.t === "kill"); expect(feed.length).toBeGreaterThan(0); for (const m of feed) expect(names.has(m.gun)).toBe(true); for (const m of a.got) if (m.t === "shot") expect(RIFLES.some((r) => r.id === m.w)).toBe(true); });
+  test("bots kill with guns and grenades you can pick", () => { const room = new Room("t", ground), a = enter(room, "a"); run(room, 90); const names = new Set([...RIFLES, ...Object.values(NADES)].map((r) => r.name)), feed = a.got.filter((m) => m.t === "kill"); expect(feed.length).toBeGreaterThan(0); for (const m of feed) expect(names.has(m.gun)).toBe(true); for (const m of a.got) if (m.t === "shot") expect(RIFLES.some((r) => r.id === m.w)).toBe(true); });
   test("the warnings a pin, a slide or a leap gives reach people, and so does the jump itself", () => {
     const room = new Room("t", ground, "promax"), a = enter(room, "a"), at = ground.def.lanes[0]![1]!, foe = 1 - a.g.team, kinds = new Set<string>(); let up = 0;
     for (let i = 0; i < 2400 * TICKS && !(up && kinds.size > 2); i++) {
