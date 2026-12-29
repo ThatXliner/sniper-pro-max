@@ -53,6 +53,6 @@ test("a round into any arcade machine's screen or door sets it off, it throws it
 }, 60_000);
 test("every rubber duck on the map can be made to squeak", async () => { const k = buildKit(await loadMap("blockparty")); for (const p of k.props) if (p.id.endsWith("rubber_duck_toy")) expect(k.bells.some((b) => b.prop === p && b.toll === "duck")).toBe(true); });
 test("a balloon pops when it's shot, and the rest of the bunch stays up", async () => {
-  const k = buildKit(await loadMap("blockparty")), heard: string[] = [], l = new LooseThings(k.looseThings, new Collision(k.soup), null, ([cue]) => heard.push(cue)), at = of(l.list[0]!.at), t = l.meet(at.clone().add(V(0, 0, 2)), V(0, 0, -1), 2.5)!; l.strike(t.i, t.point, V(0, 0, -0.3)); for (let n = 0; n < 60; n++) l.update(1 / 60);
+  const k = buildKit(await loadMap("blockparty")), heard: string[] = [], l = new LooseThings(k.looseThings, new Collision(k.soup), null, ([cue]) => heard.push(cue)), at = of(l.list.find((o) => o.kind.off?.[0] === "balloon_pop")!.at), t = l.meet(at.clone().add(V(0, 0, 2)), V(0, 0, -1), 2.5)!; l.strike(t.i, t.point, V(0, 0, -0.3)); for (let n = 0; n < 60; n++) l.update(1 / 60);
   expect(heard).toEqual(["balloon_pop"]); expect(l.list.filter((_, i) => !l.whole(i)).length).toBe(1); l.clear(); expect(l.whole(t.i)).toBe(true);
 }, 60_000);
