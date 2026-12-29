@@ -13,7 +13,7 @@ const JUG: LooseKind = { ...LOOSE.pot, bits: [{ n: 14, size: 0.07, hex: 0xd8d0c0
 /** What stands about on the stalls and tables, how it goes when it's shot, and how big round and high it is. */
 const WARES = {
   wicker_basket_01: [LOOSE.basket, 0.25, 0.18], brass_vase_03: [LOOSE.brass, 0.08, 0.36], jug_01: [JUG, 0.14, 0.3], antique_ceramic_vase_01: [JUG, 0.13, 0.44],
-  rubber_duck_toy: [{ ...LOOSE.coconut, flies: 2.2, off: ["hit_cloth", 0.7, 1.3], land: ["hit_cloth", 0.5, 1.3] }, 0.12, 0.28],
+  rubber_duck_toy: [{ ...LOOSE.coconut, flies: 2.2, off: ["bell_duck", 0.8, 1.3], land: ["hit_cloth", 0.5, 1.3] }, 0.12, 0.28],
 } as const satisfies Partial<Record<PropId, readonly [LooseKind, r: number, high: number]>>;
 /** The powder in the air goes by the colour of the heap, which is redder than its tint. */
 const powder = (hex: number) => (((hex >> 16) & 255) << 16) | (Math.round(((hex >> 8) & 255) * 0.76) << 8) | Math.round((hex & 255) * 0.55);

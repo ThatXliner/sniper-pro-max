@@ -1,20 +1,14 @@
 import type { Kit } from "../../kit";
-import { paint, solid, type V3 } from "../../parts/forms";
+import { duck, duckShape } from "../../parts/bells";
+import { paint, solid } from "../../parts/forms";
 import { shade } from "../../steelwork";
-import { away, without } from "./layers";
+import { away, ghost, without } from "./layers";
 
 const flat = { solid: false, bevel: 0 } as const;
 /** What there's only one of: the duck, the city beyond, and the walls nobody sees. */
 export function middle(k: Kit) {
-  duck(k, 0, 17, 0); without(k, () => beyond(k), () => (s, a, b, c) => away(s, a, b, c) || (s === "pane" && Math.abs(a[1] - b[1]) + Math.abs(a[1] - c[1]) < 1e-3));
+  /* the parade's biggest balloon, still tied to the station. You can stand on it */ duck(k, [0, 17, 0], 0, 36, { solid: true }); ghost(k, () => { for (const slice of duckShape([0, 17, 0], 0, 36)) solid(k, paint("paint", 0xe8a020), slice); }); without(k, () => beyond(k), () => (s, a, b, c) => away(s, a, b, c) || (s === "pane" && Math.abs(a[1] - b[1]) + Math.abs(a[1] - c[1]) < 1e-3));
   for (const s of [-1, 1]) { k.clip(Math.min(s * 92.2, s * 95), Math.max(s * 92.2, s * 95), -2, 56, -132, 132); k.clip(-95, 95, -2, 56, Math.min(s * 129.2, s * 132), Math.max(s * 129.2, s * 132)); } k.clip(-95, 95, 55, 56, -132, 132);
-}
-/** The parade's biggest balloon, still tied to the station. You can stand on it. */
-function duck(k: Kit, x: number, y: number, z: number) {
-  k.prop("rubber_duck_toy", x, y, z, 0, 36);
-  // the picture has no shape of its own, so this is the bird again a hand's width inside it: height, half its width, and how far it goes back and forward
-  const R = [[0.1, 2.9, -4.3, 4.1], [1.7, 3.6, -5, 5.2], [3.5, 3.1, -4.8, 4.9], [4.7, 1.6, -3.4, 3.7], [5.4, 1.5, -1.2, 2.6], [7.7, 2.45, -1.5, 3], [9.1, 1.9, -0.9, 3], [10.15, 0.8, 0.1, 1.9]] as const, n = 12, ring = ([h, w, a, b]: (typeof R)[number]): V3[] => Array.from({ length: n }, (_, i) => { const t = (i / n) * Math.PI * 2; return [x + Math.cos(t) * w, y + h, z + (a + b) / 2 + (Math.sin(t) * (b - a)) / 2]; });
-  for (let j = 1; j < R.length; j++) { const p = ring(R[j - 1]!), q = ring(R[j]!); solid(k, paint("paint", 0xe8a020), [p, q, ...p.map((_, i) => [p[i]!, p[(i + 1) % n]!, q[(i + 1) % n]!, q[i]!])]); }
 }
 /** Midtown, going pale. A box, a band a storey and something on the roof. */
 function beyond(k: Kit) {

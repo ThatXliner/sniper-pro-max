@@ -1,4 +1,5 @@
 import type { Kit } from "../../kit";
+import { hullOf, machine as set, runs, turns } from "../../parts/machine";
 import type { V2, V3 } from "../../parts/mesh";
 import { shade } from "../../steelwork";
 import { bar, BOARD, crate, cut, DESK, here, lid, type Light, MIRROR, moved, orb, PART, picture, piece, SCREEN, sheetOver, SIDE, SIGN, slab, STICKER, turn, WHOLE, type Stand } from "./pieces";
@@ -39,6 +40,30 @@ export function machine(k: Kit, i: number, trouble?: Trouble) {
   // what's been stuck to it since
   const on = (cell: Cell, x: number, y: number, wide: number, z: number, roll: number) => { const t = (wide * cell[3]) / cell[2] / 2; picture(moved(s, [x, y, z], 0, 0, roll), [-wide / 2, wide / 2, -t, t], 0, cell); };
   if (trouble === "broken") on(DESK.out, 0.02, 1.34, 0.26, 0.425, -0.06); if (i % 8 === 0) on(DESK.best, W - 0.13, H - 0.42, 0.13, 0.41, 0.1); on([STICKER.a, STICKER.b, STICKER.c, STICKER.d][i % 4]!, -W + 0.11 + (i % 3) * 0.03, 0.62 - (i % 2) * 0.33, 0.09, z + 0.006, ((i * 7) % 5) * 0.12 - 0.24); if (i % 5 === 2) { const gum = moved(s, [W * 0.5, 0.868, 0.786], 0, 1.2); turn(gum, [[0.011, 0], [0.008, 0.007], [0, 0.009]], { seg: 6, tint: 0xf090b0, crease: -1 }); }
+}
+/** What a cabinet does when it's hit: one wrong picture after another, all its lamps on at once, and it gives the money back. If its screen broke, that's dark once it's over. */
+export function haywire(k: Kit, i: number) {
+  const n = i % 8, kind = i % 4, W = (kind === 2 ? 1.08 : 0.76) / 2, H = kind === 1 ? 2.1 : kind === 3 ? 1.78 : 1.94, g = W - 0.075, y0 = 1.03 + 0.06 * (H - 1.41), y1 = 1.03 + 0.94 * (H - 1.41), mid = (y0 + y1) / 2, lean = -Math.atan2(0.08, H - 1.41), /* clear of the bulge in the glass */ out = 0.034, zAt = (y: number) => 0.42 - (0.08 * (y - 1.03)) / (H - 1.41), other = (d: number) => SCREEN[GAMES[(n + d) % 8]!];
+  const glass = (from: number, secs: number, draw: (s: Stand) => void) => runs([0, mid, zAt(mid) + out], () => draw(moved(here(k), [0, mid, zAt(mid) + out], 0, lean)), { wait: from, secs }), h = (y1 - y0) / 2;
+  /** a picture in `rows` strips, each slipped along by its own amount */
+  const torn = (s: Stand, cell: Cell, rows: number, slip: (r: number) => number, tint: (r: number) => number, up = false) => { for (let r = 0; r < rows; r++) { const a = r / rows, b = (r + 1) / rows, x = slip(r) / 2 + 0.25, at = cut(x, x + 0.5, a, b); picture(s, [-g, g, -h + a * h * 2, -h + b * h * 2], 0, cell, { at: up ? [at[2]!, at[3]!, at[0]!, at[1]!] : at, tint: tint(r), lit: 3 }); } };
+  const white = () => 0xffffff, loud = [0xf04040, 0xf8e040, 0x40e070, 0x40d0f0, 0x6060f0, 0xf060d0];
+  set(k, 6.4, [
+    glass(0, 0.8, (s) => torn(s, other(0), 9, (r) => Math.sin(r * 2.7 + i) * 0.45, (r) => (r % 3 === 1 ? 0xff80ff : 0xffffff))),
+    glass(0.7, 0.9, (s) => torn(s, other(3), 1, () => 0, white, true)),
+    glass(1.5, 0.8, (s) => { for (let q = 0; q < 6; q++) picture(s, [-g + (q * g) / 3, -g + ((q + 1) * g) / 3, -h, h], 0, PART.plain, { tint: loud[(q + i) % 6]!, lit: 2.6 }); }),
+    glass(2.2, 1, (s) => { for (let q = 0; q < 9; q++) picture(s, [-g + ((q % 3) * g * 2) / 3, -g + ((q % 3) * g * 2 + g * 2) / 3, -h + (Math.floor(q / 3) * h * 2) / 3, -h + (Math.floor(q / 3) * h * 2 + h * 2) / 3], 0, other(q), { lit: 3 }); }),
+    glass(3.1, 0.9, (s) => torn(s, other(5), 5, (r) => (r % 2 ? 0.4 : -0.4), (r) => loud[(r + i) % 6]!)),
+    // and in the end there's only one thing it can think of
+    glass(3.9, 2.5, (s) => picture(s, [-g, g, -h, h], 0, DESK.duck, { lit: 3, at: cut(0.14, 0.86) })),
+    runs([0, 0.43, 0.72], () => { const s = here(k), d = kind === 2 ? 0.3 : 0.26; picture(s, [-d / 2, d / 2, 0.2, 0.66], 0.719, PART.coins, { lit: 1.8 }); }),
+    runs([0, H - 0.16, 0.6], () => { const s = here(k); picture(moved(s, [0, H - 0.158, 0.584], 0, -0.08), [-W + 0.02, W - 0.02, -0.11, 0.11], 0.006, SIGN[GAMES[n]!], { lit: 3.6 }); }),
+  ], { cue: "coin_spill", hull: hullOf([-W, 0, 0], [W, H, 0.7]), spills: { what: "coins", at: [0, 0.3, 0.76], way: [0, 0, 1] } });
+}
+/** A hydrant round 0,0,0 with its mouth to the front. Hit it and the cap spins and water comes out in an arch until it gives out. The post that stops you is its caller's. */
+export function hydrant(k: Kit, tint: number) {
+  const s = (): Stand => here(k), cap = shade(tint, 0.62), body = () => { const b = s(); turn(b, [[0.2, 0], [0.2, 0.05], [0.155, 0.07], [0.152, 0.5], [0.185, 0.52], [0.185, 0.57], [0.155, 0.6], [0.12, 0.7], [0.05, 0.755], [0, 0.76]], { seg: 14, tint, cell: PART.gloss }); for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3 + 0.3; turn(moved(b, [Math.sin(a) * 0.176, 0.05, Math.cos(a) * 0.176]), [[0.017, 0], [0.017, 0.018], [0, 0.019]], { seg: 6, tint: STEEL, cell: PART.metal }); } for (const e of [-1, 1]) { const m = moved(b, [e * 0.14, 0.4, 0], 0, 0, -e * Math.PI / 2); turn(m, [[0.062, 0], [0.062, 0.07], [0.075, 0.075], [0.075, 0.12], [0.03, 0.125], [0.028, 0.16], [0, 0.161]], { seg: 9, tint: cap, cell: PART.gloss }); } turn(moved(b, [0, 0.36, 0.13], 0, Math.PI / 2), [[0.088, 0], [0.088, 0.07]], { seg: 12, tint, cell: PART.gloss }); };
+  set(k, 8, [turns([0, 0, 0], [0, 1, 0], 0, body), turns([0, 0.36, 0], [0, 0, 1], 5, () => { const m = moved(s(), [0, 0.36, 0.2], 0, Math.PI / 2); turn(m, [[0.1, 0], [0.1, 0.05], [0.036, 0.056], [0.034, 0.1], [0, 0.101]], { seg: 6, tint: cap, cell: PART.gloss, crease: 0.9 }); }), turns([0, 0, 0], [0, 1, 0], 4, () => turn(s(), [[0.034, 0.75], [0.034, 0.8], [0, 0.801]], { seg: 5, tint: cap, cell: PART.gloss, crease: 0.9 }))], { cue: "hydrant", spills: { what: "water", at: [0, 0.38, 0.32], way: [0, 5.4, 3.3] } });
 }
 /** A round seat on a chromed post. */
 export function stool(k: Kit, [x, y, z]: V3, tint: number, high = 0.62, o: { turned?: number } = {}) {
