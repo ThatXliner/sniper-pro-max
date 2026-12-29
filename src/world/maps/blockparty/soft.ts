@@ -1,5 +1,5 @@
 import { hung } from "../../parts/hand";
-import type { Kit } from "../../kit";
+import { WALLED, type Kit } from "../../kit";
 import { spot, type Face, type Paint, type Rect } from "../../parts/forms";
 import { hash, limb, loft, mix, noise, rgb, skin, smooth, type V2, type V3 } from "../../parts/mesh";
 import type { SurfaceId } from "../../surfaces";
@@ -63,7 +63,7 @@ export function longCloth(k: Kit, [x0, x1, z0, z1]: Rect, y: number, high: numbe
 /** A curtain on a rail against `f`: gathered at the top, breaking on the floor. */
 export function curtain(f: Face, a: number, b: number, y: number, high: number, tint: number, o: { out?: number; deep?: number; tie?: number; /** it stops short of the floor */ short?: boolean } = {}) {
   const w = b - a, n = Math.max(6, Math.round(w / 0.085)), rows = [0, 0.05, 0.42, 0.8, 1], out = o.out ?? 0.14, deep = o.deep ?? 0.075, sign = f.side === "z+" || f.side === "x-" ? 1 : -1;
-  hung(f.k, () => skin(f.k, "cloth", Array.from({ length: n + 1 }, (_, i) => rows.map((v, j): V3 => { const t = sign > 0 ? i / n : 1 - i / n, u = a + w * t, fold = Math.sin(u * 23 + Math.sin(u * 3.1) * 1.3) * deep * (1.12 - v * 0.55), pull = o.tie !== undefined ? Math.exp(-(((v - 0.42) / 0.22) ** 2)) * 0.62 : 0; return spot(f, mix(u, o.tie ?? u, pull), y + (j ? v * high : 0.01), out + fold * (1 - pull * 0.5) + (j === 0 && !o.short ? 0.06 + hash(i, 4) * 0.05 : 0)); })), { soup, crease: -0.3, tint: (i, j) => { const u = a + w * (sign > 0 ? i / n : 1 - i / n); return rgb(tint, (0.8 + Math.sin(u * 23 + Math.sin(u * 3.1) * 1.3) * 0.3) * (j === 0 ? 0.72 : 1)); } }), ([, q]) => y + high * (o.tie === undefined ? 1 : 0.42) - q);
+  hung(f.k, () => skin(f.k, "cloth", Array.from({ length: n + 1 }, (_, i) => rows.map((v, j): V3 => { const t = sign > 0 ? i / n : 1 - i / n, u = a + w * t, fold = Math.sin(u * 23 + Math.sin(u * 3.1) * 1.3) * deep * (1.12 - v * 0.55), pull = o.tie !== undefined ? Math.exp(-(((v - 0.42) / 0.22) ** 2)) * 0.62 : 0; return spot(f, mix(u, o.tie ?? u, pull), y + (j ? v * high : 0.01), out + fold * (1 - pull * 0.5) + (j === 0 && !o.short ? 0.06 + hash(i, 4) * 0.05 : 0)); })), { soup, crease: -0.3, tint: (i, j) => { const u = a + w * (sign > 0 ? i / n : 1 - i / n); return rgb(tint, (0.8 + Math.sin(u * 23 + Math.sin(u * 3.1) * 1.3) * 0.3) * (j === 0 ? 0.72 : 1)); } }), ([, q]) => WALLED * (y + high * (o.tie === undefined ? 1 : 0.42) - q));
 }
 export const bottle = (k: Kit, p: V3, h: number, tint: number, i: number) => { const r = 0.036 + hash(i, 2) * 0.016, body = i % 3 === 0 ? 0.46 : i % 3 === 1 ? 0.6 : 0.36, belly = i % 3 === 2 ? 1.35 : 1; lathe(k, i % 4 === 1 ? "glass" : "paint", p, [[r * 0.9, 0], [r * belly, h * 0.06], [r * (belly > 1 ? 1.2 : 1), h * body], [r * 0.34, h * (body + 0.2)], [r * 0.32, h]], 6, tint, { crease: 0.2 }); lathe(k, "paint", [p[0], p[1] + h, p[2]], [[r * 0.42, -0.012], [0.001, 0.018]], 5, i % 2 ? 0xd8b060 : 0x3a2a24); if (i % 2 === 0) lathe(k, "paint", p, [[r * belly * 1.03, h * 0.14], [r * (belly > 1 ? 1.27 : 1.03), h * Math.min(0.34, body)]], 6, i % 5 ? 0xf0e4c8 : 0x2a2a30); };
 /** A tumbler somebody meant to come back to. */

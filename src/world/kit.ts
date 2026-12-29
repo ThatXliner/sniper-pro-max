@@ -148,6 +148,8 @@ export const linear = (hex: number) => { let c = colours.get(hex); if (!c) colou
 const baked = (s: SurfaceId) => { let q = surfaces.get(s); if (!q) surfaces.set(s, (q = { index: SURFACE_IDS.indexOf(s), albedo: surfaceAlbedo(s) })); return q; };
 /** One corner: where it is, the way it faces, its place on the scan and its colour. */
 export const vertex = (b: Batch, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, c: Readonly<V3>) => { b.pos.push(x, y, z); b.nor.push(nx, ny, nz); b.uv.push(u, v); b.col.push(c[0], c[1], c[2]); };
+/** How much of its looseness cloth keeps when there's a wall behind it, as with a curtain at a window, so that it never swings through. */
+export const WALLED = 0.2;
 /** How free each corner of a batch is, with nothing for those that never said, ready for the next to be added. */
 export const freed = (b: Batch) => { const free = (b.free ??= []); if (free.length > b.pos.length / 3) free.length = b.pos.length / 3; while (free.length < b.pos.length / 3) free.push(0); return free; };
 /** Fills in between the last `n` corners, as one face. */
@@ -416,8 +418,8 @@ export class Kit {
     }
   }
 
-  /** Hanging cloth between four corners with sag, optionally striped along its first edge. Never collides; bullets ignore it. It moves by how it's held: along `a`-`b` when `d` is well below them, by that same edge like a flag when it stands upright, and all round like a sail when it's spread out. `held` is how far its top already hangs from whatever holds it, in metres, or "stiff" for cloth on a frame. */
-  drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1, held: number | "stiff" = 0) {
+  /** Hanging cloth between four corners with sag, optionally striped along its first edge. Never collides; bullets ignore it. It moves by how it's held: along `a`-`b` when `d` is well below them, by that same edge like a flag when it stands upright, and all round like a sail when it's spread out. `held` is how far its top already hangs from whatever holds it, in metres, "stiff" for cloth on a frame, or "wall" for a curtain with a wall close behind. */
+  drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1, held: number | "stiff" | "wall" = 0) {
     const U = Math.max(8, stripes), V = 8;
     const at = (u: number, v: number): V3 => {
       const l = (p: number, q: number, t: number) => p + (q - p) * t;
@@ -433,7 +435,7 @@ export class Kit {
       return [(n[0] / L) * f, (n[1] / L) * f, (n[2] / L) * f];
     };
     const W = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), H = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
-    const down = (a[1] - d[1]) / H, up = Math.abs(b[1] - a[1]) / W, free = (u: number, v: number) => (held === "stiff" ? 0 : Math.abs(down) > 0.75 ? held + (down > 0 ? v : 1 - v) * H : up > 0.75 ? held + v * H : 2 * u * (1 - u) * v * (1 - v) * Math.min(4, W, H));
+    const down = (a[1] - d[1]) / H, up = Math.abs(b[1] - a[1]) / W, top = typeof held === "number" ? held : 0, much = held === "stiff" ? 0 : held === "wall" ? WALLED : 1, free = (u: number, v: number) => much * (Math.abs(down) > 0.75 ? top + (down > 0 ? v : 1 - v) * H : up > 0.75 ? top + v * H : 2 * u * (1 - u) * v * (1 - v) * Math.min(4, W, H));
     const B = this.batch("cloth"), tile = SURFACES.cloth.tile, loose = freed(B);
     for (let i = 0; i < U; i++) {
       const col = hexLinear(tints[Math.floor((i / U) * stripes) % tints.length]!), base = B.pos.length / 3;

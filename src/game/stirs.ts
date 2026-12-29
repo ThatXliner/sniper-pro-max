@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { KIND, MOST, TALL, stirring } from "../engine/stir";
+import { KIND, MOST, OVER, TALL, stirring } from "../engine/stir";
 import { WALK } from "./player";
 
 /** Something that went from `a` to `b`, moving what hangs or grows beside it. `at` and `bt` are when, on this clock. */
@@ -53,7 +53,7 @@ export class Stirs {
     for (const { s, d } of this.order) {
       if (n === MOST || d === Infinity) break; const fade = (1 - THREE.MathUtils.smoothstep(away(eye, s.a, s.b), NEAR, FAR)) * (s.kind === KIND.person ? Math.min(1, s.a.distanceTo(s.b) / GROWN) : 1), i = n++ * 12, r = s.reach;
       out[i] = s.a.x; out[i + 1] = s.a.y; out[i + 2] = s.a.z; out[i + 3] = this.now - s.at; out[i + 4] = s.b.x; out[i + 5] = s.b.y; out[i + 6] = s.b.z; out[i + 7] = this.now - s.bt; out[i + 8] = r; out[i + 9] = s.sa * fade; out[i + 10] = s.sb * fade; out[i + 11] = s.kind;
-      lo.set(Math.min(lo.x, s.a.x - r, s.b.x - r), Math.min(lo.y, s.a.y - r, s.b.y - r), Math.min(lo.z, s.a.z - r, s.b.z - r)); hi.set(Math.max(hi.x, s.a.x + r, s.b.x + r), Math.max(hi.y, s.a.y + r + TALL, s.b.y + r + TALL), Math.max(hi.z, s.a.z + r, s.b.z + r));
+      lo.set(Math.min(lo.x, s.a.x - r, s.b.x - r), Math.min(lo.y, s.a.y - r, s.b.y - r), Math.min(lo.z, s.a.z - r, s.b.z - r)); hi.set(Math.max(hi.x, s.a.x + r, s.b.x + r), Math.max(hi.y, s.a.y + r + TALL + OVER, s.b.y + r + TALL + OVER), Math.max(hi.z, s.a.z + r, s.b.z + r));
     }
     uStirs.value = n;
   }

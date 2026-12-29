@@ -23,8 +23,8 @@ const says = (which: "cloth" | "plant") => new Function("G", "at", `const { max,
   const { uStirs, uStirLo, uStirHi, uTime } = G, uStir = Array.from({ length: 48 }, (_, i) => ({ x: G.uStir[i * 4], y: G.uStir[i * 4 + 1], z: G.uStir[i * 4 + 2], w: G.uStir[i * 4 + 3] })); let { position, objectNormal, free, uv } = at; ${words(GIVE.head)} ${words(GIVE[which])} return spmMoved;`) as (g: object, at: object) => { x: number; y: number; z: number };
 const move = { cloth: says("cloth"), plant: says("plant") };
 /** How far one corner is from where it hangs at rest, as the picture has it. */
-function gone(s: Stirs, which: "cloth" | "plant", p: THREE.Vector3, free = 1, uTime = 0, eye = p) {
-  s.show(eye); const g = Object.fromEntries(Object.entries(stirring).map(([k, u]) => [k, u.value])), cell = LEAF.wheat, m = move[which]({ ...g, uTime }, { position: p, objectNormal: { x: 0, y: 0, z: 1 }, free: which === "cloth" ? free : 0, uv: { x: ((cell % 4) + 0.5) / 4, y: (3 - Math.floor(cell / 4) + 0.97 * free) / 4 } }); return V(m.x, m.y, m.z);
+function gone(s: Stirs, which: "cloth" | "plant", p: THREE.Vector3, free = 1, uTime = 0, eye = p, objectNormal = { x: 0, y: 0, z: 1 }) {
+  s.show(eye); const g = Object.fromEntries(Object.entries(stirring).map(([k, u]) => [k, u.value])), cell = LEAF.wheat, m = move[which]({ ...g, uTime }, { position: p, objectNormal: { ...objectNormal }, free: which === "cloth" ? free : 0, uv: { x: ((cell % 4) + 0.5) / 4, y: (3 - Math.floor(cell / 4) + 0.97 * free) / 4 } }); return V(m.x, m.y, m.z);
 }
 /** The wind on its own, which is always there. */
 const still = (p: THREE.Vector3, free = 1) => gone(new Stirs(), "cloth", p, free);
@@ -39,6 +39,9 @@ test("washing swings aside as somebody runs past, and hangs as it did within two
 test("crops lean away from somebody running through, stay down for a moment and stand up again", () => {
   const s = new Stirs(), at = V(0, 1, 0.6); let most = 0, held = 0, late = 0; pass(s, RUN, (t) => { const d = gone(s, "plant", at); most = Math.max(most, d.z); if (Math.abs(t - 0.25) < DT) held = d.z; if (t > 1.8) late = Math.max(late, d.length()); });
   expect(most).toBeGreaterThan(0.15); expect(held).toBeGreaterThan(most * 0.5); expect(late).toBeLessThan(0.02); const other = new Stirs(); let near = 0; pass(other, RUN, () => { near = Math.min(near, gone(other, "plant", V(0, 1, -0.6)).z); }); expect(near).toBeLessThan(-0.15);
+});
+test("an awning overhead lifts as somebody runs under it, and one further up doesn't", () => {
+  const lift = (y: number) => { const s = new Stirs(), p = V(0, y, 0), lies = { x: 0, y: 1, z: 0 }, rest = gone(new Stirs(), "cloth", p, 0.43, 0, p, lies); let most = 0; pass(s, RUN, () => { most = Math.max(most, gone(s, "cloth", p, 0.43, 0, p, lies).y - rest.y); }); return most; }; expect(lift(3.5)).toBeGreaterThan(0.04); expect(lift(3.5)).toBeLessThan(0.2); expect(lift(4.7)).toBe(0);
 });
 test("nobody who stands still, creeps or takes aim gives themselves away, and a run is only felt a couple of metres off", () => {
   for (const speed of [0, WALK * 0.3, WALK * 0.55]) { const s = new Stirs(); pass(s, speed, () => { expect(s.count).toBe(0); expect(gone(s, "plant", V(0, 1, 0.3)).length()).toBe(0); }); }
@@ -82,6 +85,7 @@ test("cloth is loose where it hangs and held where it's held: washing, a flag, a
   const wash = new Kit(); wash.drape([0, 3, 0], [2, 3, 0], [2, 1.8, 0], [0, 1.8, 0], 0, [0xffffff]); for (const { p, free } of drawn(wash)) expect(free).toBeCloseTo(3 - p[1]!, 1);
   const flag = new Kit(); flag.drape([0, 3, 0], [0, 2, 0], [2, 2, 0], [2, 3, 0], 0, [0xffffff]); for (const { p, free } of drawn(flag)) expect(free).toBeCloseTo(p[0]!, 1);
   const sail = new Kit(); sail.drape([0, 3, 0], [4, 3, 0], [4, 3, 4], [0, 3, 4], 0.5, [0xffffff]); for (const { p, free } of drawn(sail)) if ([0, 4].includes(p[0]!) || [0, 4].includes(p[2]!)) expect(free).toBe(0); expect(Math.max(...drawn(sail).map((c) => c.free))).toBeGreaterThan(0.3);
+  const curtain = new Kit(); curtain.drape([0, 3, 0], [2, 3, 0], [2, 1.8, 0], [0, 1.8, 0], 0, [0xffffff], 1, "wall"); expect(Math.max(...drawn(curtain).map((c) => c.free))).toBeLessThan(0.3);
   const mill = new Kit(); mill.drape([0, 3, 0], [2, 3, 0], [2, 1.8, 0], [0, 1.8, 0], 0, [0xffffff], 1, "stiff"); mill.box("cloth", 5, 0, 0, 1, 1, 1); expect(drawn(mill).every((c) => !c.free)).toBe(true);
 });
 test("what's hung keeps its own looseness when faces round it are taken away", () => {

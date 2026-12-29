@@ -53,7 +53,7 @@ class Half {
   dir(d: Dir): Dir { return this.s > 0 ? d : ((d[0]! + (d[1] === "+" ? "-" : "+")) as Dir); }
   prop(id: PropId, x: number, y: number, z: number, yaw = 0, scale = 1) { this.k.prop(id, x * this.s, y, z * this.s, yaw + (this.s < 0 ? Math.PI : 0), scale); }
   cable(a: V3, b: V3, sag: number, r?: number) { const p = this.k.cable(this.at(a), this.at(b), sag, r); return (t: number) => this.at(p(t)); }
-  drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1, held = 0) { this.k.drape(this.at(a), this.at(b), this.at(c), this.at(d), sag, tints, stripes, held); }
+  drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1, held: Parameters<Kit["drape"]>[7] = 0) { this.k.drape(this.at(a), this.at(b), this.at(c), this.at(d), sag, tints, stripes, held); }
   lamp(p: V3, hex: number, power: number, r = 9) { this.k.lamp(this.at(p), hex, power, r); }
   sign(id: SignId, x: number, y: number, z: number, yaw: number, scale = 1) { sign(this.k, id, ...this.at([x, y, z]), yaw + (this.s < 0 ? Math.PI : 0), scale); }
   post(cover: V3, peek: V3, extra: Partial<Post> = {}) { const p = this.at(peek); posts.push({ cover: this.at(cover), peek: p, team: p[2] > 0 ? 0 : 1, ...extra }); }
@@ -129,7 +129,7 @@ function balcony(f: Face, u: number, y: number, w: number) {
   for (let i = 0; i <= 10; i++) on(f, "enamel", u - w / 2 + 0.02 + ((w - 0.04) * i) / 10, y, D - 0.04, 0.022, 0.86, 0.022, iron);
   for (const e of [-1, 1]) { on(f, "enamel", u + e * (w / 2 - 0.02), y + 0.84, D / 2, 0.05, 0.05, D, { ...iron, solid: true }); for (const q of [0.25, 0.5, 0.75]) on(f, "enamel", u + e * (w / 2 - 0.02), y, D * q, 0.022, 0.86, 0.022, iron); }
   if (k.rand() < 0.55) { const p = spot(f, u + (w / 2 - 0.3), y, D - 0.3); tub(f.h, p[0], p[1], p[2], 0.17, k.pick([0xd8506a, 0xe8b04a, 0x5f8f4a])); }
-  if (k.rand() < 0.4) { const t = k.pick(SHEETS), a = spot(f, u - w / 2 + 0.15, y + 0.9, D), b = spot(f, u + 0.1, y + 0.9, D), c = spot(f, u + 0.1, y + 0.15, D + 0.1), d = spot(f, u - w / 2 + 0.15, y + 0.15, D + 0.1); f.h.drape(a, b, c, d, 0.02, [t, k.pick(SHEETS)], 6); }
+  if (k.rand() < 0.4) { const t = k.pick(SHEETS), a = spot(f, u - w / 2 + 0.15, y + 0.9, D), b = spot(f, u + 0.1, y + 0.9, D), c = spot(f, u + 0.1, y + 0.15, D + 0.1), d = spot(f, u - w / 2 + 0.15, y + 0.15, D + 0.1); f.h.drape(a, b, c, d, 0.02, [t, k.pick(SHEETS)], 6, "wall"); }
 }
 /** Moulding along the top of a wall, and a thin course lower down. */
 function cornice(f: Face, a: number, b: number, y: number, deep = 0.24) {
@@ -418,7 +418,7 @@ function surround(f: Face, u: number, y: number, w: number, high: number, sill: 
 /** Two casements thrown open against the wall, with a curtain blowing out. */
 function casement(f: Face, u: number, y: number, w: number, high: number, curtain?: number) {
   for (const e of [-1, 1]) { on(f, "enamel", u + e * (w / 2 + w / 4 + 0.05), y + 0.02, 0.1, w / 2, 0.06, 0.05, { tint: 0xe9e2d4 }); on(f, "enamel", u + e * (w / 2 + w / 4 + 0.05), y + high - 0.08, 0.1, w / 2, 0.06, 0.05, { tint: 0xe9e2d4 }); for (const t of [0.04, w / 2 - 0.03]) on(f, "enamel", u + e * (w / 2 + 0.05 + t), y + 0.02, 0.1, 0.06, high - 0.04, 0.05, { tint: 0xe9e2d4 }); for (const q of [0.34, 0.67]) on(f, "enamel", u + e * (w / 2 + w / 4 + 0.05), y + high * q, 0.1, w / 2 - 0.06, 0.035, 0.03, { tint: 0xe9e2d4 }); }
-  if (curtain !== undefined) for (const e of [-1, 1]) f.h.drape(spot(f, u + e * (w / 2 - 0.02), y + high - 0.02, -0.34), spot(f, u + e * (w / 2 - 0.36), y + high - 0.02, -0.34), spot(f, u + e * (w / 2 - 0.28), y - 0.2, -0.42), spot(f, u + e * (w / 2 + 0.05), y - 0.2, -0.42), 0.02, [curtain], 4);
+  if (curtain !== undefined) for (const e of [-1, 1]) f.h.drape(spot(f, u + e * (w / 2 - 0.02), y + high - 0.02, -0.34), spot(f, u + e * (w / 2 - 0.36), y + high - 0.02, -0.34), spot(f, u + e * (w / 2 - 0.28), y - 0.2, -0.42), spot(f, u + e * (w / 2 + 0.05), y - 0.2, -0.42), 0.02, [curtain], 4, "wall");
 }
 /** Thin painted lining so rooms don't show the street side of the wall. */
 function lining(h: Half, m: SurfaceId, tint: number, axis: "x" | "z", fixed: number, a: number, b: number, y0: number, y1: number, open: Opening[]) {
