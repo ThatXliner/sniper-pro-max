@@ -130,7 +130,7 @@ test("a load of shot is one burst of leaves, a second later there's another, and
 });
 test("a blast beside a tree shakes leaves out of it, and a clip that starts later has the same ones lying about", () => {
   const { k, mid } = tree(), l = open(k); l.blast(mid.clone().add(V(0, 0, 3)), 0.45, 9, () => true); expect(off(l).length).toBe(1); run(l, 1.5); shoot(l, mid); run(l, 1.2); const clip = open(k); clip.load(l.save()); run(l, 16); run(clip, 16);
-  const mine = litter()(l), theirs = litter()(clip); expect(mine.length).toBeGreaterThan(200); expect(theirs.length).toBe(mine.length); for (const [i, p] of mine.entries()) expect(p.distanceTo(theirs[i]!)).toBeLessThan(0.05);
+  const mine = litter()(l), theirs = litter()(clip); expect(mine.length).toBeGreaterThan(200); expect(theirs.length).toBe(mine.length); for (const [i, p] of mine.entries()) expect(p.distanceTo(theirs[i]!)).toBeLessThan(0.05); const both = litter(); expect(both(l).length).toBe(mine.length); expect(both(open(k))).toEqual([]); expect(both(l).length).toBe(mine.length);
 });
 test("old stone pours dust from wherever it's shot, keeps the mark, and can be shot again", () => {
   const k = new Kit(); k.slab("concrete", -9, 9, 0, 6, -1, 0); crumbles(k, [-9, 0, -1], [9, 6, 0]); const puffs: THREE.Vector3[] = [], heard: string[] = [], l = new LooseThings(k.looseThings, new Collision(k.soup), { emit: (o: { pos: THREE.Vector3 }) => puffs.push(o.pos.clone()), bit() {} } as unknown as Fx, ([cue]) => heard.push(cue));
