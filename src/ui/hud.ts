@@ -7,7 +7,7 @@ import { at } from "../engine/files";
 import type { Light, Meter, Note } from "../game/tutorial";
 import { rack } from "./lobby";
 import { holds } from "./holds";
-import { RETICLE } from "./reticle";
+import { RETICLE, crossShown, scopeShown } from "./reticle";
 
 const el = (cls: string, html = "", tag = "div") => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -155,8 +155,8 @@ export class Hud {
     const W = innerWidth, H = innerHeight, scoped = screen.scope;
     if (this.reticle !== s.rifle.scope) { this.reticle = s.rifle.scope; this.scope.innerHTML = `<svg viewBox="-100 -100 200 200">${RETICLE[s.rifle.scope]}<g></g></svg>`; this.last.hold = ""; }
     if (scoped > 0.5) this.set("hold", this.scope.querySelector("g")!, holds(s.rifle, s.cam.fov, s.reach));
-    this.scope.style.opacity = String(scoped > 0.6 ? (scoped - 0.6) / 0.4 : 0); this.scope.style.transform = `translate(${screen.scopeX * H}px, ${-screen.scopeY * H}px)`;
-    this.cross.style.opacity = String(s.rifle.bare ? 1 : Math.max(0, 1 - s.ads * 2.2)); this.cross.style.setProperty("--s", `${Math.min(46, 5 + s.spread * (H / s.cam.fov) * 0.55)}px`); this.cross.classList.toggle("hook", s.canHook); this.cross.classList.toggle("nodot", !s.dot);
+    this.scope.style.opacity = String(scopeShown(scoped)); this.scope.style.transform = `translate(${screen.scopeX * H}px, ${-screen.scopeY * H}px)`;
+    const shown = s.rifle.bare ? { ticks: 1, pin: s.dot ? 1 : 0 } : crossShown(s.rifle.scope, s.ads, scoped, s.dot); this.cross.style.setProperty("--t", shown.ticks.toFixed(3)); this.cross.style.setProperty("--p", shown.pin.toFixed(3)); this.cross.style.setProperty("--s", `${Math.min(46, 5 + s.spread * (H / s.cam.fov) * 0.55)}px`); this.cross.classList.toggle("hook", s.canHook);
     this.set("ammo", this.ammo, `${s.ammo === null ? "" : `<b class="${s.ammo <= s.mag * 0.25 ? "low" : ""}">${s.reloading >= 0 && !s.seated ? "–" : s.ammo}</b>`}${s.faster > 0 ? `<em>${Math.round(s.faster * 100)}% faster</em>` : ""}${s.through !== null ? `<em class="through">Goes through ${stone(s.through)} of stone</em>` : ""}${s.step ? `<em>${s.step}</em>` : ""}<span>${esc(s.rifle.name)}</span>${s.swap ? `<small>${s.swap}</small>` : ""}`);
     this.stamina.style.opacity = s.stamina < 0.995 ? "1" : "0"; this.stamina.classList.toggle("low", s.stamina < 0.26); this.root.classList.toggle("rush", s.hurry); (this.stamina.firstChild as HTMLElement).style.scale = `${s.stamina} 1`;
     this.cook.style.opacity = s.cook > 0 ? "1" : "0"; this.cook.style.setProperty("--c", `${s.cook * 360}deg`); this.cook.classList.toggle("late", s.cook > 0.7); this.red.style.opacity = s.rifle.scope === "dot" && s.ads > 0.8 ? "1" : "0";

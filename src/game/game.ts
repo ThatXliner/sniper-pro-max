@@ -915,7 +915,7 @@ export class Game {
       ads: this.ads, cant: this.cant, act: ACTS.indexOf(a.kind), at: a.kind === "idle" ? 0 : a.t, n: a.kind === "swing" ? a.n : 0, lookX: this.look.x, lookY: this.look.y,
       flags: (alive || this.coda > 0 ? FLAG.alive : 0) | (vm.root.visible ? 0 : FLAG.hidden) | (this.sprinting ? FLAG.sprint : 0) | (vm.loaded ? FLAG.loaded : 0) | (lock.lit ? FLAG.lit : 0) | (a.kind === "reload" && a.warm ? FLAG.warm : 0) | (alive && r.scope === "dot" && this.ads > 0.8 ? FLAG.red : 0) | (this.settings.dot ? FLAG.dot : 0),
       done: lock.done, rod: ["home", "barrel", "gone"].indexOf(lock.rod), scope: alive || this.coda > 0 ? screen.scope : 0, scopeX: screen.scopeX, scopeY: screen.scopeY, hurt: screen.hurt, heal: screen.heal, flash: screen.flash, blink: screen.blink, speed: screen.speed, dead: screen.dead, clear: this.audio.clear,
-      gap: Math.min(46, 5 + this.spread() * (720 / cam.fov) * 0.55), cross: alive && !this.fly.busy ? Math.max(0, 1 - this.ads * 2.2) : 0, hx: hook?.x ?? 0, hy: hook?.y ?? 0, hz: hook?.z ?? 0, sx: spot?.x ?? 0, sy: spot?.y ?? 0, sz: spot?.z ?? 0, sk: spot ? (this.gadgets.mark?.to === "wall" ? 3 : 1) : 0,
+      gap: Math.min(46, 5 + this.spread() * (720 / cam.fov) * 0.55), cross: alive && !this.fly.busy ? 1 : 0, hx: hook?.x ?? 0, hy: hook?.y ?? 0, hz: hook?.z ?? 0, sx: spot?.x ?? 0, sy: spot?.y ?? 0, sz: spot?.z ?? 0, sk: spot ? (this.gadgets.mark?.to === "wall" ? 3 : 1) : 0,
     }, this.squad.bots, this.score.left(this.now) > 0); this.hud.taking(reel.taking);
   }
   get fps() { return this.frames.length / this.frames.reduce((a, b) => a + b, 0.0001); }

@@ -1,9 +1,9 @@
 import type { Rifle } from "../game/config";
-import { RETICLE } from "../ui/reticle";
+import { RETICLE, crossShown, scopeShown } from "../ui/reticle";
 
 /** What's drawn over the picture so it makes sense to somebody who wasn't there. Times are on the recording's clock. */
 export interface Look {
-  /** how open the crosshair is, in pixels at 720p, and how solid */ gap: number; cross: number; dot: boolean;
+  /** how open the crosshair is, in pixels at 720p, whether it shows at all, and how far up the sight is */ gap: number; cross: number; dot: boolean; ads: number;
   /** 0 to 1, how far into the scope, and where its middle is, in screen heights */ scope: number; x: number; y: number; sight: Rifle["scope"]; /** a red dot sight is up */ red: boolean;
   hit: { at: number; head: boolean; kill: boolean } | null; kills: { at: number; who: string; gun: string; whom: string; head: boolean }[];
   caption: { text: string; at: number; /** when it began to fade */ gone?: number } | null;
@@ -18,7 +18,7 @@ const lines = new Map<string, { path?: Path2D; ring?: [number, number, number]; 
 const reticle = (id: Rifle["scope"]) => { let l = lines.get(id); if (!l) lines.set(id, (l = [...RETICLE[id].matchAll(/<(path|circle)([^>]*)>/g)].map(([, tag, attrs]) => { const at = (k: string) => new RegExp(`\\b${k}="([^"]*)"`).exec(attrs!)?.[1] ?? "", cls = at("class"); return tag === "path" ? { path: new Path2D(at("d")), cls } : { ring: [+at("cx"), +at("cy"), +at("r")], cls }; }))); return l; };
 
 function scope(c: Ink, s: Look) {
-  c.save(); c.globalAlpha = clamp((s.scope - 0.6) / 0.4); c.translate(W / 2 + s.x * H, H / 2 - s.y * H); const k = (0.86 * H) / 200; c.scale(k, k); c.beginPath(); c.arc(0, 0, 99.2, 0, TAU); c.clip(); c.lineJoin = "round";
+  c.save(); c.globalAlpha = scopeShown(s.scope); c.translate(W / 2 + s.x * H, H / 2 - s.y * H); const k = (0.86 * H) / 200; c.scale(k, k); c.beginPath(); c.arc(0, 0, 99.2, 0, TAU); c.clip(); c.lineJoin = "round";
   for (const { path, ring, cls } of reticle(s.sight)) {
     const red = cls === "hot" || cls === "dot"; c.fillStyle = c.strokeStyle = red ? "#ff3040" : "#0b0a09"; c.lineWidth = cls === "thick" ? 1.5 : cls === "hot" ? 0.8 : 0.36;
     if (ring) { c.beginPath(); c.arc(...ring, 0, TAU); c.fill(); } else if (cls === "post") c.fill(path!); else c.stroke(path!);
@@ -26,8 +26,9 @@ function scope(c: Ink, s: Look) {
   c.restore();
 }
 function cross(c: Ink, s: Look) {
-  c.save(); c.globalAlpha = s.cross; c.translate(W / 2, H / 2); c.fillStyle = "#fff"; c.shadowColor = "#000a"; c.shadowBlur = 3; const g = s.gap;
-  c.fillRect(-9 - g, -1, 9, 2); c.fillRect(g, -1, 9, 2); c.fillRect(-1, -9 - g, 2, 9); c.fillRect(-1, g, 2, 9); if (s.dot) { c.beginPath(); c.arc(0, 0, 2, 0, TAU); c.fill(); } c.restore();
+  const { ticks, pin } = crossShown(s.sight, s.ads, s.scope, s.dot);
+  c.save(); c.globalAlpha = s.cross * ticks; c.translate(W / 2, H / 2); c.fillStyle = "#fff"; c.shadowColor = "#000a"; c.shadowBlur = 3; const g = s.gap;
+  c.fillRect(-9 - g, -1, 9, 2); c.fillRect(g, -1, 9, 2); c.fillRect(-1, -9 - g, 2, 9); c.fillRect(-1, g, 2, 9); c.globalAlpha = s.cross * pin; c.beginPath(); c.arc(0, 0, 2, 0, TAU); c.fill(); c.restore();
 }
 /** Bigger than the one you play with, because clips get watched on phones. */
 function hit(c: Ink, h: NonNullable<Look["hit"]>, now: number) {
