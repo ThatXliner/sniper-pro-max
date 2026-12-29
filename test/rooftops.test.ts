@@ -1,14 +1,10 @@
 import { expect, test } from "bun:test";
-import * as THREE from "three";
-import type { Action, Input } from "../src/engine/input";
-import { Collision } from "../src/engine/world";
-import { Player } from "../src/game/player";
 import { buildKit, loadMap } from "../src/world/build";
 import { lightsOf } from "../src/world/lights";
+import { type Jump, jumps } from "./jumps";
 
-const kit = buildKit(await loadMap("rooftops")), world = new Collision(kit.soup);
+const kit = buildKit(await loadMap("rooftops"));
 
-interface Jump { name: string; from: [number, number, number]; toward: "z-" | "z+" | "x+" | "x-"; edge: number; lands: number; past: number }
 /** Every takeoff painted on the north half. The south half is the same plan turned round. `past` is how far along the run counts as across. */
 const JUMPS: Jump[] = [
   { name: "long roof up to the ochre roof", from: [-19.5, 0, 38], toward: "z-", edge: 31, lands: 2, past: 28 },
@@ -26,27 +22,7 @@ const JUMPS: Jump[] = [
   { name: "hotel roof down to the terrace", from: [2.5, 5.9, 4], toward: "z+", edge: 9, lands: 0, past: 9.5 },
 ];
 
-function leap(j: Jump, how: "sprint" | "slide") {
-  const down = new Set<Action>(), hit = new Set<Action>(), pad = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input;
-  const yaw = { "z-": 0, "z+": Math.PI, "x+": -Math.PI / 2, "x-": Math.PI / 2 }[j.toward], sg = j.toward[1] === "+" ? 1 : -1, axis = j.toward[0] as "x" | "z", p = new Player(world);
-  p.spawn(new THREE.Vector3(...j.from), yaw); down.add("forward").add("sprint");
-  let jumped = false, slid = false;
-  for (let t = 0; t < 4; t += 1 / 60) {
-    const left = (j.edge - p.pos[axis]) * sg;
-    if (how === "slide" && !slid && t > 0.3 && left < 2.2) { slid = true; hit.add("slide"); }
-    if (!jumped && left < 0.35) { jumped = true; hit.add("jump"); down.add("jump"); }
-    p.update(1 / 60, pad, 0, 1);
-    if ((p.pos[axis] - j.past) * sg > 0) down.delete("jump");
-    if (jumped && (p.move.at === "ground" || p.move.at === "slide") && (p.pos[axis] - j.edge) * sg > 0.3) break;
-  }
-  return { y: p.pos.y, across: (p.pos[axis] - j.past) * sg };
-}
-
-for (const j of JUMPS) test(`jump: ${j.name}`, () => {
-  const a = leap(j, "sprint"), b = leap(j, "slide");
-  console.log(j.name, { sprint: [+a.y.toFixed(2), +a.across.toFixed(2)], slide: [+b.y.toFixed(2), +b.across.toFixed(2)] });
-  for (const r of [a, b]) { expect(r.across).toBeGreaterThan(-0.35); expect(r.y).toBeGreaterThan(j.lands - 0.1); }
-});
+await jumps("rooftops", JUMPS);
 
 test("a shot shop window goes dark all together, and its glass stays in: a hole would look like a way inside", () => {
   const lights = lightsOf(kit.batches, kit.hung.map((h) => h.drawn.body)), windows = [[6, 12], [-11, 25.4], [-6, 42], [11, 22.6], [6, 46], [6, 30.2]].flatMap(([x, z]) => [[x!, z!], [-x!, -z!]] as const);

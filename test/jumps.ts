@@ -18,7 +18,8 @@ function go(world: Collision, j: Jump, how: "sprint" | "slide", presses: Readonl
   for (let t = 0; t < 4; t += 1 / 60, n++) {
     const left = (j.edge - p.pos[axis]) * sg;
     if (how === "slide" && !slid && t > 0.3 && left < 2.2) { slid = true; hit.add("slide"); }
-    if (!jumped && left < 0.35) { jumped = true; hit.add("jump"); down.add("jump"); }
+    // jump in a slide only gets you up, so off a slide Shift goes with it: up, and the jump goes off your feet at once
+    if (!jumped && left < 0.35) { jumped = true; hit.add("jump"); down.add("jump"); if (p.move.at === "slide") hit.add("sprint"); }
     if (presses.has(n)) hit.add("jump");
     p.update(1 / 60, pad, 0, 1);
     if ((p.pos[axis] - j.past) * sg > 0) down.delete("jump");
@@ -33,7 +34,7 @@ function leap(world: Collision, j: Jump, how: "sprint" | "slide") {
   for (let r = go(world, j, how, presses); ; r = go(world, j, how, presses)) { if (r.short < 0 || presses.has(r.short - 3)) return r; presses.add(r.short - 3); }
 }
 
-/** A test for each jump, once at a sprint and once off a slide. */
+/** A test for each jump, once at a sprint and once off a slide, getting up out of it with Shift as you jump. */
 export async function jumps(map: string, list: Jump[]) {
   const world = new Collision(buildKit(await loadMap(map)).soup);
   for (const j of list) test(`jump: ${j.name}`, () => {
