@@ -94,7 +94,7 @@ export class Room {
       // a dive goes out as the jump it starts with. Screens work out landings for themselves
       cue: (b, kind, at) => { if (kind !== "land" && kind !== "mantle") this.tell({ t: "cue", id: b.id, kind: kind === "dive" ? "jump" : kind, p: flat(at) }); },
       step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
-    }, () => new Bones(soldier), [botsFor(this.rules, 0, this.count(0)), botsFor(this.rules, 1, this.count(1))], true);
+    }, () => new Bones(soldier), [botsFor(this.rules, 0, this.count(0)), botsFor(this.rules, 1, this.count(1))], "both sides");
     this.squad.rule(this.rules);
   }
   /** Seats nobody has yet on this team. */

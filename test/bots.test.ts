@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
 import type { Person } from "../src/game/actor";
 import { choose, scoped } from "../src/game/arsenal";
-import { Squad, type Bot, type SquadHooks } from "../src/game/bots";
+import { Squad, animate, type Bot, type SquadHooks } from "../src/game/bots";
 import type { Cue } from "../src/game/manner";
 import { Bullets } from "../src/game/bullets";
 import { DIFFICULTY, GROWN, LEVELS, fightOf, seasoned, NADES, PARTS, RIFLES, earshot, fitted, weaponOf, zeroLift, type BotSkill, type Difficulty, type NadeId } from "../src/game/config";
@@ -281,4 +281,30 @@ test("on Core physics bots run on Core too, and nobody freezes", () => {
   const def = MAPS[0]!, m = match("sharp", v(...def.lanes[0]![1]!), def); m.squad.physics = "core"; const last = new Map<Bot, { at: THREE.Vector3; t: number }>(); let worst = 0;
   m.run(60, () => { for (const b of m.squad.bots) { const l = last.get(b); if (b.alive && l) expect(b.feet!.body.physics).toBe("core"); if (!b.alive || b.brain.do === "hide" || b.brain.do === "peek" || !l || l.at.distanceTo(b.pos) > 0.4) { last.set(b, { at: b.pos.clone(), t: 0 }); continue; } l.t += 1 / 40; worst = Math.max(worst, l.t); } });
   expect(worst).toBeLessThan(6);
+});
+
+describe("a match with nobody in it", () => {
+  /** Two full sides of bots and no person anywhere, as watching one is. */
+  const empty = (d: Difficulty, def = MAPS[0]!) => {
+    const { world, nav } = worlds.get(def.id)!, kills: [number, number] = [0, 0], still = { impact() {}, trail() {} } as unknown as Fx, hooks: SquadHooks = { shot() {}, arm() {}, nade() {}, burst() {}, hit: (b, _o, killed) => { if (killed) kills[b.team]++; }, cue() {}, step() {}, smoked: () => false };
+    const bullets = new Bullets(world, still, () => squad.bots, () => v(0, -999, 0), { onHit: (b, _v, _z, _p, killed) => { if (killed) kills[b.from.team]++; }, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false }), squad: Squad = new Squad(def, world, nav, DIFFICULTY[d], () => [], bullets, hooks, () => new Bones(), [8, 8], "nobody");
+    const run = (s: number, each: () => void = () => {}) => { for (let i = 0; i < s * 40; i++) { squad.update(1 / 40); bullets.update(1 / 40); each(); } };
+    return { squad, kills, run };
+  };
+  for (const def of MAPS.slice(0, 2)) test(`${def.id}: both sides go and find each other, and the kills keep coming on both`, () => {
+    const m = empty("sweaty", def); let half: [number, number] = [0, 0];
+    m.run(90); half = [...m.kills]; m.run(90);
+    expect(half[0] + half[1]).toBeGreaterThan(3); expect(m.kills[0]).toBeGreaterThan(2); expect(m.kills[1]).toBeGreaterThan(2);
+    // it doesn't stall once the first fights are over
+    expect(m.kills[0] + m.kills[1] - half[0] - half[1]).toBeGreaterThan(3);
+  });
+  test("a bot's round lands on another as hard as yours would, where in an ordinary match it lands a third as hard", () => {
+    const hit = (m: { squad: Squad }) => { const [a, b] = [m.squad.bots.find((o) => o.team === 0)!, m.squad.bots.find((o) => o.team === 1)!]; b.alive = true; b.hp = 100; b.hurt({ zone: "torso", point: b.pos.clone(), dir: v(0, 0, -1), damage: 30, from: a, weapon: "AK-47", distance: 20, tags: null! }); return 100 - b.hp; };
+    expect(hit(empty("sweaty"))).toBeCloseTo(30, 5); expect(hit(match("sweaty", away, MAPS[0], [6, 8]))).toBeCloseTo(30 * 0.34, 5);
+  });
+  test("each side hears the other's guns as it would yours", () => {
+    const m = empty("sweaty"); m.run(3); const [a, b] = [m.squad.bots.find((o) => o.team === 0 && o.alive)!, m.squad.bots.find((o) => o.team === 1 && o.alive)!];
+    b.nextLook = 9; b.target = null; a.pos.copy(b.pos).add(v(0, 0, 20)); a.feet!.place(a.pos, a.yaw); animate(a, 0, () => {}); a.mag = 9; a.cool = a.draw = 0;
+    (m.squad as unknown as { fire(b: Bot): void }).fire(a); expect(b.nextLook).toBe(0);
+  });
 });
