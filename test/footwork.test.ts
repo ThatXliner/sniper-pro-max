@@ -17,6 +17,8 @@ import { pick } from "../tools/pick";
 setDefaultTimeout(180_000);
 const worlds = new Map<string, { world: Collision; nav: Nav }>(), STUD = 1.78 / 5, TOP = 44 * STUD, SOUK = MAPS.find((m) => m.id === "souk")!;
 beforeAll(() => { for (const def of MAPS) { const world = new Collision(buildKit(def).soup); worlds.set(def.id, { world, nav: new Nav(world, def) }); } });
+/** Runs `go` with Math.random seeded from `seed`, so what bots choose by chance comes out the same every run. */
+function seeded<T>(seed: number, go: () => T): T { const rand = Math.random; let h = seed; Math.random = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; }; try { return go(); } finally { Math.random = rand; } }
 /** A match at the top level, with `each` called for everyone alive after every tick. */
 function watch(map: MapDef, secs: number, each: (b: Bot, dt: number, s: Squad) => void, legs: Legs = "classic", level: Difficulty = "promax") {
   const { world, nav } = worlds.get(map.id)!; let squad!: Squad; play(map, world, nav, level, secs, (s, dt) => { squad = s; s.legs = legs; for (const b of s.bots) if (b.alive) each(b, dt, s); }); return squad;
@@ -69,7 +71,8 @@ describe("what they do with them", () => {
     const { world } = worlds.get("souk")!, you = new Player(world), pad = new Pad(); let yours = 0; you.place(new THREE.Vector3(...SOUK.spawns[0][0]!), 0, 0); pad.hold("forward", "sprint"); for (let i = 0; i < 90; i++) { you.update(1 / 60, pad.input, 0, 1); yours = Math.max(yours, you.speed); }
     // a sprint jump that bends in the air picks up a little, as yours does, and the ground takes it back off within a second
     const down = new Map<Bot, number>(); let ground = 0, top = 0, ran = 0;
-    watch(SOUK, 60, (b, dt) => { const sp = Math.hypot(b.vel.x, b.vel.z) / b.gun.move, on = b.move === "ground" && b.flinch === 0 ? (down.get(b) ?? 0) + dt : 0; down.set(b, on); top = Math.max(top, sp); if (on > 1) ground = Math.max(ground, sp); if (b.feet!.heading !== null) ran++; }, "classic", "chill");
+    // seeded, since the fastest of them all is what's measured and which bot gets a lucky bend in the air is a roll of the dice. Three matches of it top out about a twelfth over yours, the limit being a fifth
+    for (const k of [1, 2, 3]) { seeded(k, () => watch(SOUK, 60, (b, dt) => { const sp = Math.hypot(b.vel.x, b.vel.z) / b.gun.move, on = b.move === "ground" && b.flinch === 0 ? (down.get(b) ?? 0) + dt : 0; down.set(b, on); top = Math.max(top, sp); if (on > 1) ground = Math.max(ground, sp); if (b.feet!.heading !== null) ran++; }, "classic", "chill")); }
     expect(yours).toBeCloseTo(SPRINT, 1); expect(ran).toBeGreaterThan(100); expect(ground).toBeGreaterThan(WALK); expect(ground).toBeLessThan(yours * 1.01); expect(top).toBeLessThan(yours * 1.2);
   });
   for (const d of ["normal", "sharp"] as const) test(`${d}: they sprint, climb and slide, hop if they've learnt it, and do nothing they haven't`, () => {

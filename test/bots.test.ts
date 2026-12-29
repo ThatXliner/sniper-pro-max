@@ -21,6 +21,7 @@ import { MAPS } from "./originals";
 // whole matches are played out in here, which takes a while on a busy machine
 setDefaultTimeout(180_000);
 
+const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), ME = 1;
 /** Runs `go` with Math.random seeded from `seed`, so a test of what bots choose by chance gets the same chances every run. */
 function seeded<T>(seed: number, go: () => T): T { const rand = Math.random; let h = seed; Math.random = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; }; try { return go(); } finally { Math.random = rand; } }
@@ -248,8 +249,13 @@ describe("playing clever", () => {
     for (const g of m.nades) if (g.kind === "frag" && g.gone !== undefined && down.has(g.n)) { near++; expect(g.gone - down.get(g.n)!).toBeGreaterThan(1); } expect(near).toBeGreaterThan(4); expect(most).toBe(1);
   });
   for (const d of CLEVER) test(`${d}: they throw where they saw you go, and nowhere if nobody has seen or heard you`, () => {
-    const m = match(d, away); m.run(60); expect(m.thrown.length).toBe(0); m.me.pos.copy(nest); let frags = 0, near = 0;
-    /* now and then they hardly throw for a while, so it goes on until there are enough to judge by */ for (let i = 0; i < 14 || (frags < 4 && i < 40); i++) { m.there.seen = true; m.me.pos.copy(nest); m.run(1.5); m.there.seen = false; m.me.pos.set(nest.x, nest.y, nest.z + 40); const n = m.nades.length; m.run(9); for (const g of m.nades.slice(n)) { frags++; if (flat(g.lands, nest) < 9) near++; expect(flat(g.lands, m.me.pos)).toBeGreaterThan(15); } } expect(frags).toBeGreaterThan(2); /* the odd one clips a corner and bounces wide */ expect(near / frags).toBeGreaterThan(0.7);
+    // seeded, over several matches: now and then they hardly throw for a while, and the odd one clips a corner and bounces wide, so what counts is how many land where they should
+    let frags = 0, near = 0, nearest = 99;
+    for (const k of SEEDS) seeded(k, () => {
+      const m = match(d, away); m.run(60); expect(m.thrown.length).toBe(0); m.me.pos.copy(nest); let got = 0;
+      for (let i = 0; i < 14 || (got < 4 && i < 40); i++) { m.there.seen = true; m.me.pos.copy(nest); m.run(1.5); m.there.seen = false; m.me.pos.set(nest.x, nest.y, nest.z + 40); const n = m.nades.length; m.run(9); for (const g of m.nades.slice(n)) { got++; frags++; if (flat(g.lands, nest) < 9) near++; nearest = Math.min(nearest, flat(g.lands, m.me.pos)); } }
+    });
+    expect(nearest).toBeGreaterThan(15); expect(frags).toBeGreaterThan(8); expect(near / frags).toBeGreaterThan(0.7);
   });
   for (const d of CLEVER) test(`${d}: your own side throws too, in a match with nobody else in it`, () => { const m = match(d, away, MAPS[0], [7, 9]); m.run(240); const frags = m.nades.filter((g) => g.b.team === 0 && g.kind === "frag"); expect(frags.length).toBeGreaterThan(2); });
   test("a bot's frag hurts the other side's bots and leaves its own alone", () => { const m = match("sweaty", away, MAPS[0], [7, 9]); m.run(400); expect(m.hits.some((h) => h.b.team === 0)).toBe(true); expect(m.hits.every((h) => h.b.team !== h.v.team)).toBe(true); });
