@@ -31,6 +31,7 @@ import type { Part } from "../ui/boot";
 import { ready, rehearse, turns } from "./rehearse";
 import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
+import { Seen } from "./seen";
 import { loadSky } from "./sky";
 import { setSkyHue } from "./rich";
 import { damp, isRough, rings, seaMaterial, setShore, waterMaterial } from "./water";
@@ -128,7 +129,7 @@ let shade: THREE.MeshBasicMaterial | null = null;
 /** Leaves cast the shadow of a leaf and not of the card it's on. */
 const leafShade = () => (shade ??= Object.assign(new THREE.MeshBasicMaterial({ alphaMap: surfaceMap("leaves", "arm"), alphaTest: 0.4, colorWrite: false, side: THREE.DoubleSide }), { allowOverride: false }));
 
-export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it. Big maps take seconds, and only a match needs it */ nav: Promise<Nav>; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings; looseDrawn: LooseDrawn; cracksDrawn: CracksDrawn; /** the steel boxes that boom */ hollows: readonly Hollow[] }
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it. Big maps take seconds, and only a match needs it */ nav: Promise<Nav>; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings; looseDrawn: LooseDrawn; cracksDrawn: CracksDrawn; /** what it looks like, for marks */ seen: Seen; /** the steel boxes that boom */ hollows: readonly Hollow[] }
 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
@@ -197,8 +198,10 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
     if (b.free) { const free = new Float32Array(b.pos.length / 3); free.set(b.free); g.setAttribute("free", new THREE.BufferAttribute(free, 1)); }
     let most = 0; for (let i = 0; i < b.idx.length; i++) most = Math.max(most, b.idx[i]!); g.setIndex(new THREE.BufferAttribute(new (most < 65535 ? Uint16Array : Uint32Array)(b.idx), 1)); return g;
   };
+  // leaves, water and what hangs in the air hold no marks
+  const seen = new Seen(), look = (id: SurfaceId, pos: ArrayLike<number>, idx: ArrayLike<number>) => { const { leaf, airy } = surfaceOf(id); if (!leaf && !airy && !isWet(id)) seen.add(pos, idx); };
   for (const [id, b] of kit.batches) {
-    await turn(); const g = shape(b);
+    await turn(); const g = shape(b); look(id, g.getAttribute("position").array, g.getIndex()!.array);
     const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade, rough)), { leaf, decal, airy } = surfaceOf(id), still = shore?.still[id];
     if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (still) /* the sun gets to the bottom, and everything else you can see through goes over it */ { g.setAttribute("still", new THREE.BufferAttribute(still, 3)); m.renderOrder = -3; } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" || id === "partyink" ? -2 : -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
     m.name = id; group.add(m); if (still && kit.bells.some((b) => b.ripples)) group.add(rings(m, surfaceMaterial(id, false, false, true)));
@@ -209,11 +212,13 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const glazing = new Glazing(kit.panes, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, true)); if (surfaceOf(id).decal) m.renderOrder = -1; m.matrixAutoUpdate = m.frustumCulled = false; return m; });
   const books = kit.shelved ? new BooksDrawn(new Shelf(kit.shelved), (group.getObjectByName("books") as THREE.Mesh).geometry.getAttribute("position") as THREE.BufferAttribute, group, (b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial("books", true, rough)); m.matrixAutoUpdate = m.frustumCulled = false; return m; }) : null;
   const looseDrawn = new LooseDrawn(kit.looseThings, group, (id, b, casts) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)), { leaf, airy } = surfaceOf(id); if (leaf) { const cast = new THREE.Mesh(m.geometry, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = cast.frustumCulled = false; group.add(cast); } else if (casts && !airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds), movers, (id) => (group.getObjectByName(id) as THREE.Mesh | undefined)?.geometry ?? null, books, kit.looseThings.some((t) => t.crown) ? new LeavesDrawn(group, (b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial("leaves", false, rough)); m.matrixAutoUpdate = m.frustumCulled = false; return m; }) : null);
+  for (const drawn of [...[...kit.bells, ...kit.hung].flatMap((h) => [h.drawn.body, h.drawn.clapper]), ...kit.works.flatMap((w) => w.parts.map((p) => p.drawn)), ...kit.panes.flatMap((p) => [p.drawn.glass, p.drawn.behind]), ...kit.looseThings.map((t) => t.drawn)]) for (const [id, b] of drawn) look(id, b.pos, b.idx);
   const byProp = Map.groupBy(kit.props, (p) => p.id);
   await Promise.all([...byProp].map(async ([id, list]) => {
     for (const src of await propMeshes(id)) {
-      const im = new THREE.InstancedMesh(src.geometry, src.material, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion();
+      const im = new THREE.InstancedMesh(src.geometry, src.material, list.length), at = src.geometry.getAttribute("position"), pos = Float32Array.from({ length: at.count * 3 }, (_, i) => at.getComponent(Math.floor(i / 3), i % 3)), model = seen.add(pos, src.geometry.getIndex()?.array ?? Array.from({ length: at.count }, (_, i) => i), false), m = new THREE.Matrix4(), q = new THREE.Quaternion();
       list.forEach((p, i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(...p.pos), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw), new THREE.Vector3().setScalar(p.scale)).multiply(src.matrix)));
+      list.forEach((_, i) => { im.getMatrixAt(i, m); seen.copy(model, m); });
       im.layers.enable(LAYER.staticShadow); im.matrixAutoUpdate = false; im.computeBoundingSphere(); belfry.hold(list, im); looseDrawn.hold(list, im);
       group.add(im);
     }
@@ -257,5 +262,5 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   const nav = floor.then((on) => on(collision));
-  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn, cracksDrawn: new CracksDrawn(def.ice ?? [], group), hollows: kit.hollows };
+  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn, cracksDrawn: new CracksDrawn(def.ice ?? [], group), seen, hollows: kit.hollows };
 }

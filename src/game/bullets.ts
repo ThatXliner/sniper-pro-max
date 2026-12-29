@@ -45,6 +45,8 @@ export function wobble(aim: THREE.Vector3, seed: number, age: number) {
 
 /** What a ball keeps of its speed along a wall and away from it, and the slowest it still bounces, in m/s. */
 const SLIDE = 0.75, SPRING = 0.5, SPENT = 6;
+/** Metres past where a round was stopped that what it seems to have hit may be. */
+const PAST = 0.8;
 /** The gun power from which a round kicks dust, sparks and chips out of stone: the Intervention, Barrett and BFG. Everything else leaves a clean hole. */
 const HEAVY = 6;
 
@@ -172,13 +174,15 @@ export class Bullets {
       if (t) { b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); return false; }
       const s = surfaceOf(wall.surface), thin = !!this.hooks.cracks?.on(wall.point), what = thin ? "ice" : s.impact, hard = kick(b.gun, fade(b.gun, b.start.distanceTo(wall.point)) * through(b.spent, b.gun.power)); if (thin) this.hooks.cracks!.strike(wall.point, hard);
       const debris = b.gun.power >= HEAVY && s.impact === "stone";
-      this.fx.impact(wall.point, wall.normal, what, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5, debris);
+      // the marks go on what's drawn there, which may stand further in than what stopped it
+      const on = this.fx.seen?.meet(wall.point, b.d, PAST) ?? { p: wall.point, n: wall.normal };
+      this.fx.impact(on.p, on.n, what, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5, debris);
       // a mark for every pellet, but three knocks are as many as an ear picks out
       if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(wall.point, what, b.from.human, hard);
-      b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); const back = !b.thrown ? punch(this.world, wall, b.d) : null;
+      b.thrown?.stick(on.p, b.d, { n: on.n, who: null }); const back = !b.thrown ? punch(this.world, wall, b.d) : null;
       if (!back || back.cost > b.power) { b.p.copy(wall.point); alive = false; break; }
       b.power -= back.cost; b.indoors = false; b.spent += back.cost; b.tags = { ...b.tags, walls: b.tags.walls + 1 };
-      this.fx.impact(back.point, b.d, s.impact, b.shell ? 0.3 : 1, debris);
+      const out = this.fx.seen?.meet(back.point, b.d.clone().negate(), Math.min(PAST, back.thick)) ?? { p: back.point, n: b.d }; this.fx.impact(out.p, out.n, s.impact, b.shell ? 0.3 : 1, debris);
       b.p.copy(back.point).addScaledVector(b.d, 0.01); left -= reach + back.thick; b.travelled += reach + back.thick;
     }
     if (late) { b.thrown?.stick(b.p, b.d, { n: new THREE.Vector3(0, 1, 0), who: null }); return false; }

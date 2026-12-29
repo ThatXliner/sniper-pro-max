@@ -1,3 +1,4 @@
+import type { Seen } from "../engine/seen";
 import * as THREE from "three";
 import { bits, FIRE_GLSL, fire } from "../engine/fire";
 import { LAYER, everywhere, lit, shared, GI_GLSL } from "../engine/lighting";
@@ -34,6 +35,7 @@ export class Fx {
   private chunks: Chunks; /** the last blast still lighting things up: where, how big and seconds since */ private blaze = { p: new THREE.Vector3(), k: 0, t: 9 };
   private rods: { mesh: THREE.Mesh; life: number; /** seconds since it stuck, or -1 in the air */ stuck: number; lie: THREE.Quaternion }[] = []; private ri = 0;
   onTink: (p: THREE.Vector3) => void = () => {}; /** whether something there may move away, so a mark would be left hanging in the air */ loose: (p: THREE.Vector3) => boolean = () => false;
+  /** what the map looks like, so marks go on that and not on the plainer shape that stops bullets */ seen: Seen | null = null;
 
   constructor(private world: Collision) {
     const quad = new THREE.PlaneGeometry(1, 1);
@@ -132,9 +134,9 @@ export class Fx {
     if (power > 1.5) { const h = this.world.cast(S1.copy(p).addScaledVector(n, 0.06), S2.copy(n).negate(), 0.2); if (h) { NEAR.length = 0; NEAR.push(h); chunksOff(NEAR, 0.32, this.chunks, this.dye, dice(1, 0, p)); } }
   }
   private hole(p: THREE.Vector3, n: THREE.Vector3, size: number) {
-    if (this.loose(p)) return;
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
-    this.holes.setMatrixAt(this.hi, new THREE.Matrix4().compose(p.clone().addScaledVector(n, 0.006), q, new THREE.Vector3().setScalar(size))); this.holes.instanceMatrix.needsUpdate = true; this.hi = (this.hi + 1) % HOLES;
+    if (this.loose(p)) return; const on = this.seen ? this.seen.land(p, n, size) : { p, n, fits: 1 }; if (!on) return;
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), on.n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.random() * 6));
+    this.holes.setMatrixAt(this.hi, new THREE.Matrix4().compose(on.p.clone().addScaledVector(on.n, 0.006), q, new THREE.Vector3().setScalar(size * on.fits))); this.holes.instanceMatrix.needsUpdate = true; this.hi = (this.hi + 1) % HOLES;
   }
   /** All a BB does to a wall. */
   peck(p: THREE.Vector3, n: THREE.Vector3, kind: Impact) {

@@ -59,9 +59,9 @@ export class Mess {
 
   /** Paint or mash on a wall. It's kept smaller near an edge, so it doesn't hang over it. */
   stain(p: THREE.Vector3, n: THREE.Vector3, hex: number, size: number) {
-    if (this.fx.loose(p)) return;
+    if (this.fx.loose(p)) return; const { seen } = this.fx, met = seen?.meet(p, n.clone().negate(), 0.8), on = met && seen!.land(met.p, met.n, size); if (seen && !on) return; if (on) ({ p, n } = on);
     const q = new THREE.Quaternion().setFromUnitVectors(Z, n).multiply(new THREE.Quaternion().setFromAxisAngle(Z, Math.random() * 6.28)), back = n.clone().negate(), flat = (s: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([x, y]) => { const h = this.world.cast(v(x! * s * 0.35, y! * s * 0.35, 0.1).applyQuaternion(q).add(p), back, 0.2); return !!h && Math.abs(h.distance - 0.1) < 0.03; });
-    const fits = [1, 0.7, 0.45].find((k) => flat(size * k)) ?? 0.28; this.stains.setMatrixAt(this.si, new THREE.Matrix4().compose(p.clone().addScaledVector(n, 0.008 + (this.si % 7) * 0.0006), q, v().setScalar(size * fits))); this.stains.setColorAt(this.si, new THREE.Color(hex)); this.stains.instanceMatrix.needsUpdate = this.stains.instanceColor!.needsUpdate = true; this.si = (this.si + 1) % STAINS;
+    const fits = on?.fits ?? [1, 0.7, 0.45].find((k) => flat(size * k)) ?? 0.28; this.stains.setMatrixAt(this.si, new THREE.Matrix4().compose(p.clone().addScaledVector(n, 0.008 + (this.si % 7) * 0.0006), q, v().setScalar(size * fits))); this.stains.setColorAt(this.si, new THREE.Color(hex)); this.stains.instanceMatrix.needsUpdate = this.stains.instanceColor!.needsUpdate = true; this.si = (this.si + 1) % STAINS;
   }
   /** Drops thrown off whatever it hit. */
   private spray(p: THREE.Vector3, n: THREE.Vector3, hex: number, count: number, pace: number, size: number) { for (let i = 0; i < count; i++) this.fx.emit({ pos: p, vel: any(0.8 * pace).addScaledVector(n, pace * (0.4 + Math.random())), color: hex, life: 0.25 + Math.random() * 0.4, size: size * (0.5 + Math.random()), alpha: 1, drag: 1.5, grav: 13 }); }
