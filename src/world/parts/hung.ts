@@ -12,7 +12,7 @@ export interface Hang {
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry?: Hung["cry"];
   /** bullets stop on it, or on something plain inside it */ solid?: boolean; /** cloth or rubber, so a round into it thuds and doesn't spark */ soft?: boolean;
   /** something solid it hangs from, which stays where it is but passes a knock on: where the middle of its foot is, and its outline from there up as [radius, height] */ mount?: Hung["mount"];
-  /** the cable it hangs from, as `cable` gives it */ strung?: Strung; /** where people can stand on it */ seat?: Hung["seat"];
+  /** it's a boat, see `afloat` */ afloat?: boolean; /** the cable it hangs from, as `cable` gives it */ strung?: Strung; /** where people can stand on it */ seat?: Hung["seat"];
 }
 /**
  * Something that hangs from `pivot` and swings when it's hit, or stands on it and sways, as an aerial does. `draw` draws it as it hangs still, where it hangs.
@@ -22,8 +22,15 @@ export interface Hang {
 export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}): number {
   if (k.still) { draw(); return -1; } const body = new Map<SurfaceId, Batch>(); k.apart(body, draw); let lo = Infinity, hi = -Infinity, out = 0.03;
   for (const { pos } of body.values()) for (let i = 0; i < pos.length; i += 3) { lo = Math.min(lo, pos[i + 1]!); hi = Math.max(hi, pos[i + 1]!); out = Math.max(out, Math.hypot(pos[i]! - pivot[0], pos[i + 2]! - pivot[2])); }
-  if (hi < lo) return -1; const stands = (lo + hi) / 2 > pivot[1], foot = stands ? pivot[1] : lo, tall = Math.max(0.05, hi - foot);
-  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.yoke ?? null, weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, mount: o.mount ?? null }) - 1;
+  if (hi < lo) return -1; const stands = o.afloat || (lo + hi) / 2 > pivot[1], foot = stands ? pivot[1] : lo, tall = Math.max(0.05, hi - foot);
+  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.yoke ?? null, weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, afloat: o.afloat }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, mount: o.mount ?? null }) - 1;
+}
+/**
+ * A boat on the water, lying along `yaw`. `p` is its middle, at the water line. It rolls when it's shot, when somebody jumps on or off `deck`, and as the rings from a bell go under it.
+ * Feet and bullets go by what was built, which stays put, so keep `most`, how far it rolls in radians, to two centimetres or so at the side of a deck people stand on.
+ */
+export function afloat(k: Kit, p: V3, yaw: number, most: number, draw: () => void, /** where people stand: how high over the water, and half its width and length. Left out, nobody can */ deck?: V3) {
+  hung(k, p, draw, { afloat: true, most, yoke: [Math.sin(yaw), Math.cos(yaw)], beat: 2.4, dies: 0.12, twist: 0.05, weight: 1, soft: true, cry: ["hit_wood", 0.7], solid: !!deck, seat: deck && { at: [p[0], p[1] + deck[0], p[2]], half: [deck[1], deck[2]] } });
 }
 /**
  * A cable through `pts` that dips when something on it is knocked, and passes that on along its whole length. It's fast at every point `held` names, such as where it goes over a wheel, and gives most half way between.

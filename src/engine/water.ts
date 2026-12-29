@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RIPPLE, TAIL } from "../game/bells";
 import type { MapDef } from "../world/kit";
 import { lit } from "./lighting";
 import type { Shore } from "./shore";
@@ -76,6 +77,7 @@ export function seaMaterial(tint: number, rough: number, ripples: THREE.Texture)
 const still = {
   uShore: { value: null as THREE.Texture | null }, uShoreMin: { value: new THREE.Vector2() }, uShoreSize: { value: new THREE.Vector2(1, 1) }, uTide: { value: -1e4 },
   uSeen: { value: null as THREE.Texture | null }, uSeenDepth: { value: null as THREE.Texture | null }, uSeenFrom: { value: new THREE.Matrix4() }, uSeenLens: { value: new THREE.Vector2() }, /** steps a reflection may take. 0 has only the sky in it */ uSteps: { value: 0 },
+  /** sets of rings on their way over it: where each began, how far out it has got and how strong it is */ uRings: { value: new Float32Array(RIPPLE.most * 4) }, uRinging: { value: 0 },
 };
 const TIDE = /* glsl */ `float tideNow() { return sin( uTime * 0.62 ) * 0.02 + sin( uTime * 0.27 + 1.3 ) * 0.014; }`;
 
@@ -91,6 +93,9 @@ export function setSeen(cam: THREE.PerspectiveCamera, frame: THREE.WebGLRenderTa
   still.uSeen.value = frame.texture; still.uSeenDepth.value = frame.depthTexture; still.uSteps.value = steps;
   still.uSeenFrom.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); still.uSeenLens.value.set(cam.projectionMatrix.elements[10]!, cam.projectionMatrix.elements[14]!);
 }
+
+/** Shows these rings on the water, and no others. Flat water only looks at how many there are. */
+export function ripple(rings: readonly { x: number; z: number; out: number; strong: number }[]) { still.uRinging.value = rings.length; rings.forEach(({ x, z, out, strong }, i) => still.uRings.value.set([x, z, out, strong], i * 4)); }
 
 /**
  * Still water: clear at the edge and darker the deeper it gets, with the sky and whatever stands round it on top.
@@ -114,6 +119,13 @@ export function waterMaterial(tint: number, rough: number, clear: number, ripple
         uniform highp sampler2D uShore; uniform vec2 uShoreMin; uniform vec2 uShoreSize;
         uniform highp sampler2D uSeen; uniform highp sampler2D uSeenDepth; uniform mat4 uSeenFrom; uniform vec2 uSeenLens; uniform int uSteps;
         vec2 ripple( vec2 p, float soft ) { return texture2D( uRipple, p, soft ).xy * 2.0 - 1.0; }
+        uniform vec4 uRings[ ${RIPPLE.most} ]; uniform int uRinging;
+        /* the rings from a bell: which way they tilt the water, and how high they lift it, from -1 to 1 */
+        vec3 rung( vec2 p, float px ) {
+          vec3 all = vec3( 0.0 );
+          for ( int i = 0; i < uRinging; i++ ) { vec4 g = uRings[ i ]; vec2 o = p - g.xy; float r = length( o ), s = g.z - r; if ( s < 0.0 || s > ${TAIL.toFixed(1)} ) continue; float e = g.w * smoothstep( 0.0, 0.7, s ) * exp( s * -0.2 ) * smoothstep( ${TAIL.toFixed(1)}, ${(TAIL * 0.7).toFixed(1)}, s ); float h = sin( s * 3.6 ); /* a crest is narrower than the trough between two */ all += vec3( o / max( r, 0.01 ) * cos( s * 3.6 ), h > 0.0 ? h * h * h : h ) * e; }
+          return all * ( 1.0 - smoothstep( 0.4, 1.1, px ) );
+        }
         float seenAway( float d ) { return uSeenLens.y / ( d * 2.0 - 1.0 + uSeenLens.x ); }
         /* what stands in the way of a reflection, and how sure we are of it: a walk across the last picture, in strides that grow */
         vec4 mirrored( vec3 p, vec3 way ) {
@@ -144,6 +156,7 @@ export function waterMaterial(tint: number, rough: number, clear: number, ripple
         vec2 wR = ( ripple( wP * 0.083 + wDrift * 0.012, 0.0 ) + ripple( wP.yx * 0.119 - wDrift * 0.014, 0.0 ) ) * wAmp.x * ( 1.0 - wLost.x ), wSmall = vec2( 0.0 );
         if ( wLost.y < 1.0 ) wR += ( ripple( wP * 0.37 + wDrift.yx * 0.031, 1.7 ) + ripple( wP.yx * 0.53 - wDrift * 0.037, 1.7 ) ) * wAmp.y * ( 1.0 - wLost.y );
         if ( wLost.z < 1.0 ) { wSmall = ripple( wP * 1.13 + wDrift * 0.11, 0.0 ) + ripple( wP.yx * 1.71 - wDrift.yx * 0.13, 0.0 ); }
+        vec3 wRung = uRinging > 0 ? rung( wP, wPx ) : vec3( 0.0 ); wR += wRung.xy * 0.42;
         /* the smallest ripples only break up the sky. In the mirror of a wall they'd be specks */
         vec3 wCalm = normalize( vec3( wR.x, 1.0, wR.y ) ); wR += wSmall * wAmp.z * ( 1.0 - wLost.z );
         vec3 wN = normalize( vec3( wR.x, 1.0, wR.y ) );
@@ -187,6 +200,8 @@ export function waterMaterial(tint: number, rough: number, clear: number, ripple
         diffuseColor.a = 1.0 - lets * ( 1.0 - shine );
         vec3 white = ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse ) * paper * 0.62; /* broken water catches the sky even with its back to a rock */ if ( wFalls ) white = max( white, getIBLRadiance( up, up, 1.0 ) * 0.5 );
         outgoingLight = mix( outgoingLight, white, wFoam * 0.85 ); diffuseColor.a = mix( diffuseColor.a, 1.0, wFoam * 0.85 );
+        /* a ring shows from the roofs too, where water hardly mirrors anything: its crest catches the sky and its trough lies in its own shade */
+        if ( uRinging > 0 ) { float up = max( wRung.z, 0.0 ), down = min( 0.6, max( - wRung.z, 0.0 ) * 0.9 ); up = min( 0.85, up * mix( smoothstep( 0.3, 0.62, wLace ) * 0.9, 1.0, wFine * 0.7 ) ); outgoingLight = mix( outgoingLight * ( 1.0 - down ), max( white, over * 0.8 ), up ); diffuseColor.a = mix( mix( diffuseColor.a, 1.0, down ), 1.0, up ); }
         }
         #include <opaque_fragment>`)
       .replace("#include <premultiplied_alpha_fragment>", "");

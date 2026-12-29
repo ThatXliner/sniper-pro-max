@@ -5,7 +5,8 @@ import { balcony, building, flowerBox, mass, skyline, STYLES, type Built, type S
 import { CREAM, IRON, STONE, around, beam, on, paint, pole, prism, solid, type Dir, type Face, type Gap, type Paint, type Rect, type V2, type V3 } from "../parts/forms";
 import { dressed } from "../parts/fronts";
 import { cypress, ivy, olive } from "../parts/green";
-import { instead, lathe, luck, seen } from "../parts/hand";
+import { floating, instead, lathe, luck, seen } from "../parts/hand";
+import { afloat } from "../parts/hung";
 import { furnish, signboard, type Dress } from "../parts/inside";
 import { colonnade, lowWall } from "../parts/masonry";
 import { mix, rgb, skin } from "../parts/mesh";
@@ -98,11 +99,11 @@ function adrift(k: Kit) {
   };
   const LEAF = [0xb89048, 0x8a9a4a, 0xa8683a, 0xc8a858, 0x6f8240], PETAL = [0xe88a9a, 0xf4d0d0, 0xd84a50];
   // rafts of leaves: where they've gathered, which way they trail off, and how many
-  for (const [x, z, long, n, petal] of [[EAST - 0.6, 41.6, 1.6, 60, 0], [WEST + 0.5, 22.6, 2.2, 50, 1], [EAST - 0.45, 51, 2.2, 34, 1], [EAST - 0.45, 18.4, 2.2, 36, 0], [BASIN - 0.5, 5.6, 2, 40, 1], [-BASIN + 0.5, 11.4, 1.6, 34, 0], [-1.8, 24.4, 2.6, 40, 0], [-4, 22, 3, 24, 1], [-3.4, 8.6, 2.6, 22, 0]] as const) for (let i = 0; i < n; i++) {
+  floating(k, () => { for (const [x, z, long, n, petal] of [[EAST - 0.6, 41.6, 1.6, 60, 0], [WEST + 0.5, 22.6, 2.2, 50, 1], [EAST - 0.45, 51, 2.2, 34, 1], [EAST - 0.45, 18.4, 2.2, 36, 0], [BASIN - 0.5, 5.6, 2, 40, 1], [-BASIN + 0.5, 11.4, 1.6, 34, 0], [-1.8, 24.4, 2.6, 40, 0], [-4, 22, 3, 24, 1], [-3.4, 8.6, 2.6, 22, 0]] as const) for (let i = 0; i < n; i++) {
     const f = by(-1, 1) * dice(), side = Math.min(Math.abs(x - EAST), Math.abs(x - WEST), Math.abs(Math.abs(x) - BASIN)) < 1 ? 0.42 : 0.8, hues = petal && dice() < 0.6 ? PETAL : LEAF, h = by(0.045, 0.09);
-    bit(paint("limewash", hues[Math.floor(dice() * hues.length)]), x + by(-1, 1) * side * (1 - Math.abs(f) * 0.6), z + f * long, by(0, 6.28), h * by(0.45, 0.7), h, 0.006 + dice() * 0.006, true);
+    bit(paint("cloth", hues[Math.floor(dice() * hues.length)]), x + by(-1, 1) * side * (1 - Math.abs(f) * 0.6), z + f * long, by(0, 6.28), h * by(0.45, 0.7), h, 0.006 + dice() * 0.006, true);
   }
-  for (let i = 0; i < 70; i++) { const z = by(1, END - 1), x = z < 14 ? by(-BASIN + 0.4, BASIN - 0.4) : by(WEST + 0.4, EAST - 0.4), h = by(0.03, 0.065); bit(paint("limewash", LEAF[Math.floor(dice() * LEAF.length)]), x, z, by(0, 6.28), h * 0.6, h, 0.008, true); }
+  for (let i = 0; i < 70; i++) { const z = by(1, END - 1), x = z < 14 ? by(-BASIN + 0.4, BASIN - 0.4) : by(WEST + 0.4, EAST - 0.4), h = by(0.03, 0.065); bit(paint("cloth", LEAF[Math.floor(dice() * LEAF.length)]), x, z, by(0, 6.28), h * 0.6, h, 0.008, true); } });
   for (const [x, z, yaw, w, l, hue] of [[1.7, 40.2, 0.5, 0.09, 0.7, 0xb09070], [-7, 21.4, 0.2, 0.11, 0.55, 0x9a8468], [-4.4, 24.6, 1.2, 0.08, 0.5, 0xb8a080], [9.8, 6.8, 2.3, 0.1, 0.65, 0xa88c6c], [-0.6, 48.6, 0.9, 0.2, 0.28, 0xc8a878]] as const) bit(paint("wood", hue), x, z, yaw, w, l, 0.022);
   for (const [x, z, yaw] of [[2.1, 41.8, 1.9], [-7.2, 20.6, 0.4], [10.9, 4.4, 2.6]] as const) { bit(paint("paint", 0x2f6a48), x, z, yaw, 0.036, 0.1, 0.03); bit(paint("paint", 0x2f6a48), x + Math.sin(yaw) * 0.14, z + Math.cos(yaw) * 0.14, yaw, 0.014, 0.05, 0.02); }
 }
@@ -196,15 +197,19 @@ function crossings(k: Kit) {
   bridge(k, [WEST - 0.4, 0.05, 53.4], [EAST + 0.4, 0.05, 53.4], { kind: "plank", w: 1.9, bed: BED });
   // by boat: a barge of vegetables between two jetties, and a sand barge by the islet
   landing(k, EAST - 1.4, EAST, 0.04, 43.2, 46, { kind: "wood", legs: BED }); landing(k, WEST, WEST + 1.4, 0.04, 43.2, 46, { kind: "wood", legs: BED }); takeoff(k, [EAST - 1.32, 43.4], [EAST - 1.32, 45.8], 0.04); takeoff(k, [WEST + 1.32, 43.4], [WEST + 1.32, 45.8], 0.04); barge(k, -2.5, 44.4, 0, 3.4, 10, "greens"); barge(k, 8.8, 9.8, 0, 2.6, 6.4, "sand");
-  gondola(k, [-5.1, WATER, 25.6], 0.04, true); gondola(k, [1.6, WATER, 25.4], 3.1); gondola(k, [-10.7, WATER, 5], 0.03); skiff(k, [-6.8, WATER, 16.4], 0.1, { tint: 0x3f6f8a });
+  for (const [x, z, yaw, covered] of [[-5.1, 25.6, 0.04, true], [1.6, 25.4, 3.1, false], [-10.7, 5, 0.03, false]] as const) afloat(k, [x, WATER, z], yaw, 0.05, () => gondola(k, [x, WATER, z], yaw, covered));
+  afloat(k, [-6.8, WATER, 16.4], 0.1, 0.045, () => skiff(k, [-6.8, WATER, 16.4], 0.1, { tint: 0x3f6f8a }), [-0.04, 0.35, 1.1]);
 }
 const GREENS = ["cabbage", "tomato", "aubergine", "orange", "pepper", "carrot", "onion", "lemon"] as const;
 /** A flat-bottomed working boat you can run over. Its deck is a step above the quay. */
 function barge(k: Kit, x: number, z: number, yaw: number, w: number, long: number, load: "greens" | "sand") {
-  place(k, { x, z, yaw }, () => {
+  afloat(k, [x, WATER, z], yaw, 0.04 / w, () => place(k, { x, z, yaw }, () => {
     const h = w / 2, l = long / 2, D = 0.14, hue = plan.by(0x4a6a5a, 0x5a4a6a); prism(k, paint("siding", hue), "x", -h, h, [[-l + 1, BED + 0.1], [l - 1, BED + 0.1], [l, D], [-l, D]]); k.slab("wood", -h, h, D - 0.02, D + 0.02, -l, l, { bevel: 0, tint: 0xc8b090 }); for (const e of [-1, 1]) { k.slab("siding", e * h - 0.07, e * h + 0.07, D - 0.16, D + 0.1, -l, l, { solid: false, bevel: 0.02, tint: plan.by(0xe0a050, 0xe8e0d0) }); seen(k, (g) => { for (const q of [-l * 0.62, -l * 0.18, l * 0.3, l * 0.7]) fender(g, e * (h + 0.15), 0.02, q, e, D + 0.1); }); }
     seen(k, (g) => { for (let i = 0; i < 9; i++) g.box("wood", -h + 0.1 + ((i + 0.5) * (w - 0.2)) / 9, D + 0.021, 0, 0.012, 0.002, long - 0.1, { solid: false, bevel: 0, tint: 0x5a4838 }); for (const e of [-1, 1]) { lathe(g, "wood", [e * (h - 0.28), D + 0.02, e * (l - 0.4)], [[0.08, 0], [0.075, 0.3], [0.1, 0.32], [0.1, 0.38], [0, 0.4]], { seg: 8, tint: 0x7a5a40 }); coil(g, [-e * (h - 0.42), D + 0.02, e * (l - 0.5)], 0.24); } });
-    if (load === "sand") { instead(k, () => k.cyl("sand", 0, D, 1.6, 1.15, 0.2, 0.9, 14, { tint: 0xfff0dc }), (g) => sandHeap(g, [0, D + 0.01, 1.6], 1.12, 0.95)); return; }
+  }), [0.3, w / 2, long / 2]);
+  // the deck rolls a centimetre or two, which nobody sees under the load, so that stays where it is
+  place(k, { x, z, yaw }, () => {
+    const l = long / 2, D = 0.14; if (load === "sand") { instead(k, () => k.cyl("sand", 0, D, 1.6, 1.15, 0.2, 0.9, 14, { tint: 0xfff0dc }), (g) => sandHeap(g, [0, D + 0.01, 1.6], 1.12, 0.95)); return; }
     for (const q of [-l + 1.6, l - 1.6]) { for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const a = -0.9 + i * 0.9, b = q + (j - 0.5) * 0.75, high = 0.5 + ((i + j) % 2) * 0.42; instead(k, () => k.box("woodLight", a, D, b, 0.8, high, 0.66, { tint: 0xd8c0a0, bevel: 0.01 }), (g) => { const t = luck([a, D, b], 59); produce(g, GREENS[(i * 2 + j * 3 + (q > 0 ? 4 : 0) + plan.by(0, 3)) % GREENS.length]!, [a + t(-0.02, 0.02), D + 0.02, b], t(-0.05, 0.05), 0.79, 0.65, high - 0.06, near(t, 0xd8c0a0, 0.12)); }); } }
   });
 }
@@ -334,7 +339,7 @@ function campanile(k: Kit) {
   k.slab(white.surf, -R - 0.25, R + 0.25, high - 0.3, high - 0.05, -R - 0.25, -I, { tint: white.tint }); k.slab(white.surf, -R - 0.25, R + 0.25, high - 0.3, high - 0.05, I, R + 0.25, { tint: white.tint }); for (const s of [-1, 1]) k.slab(white.surf, s > 0 ? I : -R - 0.25, s > 0 ? R + 0.25 : -I, high - 0.3, high - 0.05, -I, I, { tint: white.tint });
   const top = high + 3.2; for (const s of [-1, 1]) { for (const ax of ["x", "z"] as const) { k.wall(white.surf, ax, s * (R - T / 2), ax === "x" ? -R : -I, ax === "x" ? R : I, high - 0.05, top, T, [{ at: -1.15, w: 1.6, h: 2.6, sill: 0.9 }, { at: 1.15, w: 1.6, h: 2.6, sill: 0.9 }], { tint: white.tint }); for (const u of [-1.15, 1.15]) k.arch(white.surf, ax, s * (R - T / 2), u, 1.6, high + 2.4, high + 2.75, T, 0, white.tint); } }
   k.slab(white.surf, -R - 0.35, R + 0.35, top, top + 0.3, -R - 0.35, R + 0.35, { tint: white.tint, bevel: 0.05 }); const A = (h: number, r: number): V3[] => [[-r, h, -r], [r, h, -r], [r, h, r], [-r, h, r]], lo = A(top + 1.2, R - 0.7), hi: V3[] = [[0, top + 5.6, 0]]; k.slab(brick.surf, -R + 0.6, R - 0.6, top + 0.3, top + 1.2, -R + 0.6, R - 0.6, { bevel: 0, tint: brick.tint }); solid(k, paint("zinc", 0x9ac4b0), [lo, ...lo.map((p, i) => [p, lo[(i + 1) % 4]!, hi[0]!])]); k.cyl("zinc", 0, top + 5.4, 0, 0.12, 0.05, 1.3, 8, { solid: false, tint: 0xf0c860 }); k.box("zinc", 0.4, top + 6.2, 0, 0.9, 0.35, 0.04, { solid: false, bevel: 0, tint: 0xf0c860 });
-  bell(k, { at: [0, high + 1.5, 0], outline: [[0.62, 0], [0.55, 0.07], [0.44, 0.24], [0.37, 0.5], [0.34, 0.7], [0.27, 0.82], [0.12, 0.88]], bands: [[0.03, 0.605, 0.585, 0.035], [0.13, 0.525, 0.51, 0.025], [0.6, 0.37, 0.365, 0.03], [0.66, 0.36, 0.352, 0.02]], seg: 24, m: paint("enamel", 0x9a7440), band: paint("enamel", 0xb89050), pivot: high + 2.5, yoke: [1, 0], toll: "church", weight: 0.7 }).hang(() => { for (const e of [-0.07, 0.07]) k.box("rust", e, high + 2.34, 0, 0.035, 0.2, 0.06, { solid: false, bevel: 0, tint: 0x6a625a }); }); beam(k, paint("wood", 0x8a6a50), [-I, high + 2.5, 0], [I, high + 2.5, 0], 0.2, 0.24); for (const y of [2.6, 8, 13]) k.lamp([0, y, 0], 0xffd8a8, 16, 7);
+  bell(k, { at: [0, high + 1.5, 0], outline: [[0.62, 0], [0.55, 0.07], [0.44, 0.24], [0.37, 0.5], [0.34, 0.7], [0.27, 0.82], [0.12, 0.88]], bands: [[0.03, 0.605, 0.585, 0.035], [0.13, 0.525, 0.51, 0.025], [0.6, 0.37, 0.365, 0.03], [0.66, 0.36, 0.352, 0.02]], seg: 24, m: paint("enamel", 0x9a7440), band: paint("enamel", 0xb89050), pivot: high + 2.5, yoke: [1, 0], toll: "church", weight: 0.7, ripples: 56 }).hang(() => { for (const e of [-0.07, 0.07]) k.box("rust", e, high + 2.34, 0, 0.035, 0.2, 0.06, { solid: false, bevel: 0, tint: 0x6a625a }); }); beam(k, paint("wood", 0x8a6a50), [-I, high + 2.5, 0], [I, high + 2.5, 0], 0.2, 0.24); for (const y of [2.6, 8, 13]) k.lamp([0, y, 0], 0xffd8a8, 16, 7);
   // a clock on two faces, one of them right
   for (const [s, t] of [[1, 0.6], [-1, 2.2]] as const) { k.cyl("limewash", 0, high - 2.4, s * R, 1.05, 1.05, 0.1, 24, { pitch: s * Math.PI / 2, solid: false }); for (let i = 0; i < 12; i++) k.box("enamel", Math.sin((i * Math.PI) / 6) * 0.85, high - 2.44 + Math.cos((i * Math.PI) / 6) * 0.85, s * (R + 0.11), 0.07, 0.09, 0.03, { solid: false, bevel: 0, tint: 0x2a4a6a }); for (const [a, l] of [[t, 0.5], [t * 5, 0.75]] as const) beam(k, paint("enamel", 0x2a4a6a), [0, high - 2.4, s * (R + 0.13)], [Math.sin(a) * l, high - 2.4 + Math.cos(a) * l, s * (R + 0.13)], 0.07, 0.03); }
 }

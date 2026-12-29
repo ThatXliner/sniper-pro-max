@@ -57,6 +57,8 @@ export function billows(k: Kit, make: () => void, free?: (p: V3) => number, what
   const { pos } = b, loose = freed(b); let top = -Infinity; if (!free) for (let i = was + 1; i < pos.length; i += 3) top = Math.max(top, pos[i]!);
   for (let i = was; i < pos.length; i += 3) loose[i / 3] = free ? Math.max(0, free([pos[i]!, pos[i + 1]!, pos[i + 2]!])) : top - pos[i + 1]!;
 }
+/** Builds, and lets the small cloth things it drew, leaves or paper, float: they lie still until somebody runs by within a couple of metres, slide up to `far` metres out of the way, and come back. */
+export function floating(k: Kit, make: () => void, far = 0.6) { const was = k.batches.get("cloth")?.pos.length ?? 0; make(); const b = k.batches.get("cloth"); if (b && b.pos.length > was) freed(b).fill(-far, was / 3); }
 /** One piece among many like it, cut from its own bit of wood or stone. One in `odd` was put in later and never matched. */
 export function own(k: Kit, l: Luck, make: () => void, by = 0.12, odd = 0) { const f = odd && l.one(odd) ? l.pick([0.55, 1.45, 1.6]) : l(1 - by, 1 + by), w = l(-by, by) * 0.35; stain(k, make, () => [f + w, f, f - w]); }
 /** Green and dark where the damp gets at it: low down and in patches. `y0` is the ground and `high` how far up it creeps. */

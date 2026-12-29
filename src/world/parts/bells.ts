@@ -9,6 +9,7 @@ export interface Casting {
   /** draws it, when it isn't turned from its outline. Then nothing's inside it */ own?: () => void;
   /** height of what it swings from */ pivot: number; yoke?: Bell["yoke"]; toll: Toll; pitch?: number; weight?: number; most?: number; beat?: number;
   /** false for a bell that's struck from outside, as temple bells are */ clapper?: boolean;
+  /** when it rings, rings spread over the still water round it, this many metres out */ ripples?: number;
 }
 
 const batch = (into: Map<SurfaceId, Batch>, s: SurfaceId) => { let b = into.get(s); if (!b) into.set(s, (b = { pos: [], nor: [], uv: [], col: [], idx: [] })); return b; };
@@ -41,7 +42,7 @@ export function bell(k: Kit, o: Casting): { hang(draw: () => void): void } {
     turned(tongue, iron, [x, end, z], [[0, -ball * 1.9], [ball * 0.5, -ball * 1.8], [ball * 0.55, -ball], [ball, -ball * 0.4], [ball, ball * 0.4], [ball * 0.35, ball * 1.3], [ball * 0.22, long]], 10);
   }
   const pivot: V3 = [x, o.pivot, z];
-  k.bells.push({ toll: o.toll, pitch: o.pitch ?? 1, at: [x, y, z], outline: outline.map(([r, h]) => [r, h]), solid, pivot, yoke: o.yoke ?? null, weight: o.weight ?? 1, most: o.most ?? 0.5, beat: o.beat ?? null, clapper, drawn: { body, clapper: tongue } });
+  k.bells.push({ toll: o.toll, pitch: o.pitch ?? 1, at: [x, y, z], outline: outline.map(([r, h]) => [r, h]), solid, pivot, yoke: o.yoke ?? null, weight: o.weight ?? 1, most: o.most ?? 0.5, beat: o.beat ?? null, ripples: o.ripples, clapper, drawn: { body, clapper: tongue } });
   return { hang: (draw) => k.apart(body, draw) };
 }
 /** The model of a rubber duck at a scale of 1, a hair inside it, from the bottom up: height, half its width, and how far it goes back and forward. */
