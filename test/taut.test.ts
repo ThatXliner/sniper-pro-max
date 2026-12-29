@@ -1,6 +1,8 @@
 import { expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
+import { Collision } from "../src/engine/world";
 import { Bells, type Run } from "../src/game/bells";
+import { LooseThings } from "../src/game/loose";
 import { buildKit, loadMap } from "../src/world/build";
 import { Kit, type Hung, type Strung, type Taut, type Wire } from "../src/world/kit";
 import type { V3 } from "../src/world/parts/forms";
@@ -43,4 +45,11 @@ test("Toll Road's cables and the ropes under them all answer a round, and nobody
   const k = buildKit(await loadMap("tollroad")), list = k.hung as Hung[], strung = list.flatMap((h, i) => (h.strung?.wire.taut ? [{ i, s: h.strung as Strung, h }] : [])), wires = [...new Set(strung.map((o) => o.s.wire))], mains = wires.filter((w) => !w.taut!.on); expect(mains.length).toBe(6); expect(wires.length).toBeGreaterThan(40);
   for (const w of wires) { const heard: string[] = [], b = new Bells(k.hung, undefined, ([cue]) => heard.push(cue)), mid = strung.filter((o) => o.s.wire === w && o.s.to > o.s.from), { i, s, h } = mid[mid.length >> 1]!, far = (s.from + s.to) / 2; b.strike(i, at(h.pivot).addScaledVector(at(s.way), 0.5), V(-0.4, 0, 0)); expect(heard).toEqual(["cable_twang"]); expect(most(b, 0.3, w, far)).toBeGreaterThan(0.02); if (w.taut!.on) expect(mains).toContain(w.taut!.on.wire); }
   const b = new Bells(k.hung); for (const { h } of strung) b.thud(at(h.pivot).add(V(0, 0.8, 0))); expect(b.moving).toBe(false);
+});
+test("Toll Road's barriers bounce where a round meets them, its drums run and its tins fall, and a new round has them back", async () => {
+  const k = buildKit(await loadMap("tollroad")), b = new Bells(k.hung), l = new LooseThings(k.looseThings, new Collision(k.soup)), hit = (from: THREE.Vector3, to: THREE.Vector3) => { const d = to.clone().sub(from).normalize(), stop = new Collision(k.soup).cast(from, d, 9)?.distance ?? 9, m = b.meet(from, d, stop); if (m) b.strike(m.i, m.point, d.multiplyScalar(0.4)); return m?.i ?? -1; };
+  // the plank of a striped barrier, and the arm of an open lane
+  for (const [from, to] of [[V(3.4, 1.7, 2.6), V(3.8, 0.93, 6)], [V(1.4, 1.7, 128.3), V(2.4, 1.06, 131.4)]] as const) { b.clear(); const i = hit(from, to); expect(i).toBeGreaterThanOrEqual(0); let lean = 0; for (let t = 0; t < 6; t += 1 / 60) { b.update(1 / 60); lean = Math.max(lean, Math.abs(b.state[i]!.x)); } expect(lean).toBeGreaterThan(0.03); expect(lean).toBeLessThan(0.17); expect(b.moving).toBe(false); }
+  const does = (d: string) => k.looseThings.filter((t) => t.kind.does === d).length; expect(does("trickles")).toBe(6); expect(does("drops")).toBeGreaterThan(5);
+  const pot = l.meet(V(-7, 1.7, 1), V(-2.9, -1.45, 2.3).normalize(), 9)!; expect(pot).not.toBeNull(); l.strike(pot.i, pot.point, V(-0.3, 0, 0.2)); expect(l.moving).toBe(true); const tin = k.looseThings.findIndex((t) => t.kind.does === "drops"); l.strike(tin, at(k.looseThings[tin]!.at), V(-0.3, 0, 0)); for (let i = 0; i < 600; i++) l.update(1 / 60); expect(l.moving).toBe(false); expect(l.falls.has(tin)).toBe(true); l.clear(); expect(l.falls.size).toBe(0);
 });

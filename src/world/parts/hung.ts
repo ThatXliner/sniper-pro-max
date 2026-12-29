@@ -48,7 +48,7 @@ export function cable(k: Kit, pts: readonly V3[], held: (p: V3, i: number) => bo
 }
 
 /** Something flat that stands on its foot: everything drawn between two corners of the map. */
-export interface Flat { lo: V3; hi: V3; /** which way it's flat along, for one that only gives to and fro. Left out, it gives all round */ along?: Hung["yoke"]; /** metres its top goes at most */ most?: number; /** how high it is, for one with something thin sticking up out of it */ tall?: number; cry?: Hung["cry"] }
+export interface Flat { lo: V3; hi: V3; /** which way it's flat along, for one that only gives to and fro. Left out, it gives all round */ along?: Hung["yoke"]; /** metres its top goes at most */ most?: number; /** how high it is, for one with something thin sticking up out of it */ tall?: number; cry?: Hung["cry"]; /** it isn't nailed down, and rocks from one leg to the other. `along` is then the way its face looks */ rocks?: boolean; /** as in `Hang` */ under?: number }
 /**
  * Lets the flat fronts of a film set wobble when they're hit. Call it once the map is drawn: it takes what lies wholly inside each box out of the map and nails it down along its foot, `lo`'s height.
  * Feet and bullets go by what was built, which stays put, so keep `most` to a few centimetres. Leaves stay behind: they have a wind of their own.
@@ -65,9 +65,9 @@ export function flats(k: Kit, list: readonly Flat[]) {
     }
     idx.length = w; if (moved.size && !b.fade) squeeze(b, 0, 0);
   }
-  list.forEach(({ lo, hi, along, most = 0.05, tall = hi[1] - lo[1], cry }, n) => {
+  list.forEach(({ lo, hi, along, most = 0.05, tall = hi[1] - lo[1], cry, rocks, under }, n) => {
     const body = bodies[n]!; if (!body.size) return; const mid: V3 = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], lean = most / tall;
     // a big rifle halfway up takes it nearly as far as it goes, and it's still again in two seconds
-    k.hung.push({ toll: null, pitch: 1, at: mid, outline: [[0.1, 0], [0.1, tall]], solid: true, pivot: [...mid], yoke: along ?? null, weight: 0.12 / lean, most: lean, beat: 16 / Math.sqrt(tall), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: false, dies: 0.16, twist: 1, nailed: true }, strung: null, seat: null, cry: cry ?? ["hit_wood", 0.7], mount: null });
+    k.hung.push({ toll: null, pitch: 1, at: mid, outline: [[0.1, 0], [0.1, tall]], solid: true, pivot: [...mid], yoke: along ?? null, weight: 0.12 / lean, most: lean, beat: 16 / Math.sqrt(tall), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: false, dies: 0.16, twist: 1, nailed: !rocks, rocks }, strung: null, seat: null, cry: cry ?? ["hit_wood", 0.7], under, mount: null });
   });
 }

@@ -2,7 +2,7 @@ import type { Kit, MapPlan, Taut } from "../kit";
 import { shade } from "../steelwork";
 import { building, STYLES, type Style } from "../parts/buildings";
 import { around, beam, IRON, paint, pole, prism, unseen, type Paint, type Rect, type V2, type V3 } from "../parts/forms";
-import { cable, hung } from "../parts/hung";
+import { cable, flats, hung } from "../parts/hung";
 import { horizon, noise, smooth, stones, type Land } from "../parts/ground";
 import { bush, pine } from "../parts/green";
 import { signboard } from "../parts/inside";
@@ -294,6 +294,11 @@ const tollroad: MapPlan = {
   spawns: plan.spawns([[-13, 0, 161], [-6, 0, 162.4], [0, 0, 162], [6, 0, 163], [18, 0, 161], [-19, 0, 160.6], [-16, 0, 165.6], [22, 0, 160]]),
   posts: plan.posts, menu: { pos: [22, 7.5, 34], look: [4, 12, -60] },
   ambience: [{ cue: "wind", at: [0, 28, TZ], radius: 60, gain: 0.8 }, { cue: "wind", at: [0, 28, -TZ], radius: 60, gain: 0.8 }, { cue: "creak", at: [0, -4, 0], radius: 40, gain: 0.7 }, { cue: "waves", at: [0, -7, 60], radius: 50, gain: 0.3 }],
-  build: (k) => plan.build(k, half, middle),
+  build: (k) => {
+    plan.build(k, half, middle);
+    // the striped barriers bounce from one leg to the other, by no more than hides where a round really stopped
+    const at: V2[] = [[3.4, 6], [-1.4, -6], ...HOLES.map(([a, b, c]): V2 => { const x = (a + b) / 2; return [x - Math.sign(x) * 0.2 + 0.05, c - 1.6]; }).flatMap(([x, z]): V2[] => [[x, z], [-x, -z], [x, -z], [-x, z]])];
+    flats(k, at.map(([x, z]) => ({ lo: [x - 1.12, -0.01, z - 0.34], hi: [x + 1.12, 1.15, z + 0.34], along: [0, 1], most: 0.09, rocks: true, under: 0.06 })));
+  },
 };
 export default tollroad;

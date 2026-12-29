@@ -1,5 +1,6 @@
 /** What the bridge's painters and fitters keep their things in. Each is drawn where a plain box stops feet and bullets, so give it that box's own size. Its front faces +z of `yaw`. */
 import type { Kit } from "../../kit";
+import { crumbles, loose, painted } from "../../parts/loose";
 import { lathe, luck, near, own, pare, seen, under, type Luck } from "../../parts/hand";
 import { type V2, type V3 } from "../../parts/forms";
 import { placed } from "../../parts/mesh";
@@ -101,14 +102,15 @@ export function cooler(k: Kit, p: V3, yaw: number, w: number, h: number, d: numb
 
 /** A brush somebody put down, still wet with `tint`. */
 export function brush(g: Kit, l: Luck, p: V3, tint: number) { placed(g, p, l(0, 6), () => { bit(g, "wood", 0, 0.012, -0.12, 0.035, 0.022, 0.2, 0xc89a60); bit(g, "enamel", 0, 0.008, 0.01, 0.085, 0.03, 0.06, STEEL); bit(g, "cloth", 0, 0.004, 0.08, 0.08, 0.032, 0.085, tint); }); }
-/** A small tin with its lid off and a run down the side. */
-export function tin(g: Kit, l: Luck, p: V3, tint: number, s = 1) {
-  const r = 0.11 * s, h = 0.2 * s; lathe(g, "enamel", p, [[r, 0], [r, h], [r * 0.9, h], [r * 0.9, h * 0.82]], { seg: 9, tint: 0xc8c4bc }); lathe(g, "shipPaint", [p[0], p[1] + h * 0.8, p[2]], [[r * 0.92, 0], [0, 0.001]], { seg: 9, tint }); drips(g, l, p, r, h, tint, 3);
+/** A small tin with its lid off and a run down the side. It's knocked off what it stands on when it's shot, and throws its paint. */
+export function tin(k: Kit, l: Luck, p: V3, tint: number, s = 1) {
+  const r = 0.11 * s, h = 0.2 * s; loose(k, painted("tin", tint), (g) => { lathe(g, "enamel", p, [[r, 0], [r, h], [r * 0.9, h], [r * 0.9, h * 0.82]], { seg: 9, tint: 0xc8c4bc }); lathe(g, "shipPaint", [p[0], p[1] + h * 0.8, p[2]], [[r * 0.92, 0], [0, 0.001]], { seg: 9, tint }); drips(g, l, p, r, h, tint, 3); });
 }
 /** Paint that ran over the rim of something round, `r` across and `h` high. */
 function drips(g: Kit, l: Luck, p: V3, r: number, h: number, tint: number, n: number) { const a0 = l(0, 6); for (let i = 0; i < n; i++) { const a = a0 + i * l(0.35, 0.6), w = l(0.1, 0.2), long = h * l(0.25, 0.8), P = (q: number, y: number): V3 => [p[0] + Math.sin(q) * (r + 0.004), p[1] + y, p[2] + Math.cos(q) * (r + 0.004)]; flat(g, "shipPaint", [P(a - w, h), P(a - w * 0.45, h - long), P(a + w * 0.45, h - long), P(a + w, h)], tint, false); } }
-/** One of the drums the bridge paint comes in, open, with a stirring stick, its wire handles and a good deal down the outside. As big as the cylinder that stands for it: 0.3 across the middle, 0.42 high. */
+/** One of the drums the bridge paint comes in, open, with a stirring stick, its wire handles and a good deal down the outside. As big as the cylinder that stands for it: 0.3 across the middle, 0.42 high. Shot, it stands there and runs out of the hole. */
 export function drum(k: Kit, x: number, y: number, z: number, tint: number) {
+  crumbles(k, [x - 0.3, y, z - 0.3], [x + 0.3, y + 0.42, z + 0.3], painted("paint", tint));
   seen(k, (g) => {
     const l = luck([x, y, z], 27), R = 0.3, H = 0.42, p: V3 = [x, y, z]; lathe(g, "enamel", p, [[R - 0.01, 0], [R, 0.03], [R - 0.006, 0.05], [R - 0.006, 0.36], [R + 0.004, 0.38], [R + 0.004, H], [R - 0.02, H], [R - 0.025, 0.36]], { seg: 14, tint: 0xc4c0b8 }); lathe(g, "paint", [x, y + 0.365, z], [[R - 0.02, 0], [0, 0.002]], { seg: 14, tint });
     lathe(g, "paint", p, [[R + 0.001, 0.12], [R + 0.001, 0.29]], { seg: 14, tint: tint === 0xd0583a ? 0xe8dcc0 : 0xd8d8c4 }); drips(g, l, p, R + 0.004, H, tint, 6);
