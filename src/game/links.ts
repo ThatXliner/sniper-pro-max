@@ -41,7 +41,8 @@ export function* perform(l: Link, p: Player, pad: Pad, look: (yaw: number) => vo
     else if (gone && (left < 0 || p.grounded) && Math.hypot(ax, az) > 0.3) pad.steer(ax, az, p.yaw);
     // the air only bends a jump a little, so a jump up onto something waits until it's there
     const near = !core || !mounts || on > l.at + 1.5 || reach(p, ux, uz);
-    if (core && l.kind === "leap" && !slid && up < 0 && p.move.at === "ground" && on >= l.at - SLIDE_AHEAD && off < 0.35) { slid = true; pad.tap("slide"); }
+    // a slide goes the way the keys point, so it holds the line's, not the ones still steering back onto it
+    if (core && l.kind === "leap" && !slid && up < 0 && p.move.at === "ground" && on >= l.at - SLIDE_AHEAD && off < 0.35) { slid = true; for (const k of ["forward", "back", "left", "right"] as const) pad.down.delete(k); pad.steer(ux, uz, p.yaw); pad.tap("slide"); }
     else if (l.kind !== "drop" && up < 0 && !climbed && on >= l.at && near && off < 0.35 && p.grounded) { pad.tap("jump"); up = 0; }
     else if (up >= 0) {
       up += dt();
