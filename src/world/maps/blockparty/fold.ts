@@ -17,8 +17,8 @@ function into(to: Batch, from: Batch, a: SurfaceId, b: SurfaceId) {
 }
 /** Only the corners something is still drawn from. More than a quarter belong to faces that were taken out. */
 function tidy(b: Batch): Batch {
-  const at = new Int32Array(b.pos.length / 3).fill(-1), out: Batch = { pos: [], nor: [], uv: [], col: [], idx: [], ...(b.fade && { fade: [] }) }; let n = 0;
-  for (const i of b.idx) { if (at[i]! < 0) { at[i] = n++; for (let a = i * 3; a < i * 3 + 3; a++) { out.pos.push(b.pos[a]!); out.nor.push(b.nor[a]!); out.col.push(b.col[a]!); } out.uv.push(b.uv[i * 2]!, b.uv[i * 2 + 1]!); if (b.fade) out.fade!.push(b.fade[i] ?? 2); } out.idx.push(at[i]!); }
+  const at = new Int32Array(b.pos.length / 3).fill(-1), out: Batch = { pos: [], nor: [], uv: [], col: [], idx: [], ...(b.fade && { fade: [] }), ...(b.free && { free: [] }) }; let n = 0;
+  for (const i of b.idx) { if (at[i]! < 0) { at[i] = n++; for (let a = i * 3; a < i * 3 + 3; a++) { out.pos.push(b.pos[a]!); out.nor.push(b.nor[a]!); out.col.push(b.col[a]!); } out.uv.push(b.uv[i * 2]!, b.uv[i * 2 + 1]!); if (b.fade) out.fade!.push(b.fade[i] ?? 2); if (b.free) out.free!.push(b.free[i] ?? 0); } out.idx.push(at[i]!); }
   return out;
 }
 /** From a sheet of pictures other maps use to the copy of it on ours. Everything there's 2048 across. */

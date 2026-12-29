@@ -30,7 +30,7 @@ const FIRST = {
   sound: "wnnnnbwbv", dip: "nn", can: "nwvnn", hold: "w", arm: "nw", pin: "w", wear: "w", shot: "vvnnb", hit: "bb", kill: "wwbnvvn",
 } as const;
 /** Things added since. They go after the rest and stay out of FORMAT, so the clips people kept before there were any still play. */
-const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw", "bells.strike": "nvv", "punch.land": "avvwnnb", "vm.bump": "n", "panes.strike": "nvv", "panes.fell": "nvvn", "panes.clear": "", "panes.fling": "vn", ours: "w" } as const;
+const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw", "bells.strike": "nvv", "punch.land": "avvwnnb", "vm.bump": "n", "panes.strike": "nvv", "panes.fell": "nvvn", "panes.clear": "", "panes.fling": "vn", ours: "w", "stirs.round": "vv", "stirs.blast": "vnn" } as const;
 export type Op = keyof typeof OPS;
 const NAMES = Object.keys(OPS) as Op[], CODE = Object.fromEntries(NAMES.map((n, i) => [n, i])) as Record<Op, number>;
 const SPARK = ["life", "size", "grow", "alpha", "drag", "grav", "glow", "stretch"] as const, BLANK = [0, 0.2, 0, 1, 1, 0, 0, 0];
@@ -61,7 +61,7 @@ const floats = (n: number) => new Float32Array(n), shorts = (n: number) => new I
 
 type Fn = (...a: unknown[]) => unknown;
 /** What it watches. Each is only wrapped, so the match runs the same with or without it. */
-export interface Watched { fx?: object; mess?: object; powder?: object; gadgets?: object; vm?: object; punch?: object; bells?: object & { save(): number[][] }; panes?: object & { save(): number[][] } }
+export interface Watched { fx?: object; mess?: object; powder?: object; gadgets?: object; vm?: object; punch?: object; bells?: object & { save(): number[][] }; panes?: object & { save(): number[][] }; stirs?: object }
 
 /** Writes a match down as it's played: where everybody is and what happens, never the picture. The last REACH seconds are always here, and a clip is just those pieces, held on to. */
 export class Tape {

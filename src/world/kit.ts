@@ -8,7 +8,7 @@ type V3 = [number, number, number];
 type V2 = [number, number];
 
 /** Growable vertex streams for one surface; becomes a single draw call. */
-export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; /** for ground that thins out over other ground: how much of it there is at each corner, 0 to 1, or 2 where it's simply there. On a decal, how strong it is. Shorter than the rest when nothing after it needs one */ fade?: number[] }
+export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number[]; idx: number[]; /** for ground that thins out over other ground: how much of it there is at each corner, 0 to 1, or 2 where it's simply there. On a decal, how strong it is. Shorter than the rest when nothing after it needs one */ fade?: number[]; /** how far each corner can move in the wind or as somebody runs by. On cloth, the metres of it there are to whatever holds it. On leaves, how far up the plant, for one that's more than a single card. Nothing means it's held, and like `fade` it may be the shorter */ free?: number[] }
 
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
@@ -148,6 +148,8 @@ export const linear = (hex: number) => { let c = colours.get(hex); if (!c) colou
 const baked = (s: SurfaceId) => { let q = surfaces.get(s); if (!q) surfaces.set(s, (q = { index: SURFACE_IDS.indexOf(s), albedo: surfaceAlbedo(s) })); return q; };
 /** One corner: where it is, the way it faces, its place on the scan and its colour. */
 export const vertex = (b: Batch, x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, c: Readonly<V3>) => { b.pos.push(x, y, z); b.nor.push(nx, ny, nz); b.uv.push(u, v); b.col.push(c[0], c[1], c[2]); };
+/** How free each corner of a batch is, with nothing for those that never said, ready for the next to be added. */
+export const freed = (b: Batch) => { const free = (b.free ??= []); if (free.length > b.pos.length / 3) free.length = b.pos.length / 3; while (free.length < b.pos.length / 3) free.push(0); return free; };
 /** Fills in between the last `n` corners, as one face. */
 const fan = (b: Batch, n: number) => { const base = b.pos.length / 3 - n; for (let i = 1; i < n - 1; i++) b.idx.push(base, base + i, base + i + 1); };
 /** The sides of a box as feet and bullets know it, two triangles each. A corner's number has 1 in it for +x, 2 for +y and 4 for +z. */
@@ -414,8 +416,8 @@ export class Kit {
     }
   }
 
-  /** Hanging cloth between four corners with sag, optionally striped along its first edge. Never collides; bullets ignore it. */
-  drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1) {
+  /** Hanging cloth between four corners with sag, optionally striped along its first edge. Never collides; bullets ignore it. It moves by how it's held: along `a`-`b` when `d` is well below them, by that same edge like a flag when it stands upright, and all round like a sail when it's spread out. `held` is how far its top already hangs from whatever holds it, in metres, or "stiff" for cloth on a frame. */
+  drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1, held: number | "stiff" = 0) {
     const U = Math.max(8, stripes), V = 8;
     const at = (u: number, v: number): V3 => {
       const l = (p: number, q: number, t: number) => p + (q - p) * t;
@@ -431,12 +433,13 @@ export class Kit {
       return [(n[0] / L) * f, (n[1] / L) * f, (n[2] / L) * f];
     };
     const W = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), H = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]);
-    const B = this.batch("cloth"), tile = SURFACES.cloth.tile;
+    const down = (a[1] - d[1]) / H, up = Math.abs(b[1] - a[1]) / W, free = (u: number, v: number) => (held === "stiff" ? 0 : Math.abs(down) > 0.75 ? held + (down > 0 ? v : 1 - v) * H : up > 0.75 ? held + v * H : 2 * u * (1 - u) * v * (1 - v) * Math.min(4, W, H));
+    const B = this.batch("cloth"), tile = SURFACES.cloth.tile, loose = freed(B);
     for (let i = 0; i < U; i++) {
       const col = hexLinear(tints[Math.floor((i / U) * stripes) % tints.length]!), base = B.pos.length / 3;
       for (let j = 0; j <= V; j++) for (const k of [0, 1]) {
         const u = (i + k) / U, v = j / V;
-        B.pos.push(...at(u, v)); B.nor.push(...nrm(u, v)); B.col.push(...col); B.uv.push((u * W) / tile, (v * H) / tile);
+        loose.push(free(u, v)); B.pos.push(...at(u, v)); B.nor.push(...nrm(u, v)); B.col.push(...col); B.uv.push((u * W) / tile, (v * H) / tile);
       }
       for (let j = 0; j < V; j++) {
         const q = base + j * 2;

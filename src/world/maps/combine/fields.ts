@@ -4,7 +4,7 @@ import { flat } from "../../shapes";
 import { bar, spray, tube } from "./bits";
 import type { V2, V3 } from "../../parts/forms";
 import type { Land } from "../../parts/ground";
-import { lathe, luck, lump, pare } from "../../parts/hand";
+import { hung, lathe, luck, lump, pare } from "../../parts/hand";
 import { card, noise, rgb } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 
@@ -14,10 +14,11 @@ export function maize(g: Kit, land: Land, x: V2, z: V2, gap: number, ok: (x: num
   for (let r = ra[0]; r <= ra[1]; r += gap) for (let q = rb[0]; q <= rb[1]; q += 0.65) {
     const l = luck([long ? r : q, 0, long ? q : r], 40), u = (long ? r : q) + l(-0.1, 0.1), v = (long ? q : r) + l(-0.1, 0.1); if (!ok(u, v) || land.clear(u, v) < 0.2) continue;
     const p = land.at(u, v), H = l(1.8, 2.3), f = l(0.8, 1.08), c: V3 = [f * l(1.05, 1.25), f * 1.1, f * 0.6], turn = l(0, 3.14);
+    hung(g, () => {
     // two sprays crossed for the plant, and leaves long enough to arch over the row
     for (const a of [turn, turn + 1.57]) { const lx = l(-0.05, 0.05), lz = l(-0.05, 0.05); spray(g, "palm", p[0], p[1] - 0.12, p[2], lx, 1, lz, Math.cos(a), Math.sin(a), H, 0.86, c, 1.4, 0.62); }
     for (let i = 0; i < 3; i++) { const a = turn + 0.8 + i * 2.2 + l(-0.4, 0.4), t = 0.2 + i * 0.22, ca = Math.cos(a), sa = Math.sin(a), long = l(0.85, 1.1); spray(g, "big", p[0], p[1] + H * t, p[2], ca, 0.95, sa, Math.cos(a + 1.57), Math.sin(a + 1.57), long, 0.3, [c[0] * 1.5, c[1] * 1.4, c[2] * 1.3], 1.2, 0.8, 2, l(0.5, 0.8)); }
-    spray(g, "wheat", p[0], p[1] + H - 0.52, p[2], 0, 1, 0, Math.cos(turn), Math.sin(turn), 0.6, 0.2, [0.42, 0.42, 0.22], 2, 0.62); if (!l.one(3)) { const a = turn + 1.2, y = p[1] + H * 0.46; lathe(g, "paint", [p[0] + Math.cos(a) * 0.05, y, p[2] + Math.sin(a) * 0.05], [[0.04, 0], [0, 0.24]], { seg: 4, yaw: a, roll: -0.3, tint: l.one(4) ? 0xe8b830 : 0xa8c060 }); }
+    spray(g, "wheat", p[0], p[1] + H - 0.52, p[2], 0, 1, 0, Math.cos(turn), Math.sin(turn), 0.6, 0.2, [0.42, 0.42, 0.22], 2, 0.62); }, (q) => q[1] - p[1], "leaves"); if (!l.one(3)) { const a = turn + 1.2, y = p[1] + H * 0.46; lathe(g, "paint", [p[0] + Math.cos(a) * 0.05, y, p[2] + Math.sin(a) * 0.05], [[0.04, 0], [0, 0.24]], { seg: 4, yaw: a, roll: -0.3, tint: l.one(4) ? 0xe8b830 : 0xa8c060 }); }
   }
 }
 /** Big bales from outside: the sides you can see, two strings round each. */

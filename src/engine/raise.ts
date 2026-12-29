@@ -8,7 +8,7 @@ import { isRough } from "./water";
 const FILLED = ["posts", "lanes", "spawns"] as const;
 type Numbers = ArrayLike<number>;
 /** What's drawn in one surface. */
-export interface Drawn { pos: Numbers; nor: Numbers; uv: Numbers; col: Numbers; idx: Numbers; fade?: Numbers }
+export interface Drawn { pos: Numbers; nor: Numbers; uv: Numbers; col: Numbers; idx: Numbers; fade?: Numbers; free?: Numbers }
 /** A map as the game shows it and walks on it. */
 export interface Raised {
   batches: Map<SurfaceId, Drawn>; soup: { pos: Numbers; surface: Numbers; solid: Numbers }; props: PropPlacement[]; bells: Bell[]; panes: Pane[];
@@ -23,7 +23,7 @@ export function raised(def: MapPlan): Raised {
 /** The same with every long list as a block of memory, which another thread can hand over without anybody copying it. The numbers are the ones the graphics card would have been given. */
 export function packed(r: Raised): { made: Raised; owned: ArrayBuffer[] } {
   const owned: ArrayBuffer[] = [], own = <T extends { buffer: ArrayBuffer }>(a: T) => { owned.push(a.buffer); return a; }, F = (a: Numbers) => own(Float32Array.from(a));
-  const batches = new Map([...r.batches].map(([id, b]) => [id, { pos: F(b.pos), nor: F(b.nor), uv: F(b.uv), col: F(b.col), idx: own(Uint32Array.from(b.idx)), ...(b.fade && { fade: F(b.fade) }) }] as const));
+  const batches = new Map([...r.batches].map(([id, b]) => [id, { pos: F(b.pos), nor: F(b.nor), uv: F(b.uv), col: F(b.col), idx: own(Uint32Array.from(b.idx)), ...(b.fade && { fade: F(b.fade) }), ...(b.free && { free: F(b.free) }) }] as const));
   const { pos, surface, solid } = r.soup; if (r.shore) owned.push(r.shore.picture.buffer, ...Object.values(r.shore.still).map((a) => a.buffer));
   return { made: { ...r, batches, soup: { pos: own(Float64Array.from(pos)), surface: own(Uint8Array.from(surface)), solid: own(Uint8Array.from(solid)) } }, owned };
 }

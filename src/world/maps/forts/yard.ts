@@ -1,7 +1,7 @@
 /** What stands about in the yards, drawn properly. All of it is only looked at: the plain shapes these take the place of still stop feet and bullets. Each is drawn round 0,0,0 with its back at z 0, looking along +z, unless it says otherwise. */
 import type { Kit } from "../../kit";
 import { on, spot, type Face } from "../../parts/forms";
-import { blend, lathe, luck, near, pare, under, uneven, type Luck } from "../../parts/hand";
+import { hung, blend, lathe, luck, near, pare, under, uneven, type Luck } from "../../parts/hand";
 import { mix, noise, placed, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { bottle, mug, scrap, star } from "../../parts/odds";
 
@@ -90,13 +90,13 @@ export function bed(g: Kit, l: Luck, x0: number, x1: number, z0: number, z1: num
 /** Washing pegged to a line. `line` is the wire, from 0 to 1. It hangs from peg to peg and moves a little in the wind. */
 export function sheet(g: Kit, l: Luck, line: (t: number) => V3, t0: number, t1: number, drop: number, tints: number[], stripes = 1) {
   const U = Math.max(8, stripes * 2), V = 4, a = line(t0), b = line(t1), wide = Math.hypot(b[0] - a[0], b[2] - a[2]), nx = -(b[2] - a[2]) / wide, nz = (b[0] - a[0]) / wide, s = l(0, 9), P = Array.from({ length: U + 1 }, (_, i) => Array.from({ length: V + 1 }, (_, j): V3 => { const u = i / U, v = 1 - j / V, q = line(mix(t0, t1, u)), dip = Math.sin(u * Math.PI * 4) ** 2 * 0.035, fold = (Math.sin(u * wide * 7 + s) * 0.035 + Math.sin(u * wide * 3 + s * 2) * 0.03) * (0.25 + v) + v * v * 0.07; return [q[0] + nx * fold, q[1] - dip * (1 - v * 0.6) - v * drop - v * 0.02 * Math.sin(u * 9 + s), q[2] + nz * fold]; }));
-  skin(g, "cloth", P, { solid: false, crease: -0.5, sharp: true, tint: (i, j) => { const c = rgb(tints[Math.floor((i / U) * stripes) % tints.length]!), f = 0.8 + 0.07 * j; return [c[0] * f, c[1] * f, c[2] * f]; } });
+  hung(g, () => skin(g, "cloth", P, { solid: false, crease: -0.5, sharp: true, tint: (i, j) => { const c = rgb(tints[Math.floor((i / U) * stripes) % tints.length]!), f = 0.8 + 0.07 * j; return [c[0] * f, c[1] * f, c[2] * f]; } }));
   for (const u of [0.02, 0.25, 0.5, 0.75, 0.98]) { const q = line(mix(t0, t1, u)); g.box("woodLight", q[0], q[1] - 0.055, q[2], 0.016, 0.085, 0.03, { solid: false, bevel: 0, tint: 0xf0d8a8, roll: l(-0.12, 0.12) }); }
 }
 /** A flag with some wind in it, from the pole at `at` out along +x. */
 export function flag(g: Kit, at: V3, long: number, high: number, tints: number[]) {
   const U = 12, P = Array.from({ length: U + 1 }, (_, i) => Array.from({ length: 4 }, (_, j): V3 => { const u = i / U, v = j / 3; return [at[0] + u * long * 0.95, at[1] + (v - 1) * high - u * u * 0.35 + Math.sin(u * 8 + v) * 0.05 * u, at[2] + Math.sin(u * 7.5 - v * 0.9) * 0.24 * (0.15 + u) + u * 0.35]; }));
-  skin(g, "cloth", P, { solid: false, crease: -0.5, sharp: true, tint: (i, j) => { const c = rgb(tints[2 - j]!), f = 0.86 + 0.16 * Math.sin((i / U) * 7.5 + 1); return [c[0] * f, c[1] * f, c[2] * f]; } });
+  hung(g, () => skin(g, "cloth", P, { solid: false, crease: -0.5, sharp: true, tint: (i, j) => { const c = rgb(tints[2 - j]!), f = 0.86 + 0.16 * Math.sin((i / U) * 7.5 + 1); return [c[0] * f, c[1] * f, c[2] * f]; } }), (p) => p[0] - at[0]);
   for (const y of [-0.06, -high + 0.06]) stick(g, "rubber", [at[0] - 0.06, at[1] + y, at[2]], [at[0] + 0.02, at[1] + y, at[2]], 0.02, 0.02, 0x888888);
 }
 /** A length of lead over a joint, dressed down on both sides. */

@@ -53,7 +53,7 @@ class Half {
   dir(d: Dir): Dir { return this.s > 0 ? d : ((d[0]! + (d[1] === "+" ? "-" : "+")) as Dir); }
   prop(id: PropId, x: number, y: number, z: number, yaw = 0, scale = 1) { this.k.prop(id, x * this.s, y, z * this.s, yaw + (this.s < 0 ? Math.PI : 0), scale); }
   cable(a: V3, b: V3, sag: number, r?: number) { const p = this.k.cable(this.at(a), this.at(b), sag, r); return (t: number) => this.at(p(t)); }
-  drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1) { this.k.drape(this.at(a), this.at(b), this.at(c), this.at(d), sag, tints, stripes); }
+  drape(a: V3, b: V3, c: V3, d: V3, sag: number, tints: number[], stripes = 1, held = 0) { this.k.drape(this.at(a), this.at(b), this.at(c), this.at(d), sag, tints, stripes, held); }
   lamp(p: V3, hex: number, power: number, r = 9) { this.k.lamp(this.at(p), hex, power, r); }
   sign(id: SignId, x: number, y: number, z: number, yaw: number, scale = 1) { sign(this.k, id, ...this.at([x, y, z]), yaw + (this.s < 0 ? Math.PI : 0), scale); }
   post(cover: V3, peek: V3, extra: Partial<Post> = {}) { const p = this.at(peek); posts.push({ cover: this.at(cover), peek: p, team: p[2] > 0 ? 0 : 1, ...extra }); }
@@ -264,7 +264,7 @@ function hut(h: Half, x0: number, x1: number, y: number, z0: number, z1: number,
 /** Washing on a line, blown a little off the vertical. */
 function laundry(h: Half, a: V3, b: V3, wind = 0.22, first = 0.25) {
   const k = h.k, at = h.cable(a, b, 0.16, 0.009), L = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / L, uz = (b[2] - a[2]) / L;
-  const hang = (t0: number, w: number, top: number, high: number, tint: number[], stripes = 1) => { const p = at(t0 / L), q = at((t0 + w) / L), o = (wind * (high + top)) / 1.2, i = (wind * top) / 1.2; h.drape([p[0] + uz * i, p[1] - top, p[2] - ux * i], [q[0] + uz * i, q[1] - top, q[2] - ux * i], [q[0] + uz * o, q[1] - top - high, q[2] - ux * o], [p[0] + uz * o, p[1] - top - high, p[2] - ux * o], 0.03, tint, stripes); };
+  const hang = (t0: number, w: number, top: number, high: number, tint: number[], stripes = 1) => { const p = at(t0 / L), q = at((t0 + w) / L), o = (wind * (high + top)) / 1.2, i = (wind * top) / 1.2; h.drape([p[0] + uz * i, p[1] - top, p[2] - ux * i], [q[0] + uz * i, q[1] - top, q[2] - ux * i], [q[0] + uz * o, q[1] - top - high, q[2] - ux * o], [p[0] + uz * o, p[1] - top - high, p[2] - ux * o], 0.03, tint, stripes, top); };
   let t = first;
   while (t < L - 1.1) {
     const r = k.rand(), c = k.pick(SHEETS);

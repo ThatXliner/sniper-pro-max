@@ -9,9 +9,9 @@ export function drop(b: Batch, from: number, hidden: (c: V3, n: V3, area: number
     const [p, q, r] = [b.idx[i]! * 3, b.idx[i + 1]! * 3, b.idx[i + 2]! * 3], u = [P[q]! - P[p]!, P[q + 1]! - P[p + 1]!, P[q + 2]! - P[p + 2]!] as V3, v = [P[r]! - P[p]!, P[r + 1]! - P[p + 1]!, P[r + 2]! - P[p + 2]!] as V3, n: V3 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], L = Math.hypot(...n);
     if (L > 1e-9 && hidden([(P[p]! + P[q]! + P[r]!) / 3, (P[p + 1]! + P[q + 1]! + P[r + 1]!) / 3, (P[p + 2]! + P[q + 2]! + P[r + 2]!) / 3], [n[0] / L, n[1] / L, n[2] / L], L / 2, Math.min(P[p + 1]!, P[q + 1]!, P[r + 1]!), Math.max(P[p + 1]!, P[q + 1]!, P[r + 1]!))) continue; keep.push(b.idx[i]!, b.idx[i + 1]!, b.idx[i + 2]!);
   }
-  if (keep.length === b.idx.length) return; const move = new Map<number, number>(), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], fade: number[] = [];
-  b.idx = keep.map((i) => { let to = move.get(i); if (to === undefined) { to = pos.length / 3; move.set(i, to); for (let k = 0; k < 3; k++) { pos.push(P[i * 3 + k]!); nor.push(b.nor[i * 3 + k]!); col.push(b.col[i * 3 + k]!); } uv.push(b.uv[i * 2]!, b.uv[i * 2 + 1]!); if (b.fade) fade.push(b.fade[i] ?? 1); } return to; });
-  b.pos = pos; b.nor = nor; b.uv = uv; b.col = col; if (b.fade) b.fade = fade;
+  if (keep.length === b.idx.length) return; const move = new Map<number, number>(), pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], fade: number[] = [], free: number[] = [];
+  b.idx = keep.map((i) => { let to = move.get(i); if (to === undefined) { to = pos.length / 3; move.set(i, to); for (let k = 0; k < 3; k++) { pos.push(P[i * 3 + k]!); nor.push(b.nor[i * 3 + k]!); col.push(b.col[i * 3 + k]!); } uv.push(b.uv[i * 2]!, b.uv[i * 2 + 1]!); if (b.fade) fade.push(b.fade[i] ?? 1); if (b.free) free.push(b.free[i] ?? 0); } return to; });
+  b.pos = pos; b.nor = nor; b.uv = uv; b.col = col; if (b.fade) b.fade = fade; if (b.free) b.free = free;
 }
 /** Builds houses outside the map, then drops every face that's turned away from all of it: the backs and roofs' far sides, and all but the front of each window. `box` is where anybody can be. */
 export function outside(k: Kit, box: { min: readonly number[]; max: readonly number[] }, make: () => void) {

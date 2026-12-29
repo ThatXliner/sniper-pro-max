@@ -1,0 +1,96 @@
+import { expect, test } from "bun:test";
+import * as THREE from "three";
+import { GIVE, stirring } from "../src/engine/stir";
+import { Collision } from "../src/engine/world";
+import { noTags, type Actor } from "../src/game/actor";
+import { Bullets } from "../src/game/bullets";
+import { GUNS } from "../src/game/config";
+import { Fx } from "../src/game/fx";
+import { WALK } from "../src/game/player";
+import { Stirs } from "../src/game/stirs";
+import { Tape, read } from "../src/game/tape";
+import { buildKit, loadMap } from "../src/world/build";
+import { CATALOGUE } from "../src/world/catalogue";
+import { Kit } from "../src/world/kit";
+import { hung, pare } from "../src/world/parts/hand";
+import { LEAF, card } from "../src/world/parts/mesh";
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), DT = 1 / 60, RUN = WALK * 1.4;
+
+// The card's own words, run here. They're written a number at a time, so all that differs is how a number is declared.
+const words = (glsl: string) => glsl.replace(/\/\*[\s\S]*?\*\//g, "").replace(/attribute .*?;|uniform .*?;/g, "").replace(/vec3 spmStir\(([^)]*)\)/, (_, a: string) => `function spmStir(${a.replace(/float |bool /g, "")})`).replace(/float\[ 16 \]/g, "list").replace(/stems\[ 16 \]/g, "stems").replace(/\b(float|int|vec3|vec4)\s+(?=\w+\s*[=,])/g, "let ");
+const says = (which: "cloth" | "plant") => new Function("G", "at", `const { max, min, abs, exp, cos, sin, sqrt, floor } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, smoothstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, fract = (v) => v - floor(v), int = floor, vec3 = (x, y, z) => ({ x, y, z }), list = (...a) => a, normalize = (v) => { const l = Math.hypot(v.x, v.y, v.z) || 1; return vec3(v.x / l, v.y / l, v.z / l); };
+  const { uStirs, uStirLo, uStirHi, uTime } = G, uStir = Array.from({ length: 48 }, (_, i) => ({ x: G.uStir[i * 4], y: G.uStir[i * 4 + 1], z: G.uStir[i * 4 + 2], w: G.uStir[i * 4 + 3] })); let { position, objectNormal, free, uv } = at; ${words(GIVE.head)} ${words(GIVE[which])} return spmMoved;`) as (g: object, at: object) => { x: number; y: number; z: number };
+const move = { cloth: says("cloth"), plant: says("plant") };
+/** How far one corner is from where it hangs at rest, as the picture has it. */
+function gone(s: Stirs, which: "cloth" | "plant", p: THREE.Vector3, free = 1, uTime = 0, eye = p) {
+  s.show(eye); const g = Object.fromEntries(Object.entries(stirring).map(([k, u]) => [k, u.value])), cell = LEAF.wheat, m = move[which]({ ...g, uTime }, { position: p, objectNormal: { x: 0, y: 0, z: 1 }, free: which === "cloth" ? free : 0, uv: { x: ((cell % 4) + 0.5) / 4, y: (3 - Math.floor(cell / 4) + 0.97 * free) / 4 } }); return V(m.x, m.y, m.z);
+}
+/** The wind on its own, which is always there. */
+const still = (p: THREE.Vector3, free = 1) => gone(new Stirs(), "cloth", p, free);
+/** Somebody goes along x at z = 0, past the middle after a second, and stands still when they've gone `far`. */
+function pass(s: Stirs, speed: number, each: (t: number) => void, secs = 5, far = 6) { for (let t = 0, x = -speed; t < secs; t += DT) { s.update(DT); const on = x < far; if (on) x += speed * DT; s.follow(1, V(x, 0, 0), V(on ? speed : 0, 0, 0)); each(t - 1); } }
+
+const HEM = V(0, 1, 0.8);
+test("washing swings aside as somebody runs past, and hangs as it did within two seconds", () => {
+  const s = new Stirs(), rest = still(HEM); let most = 0, out = 0, late = 0, back = 0; pass(s, RUN, (t) => { const d = gone(s, "cloth", HEM).sub(rest), far = Math.hypot(d.x, d.z); if (far > most) { most = far; out = d.z; } if (t > 0.2) back = Math.min(back, d.z); if (t > 2) late = Math.max(late, far); });
+  expect(most).toBeGreaterThan(0.2); expect(most).toBeLessThan(0.7); expect(out).toBeGreaterThan(0.05); /* and through where it hung, to the other side */ expect(back).toBeLessThan(-0.01); expect(late).toBeLessThan(0.015); expect(s.count).toBe(0);
+});
+test("crops lean away from somebody running through, stay down for a moment and stand up again", () => {
+  const s = new Stirs(), at = V(0, 1, 0.6); let most = 0, held = 0, late = 0; pass(s, RUN, (t) => { const d = gone(s, "plant", at); most = Math.max(most, d.z); if (Math.abs(t - 0.25) < DT) held = d.z; if (t > 1.8) late = Math.max(late, d.length()); });
+  expect(most).toBeGreaterThan(0.15); expect(held).toBeGreaterThan(most * 0.5); expect(late).toBeLessThan(0.02); const other = new Stirs(); let near = 0; pass(other, RUN, () => { near = Math.min(near, gone(other, "plant", V(0, 1, -0.6)).z); }); expect(near).toBeLessThan(-0.15);
+});
+test("nobody who stands still, creeps or takes aim gives themselves away, and a run is only felt a couple of metres off", () => {
+  for (const speed of [0, WALK * 0.3, WALK * 0.55]) { const s = new Stirs(); pass(s, speed, () => { expect(s.count).toBe(0); expect(gone(s, "plant", V(0, 1, 0.3)).length()).toBe(0); }); }
+  const aim = new Stirs(); let most = 0; pass(aim, WALK * 0.7, () => { most = Math.max(most, gone(aim, "plant", V(0, 1, 0.5)).length()); }); expect(most).toBeLessThan(0.05);
+  const s = new Stirs(), far = V(0, 1, 2), rest = still(far); pass(s, RUN * 1.5, () => { expect(gone(s, "cloth", far).distanceTo(rest)).toBeLessThan(1e-6); expect(gone(s, "plant", far).length()).toBe(0); });
+});
+test("what's pinned never moves, and nothing jumps from one frame to the next, whichever way somebody turns", () => {
+  const s = new Stirs(), p = V(0, 0, 0), vel = V(0, 0, 0), spots = [HEM, V(1.5, 1, 0.4), V(-1, 1, -1)], was = spots.map((q) => ({ cloth: gone(s, "cloth", q), plant: gone(s, "plant", q) })); let most = 0;
+  for (let t = 0; t < 9; t += DT) {
+    s.update(DT); /* round and round, faster and slower, with sharp turns */ const a = Math.floor(t * 1.7) * 2.1, v = RUN * (0.75 + 0.45 * Math.sin(t * 2)); vel.lerp(V(Math.cos(a) * v - p.x, 0, Math.sin(a) * v - p.z), 0.15); p.addScaledVector(vel, DT); s.follow(1, p, vel);
+    spots.forEach((q, i) => { for (const k of ["cloth", "plant"] as const) { const d = gone(s, k, q); most = Math.max(most, d.distanceTo(was[i]![k])); was[i]![k] = d; expect(gone(s, k, q, 0).length()).toBe(0); } });
+  }
+  expect(most).toBeLessThan(0.16);
+});
+test("a round flicks the cloth it goes through, one flight is one stir, and a shell's pellets go as one", () => {
+  const me = { id: 1, human: true, team: 0, alive: true, pos: V(0, 0, 0) } as unknown as Actor, fx = { impact() {}, trail() {}, whiz() {}, tracer() {}, puff() {}, streak() {} } as unknown as Fx, wall = new Kit(); wall.box("plaster", 60, -5, 0, 1, 20, 20, {});
+  for (const gun of [GUNS.find((g) => g.id === "barrett")!, GUNS.find((g) => g.pellets)!]) {
+    const s = new Stirs(), b = new Bullets(new Collision(wall.soup), fx, () => [], () => V(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, onFly: (from: THREE.Vector3, to: THREE.Vector3) => s.round(from, to) }), at = V(12, 1.6, 0.1), rest = still(at), dir = V(1, 0, 0); let most = 0, count = 0, late = 0;
+    b.fire({ origin: V(0, 1.6, 0), muzzle: V(0, 1.6, 0), dir, speed: gun.velocity, drop: 0, power: gun.power, from: me, gun, slack: 0, tags: noTags(), color: 0 }); for (let t = 0; t < 4; t += DT) { s.update(DT); b.update(DT); const d = gone(s, "cloth", at).distanceTo(rest); most = Math.max(most, d); count = Math.max(count, s.count); if (t > 1.8) late = Math.max(late, d); }
+    expect(count).toBe(1); expect(late).toBeLessThan(0.01); if (!gun.pellets) expect(most).toBeGreaterThan(0.03);
+    // nothing by the barrel stirs, or the grass would show who's lying in it
+    const near = new Stirs(); near.round(V(3.5, 1.6, 0), V(20, 1.6, 0)); near.update(0.1); expect(gone(near, "plant", V(0.5, 1.6, 0)).length()).toBe(0);
+  }
+});
+test("a blast throws everything outwards, less the further off it is", () => {
+  const peak = (x: number) => { const s = new Stirs(), p = V(x, 1, 0), rest = still(p); let most = 0; s.blast(V(0, 1, 0), 8, 1); for (let t = 0; t < 1; t += DT) { s.update(DT); most = Math.max(most, gone(s, "cloth", p).x - rest.x); } return most; }; expect(peak(2)).toBeGreaterThan(0.2); expect(peak(6)).toBeLessThan(peak(2) * 0.5); expect(peak(6)).toBeGreaterThan(0.005); expect(peak(9)).toBe(0);
+});
+test("a new round starts with everything at rest, and somebody who turns up elsewhere never ran the way between", () => {
+  const s = new Stirs(); s.follow(1, V(0, 0, 0), V(RUN, 0, 0)); s.round(V(0, 1, 0), V(9, 1, 0)); expect(s.count).toBe(2); s.clear(); expect(s.count).toBe(0); expect(gone(s, "cloth", HEM).distanceTo(still(HEM))).toBe(0);
+  s.follow(1, V(0, 0, 0), V(RUN, 0, 0)); s.update(DT); s.follow(1, V(20, 0, 0), V(RUN, 0, 0)); expect(gone(s, "plant", V(10, 1, 0.3)).length()).toBe(0);
+  for (let i = 0; i < 900; i++) { s.update(DT); for (let who = 0; who < 16; who++) s.follow(who, V(who * 3 + i * 0.1, 0, Math.sin(i / 9 + who) * 4), V(RUN, 0, Math.cos(i / 9 + who) * 6)); s.round(V(i % 7, 1, 0), V(i % 7, 1, 40)); } s.show(V(0, 1, 0)); expect(stirring.uStirs.value).toBeLessThanOrEqual(16); expect(stirring.uStir.value.every(Number.isFinite)).toBe(true);
+});
+test("a clip has the rounds and blasts of its own moment, and showing it leaves the match's as they were", () => {
+  const match = new Stirs(), clip = new Stirs(), tape = new Tape(() => []), me = {} as Parameters<Tape["frame"]>[0], go = (s: number) => { for (let t = 0; t < s - 1e-6; t += DT) { match.update(DT); tape.tick(DT); tape.frame(me); } }; tape.watch({ stirs: match }); tape.begin(); go(1); match.round(V(0, 1, 0), V(9, 1, 0)); go(1); match.blast(V(0, 1, 0), 8, 1); go(1);
+  const { events } = read({ map: "", shape: 0, format: 0, who: "", ...tape.cut(0, 3)! }), mine = events.filter((e) => e.op.startsWith("stirs.")); expect(mine.map((e) => e.op)).toEqual(["stirs.round", "stirs.blast"]); expect(mine[0]!.t).toBeCloseTo(1, 1); expect(mine[1]!.args).toEqual([V(0, 1, 0), 8, 1]);
+  match.clear(); match.follow(1, V(0, 0, 0), V(RUN, 0, 0)); const was = gone(match, "cloth", HEM); clip.blast(V(0, 1, 0), 8, 1); clip.update(0.1); expect(gone(clip, "cloth", HEM).distanceTo(was)).toBeGreaterThan(0.02); expect(gone(match, "cloth", HEM).distanceTo(was)).toBe(0);
+});
+
+const drawn = (k: Kit) => { const b = k.batches.get("cloth")!; return Array.from({ length: b.pos.length / 3 }, (_, i) => ({ p: b.pos.slice(i * 3, i * 3 + 3), free: b.free?.[i] ?? 0 })); };
+test("cloth is loose where it hangs and held where it's held: washing, a flag, a sail and one on a frame", () => {
+  const wash = new Kit(); wash.drape([0, 3, 0], [2, 3, 0], [2, 1.8, 0], [0, 1.8, 0], 0, [0xffffff]); for (const { p, free } of drawn(wash)) expect(free).toBeCloseTo(3 - p[1]!, 1);
+  const flag = new Kit(); flag.drape([0, 3, 0], [0, 2, 0], [2, 2, 0], [2, 3, 0], 0, [0xffffff]); for (const { p, free } of drawn(flag)) expect(free).toBeCloseTo(p[0]!, 1);
+  const sail = new Kit(); sail.drape([0, 3, 0], [4, 3, 0], [4, 3, 4], [0, 3, 4], 0.5, [0xffffff]); for (const { p, free } of drawn(sail)) if ([0, 4].includes(p[0]!) || [0, 4].includes(p[2]!)) expect(free).toBe(0); expect(Math.max(...drawn(sail).map((c) => c.free))).toBeGreaterThan(0.3);
+  const mill = new Kit(); mill.drape([0, 3, 0], [2, 3, 0], [2, 1.8, 0], [0, 1.8, 0], 0, [0xffffff], 1, "stiff"); mill.box("cloth", 5, 0, 0, 1, 1, 1); expect(drawn(mill).every((c) => !c.free)).toBe(true);
+});
+test("what's hung keeps its own looseness when faces round it are taken away", () => {
+  const k = new Kit(); pare(k, () => { k.box("cloth", 5, 0, 0, 1, 1, 1); hung(k, () => k.poly("cloth", [[0, 3, 0], [0, 2, 0], [1, 2, 0], [1, 3, 0]], [0, 0, 1], [[0, 0], [0, 1], [1, 1], [1, 0]], 0xffffff, false, false)); k.box("cloth", 9, 0, 0, 1, 1, 1); }, (_x, y) => y < -0.9); for (const { p, free } of drawn(k)) expect(free).toBeCloseTo(p[0]! <= 1 ? 3 - p[1]! : 0, 5);
+  const leaf = new Kit(); hung(leaf, () => card(leaf, { cell: "wheat", at: [0, 1, 0], dir: [0, 1, 0], side: [1, 0, 0], long: 1, wide: 1 }), (p) => p[1], "leaves"); const b = leaf.batches.get("leaves")!; b.free!.forEach((f, i) => expect(f).toBeCloseTo(b.pos[i * 3 + 1]!, 5));
+});
+for (const { id } of CATALOGUE) test(`${id} never tears its cloth or its plants: two corners of a face are no further apart in looseness than in metres`, async () => {
+  for (const [s, b] of buildKit(await loadMap(id)).batches) {
+    if (!b.free) continue; expect(["cloth", "leaves"]).toContain(s); const { pos, idx, free } = b; expect(free.length).toBeLessThanOrEqual(pos.length / 3); let torn = 0;
+    for (let i = 0; i < idx.length; i++) { const p = idx[i]!, q = idx[i % 3 === 2 ? i - 2 : i + 1]!; if (Math.abs((free[p] ?? 0) - (free[q] ?? 0)) > Math.hypot(pos[p * 3]! - pos[q * 3]!, pos[p * 3 + 1]! - pos[q * 3 + 1]!, pos[p * 3 + 2]! - pos[q * 3 + 2]!) * 1.1 + 0.05) torn++; } expect(torn).toBe(0);
+  }
+}, 120_000);

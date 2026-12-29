@@ -1,6 +1,6 @@
 /** Birch ply on studs, which is what this whole house is made of, and what people have pinned, painted and shot into it. */
 import type { Kit, Opening } from "../../kit";
-import { linear, vertex } from "../../kit";
+import { freed, linear, vertex } from "../../kit";
 import { opposite, type Dir, type V2, type V3 } from "../../parts/forms";
 import { hen } from "../../parts/odds";
 import { luck, near, seen, type Luck } from "../../parts/hand";
@@ -110,7 +110,7 @@ export function view(g: Kit, f: Flat, w: number, h: number, l: Luck, kind: "day"
 /** Curtains on a rod, held open. 2 of them, and they're thicker than card. */
 export function curtains(g: Kit, f: Flat, w: number, h: number, tint: number) {
   const b = batch(g, "cloth"), c = linear(tint); slabOn(g, f, "paint", -w / 2 - 0.2, h / 2 + 0.1, w / 2 + 0.2, h / 2 + 0.125, 0.05, 0.025, 0x8a5c38, "lrtb");
-  for (const s of [-1, 1]) { const N = 6, rows = [[h / 2 + 0.13, 0.36, 0], [-h * 0.08, 0.17, 0.07], [-h / 2 - 0.12, 0.3, 0.03]] as const, base = b.pos.length / 3; for (const [y, wide, off] of rows) for (let i = 0; i <= N; i++) { const t = i / N, deep = i % 2 ? 0.085 : 0.045, p = f.P(s * (w / 2 + 0.17 - off * 0.4 - t * wide), y, deep), n = (i % 2 ? 0.5 : -0.5), q = i % 2 ? 1.05 : 0.68; vertex(b, p[0], p[1], p[2], f.n[0] + f.right[0] * n * 0.4, 0, f.n[2] + f.right[2] * n * 0.4, t, y, [c[0] * q, c[1] * q, c[2] * q]); }
+  for (const s of [-1, 1]) { const N = 6, rows = [[h / 2 + 0.13, 0.36, 0], [-h * 0.08, 0.17, 0.07], [-h / 2 - 0.12, 0.3, 0.03]] as const, base = b.pos.length / 3; for (const [y, wide, off] of rows) for (let i = 0; i <= N; i++) { const t = i / N, deep = i % 2 ? 0.085 : 0.045, p = f.P(s * (w / 2 + 0.17 - off * 0.4 - t * wide), y, deep), n = (i % 2 ? 0.5 : -0.5), q = i % 2 ? 1.05 : 0.68; freed(b).push(h / 2 + 0.13 - y); vertex(b, p[0], p[1], p[2], f.n[0] + f.right[0] * n * 0.4, 0, f.n[2] + f.right[2] * n * 0.4, t, y, [c[0] * q, c[1] * q, c[2] * q]); }
     for (let r = 0; r < 2; r++) for (let i = 0; i < N; i++) { const q = base + r * (N + 1) + i, d = q + N + 1; if (s > 0) b.idx.push(q, q + 1, d + 1, q, d + 1, d); else b.idx.push(q, d + 1, q + 1, q, d, d + 1); } }
 }
 /** A photo of somebody dear, who turns out to be a target. */

@@ -9,7 +9,7 @@ const same = (what: string, a: ArrayLike<number>, b: ArrayLike<number>, as: (v: 
 for (const { id } of CATALOGUE) test(`${id} comes over from the other thread as it was built`, async () => {
   const def = await loadMap(id), said = (d: object) => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, JSON.stringify(v)])), before = said(def), { made, owned } = packed(raised(def)), got = structuredClone(made, { transfer: owned }), kit = buildKit(def);
   expect([...got.batches.keys()]).toEqual([...kit.batches.keys()]);
-  for (const [s, b] of kit.batches) { const g = got.batches.get(s)!; for (const k of ["pos", "nor", "uv", "col"] as const) same(`${s} ${k}`, g[k], b[k], Math.fround); same(`${s} idx`, g.idx, b.idx); expect(!!g.fade).toBe(!!b.fade); if (b.fade) same(`${s} fade`, g.fade!, b.fade, Math.fround); }
+  for (const [s, b] of kit.batches) { const g = got.batches.get(s)!; for (const k of ["pos", "nor", "uv", "col"] as const) same(`${s} ${k}`, g[k], b[k], Math.fround); same(`${s} idx`, g.idx, b.idx); for (const k of ["fade", "free"] as const) { expect(!!g[k]).toBe(!!b[k]); if (b[k]) same(`${s} ${k}`, g[k]!, b[k]!, Math.fround); } }
   for (const k of ["pos", "surface", "solid"] as const) same(`soup ${k}`, got.soup[k], kit.soup[k]);
   expect(got.stamp).toBe(stamp(kit)); expect(Bun.deepEquals([got.props, got.bells, got.panes], [kit.props, kit.bells, kit.panes])).toBe(true);
   // building a map fills in some of its plan, and the page only gets to know what's sent along

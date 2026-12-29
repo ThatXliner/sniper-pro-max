@@ -18,15 +18,15 @@ function grain(b: Batch, i0: number, along: 0 | 1) {
 }
 /** Drops the triangles from `i0` on whose corners are all marked in `low`, with the underside of anything marked 1 and everything marked 2, and the corners only they used. */
 function thin(b: Batch, v0: number, i0: number, low: Uint8Array) {
-  const { pos, nor, uv, col, idx } = b, n = pos.length / 3, end = idx.length, gone = (i: number) => { const a = low[idx[i]! - v0]!, c = low[idx[i + 1]! - v0]!, d = low[idx[i + 2]! - v0]!; return a > 0 && c > 0 && d > 0 && ((a > 1 && c > 1 && d > 1) || nor[idx[i]! * 3 + 1]! < -0.9); };
+  const { pos, nor, uv, col, idx, free } = b, n = pos.length / 3, end = idx.length, gone = (i: number) => { const a = low[idx[i]! - v0]!, c = low[idx[i + 1]! - v0]!, d = low[idx[i + 2]! - v0]!; return a > 0 && c > 0 && d > 0 && ((a > 1 && c > 1 && d > 1) || nor[idx[i]! * 3 + 1]! < -0.9); };
   let i = i0; while (i < end && !gone(i)) i += 3; // most lists start with a long stretch of things that stay
   const move = new Int32Array(n - v0).fill(-1); for (let q = i0; q < i; q++) move[idx[q]! - v0] = 1;
   let to = i; for (; i < end; i += 3) if (!gone(i)) for (let j = 0; j < 3; j++) { const v = idx[i + j]!; move[v - v0] = 1; idx[to++] = v; } idx.length = to;
   let w = v0; for (let v = v0; v < n; v++) {
     if (move[v - v0]! < 0) continue; move[v - v0] = w;
-    if (w !== v) { const p = w * 3, q = v * 3; pos[p] = pos[q]!; pos[p + 1] = pos[q + 1]!; pos[p + 2] = pos[q + 2]!; nor[p] = nor[q]!; nor[p + 1] = nor[q + 1]!; nor[p + 2] = nor[q + 2]!; col[p] = col[q]!; col[p + 1] = col[q + 1]!; col[p + 2] = col[q + 2]!; uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; } w++;
+    if (w !== v) { const p = w * 3, q = v * 3; pos[p] = pos[q]!; pos[p + 1] = pos[q + 1]!; pos[p + 2] = pos[q + 2]!; nor[p] = nor[q]!; nor[p + 1] = nor[q + 1]!; nor[p + 2] = nor[q + 2]!; col[p] = col[q]!; col[p + 1] = col[q + 1]!; col[p + 2] = col[q + 2]!; uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (free) free[w] = free[v] ?? 0; } w++;
   }
-  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; for (let q = i0; q < to; q++) idx[q] = move[idx[q]! - v0]!;
+  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (free) free.length = Math.min(free.length, w); for (let q = i0; q < to; q++) idx[q] = move[idx[q]! - v0]!;
 }
 /** Draws, then goes over the picture: grain along the wood, and nothing kept that is buried well under the ground at `y` or is the underside of something that stands on it. Feet, bullets and the bake have what they had. `roof` is a height the ground stays under near there, and quick to ask for: nearly everything is above it, and working out the ground itself is slow. */
 export function finish(k: Kit, y: (x: number, z: number) => number, roof: (x: number, z: number) => number, make: () => void) {

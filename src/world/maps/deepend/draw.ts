@@ -7,14 +7,14 @@ import { batch, rgb } from "../../parts/mesh";
 
 /** Drops the corners from `v0` on that no triangle from `i0` on still uses, and moves the last ones into the gaps. The marks' strength goes along. */
 function close(b: Batch, v0: number, i0: number) {
-  const { pos, nor, col, uv, idx, fade } = b, n = pos.length / 3, end = idx.length, move = new Int32Array(n - v0); let w = v0, v = n - 1;
+  const { pos, nor, col, uv, idx, fade, free } = b, n = pos.length / 3, end = idx.length, move = new Int32Array(n - v0); let w = v0, v = n - 1;
   for (let i = i0; i < end; i++) move[idx[i]! - v0] = 1;
   for (;;) {
     while (w <= v && move[w - v0]) w++; while (v > w && !move[v - v0]) v--; if (v <= w) break;
-    const p = w * 3, q = v * 3; pos[p] = pos[q]!; pos[p + 1] = pos[q + 1]!; pos[p + 2] = pos[q + 2]!; nor[p] = nor[q]!; nor[p + 1] = nor[q + 1]!; nor[p + 2] = nor[q + 2]!; col[p] = col[q]!; col[p + 1] = col[q + 1]!; col[p + 2] = col[q + 2]!; uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (fade) fade[w] = fade[v]!;
+    const p = w * 3, q = v * 3; pos[p] = pos[q]!; pos[p + 1] = pos[q + 1]!; pos[p + 2] = pos[q + 2]!; nor[p] = nor[q]!; nor[p + 1] = nor[q + 1]!; nor[p + 2] = nor[q + 2]!; col[p] = col[q]!; col[p + 1] = col[q + 1]!; col[p + 2] = col[q + 2]!; uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (fade) fade[w] = fade[v]!; if (free) free[w] = free[v] ?? 0;
     move[v - v0] = -1 - w; move[w - v0] = 1; v--;
   }
-  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (fade) fade.length = w; for (let i = i0; i < end; i++) { const to = move[idx[i]! - v0]!; if (to < 0) idx[i] = -1 - to; }
+  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (fade) fade.length = w; if (free) free.length = Math.min(free.length, w); for (let i = i0; i < end; i++) { const to = move[idx[i]! - v0]!; if (to < 0) idx[i] = -1 - to; }
 }
 export type Gone = (x: number, y: number, z: number, nx: number, ny: number, nz: number, b: Batch, i: number) => boolean;
 /** Batches that lost triangles inside another `without`: the outermost one closes their gaps, once. */

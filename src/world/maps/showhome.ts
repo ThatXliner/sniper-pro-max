@@ -2,7 +2,7 @@ import type { Kit, MapPlan } from "../kit";
 import { building, chimney, mass, STYLES, type Built, type Style } from "../parts/buildings";
 import { around, beam, paint, pole, unseen, type Rect, type V2, type V3 } from "../parts/forms";
 import { broadleaf, bush, clump, core, hedge } from "../parts/green";
-import { instead, pare } from "../parts/hand";
+import { hung as loose, instead, pare } from "../parts/hand";
 import { horizon } from "../parts/ground";
 import { item, pendant, signboard, tubeLight } from "../parts/inside";
 import { lit } from "../parts/moods";
@@ -64,7 +64,7 @@ function house(k: Kit): { main: Built; garage: Built } {
 /** Little flags on a line, one every 45 cm. */
 function bunting(k: Kit, a: V3, b: V3, sag = 0.5) {
   const p = k.cable(a, b, sag, 0.008), n = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.45), L = Math.hypot(b[0] - a[0], b[2] - a[2]), u: V2 = [(b[0] - a[0]) / L, (b[2] - a[2]) / L];
-  for (let i = 1; i < n; i++) { const q = p(i / n), tint = [CORAL, WHITE, TEAL, BUTTER][i % 4]!; k.poly("cloth", [[q[0] - u[0] * 0.13, q[1], q[2] - u[1] * 0.13], [q[0], q[1] - 0.32, q[2]], [q[0] + u[0] * 0.13, q[1], q[2] + u[1] * 0.13]], [-u[1], 0, u[0]], [[0, 0], [0.13, 0.3], [0.26, 0]], tint, false, false); }
+  for (let i = 1; i < n; i++) { const q = p(i / n), tint = [CORAL, WHITE, TEAL, BUTTER][i % 4]!; loose(k, () => k.poly("cloth", [[q[0] - u[0] * 0.13, q[1], q[2] - u[1] * 0.13], [q[0], q[1] - 0.32, q[2]], [q[0] + u[0] * 0.13, q[1], q[2] + u[1] * 0.13]], [-u[1], 0, u[0]], [[0, 0], [0.13, 0.3], [0.26, 0]], tint, false, false)); }
 }
 function mailbox(k: Kit, x: number, z: number) { k.box("wood", x, 0, z, 0.1, 1.05, 0.1, { tint: WHITE }); k.box("paint", x, 1.05, z, 0.2, 0.22, 0.44, { tint: plan.by(CORAL, TEAL), bevel: 0.05 }); k.box("paint", x + 0.12, 1.2, z + 0.08, 0.02, 0.22, 0.05, { solid: false, tint: 0xd02c20 }); }
 
