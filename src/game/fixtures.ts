@@ -10,7 +10,7 @@ type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
 export interface Board { lights: readonly Light[]; works: readonly Work[]; /** what the lights that stand still are drawn with, and what each that hangs is */ batches: ReadonlyMap<SurfaceId, Drawn>; hung: readonly ReadonlyMap<SurfaceId, Batch>[] }
 /** What it sounds like, how loud, and where. */
-export type Noise = (cue: "bottle_break" | NonNullable<Work["cue"]> | NonNullable<Work["hum"]>, at: THREE.Vector3, gain: number) => void;
+export type Noise = (cue: "bottle_break" | "hairspray" | NonNullable<Work["cue"]> | NonNullable<Work["hum"]>, at: THREE.Vector3, gain: number) => void;
 /** A hit on something: where, which way that side faces, and how long ago. */
 export interface Hit { point: THREE.Vector3; out: THREE.Vector3; age: number }
 
@@ -26,6 +26,8 @@ const HUM = 3;
 /** Seconds after a hit on something live that it spits again. With the hit itself that's three flashes in a second, and no more. */
 const SPITS = [0.36, 0.78] as const;
 const P = new THREE.Vector3();
+/** When a snow gun coughs, and then gets going: from how many seconds after it was hit, and for how long. */
+const COUGHS = [[0.3, 0.14], [0.85, 0.14], [1.5, 1.3]] as const, /** puffs a second */ PUFFS = 45;
 /** Clips keep how things stand as numbers, and this is a light that went long ago. */
 const LONG = 99;
 const G = 9.8, /** how far under where it comes out water lands */ DOWN = 0.42;
@@ -94,9 +96,9 @@ export class Fixtures {
       if (work.spread) this.open(work, h, was); if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
     }
   }
-  /** What came out of a machine between two moments of its run. Water starts hard and gives out, and splashes where it comes down. Coins come in fits. */
+  /** What came out of a machine between two moments of its run. Water starts hard and gives out, and splashes where it comes down. Coins come in fits, and a snow gun coughs before it gets going. */
   private spill({ what, at, way }: NonNullable<Work["spills"]>, from: number, to: number, secs: number) {
-    if (this.mute || !this.fx) return; const wet = what === "water", rate = wet ? 150 : 12, r = () => Math.random() - 0.5, pos = new THREE.Vector3(), vel = new THREE.Vector3();
+    if (this.mute || !this.fx) return; if (what === "snow") return this.cough(at, way, from, to); const wet = what === "water", rate = wet ? 150 : 12, r = () => Math.random() - 0.5, pos = new THREE.Vector3(), vel = new THREE.Vector3();
     for (let i = Math.ceil(from * rate); i < to * rate; i++) {
       const t = i / rate / secs; pos.fromArray(at); vel.fromArray(way);
       if (!wet) { if (t < 0.85 && i % 9 < 6) this.fx.bit(0, pos, vel.multiplyScalar(0.7 + Math.random() * 1.1).add(new THREE.Vector3(r() * 0.8, 1 + Math.random() * 1.6, r() * 0.8)), new THREE.Vector3(0.042, 0.006, 0.042), 7 + Math.random() * 3); continue; }
@@ -106,6 +108,10 @@ export class Fixtures {
     }
   }
   private say(cue: Parameters<Noise>[0], at: THREE.Vector3, gain: number) { if (!this.mute) this.noise(cue, at.clone(), gain); }
+  private cough(at: readonly number[], way: readonly number[], was: number, now: number) {
+    const from = new THREE.Vector3(...at), dir = new THREE.Vector3(...way), r = () => Math.random() - 0.5;
+    for (const [t, secs] of COUGHS) { if (was < t && now >= t) this.say("hairspray", from, 0.8); const n = Math.floor(Math.min(now - t, secs) * PUFFS) - Math.floor(Math.max(0, was - t) * PUFFS); for (let i = 0; i < (secs < 0.2 ? 2 : 1) * n; i++) this.fx?.emit({ pos: from, vel: new THREE.Vector3(r(), r(), r()).multiplyScalar(2).addScaledVector(dir, 7 + Math.random() * 5), color: 0xf4f8ff, life: 0.6 + Math.random() * 0.5, size: 0.14, grow: 0.8, alpha: 0.35, drag: 2.6, grav: 1.1 }); }
+  }
   private spark(at: THREE.Vector3, out: THREE.Vector3, n: number, live = false) {
     if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02); if (live) this.fx.emit({ pos, color: 0xc8e0ff, life: 0.12, size: 0.25 + 0.012 * n, glow: 16 });
     for (let i = 0; i < n; i++) this.fx.emit({ pos, vel: new THREE.Vector3(r() * 2.4, r() * 1.6, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.6), color: live ? (i % 3 ? 0xa8d0ff : 0xffffff) : i % 3 ? 0xffb45a : 0xfff0d0, life: (0.35 + Math.random() * 0.5) * (live ? 1.5 : 1), size: live ? 0.022 : 0.007, glow: 9, drag: 0.8, grav: 9, stretch: 0.014 });

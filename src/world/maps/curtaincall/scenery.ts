@@ -4,6 +4,7 @@ import { beam, mix, on, paint, pole, prism, spot, type Face, type V2, type V3 } 
 import { blend, instead, lathe, luck, lump, near, pare, seen, under, type Lathe, type Luck } from "../../parts/hand";
 import { gull, write } from "../../parts/odds";
 import { rgb, skin } from "../../parts/mesh";
+import { hung } from "../../parts/hung";
 import { item } from "../../parts/inside";
 import { place } from "../../parts/plan";
 import { rail, stairs, takeoff } from "../../parts/ways";
@@ -14,12 +15,15 @@ const PINE = 0xf0d0a4, GILTY = 0xe0b458, FOAM = 0xf0f8f8, TAU = Math.PI * 2;
 const rows = (...hex: number[]) => { const c = hex.map((h) => rgb(h)); return (_: number, j: number): V3 => c[Math.min(j, c.length - 1)]!; };
 /** A bag of sand, tied at the neck. 35 triangles. */
 export const sandbag = (g: Kit, x: number, y: number, z: number, yaw: number, s = 1) => plush(g, () => lathe(g, "carpet", [x, y, z], [[0.15 * s, 0], [0.17 * s, 0.09 * s], [0.04 * s, 0.17 * s], [0.07 * s, 0.22 * s]], { seg: 7, yaw, tint: rows(0x8a7450, 0xc0a478, 0xb89c70, 0xd0b488), dent: (u) => 1 + 0.18 * Math.sin(u * TAU * 2) }));
-/** Timber that holds a flat up from behind: a sloping brace, a foot, and a weight on it. */
-function brace(g: Kit, x: number, z: number, deep: number, high: number) { beam(g, paint("woodLight", PINE), [x, 0.05, z - deep], [x, high, z - 0.05], 0.06); g.box("woodLight", x, 0, z - deep / 2, 0.08, 0.06, deep, { bevel: 0, tint: PINE }); sandbag(g, x, 0.05, z - deep + 0.08, x * 7); }
+/** Timber that holds a flat up from behind: a sloping brace and a foot, with `ballast` to go on it. */
+function brace(g: Kit, x: number, z: number, deep: number, high: number) { beam(g, paint("woodLight", PINE), [x, 0.05, z - deep], [x, high, z - 0.05], 0.06); g.box("woodLight", x, 0, z - deep / 2, 0.08, 0.06, deep, { bevel: 0, tint: PINE }); }
+const ballast = (g: Kit, x: number, z: number, deep: number) => sandbag(g, x, 0.05, z - deep + 0.08, x * 7);
 
 /** Painted sea, cut out of ply: a wave you can crouch behind, with the timber showing on the side the public never sees. */
 export function waves(k: Kit, x0: number, x1: number, z: number, tint: number, high = 0.96) {
-  instead(k, () => k.slab("woodLight", x0, x1, 0, high, z - 0.05, z + 0.05, { bevel: 0 }), (g) => {
+  instead(k, () => k.slab("woodLight", x0, x1, 0, high, z - 0.05, z + 0.05, { bevel: 0 }), (g) => { 
+    // it rocks on its foot when it's hit or somebody runs along it. The bags that hold it down stay put
+    hung(g, [(x0 + x1) / 2, 0, z], () => {
     const n = Math.max(2, Math.round((x1 - x0) / 1.05)), p = (x1 - x0) / n, fine = 6, N = n * fine, X = (i: number) => x0 + (i / fine) * p, bow = (i: number, off = 0) => { const t = (((i / fine + off) % 1) + 1) % 1; return (Math.abs(t - 0.5) * 2) ** 1.7; };
     // every crest a little different, and each leans the way the wind goes
     const top = (i: number) => high - 0.05 + bow(i) * (0.2 + 0.06 * Math.sin(Math.round(i / fine) * 2.4)), lean = (i: number, h: number) => X(i) + (i % N ? 0.12 * bow(i) * Math.max(0, h - 0.6) : 0), strip = (o: number, low: (i: number) => number, hi: (i: number) => number, c: Lathe["tint"], mid?: (i: number) => number) => skin(g, "paint", Array.from({ length: N + 1 }, (_, i) => (mid ? [low, mid, hi] : [low, hi]).map((f): V3 => [lean(i, f(i)), f(i), z + o])), { tint: c, soup: false, solid: false });
@@ -28,6 +32,7 @@ export function waves(k: Kit, x0: number, x1: number, z: number, tint: number, h
     skin(g, "woodLight", Array.from({ length: N + 1 }, (_, i) => [[lean(N - i, 0), 0, z - 0.05], [lean(N - i, top(N - i)), top(N - i), z - 0.05], [lean(N - i, top(N - i)), top(N - i), z + 0.05]] as V3[]), { tint: PINE, soup: false, solid: false, crease: 0.8 });
     for (const e of [0, 1]) { const x = e ? x1 : x0, c: V3[] = [[x, 0, z - 0.05], [x, 0, z + 0.05], [x, top(e * N), z + 0.05], [x, top(e * N), z - 0.05]]; g.poly("woodLight", e ? c.reverse() : c, [e ? 1 : -1, 0, 0], c.map((q) => [q[2], q[1]]), PINE, false); }
     for (let x = x0 + 0.5; x < x1; x += 1.7) brace(g, x, z, 0.62, high - 0.15);
+    }, { yoke: [1, 0], most: 0.07, weight: 3, beat: 7, dies: 0.1, light: true, solid: true }); for (let x = x0 + 0.5; x < x1; x += 1.7) ballast(g, x, z, 0.62);
   });
 }
 /** A skerry of painted ply on a braced frame, taller than a person and thick enough to stop a round. Cut in facets, lit from the left, and somebody has moved in on top. */
@@ -40,7 +45,7 @@ export function rock(k: Kit, x: number, z: number, w: number, high: number, tint
     // the edge of the ply, the bare back, spray round its foot
     skin(g, "woodLight", [...edge.slice(3), E(0)].map(([u, v]) => { const [a, b] = at(u, v); return [[a, b, z - 0.05], [a, b, z + 0.05]] as V3[]; }), { tint: PINE, soup: false, solid: false, crease: 0.99 }); cut({ k: g, side: "z-", at: z - 0.05 }, "woodLight", edge.map(([u, v]) => at(u, v)), 0, PINE);
     const n = 12; for (const [o, h, c, s] of [[0.066, 0.3, 0xa8ccd4, 1], [0.08, 0.2, FOAM, 2.3]] as const) skin(g, "paint", Array.from({ length: n + 1 }, (_, i): V3[] => { const u = -0.52 + (1.04 * i) / n; return [[x + u * w, 0, z + o], [x + u * w, h * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.3 + s + x))), z + o]]; }), { tint: c, soup: false, solid: false });
-    for (const e of [-0.25, 0.25]) brace(g, x + e * w, z, 0.82, high * 0.7); gull(g, [x + 0.11 * w, high * 0.985, z], l(-0.6, 0.6));
+    for (const e of [-0.25, 0.25]) { brace(g, x + e * w, z, 0.82, high * 0.7); ballast(g, x + e * w, z, 0.82); } gull(g, [x + 0.11 * w, high * 0.985, z], l(-0.6, 0.6));
   });
 }
 export const DECK = 2.2;
@@ -91,15 +96,16 @@ export function cloud(k: Kit, x: number, y: number, z: number, w: number, d: num
   for (const e of [-1, 1]) takeoff(k, [x - w / 2 + 0.3, z + e * (d / 2 - 0.12)], [x + w / 2 - 0.3, z + e * (d / 2 - 0.12)], y + 0.003);
 }
 /** A small one that only hangs there. */
-export function cloudlet(k: Kit, x: number, y: number, z: number, s: number, up: number) { seen(k, (g) => { const l = luck([x, y, z], 5); for (const [a, b, r, o] of [[0, 0.25, 0.8, 0], [-0.9, 0, 0.6, 0.05], [0.9, 0, 0.55, 0.06], [0.3, -0.1, 0.5, 0.1]] as const) puff(g, x + a * s, y + b * s, z + o, r * s, 1, l, true); for (const e of [-0.8, 0.8]) rod(g, "enamel", [x + e * s, y + 0.3, z], [x + e * s, up, z], 0.012, 0xb89c70, 3); }); }
+export function cloudlet(k: Kit, x: number, y: number, z: number, s: number, up: number) { seen(k, (g) => hung(g, [x, up, z], () => { const l = luck([x, y, z], 5); for (const [a, b, r, o] of [[0, 0.25, 0.8, 0], [-0.9, 0, 0.6, 0.05], [0.9, 0, 0.55, 0.06], [0.3, -0.1, 0.5, 0.1]] as const) puff(g, x + a * s, y + b * s, z + o, r * s, 1, l, true); for (const e of [-0.8, 0.8]) rod(g, "enamel", [x + e * s, y + 0.3, z], [x + e * s, up, z], 0.012, 0xb89c70, 3); }, { weight: 1.5, most: 0.25, dies: 0.08, soft: true })); }
 /** The moon: ply, muslin and a lot of light bulbs. She's dozed off, it's a long opera. */
 export function moon(k: Kit, x: number, y: number, z: number, r: number, up: number) {
-  seen(k, (g) => {
+  seen(k, (g) => { hung(g, [x, up, z], () => {
     const f: Face = { k: g, side: "z+", at: z }, n = 28; lathe(g, "paint", [x, y, z], [[r, 0], [r, 0.07], [r * 0.9, 0.1], [0, 0.1]], { seg: n, pitch: Math.PI / 2, tint: rows(0xc8a868, 0xf8d890, 0xfff0c8, 0xfffcf0) });
     const put = (pts: V2[], o: number, t: number) => cut(f, "paint", pts.map(([a, b]) => [x + a * r, y + b * r]), 0.1 + o, t); for (const [a, b, q, t] of [[-0.62, 0.4, 0.17, 0xe8dcc8], [0.62, -0.28, 0.2, 0xe8dcc8], [-0.2, -0.74, 0.12, 0xe4d8c4], [0.5, 0.62, 0.11, 0xe4d8c4], [0.1, 0.8, 0.07, 0xe8dcc8]] as const) { put(oval(a, b, q, q, 12), 0.006, t); put(oval(a + 0.02, b - 0.02, q * 0.78, q * 0.78, 12), 0.012, shade(t, 1.12)); }
     const arc = (cx: number, cy: number, a: number, b: number, from: number, to: number, w: number, t: number, m = 8) => { for (let i = 0; i < m; i++) { const P = (j: number, q: number): V2 => { const e = mix(from, to, j / m), wide = q * w * Math.sin(Math.PI * Math.max(0.12, Math.min(0.88, j / m))); return [cx + Math.cos(e) * (a + wide), cy + Math.sin(e) * (b + wide)]; }; put([P(i, -0.5), P(i, 0.5), P(i + 1, 0.5), P(i + 1, -0.5)], 0.018, t); } };
     for (const e of [-1, 1]) { put(oval(e * 0.42, -0.14, 0.13, 0.09, 12), 0.008, 0xf4c0b0); arc(e * 0.28, 0.16, 0.13, 0.1, Math.PI, TAU, 0.045, 0x6a5060); arc(e * 0.28, 0.2, 0.17, 0.15, Math.PI * 0.2, Math.PI * 0.8, 0.03, 0xb09880, 6); } arc(0, -0.2, 0.22, 0.16, Math.PI * 1.12, Math.PI * 1.88, 0.05, 0xa05050); put([[-0.03, 0.02], [-0.07, -0.13], [0.05, -0.12]], 0.018, 0xe0c8a8);
     for (let i = 0; i < 24; i++) { const a = (i / 24) * TAU; lathe(g, "lampWarm", [x + Math.cos(a) * r * 0.955, y + Math.sin(a) * r * 0.955, z + 0.08], [[0.055, 0], [0, 0.08]], { seg: 5, pitch: Math.PI / 2 }); } for (const e of [-1, 1]) rod(g, "enamel", [x + e * r * 0.6, y + r * 0.78, z], [x + e * r * 0.6, up, z], 0.02, 0xb89c70, 4);
+  }, { yoke: [1, 0], weight: 3, most: 0.09, dies: 0.05, soft: true });
   });
   for (const e of [-1, 1]) k.lamp([x + e * 1.6, y - 0.4, z + 2.2], 0xe0e8ff, 60, 18);
 }
@@ -140,26 +146,26 @@ function cloth(g: Kit, rings: readonly Ring[], folds: number, n = folds * 3, z =
   skin(g, "carpet", Array.from({ length: n }, (_, i) => rings.map(([w, d, h, f = 0, e = 0]): V3 => { const a = turn(i), q = folds ? f * wave(i) : 0; return [Math.cos(a) * (d + q), h + e * (0.4 * Math.sin(a * 2 + 0.7) + 0.3 * Math.sin(a * 3) - 0.35 * wave(i)), z + Math.sin(a) * (w + q)]; })), { closed: true, soup: false, solid: false, crease: -0.1, tint: (i, j) => { const q = 1.12 + (folds ? (0.4 * wave(i) - 0.2) * Math.min(1, (rings[j]![3] ?? 0) / 0.02) : 0); return [q, q, q]; } });
 }
 /** A thing on a hanger, made once and hung as often as you like. It hangs side on to its rail, so what shows is a shoulder, a sleeve and the edge of a skirt. */
-const hung = (make: (g: Kit) => void) => mould((g) => { plush(g, () => make(g)); hook(g); });
+const worn = (make: (g: Kit) => void) => mould((g) => { plush(g, () => make(g)); hook(g); });
 /** Wire hook over the rail. */
 const hook = (g: Kit) => cord(g, "enamel", [[0, 1.6, 0], [0.028, 1.715, 0], [0, 1.785, 0]], 0.006, 0x9a9ea2, 3);
 /** A bare hanger, the shoulders of it bent wood. */
 const HANGER = mould((g) => { hook(g); cord(g, "wood", [[0, 1.52, -0.2], [0, 1.61, 0], [0, 1.52, 0.2]], 0.014, 0xd8a878, 3); rod(g, "wood", [0, 1.525, -0.19], [0, 1.525, 0.19], 0.009, 0xd8a878, 3); });
 /** A round sleeve from the shoulder over the elbow to the wrist, each point [how far out, how high, how thick, how far forward]. */
 const sleeve = (g: Kit, s: number, line: readonly (readonly [number, number, number, number])[]) => { const n = 10; skin(g, "carpet", Array.from({ length: n }, (_, i) => { const a = -(i / n) * TAU; return line.map(([o, h, r, x]): V3 => [x + Math.cos(a) * r, h, s * o + Math.sin(a) * r]); }), { closed: true, soup: false, solid: false, crease: 0.1, tint: (_, j) => { const q = j === 1 ? 0.86 : 1.12; return [q, q, q]; } }); };
-const GOWN = hung((g) => {
+const GOWN = worn((g) => {
   cloth(g, [[0.31, 0.12, 0.37, 0.036, 0.024], [0.19, 0.078, 0.8, 0.024], [0.085, 0.045, 1.14, 0.004]], 6); cloth(g, [[0.09, 0.05, 1.12], [0.165, 0.068, 1.43], [0.07, 0.03, 1.55]], 0, 8);
   // the puff of a sleeve is a round cushion on its side, gathered in where it's sewn on
   for (const s of [-1, 1]) lathe(g, "carpet", [0, 1.44, s * 0.135], [[0.04, -0.03], [0.094, 0.045], [0.072, 0.1], [0, 0.125]], { seg: 10, pitch: (s * Math.PI) / 2, tint: (u, j) => { const q = (j === 0 ? 0.6 : 1.08) + (j < 3 ? 0.14 * Math.cos(u * TAU * 5) : 0); return [q, q, q]; } });
   skin(g, "enamel", Array.from({ length: 10 }, (_, i) => { const a = -(i / 10) * TAU - Math.PI / 2; return [1.105, 1.155].map((h): V3 => [Math.cos(a) * 0.066, h, Math.sin(a) * 0.107]); }), { closed: true, soup: false, solid: false, crease: 0, tint: () => rgb(GILTY) });
 });
-const COAT = hung((g) => {
+const COAT = worn((g) => {
   cloth(g, [[0.215, 0.09, 0.7, 0.032, 0.02], [0.135, 0.054, 1.15, 0.006]], 6); cloth(g, [[0.146, 0.064, 1.13], [0.185, 0.07, 1.46], [0.06, 0.035, 1.61]], 0, 8);
   for (const s of [-1, 1]) sleeve(g, s, [[0.215, 0.92, 0.056, 0.045], [0.235, 1.22, 0.047, 0.012], [0.18, 1.51, 0.054, 0], [0.1, 1.572, 0.03, 0]]);
   for (const e of [-1, 1]) cut({ k: g, side: e > 0 ? "x+" : "x-", at: e * 0.077 }, "paint", [[0, 1.2], [0.045, 1.5], [-0.045, 1.5]], 0, 0xf0ead8);
 });
-const CAPE = hung((g) => { cloth(g, [[0.265, 0.12, 0.42, 0.036, 0.026], [0.165, 0.06, 1.42, 0.01]], 6); cloth(g, [[0.205, 0.09, 1.34], [0.13, 0.05, 1.55], [0.062, 0.04, 1.585], [0.09, 0.06, 1.65]], 0, 10); });
-const ROBE = hung((g) => {
+const CAPE = worn((g) => { cloth(g, [[0.265, 0.12, 0.42, 0.036, 0.026], [0.165, 0.06, 1.42, 0.01]], 6); cloth(g, [[0.205, 0.09, 1.34], [0.13, 0.05, 1.55], [0.062, 0.04, 1.585], [0.09, 0.06, 1.65]], 0, 10); });
+const ROBE = worn((g) => {
   cloth(g, [[0.225, 0.105, 0.5, 0.032, 0.022], [0.16, 0.058, 1.3, 0.008]], 6); cloth(g, [[0.172, 0.068, 1.285], [0.17, 0.05, 1.53], [0.06, 0.035, 1.6]], 0, 8);
   for (const s of [-1, 1]) { sleeve(g, s, [[0.265, 1.0, 0.098, 0.02], [0.17, 1.51, 0.052, 0], [0.095, 1.565, 0.03, 0]]); lathe(g, "limewash", [0.02, 0.97, s * 0.268], [[0.112, 0], [0.108, 0.055]], { seg: 10, tint: 0xf4ecd8 }); }
 });
