@@ -62,7 +62,7 @@ export interface BulletHooks {
   /** a round has flown this far this frame. A shell's pellets go as one */ onFly?(from: THREE.Vector3, to: THREE.Vector3): void;
   /** the bells it can ring, and what to do when one is hit, `hard` as `kick` has it */ bells?: { list: Bells; onBell(m: Met, dir: THREE.Vector3, hard: number): void };
   /** the panes it can go through, whole or broken, and what to do when it does */ panes?: { list: readonly Sheet[]; onPane(c: Crossing, dir: THREE.Vector3, hard: number, from: Actor): void };
-  /** the lights it can put out and the switches it can press */ fixtures?: Pick<Fixtures, "meet" | "strike">;
+  /** the lights it can put out and the switches it can press */ fixtures?: Pick<Fixtures, "meet" | "knock">;
   /** what it can knock off on its way, which has to be gone once `onLoose` has been told */ loose?: { list: LooseThings; onLoose(t: Touch, dir: THREE.Vector3, hard: number): void };
 }
 
@@ -161,7 +161,7 @@ export class Bullets {
         if (!met.bell.solid && !(b.shell && b.shell.knocks++ > 3)) { const what = met.bell.squash || ("soft" in met.bell && met.bell.soft) ? "cloth" : "metal"; this.fx.impact(met.point, met.normal, what, 0.5, false); this.hooks.onImpact(met.point, what, b.from.human); }
       }
       if (this.hooks.panes?.list.length) for (let met; (met = meets(this.hooks.panes.list, b.p, b.d, reach + 0.02, b.glazed)); ) { b.glazed.add(met.i); this.hooks.panes.onPane(met, b.d, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power)), b.from); }
-      if (this.hooks.fixtures) for (let met; (met = this.hooks.fixtures.meet(b.p, b.d, reach + 0.03, b.lit)); ) { b.lit.add(met.who); this.hooks.fixtures.strike(met.who, met.point, met.normal); }
+      if (this.hooks.fixtures) for (let met; (met = this.hooks.fixtures.meet(b.p, b.d, reach + 0.03, b.lit)); ) { b.lit.add(met.who); this.hooks.fixtures.knock(met.who, met.point, met.normal, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power))); }
       if (this.hooks.loose) for (let met; (met = this.hooks.loose.list.meet(b.p, b.d, reach + 0.02)); ) this.hooks.loose.onLoose(met, b.d, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power)));
       this.thaw(b, reach);
       if (!wall) { b.p.copy(end); b.travelled += reach; left = 0; break; }

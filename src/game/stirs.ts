@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { KIND, MOST, OVER, TALL, stirring } from "../engine/stir";
+import type { Collision } from "../engine/world";
 import { WALK } from "./player";
 
 /** Something that went from `a` to `b`, moving what hangs or grows beside it. `at` and `bt` are when, on this clock. */
@@ -10,16 +11,22 @@ const LIFE = 1.9, /** how far off it still shows, and where that starts to fade,
 const REACH = 1.7, ROUND = 1, /** a body's push runs this many seconds ahead of it */ AHEAD = 0.1, /** the longest one piece of a path gets, in seconds and in metres */ PIECE = 0.8, LONG = 5, /** and a new piece has its full say once it's this long, so that a sharp turn swings things round instead of snapping them */ GROWN = 0.8;
 /** Slower than this moves nothing, and a run moves the most. Crouching and creeping stay under it, so nothing gives away somebody who's being careful. */
 const QUIET = WALK * 0.62, RUN = WALK * 1.15;
+/** Slower than the first of these, in metres a second down, isn't a landing, and the second is as hard as one gets. How far round it a tent roof dips, in metres. */
+const DROP = [-2.5, 7] as const, SAG = 1.5;
+/** Whether somebody standing at `p` has cloth under them, such as the roof of a tent. */
+export const onCloth = (world: Pick<Collision, "cast">, p: THREE.Vector3) => world.cast(p.clone().setY(p.y + 0.4), new THREE.Vector3(0, -1, 0), 0.8)?.surface === "cloth";
 /** How strongly somebody going this fast over the ground moves what they pass. */
 export const wake = (speed: number) => THREE.MathUtils.smoothstep(speed, QUIET, RUN);
 
 /** What's moving the cloth and the plants of a map: people running by, rounds and blasts. Every screen works it out from what it already sees, a clip has its own, and the picture of it is `engine/stir.ts`. It's never more than a picture: nobody's way, round or sight changes. */
 export class Stirs {
   private all: Stir[] = Array.from({ length: 48 }, () => ({ kind: 0, who: 0, a: new THREE.Vector3(), at: 0, b: new THREE.Vector3(), bt: 0, sa: 0, sb: 0, reach: 0, live: false }));
-  private now = 0; private order = this.all.map((s) => ({ s, d: 0 })); private runs = new Map<number, Stir>(); private ends = new THREE.Vector3();
+  private now = 0; private order = this.all.map((s) => ({ s, d: 0 })); private runs = new Map<number, Stir>(); /** how fast each of them was going up or down a frame ago */ private falls = new Map<number, number>(); private ends = new THREE.Vector3();
+  /** @param soft whether there's cloth right under a spot, to land on */
+  constructor(private soft: (p: THREE.Vector3) => boolean = () => false) {}
   /** how many there are just now */
   get count() { return this.all.reduce((n, s) => n + +s.live, 0); }
-  clear() { for (const s of this.all) s.live = false; this.runs.clear(); }
+  clear() { for (const s of this.all) s.live = false; this.runs.clear(); this.falls.clear(); }
   update(dt: number) { this.now += dt; for (const s of this.all) if (s.live && this.now - s.bt > LIFE) { s.live = false; if (this.runs.get(s.who) === s) this.runs.delete(s.who); } }
 
   private add(kind: number, who: number, reach: number, a: THREE.Vector3, sa: number, b: THREE.Vector3, sb: number) {
@@ -28,6 +35,7 @@ export class Stirs {
   }
   /** Where somebody is this frame and how they're moving. */
   follow(who: number, pos: THREE.Vector3, vel: THREE.Vector3, alive = true) {
+    const fell = this.falls.get(who) ?? 0; this.falls.set(who, alive ? vel.y : 0); if (alive && fell < DROP[0] && vel.y > fell * 0.3 && this.soft(pos)) { const hard = THREE.MathUtils.smoothstep(-fell, 0, DROP[1]); this.add(KIND.landing, -9, SAG, pos, hard, pos, hard); }
     const w = alive ? wake(Math.hypot(vel.x, vel.z)) : 0, was = this.runs.get(who); if (!w) { if (was) this.runs.delete(who); return; }
     const to = this.ends.copy(pos).addScaledVector(vel, AHEAD); if (was) {
       const { a, b } = was, px = b.x - a.x, pz = b.z - a.z, long = Math.hypot(px, pz), gone = Math.hypot(to.x - b.x, to.y - b.y, to.z - b.z), on = px * vel.x + pz * vel.z > 0.96 * long * Math.hypot(vel.x, vel.z);

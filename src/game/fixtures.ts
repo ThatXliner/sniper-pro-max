@@ -11,8 +11,8 @@ type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 export interface Board { lights: readonly Light[]; works: readonly Work[]; /** what the lights that stand still are drawn with, and what each that hangs is */ batches: ReadonlyMap<SurfaceId, Drawn>; hung: readonly ReadonlyMap<SurfaceId, Batch>[] }
 /** What it sounds like, how loud, and where. */
 export type Noise = (cue: "bottle_break" | NonNullable<Work["cue"]> | NonNullable<Work["hum"]>, at: THREE.Vector3, gain: number) => void;
-/** A hit on something: where, which way that side faces, and how long ago. */
-export interface Hit { point: THREE.Vector3; out: THREE.Vector3; age: number }
+/** A hit on something: where, which way that side faces, and how long ago. For what goes by the blow, also how hard it was (see `kick`), and whether an earlier one had already knocked it loose. */
+export interface Hit { point: THREE.Vector3; out: THREE.Vector3; age: number; hard?: number; again?: boolean }
 
 /** Seconds a light takes to go, and what it does on the way: how much of it is gone, from which part of that time on. It flares, then comes back twice, which is as often as anything here may flash in a second. */
 export const DYING = 0.75;
@@ -26,9 +26,20 @@ const HUM = 3;
 /** Seconds after a hit on something live that it spits again. With the hit itself that's three flashes in a second, and no more. */
 const SPITS = [0.36, 0.78] as const;
 const P = new THREE.Vector3();
+/** The knock that only just gets a puck to the bell: a big rifle does it and a small pistol doesn't. The least it jumps, in metres, and how much of its speed it keeps off the bell and off the bottom. */
+const RINGS = 0.18, HOP = 0.25, OFF = 0.25, KEEPS = 0.36;
+/** Where a puck is, in metres from where it was built, `h.age` seconds after a blow, and when it meets the bell, how fast, and when it's first down again. Up and down a wire, so it's only a throw. */
+export function flight({ by, falls = 0 }: Part, h: Hit) {
+  const top = by + falls, from = h.again ? 0 : falls, high = Math.max(from + HOP, top * Math.sqrt((h.hard ?? RINGS) / RINGS)), v = Math.sqrt(2 * G * (high - from)), rings = high >= top - 1e-6, fast = Math.sqrt(Math.max(0, v * v - 2 * G * (top - from))), up = rings ? (v - fast) / G : v / G, peak = rings ? top : high, back = rings ? fast * OFF : 0, hit = Math.sqrt(back * back + 2 * G * peak), down = up + (hit - back) / G;
+  let y: number, t = h.age; if (t < up) y = from + v * t - (G * t * t) / 2; else if (t < down) { t -= up; y = peak - back * t - (G * t * t) / 2; } else { t -= down; y = 0; for (let u = hit * KEEPS; u > 0.3; u *= KEEPS) { const long = (2 * u) / G; if (t < long) { y = u * t - (G * t * t) / 2; break; } t -= long; } }
+  return { y: y - falls, up, down, bell: rings ? fast : null };
+}
+/** Metres a second a second. */
+const G = 9.8;
+const PAPER = [0xe8402f, 0xf4c030, 0x2f9aa4, 0xf6ecd4, 0xe86a9a];
 /** Clips keep how things stand as numbers, and this is a light that went long ago. */
 const LONG = 99;
-const G = 9.8, /** how far under where it comes out water lands */ DOWN = 0.42;
+const /** how far under where it comes out water lands */ DOWN = 0.42;
 
 /** Seconds from a hit at `at` until a part of a machine starts. */
 export const opens = ({ spread }: Work, { pivot: [x, y, z], wait }: Part, at: THREE.Vector3) => wait + (spread ? Math.hypot(x - at.x, y - at.y, z - at.z) / spread.speed : 0);
@@ -36,7 +47,8 @@ export const opens = ({ spread }: Work, { pivot: [x, y, z], wait }: Part, at: TH
 /** The lights and machines of a map. Each screen works it out for itself from the rounds it sees fly. What a lamp lights up is baked and never changes: only what glows goes dark. */
 export class Fixtures {
   readonly hits: (Hit | null)[]; /** goes up whenever anything looks different */ turn = 0; private live = new Set<number>(); private mute = false; private faces: Faces; private inside = new Map<number, number[]>(); /** what a machine lets down, by its place in the kit's `hung` */ private packed = new Map<number, { i: number; w: Work; p: Part }>(); /** the furthest behind a wall anything here feels a hit */ private deep: number;
-  constructor(readonly board: Board, private fx: Pick<Fx, "emit" | "bit"> | null = null, private noise: Noise = () => {}) {
+  /** @param toll a puck got to the top and meets that one of the kit's bells, this hard. */
+  constructor(readonly board: Board, private fx: Pick<Fx, "emit" | "bit"> | null = null, private noise: Noise = () => {}, private toll: (bell: number, hard: number) => void = () => {}) {
     const { lights, works, batches, hung } = board; this.hits = [...lights, ...works].map(() => null); lights.forEach((l, i) => { if (l.on >= 0) this.inside.set(l.on, [...(this.inside.get(l.on) ?? []), i]); });
     works.forEach((w, j) => { for (const p of w.parts) if (p.hung !== undefined) this.packed.set(p.hung, { i: lights.length + j, w, p }); }); this.deep = Math.max(0, ...works.map((w) => w.under ?? 0));
     this.faces = new Faces(board, () => {
@@ -63,6 +75,21 @@ export class Fixtures {
     if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.sparks) this.spark(point, out, 26, true); return; }
     const now = this.fresh; if (now <= SPARKS) this.spark(point, out, 14); if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, 0.45); }
   }
+  /** A round, a blade or a blast meets light or machine `i`, this hard. */
+  knock(i: number, point: THREE.Vector3, out: THREE.Vector3, hard: number) { if (this.puck(i)) this.slam(i, point, out, hard); else this.strike(i, point, out); }
+  /** The part of machine `i` that's shot up by the blow, if it has one. */
+  private puck(i: number) { return this.board.works[i - this.board.lights.length]?.parts.find((p) => p.move === "leap"); }
+  /** Hits the pad under a puck. While that's in the air there's nothing on the pad to send up, but the pellets of one shell all push together. */
+  slam(i: number, point: THREE.Vector3, out: THREE.Vector3, hard: number) {
+    const puck = this.puck(i), was = this.hits[i]; if (!puck) return; if (was?.hard && was.age < 0.02) { was.hard += hard; return; } if (was && was.age < flight(puck, was).down) return; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0, hard, again: !!was }; this.live.add(i); this.turn++; const { cue } = this.board.works[i - this.board.lights.length]!; if (cue) this.say(cue, point, 0.6 + Math.min(0.6, hard * 2));
+  }
+  /** What a puck does between two moments: it rings the bell, and lands. */
+  private leap(p: Part, h: Hit, was: number) {
+    const { up, down, bell } = flight(p, h); if (bell !== null && was < up && h.age >= up) { if (p.rings !== undefined && !this.mute) this.toll(p.rings, 0.16 + bell * 0.03); this.win(P.set(...p.puck!).setY(p.puck![1] + p.by)); }
+    // it glows on its way up, or nobody across the fair would see it go
+    if (was < up && !this.mute && this.fx) for (let i = 0; i < 3; i++) { const age = h.age - (i / 3) * (h.age - was); if (age < up) this.fx.emit({ pos: new THREE.Vector3(...p.puck!).setY(p.puck![1] + flight(p, { ...h, age }).y - 0.03), color: i ? 0xffa040 : 0xffe0a0, life: 0.14 + 0.12 * Math.random(), size: 0.06, alpha: 0.9, glow: 5 }); }
+    if (was < down && h.age >= down) this.say("hit_wood", P.set(...p.pivot), 0.5);
+  }
   /** Where a part of a machine has got to, or null while it's where it was built. */
   where(p: Part) { this.parts ??= new Map(this.board.works.flatMap((w, j) => w.parts.map((q) => [q, j] as const))); const j = this.parts.get(p), h = j === undefined ? null : this.hits[this.board.lights.length + j]; return h ? posed(this.board.works[j!]!, p, h) : null; }
   private parts: Map<Part, number> | null = null;
@@ -71,7 +98,7 @@ export class Fixtures {
   /** A blast puts out the lights near it that it can get to, nearest first. */
   blast(at: THREE.Vector3, reach: number, sees: (p: THREE.Vector3) => boolean) {
     const near = this.board.lights.flatMap((l, i) => { const mid = new THREE.Vector3(...l.at), far = mid.distanceTo(at); return !this.hits[i] && far - l.r < reach ? [{ i, mid, far }] : []; }).sort((a, b) => a.far - b.far);
-    this.board.works.forEach((w, j) => { const i = this.board.lights.length + j; if (!w.spread || this.hits[i]) return; let best = reach, p: THREE.Vector3 | null = null; for (const { pivot } of w.parts) { const q = new THREE.Vector3(...pivot), far = q.distanceTo(at); if (far < best) { best = far; p = q; } } if (!p) return; const out = at.clone().sub(p).normalize(); if (sees(p.clone().addScaledVector(out, 0.15))) this.strike(i, p, out); });
+    this.board.works.forEach((w, j) => { const i = this.board.lights.length + j; const puck = this.puck(i); if (puck) { P.set(...puck.pivot); const far = P.distanceTo(at); if (far < reach && sees(P.clone())) this.slam(i, P.clone(), new THREE.Vector3(0, 1, 0), 0.45 * (1 - far / reach)); return; } if (!w.spread || this.hits[i]) return; let best = reach, p: THREE.Vector3 | null = null; for (const { pivot } of w.parts) { const q = new THREE.Vector3(...pivot), far = q.distanceTo(at); if (far < best) { best = far; p = q; } } if (!p) return; const out = at.clone().sub(p).normalize(); if (sees(p.clone().addScaledVector(out, 0.15))) this.strike(i, p, out); });
     for (const { i, mid, far } of near) { const out = at.clone().sub(mid).divideScalar(far || 1), face = mid.clone().addScaledVector(out, Math.min(far, this.board.lights[i]!.r * 0.5 + 0.15)); if (sees(face)) this.strike(i, mid, out); }
   }
   /** What opens by itself along a machine that was hit clicks as it does, and years of dust come out. */
@@ -91,7 +118,8 @@ export class Fixtures {
       if (work.hum && h.age < work.secs - HUM / 2 && Math.ceil(h.age / HUM) > Math.ceil(was / HUM)) this.say(work.hum, h.point, 0.9);
       if (work.sparks) for (const at of SPITS) if (was < at && h.age >= at) this.spark(h.point, h.out, 9, true);
       if (work.spills) this.spill(work.spills, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
-      if (work.spread) this.open(work, h, was); if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
+      const puck = this.puck(i); if (puck) this.leap(puck, h, was);
+      if (work.spread) this.open(work, h, was); if (h.age >= work.secs) { this.live.delete(i); if (!work.once && !puck) this.hits[i] = null; }
     }
   }
   /** What came out of a machine between two moments of its run. Water starts hard and gives out, and splashes where it comes down. Coins come in fits. */
@@ -105,6 +133,10 @@ export class Fixtures {
       else this.fx.emit({ pos, vel: vel.multiplyScalar(0.93 + Math.random() * 0.12).add(new THREE.Vector3(r(), r(), r()).multiplyScalar(0.35)), color: i % 3 ? 0xd8ecf6 : 0xffffff, life: falls, size: 0.05, grow: 0.09, alpha: 0.85, drag: 0, grav: G, stretch: 0.045 });
     }
   }
+  /** Somebody rang it: paper streamers and scraps come out from round the bell and flutter down. */
+  private win(at: THREE.Vector3) {
+    if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5; for (let i = 0; i < 46; i++) { const a = Math.random() * Math.PI * 2, s = 0.7 + Math.random() * 1.9; this.fx.bit(2, at.clone().add(new THREE.Vector3(r() * 0.3, r() * 0.2, r() * 0.3)), new THREE.Vector3(Math.cos(a) * s, 1.2 + Math.random() * 3, Math.sin(a) * s), new THREE.Vector3(0.06 + Math.random() * 0.06, 0.004, 0.03 + Math.random() * 0.02), 6 + Math.random() * 3, 0, PAPER[i % PAPER.length]!); }
+  }
   private say(cue: Parameters<Noise>[0], at: THREE.Vector3, gain: number) { if (!this.mute) this.noise(cue, at.clone(), gain); }
   private spark(at: THREE.Vector3, out: THREE.Vector3, n: number, live = false) {
     if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02); if (live) this.fx.emit({ pos, color: 0xc8e0ff, life: 0.12, size: 0.25 + 0.012 * n, glow: 16 });
@@ -112,8 +144,8 @@ export class Fixtures {
   }
 
   /** Whatever isn't as it was built, as rows of numbers, for a clip that starts here. */
-  save(): number[][] { return this.hits.flatMap((h, i) => (h ? [[i, Math.min(LONG, h.age), ...h.point.toArray(), ...h.out.toArray()]] : [])); }
-  load(rows: readonly number[][]) { this.clear(); for (const [i, age, x, y, z, u, v, w] of rows) { if (i! >= this.hits.length) continue; this.hits[i!] = { age: age!, point: new THREE.Vector3(x, y, z), out: new THREE.Vector3(u, v, w) }; this.live.add(i!); this.turn++; } }
+  save(): number[][] { return this.hits.flatMap((h, i) => (h ? [[i, Math.min(LONG, h.age), ...h.point.toArray(), ...h.out.toArray(), ...(h.hard === undefined ? [] : [h.hard, +!!h.again])]] : [])); }
+  load(rows: readonly number[][]) { this.clear(); for (const [i, age, x, y, z, u, v, w, hard, again] of rows) { if (i! >= this.hits.length) continue; this.hits[i!] = { age: age!, point: new THREE.Vector3(x, y, z), out: new THREE.Vector3(u, v, w), ...(hard === undefined ? {} : { hard, again: !!again }) }; this.live.add(i!); this.turn++; } }
   /** Does something with nothing heard and no sparks. */
   quietly(f: () => void) { this.mute = true; try { f(); } finally { this.mute = false; } }
 }

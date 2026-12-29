@@ -9,7 +9,7 @@ export const stirring = {
   uStirLo: { value: new THREE.Vector3() }, uStirHi: { value: new THREE.Vector3() },
 };
 /** What something was that went by. */
-export const KIND = { person: 0, round: 1, blast: 2 } as const;
+export const KIND = { person: 0, round: 1, blast: 2, /** somebody came down on it. Only cloth that's stretched tight feels that, and it feels nothing else */ landing: 3 } as const;
 /** How high up a person moves the air, in metres from their feet. */
 export const TALL = 1.7, /** and how much further up than that they reach an awning or a sail they run under */ OVER = 1.2;
 
@@ -26,7 +26,7 @@ vec3 spmStir( float px, float py, float pz, float lag, float over, bool plant ) 
   float sx = 0.0, sy = 0.0, sz = 0.0, all = 0.0;
   if ( uStirs == 0 || px < uStirLo.x || py < uStirLo.y || pz < uStirLo.z || px > uStirHi.x || py > uStirHi.y || pz > uStirHi.z ) return vec3( sx, sy, sz );
   for ( int i = 0; i < uStirs; i ++ ) {
-    vec4 a = uStir[ i * 3 ], b = uStir[ i * 3 + 1 ], c = uStir[ i * 3 + 2 ];
+    vec4 a = uStir[ i * 3 ], b = uStir[ i * 3 + 1 ], c = uStir[ i * 3 + 2 ]; if ( c.w > 2.5 ) continue;
     /* the nearest it came, how far off that was and how long ago */
     float lx = b.x - a.x, ly = b.y - a.y, lz = b.z - a.z, ll = lx * lx + ly * ly + lz * lz, t = clamp( ( ( px - a.x ) * lx + ( py - a.y ) * ly + ( pz - a.z ) * lz ) / max( ll, 0.0001 ), 0.0, 1.0 );
     float ox = px - a.x - lx * t, oy = py - a.y - ly * t, oz = pz - a.z - lz * t; if ( c.w < 0.5 ) oy -= clamp( oy, 0.0, ${TALL} + over );
@@ -39,7 +39,9 @@ vec3 spmStir( float px, float py, float pz, float lag, float over, bool plant ) 
   }
   all = max( all, 0.000001 ); return vec3( sx / all, sy / all, sz / all );
 }`;
-/** Each place in its own slow time, stronger as a gust comes over. `free` is how many metres of cloth there are between a corner and what holds it. What lies flat goes up and down, and lifts when somebody runs under it. What hangs goes to and fro. */
+/** Metres a tent roof dips where somebody lands on it hard. Their feet stay on what was built, so it's no more than a hand's breadth. */
+const DIP = 0.12;
+/** Each place in its own slow time, stronger as a gust comes over. `free` is how many metres of cloth there are between a corner and what holds it. What lies flat goes up and down, and lifts when somebody runs under it. What hangs goes to and fro. Less than nothing free is a tent roof: no wind gets into it, but it dips under somebody's feet, a hand's breadth at most, and springs back. */
 const CLOTH = /* glsl */ `
   vec3 spmMoved = vec3( 0.0, 0.0, 0.0 );
   if ( free > 0.0 ) {
@@ -48,6 +50,15 @@ const CLOTH = /* glsl */ `
     vec3 push = spmStir( position.x, position.y, position.z, free * 0.7, lies * ${OVER}, false );
     float hang = 1.0 - 0.7 * lies, x = ( ax + push.x * 0.5 ) * hang, z = ( az + push.z * 0.5 ) * hang, y = push.y * ( 0.1 + 0.6 * lies ) + ( ( ax + az ) * 0.6 + ( push.x + push.z ) * 0.15 ) * lies - free * ( x * x + z * z ) * 0.4 * ( 1.0 - lies );
     spmMoved = vec3( x * far, y * far, z * far ); objectNormal = normalize( vec3( objectNormal.x, objectNormal.y + objectNormal.x * x + objectNormal.z * z, objectNormal.z ) );
+  } else if ( free < 0.0 && uStirs > 0 ) {
+    float dip = 0.0, tx = 0.0, tz = 0.0, up = objectNormal.y < 0.0 ? -1.0 : 1.0;
+    for ( int i = 0; i < uStirs; i ++ ) {
+      vec4 a = uStir[ i * 3 ], c = uStir[ i * 3 + 2 ]; if ( c.w < 2.5 ) continue;
+      float ox = position.x - a.x, oz = position.z - a.z, d = sqrt( ox * ox + oz * oz ), t = min( 1.0, d / c.x ); if ( t >= 1.0 || abs( position.y - a.y ) > 1.0 ) continue;
+      float s = c.y * min( 1.0, -free * 1.2 ) * ${DIP} * min( 1.0, a.w * 14.0 ) * exp( -3.6 * a.w ) * cos( 8.0 * a.w ), slope = s * 6.0 * t * ( 1.0 - t ) / c.x / max( d, 0.001 );
+      dip += s * ( 1.0 - t * t * ( 3.0 - 2.0 * t ) ); tx += ox * slope; tz += oz * slope;
+    }
+    spmMoved = vec3( 0.0, -dip, 0.0 ); objectNormal = normalize( vec3( objectNormal.x - tx * up, objectNormal.y, objectNormal.z - tz * up ) );
   }`;
 /** A plant needs no `free` when its card stands on the ground: the picture says how far up its stem a corner is. One built of several cards says how high each corner is, so that they bend as one. */
 const PLANT = /* glsl */ `

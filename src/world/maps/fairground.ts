@@ -2,7 +2,7 @@ import type { Kit, MapPlan } from "../kit";
 import { building, mass, STYLES, type Built, type Style } from "../parts/buildings";
 import { beam, paint, pole, type V2, type V3 } from "../parts/forms";
 import { broadleaf, tufts } from "../parts/green";
-import { luck, seen } from "../parts/hand";
+import { luck, seen, taut } from "../parts/hand";
 import { ground, hemIn, horizon, smooth } from "../parts/ground";
 import { item, poster, signboard } from "../parts/inside";
 import { MOODS } from "../parts/moods";
@@ -55,9 +55,9 @@ function arcade(k: Kit): Built {
   return b;
 }
 
-/** The tea tent, with a counter and tables under it. You can run over the top. */
+/** The tea tent, with a counter and tables under it. You can run over the top, and the roof dips where you land. */
 function marquee(k: Kit) {
-  roped(k, () => tent(k, [0, 0, 19], 0, { kind: "marquee", tint2: plan.by(RED, TEAL) }), (b) => (b[0] > 5 && b[2] < -5 ? [b[0], b[1], -5.1] : b)); /* one rope goes round the coffee cart */ tentTop(k, 0, 19); takeoff(k, [-1.3, 13.1], [1.3, 13.1], 4.06);
+  roped(k, () => taut(k, () => tent(k, [0, 0, 19], 0, { kind: "marquee", tint2: plan.by(RED, TEAL) }), ([x, y, z]) => (Math.abs(y - 4.6 + Math.abs(x) / 2) < 0.01 ? Math.min(Math.abs(x), 4 - Math.abs(x), z - 13, 25 - z) : 0)), (b) => (b[0] > 5 && b[2] < -5 ? [b[0], b[1], -5.1] : b)); /* one rope goes round the coffee cart */ tentTop(k, 0, 19); takeoff(k, [-1.3, 13.1], [1.3, 13.1], 4.06);
   k.slab("wood", -2.2, 1.6, 0, 0.98, 23.2, 23.9, { tint: 0xb89068, bevel: 0.01 }); k.slab("woodLight", -2.3, 1.7, 0.98, 1.05, 23.1, 24, { tint: 0xf0dcb8, bevel: 0.02 }); instead(k, () => { for (const [x, z] of [[-1.6, 23.5], [-1.2, 23.6], [0.9, 23.5]] as const) k.cyl("zinc", x, 1.05, z, 0.11, 0.11, 0.34, 12, { solid: false, tint: 0xf0f0f0 }); for (let i = 0; i < 7; i++) k.cyl("whiteTile", -0.6 + (i % 4) * 0.17, 1.05, 23.4 + Math.floor(i / 4) * 0.2, 0.045, 0.055, 0.08, 8, { solid: false }); }, (g) => tea(g, 1.05, 23.55, 23.195));
   for (const [x, z, a] of [[-2.4, 16, 0.1], [2.2, 17.2, -0.1], [-2.1, 20.6, 0]] as const) k.prop("wooden_picnic_table", x, 0, z, a); item(k, "barrels", 2.9, 0, 24.2, Math.PI); k.prop("wicker_basket_01", 0.4, 1.05, 23.6, 0); bale(k, [2.6, 0, 20.9], 0.2, "square"); bale(k, [2.7, 0, 21.6], -0.1, "square"); bale(k, [2.65, 0.45, 21.2], 0.1, "square");
   festoon(k, [-3.8, 2.7, 13.4], [3.8, 2.7, 24.6], 16, 0.25, 9); festoon(k, [3.8, 2.7, 13.4], [-3.8, 2.7, 24.6], 16, 0.25, 9);

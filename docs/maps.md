@@ -106,7 +106,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 **hung.ts.** `hung(k, pivot, draw, o)` swings from its pivot. `light` lets somebody running by stir it, and `soft` makes a hit thud instead of ring. It gives back its number, for a machine's `bells`.
 - `flats(k, [{ lo, hi, along, most }])`, called when the map is drawn, makes everything inside each box wobble on its foot. Keep `most`, in metres, to a few centimetres, or people will see bullets stop beside it.
 
-**loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, and `wheelie` rolls off the way it was hit until it meets a wall or an edge. The rest are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass.
+**loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, and `wheelie` rolls off the way it was hit until it meets a wall or an edge. `toy` comes forward off its shelf, `ball` drops, and a `tin` brings down whatever tins stood on it. The rest are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass.
 
 **machine.ts.** `machine(k, secs, parts, o)` is something a hit sets going for a while: a tap, a fan, a baggage belt.
 - Parts: `turns`, `slides`, `shifts`, `snaps` (a clapperboard), `spins` (a fan that coasts to a stop), `sways` (leans away from the hit and rocks back), `drops` (out of sight until it falls to where you drew it, then hangs like anything `hung`) and `runs`, which only shows while the machine goes. Lamps that come on light nothing round them, since that's baked.
@@ -114,6 +114,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `cue` is what's heard as it starts and `hum` for as long as it goes. `spills` throws out coins or water, and `sparks` is for something live.
 - `once` leaves it as it ended until the next round. `spread: { speed, dust }` has it run outward from the hit, that many metres a second, and lets a blast set it off.
 - `rides(line, from, belt, by, draw, "suitcase")` takes something along a line, corners and all, and it can be shot on the way. Draw it at `onLine(line, from)`: `const t = onLine(line, 4); machine(k, 20, [button([0, 0, 1], knob), rides(line, 4, lengthOf(line), lengthOf(line), () => crate(k, t.at, t.yaw), "suitcase")], { hum: "belt_run" });`
+- A strongman's tower: `const gong = k.bells.length; hung(k, top, drawBell, { toll: "chapel" }); machine(k, 5, [button([0, -1, 0], drawPad), leaps(pad, at, up, down, gong, drawPuck)], { cue: "hit_wood" });`. The puck goes from `at` as high as the round was hard, `up` metres at most, and rings the bell if it gets there. Then it lies `down` metres under `at`.
 - A ceiling that lets a mask down: `machine(k, 8, [button([0, 1, 0], drawCeiling, 0), drops([x, top, z], [1, 0, 0], 0.45, drawMask, { light: true, soft: true }, { secs: 5 })], { once: true, spread: { speed: 8, dust: 0xd8c09a } })`.
 
 **panes.ts.** `pane` puts glass in an opening that breaks once, for everybody in the game. It's only a picture, so put something solid behind it if bullets should stop there. `shine` draws the glass while it's whole. `behind` draws what flickers with its light or falls out, on surfaces that fade like `drinks`. Pass anything that can be knocked off through `ware`, drawn all the way round: the far side is only drawn once that pane is broken. A map with any number of panes pays three draw calls for them, and nothing per frame while nothing moves. `vending` uses it.
@@ -133,6 +134,7 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 **Cloth and plants that move.** They sway in the wind, swing as somebody runs past and flick as a round goes through. Everything in `leaves` does it, and so does any `k.drape(...)`, which works out for itself where it's held.
 - Cloth you build yourself goes inside `billows(g, () => skin(g, "cloth", ...))`, and hangs from its highest point. `free` says otherwise: `billows(g, make, (p) => p[0] - pole)` for a flag.
 - The last argument of `drape` is "wall" for a curtain with a wall close behind, so that it never swings through, and "stiff" for cloth on a frame.
+- A tent roof goes inside `taut(k, () => tent(...), (p) => metresFromTheFrame)`. No wind gets into it, but it dips a hand's breadth where somebody lands and booms for them alone. Feet and bullets still go by what was built.
 - A plant made of several cards bends as one inside `billows(g, make, (p) => p[1] - ground, "leaves")`. Only what's more than 1.25 m up leans, so it goes on hiding whoever is in it.
 - Anything drawn on the cloth on another surface, such as letters, stays where it is. Keep such cloth in plain `skin`.
 

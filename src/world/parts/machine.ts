@@ -6,7 +6,7 @@ import { LOOSE, loose } from "./loose";
 
 type Timing = { wait?: number; secs?: number };
 const part = (move: Part["move"], pivot: V3, axis: V3, by: number, draw: () => void, o: Timing & { times?: number } = {}) => ({ move, pivot, axis, by, times: o.times ?? 1, wait: o.wait ?? 0, secs: o.secs, draw });
-type Made = ReturnType<typeof part> & { way?: Part["way"]; bursts?: LooseKind | keyof typeof LOOSE; hang?: Hang };
+type Made = ReturnType<typeof part> & { way?: Part["way"]; bursts?: LooseKind | keyof typeof LOOSE; hang?: Hang; falls?: number; rings?: number; puck?: V3 };
 /** Goes round `by` times about `axis` through `pivot`. A half turn stays turned. */
 export const turns = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Timing) => part("turn", pivot, axis, by, draw, o);
 /** Shuts with a snap, `by` of the way round `axis` through `pivot`, and eases open again. */
@@ -33,6 +33,8 @@ export const spins = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Tim
 export const sways = (pivot: V3, axis: V3, by: number, times: number, draw: () => void, o?: Timing) => part("sway", pivot, axis, by, draw, { ...o, times });
 /** Drawn as it will hang from `pivot`, and out of sight until the machine lets it fall the last `far` metres and swing about `axis`. From then on it's `hung` like anything else. */
 export const drops = (pivot: V3, axis: V3, far: number, draw: () => void, hang: Hang = {}, o?: Timing): Made => ({ ...part("drop", pivot, axis, far, draw, o), hang });
+/** The puck of a strongman's tower. A hit on the `button` shoots it up as far as the round was hard, `by` metres from `at`, where it's drawn, at most, and a hard enough one rings bell `rings` up there. It comes down to `falls` metres under where it's drawn. `pad` is where a blast has to reach. */
+export const leaps = (pad: V3, at: V3, by: number, falls: number, rings: number, draw: () => void): Made => ({ ...part("leap", pad, [0, 1, 0], by, draw), puck: at, falls, rings });
 /** Only there while the machine runs, and grows from `from`: water out of a tap. */
 export const runs = (from: V3, draw: () => void, o?: Timing) => part("run", from, [0, -1, 0], 1, draw, o);
 

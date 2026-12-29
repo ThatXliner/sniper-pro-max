@@ -57,6 +57,19 @@ export function billows(k: Kit, make: () => void, free?: (p: V3) => number, what
   const { pos } = b, loose = freed(b); let top = -Infinity; if (!free) for (let i = was + 1; i < pos.length; i += 3) top = Math.max(top, pos[i]!);
   for (let i = was; i < pos.length; i += 3) loose[i / 3] = free ? Math.max(0, free([pos[i]!, pos[i + 1]!, pos[i + 2]!])) : top - pos[i + 1]!;
 }
+/** Builds, and stretches some of the cloth it drew tight: a tent roof, which dips where somebody lands and is still otherwise. `free` says how many metres a spot is from whatever holds it, and 0 for what doesn't give. It's cut into smaller pieces for that, and looks just as it did. */
+export function taut(k: Kit, make: () => void, free: (p: V3) => number) {
+  const i0 = k.batches.get("cloth")?.idx.length ?? 0; make(); const b = k.batches.get("cloth"); if (!b || b.idx.length === i0) return;
+  const { pos, nor, col, uv, idx } = b, loose = freed(b), at = (v: number): V3 => [pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!], cut = new Map<string, number>(), todo = idx.splice(i0);
+  // an edge that's held all along stays whole, so what it's sewn to still meets it
+  const half = (p: number, q: number) => { const name = p < q ? `${p},${q}` : `${q},${p}`; let m = cut.get(name); if (m === undefined) { cut.set(name, (m = pos.length / 3)); for (const [a, n] of [[pos, 3], [nor, 3], [col, 3], [uv, 2]] as const) for (let j = 0; j < n; j++) a.push((a[p * n + j]! + a[q * n + j]!) / 2); } return m; };
+  while (todo.length) {
+    const t = todo.splice(-3) as V3; let long = PIECE, who = -1; for (let i = 0; i < 3; i++) { const p = at(t[i]!), q = at(t[(i + 1) % 3]!), L = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (L > long + 1e-6 && free([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]) > 1e-3) { long = L; who = i; } }
+    if (who < 0) { idx.push(...t); for (const v of t) loose[v] = Math.min(0, -free(at(v))); continue; } const p = t[who]!, q = t[(who + 1) % 3]!, r = t[(who + 2) % 3]!, m = half(p, q); todo.push(p, m, r, m, q, r);
+  }
+}
+/** The longest edge in cloth that's stretched tight, in metres. */
+const PIECE = 0.75;
 /** One piece among many like it, cut from its own bit of wood or stone. One in `odd` was put in later and never matched. */
 export function own(k: Kit, l: Luck, make: () => void, by = 0.12, odd = 0) { const f = odd && l.one(odd) ? l.pick([0.55, 1.45, 1.6]) : l(1 - by, 1 + by), w = l(-by, by) * 0.35; stain(k, make, () => [f + w, f, f - w]); }
 /** Green and dark where the damp gets at it: low down and in patches. `y0` is the ground and `high` how far up it creeps. */
