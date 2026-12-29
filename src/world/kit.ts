@@ -32,7 +32,7 @@ export interface Bell {
 export interface Wheel { axis: V3; alike: number; /** what it sounds like as its weight goes over, and as it rocks to a stop */ creaks: Cry }
 /** A rope or a cable that passes a knock along to whatever hangs from it. `holds` is where it can't give, in metres from its start: its ends, and the wheels of a tower. */
 export interface Wire {
-  holds: number[]; /** metres in which a shot's knock dies down to a third. 30, unless told otherwise */ far?: number;
+  holds: number[]; /** metres in which a shot's knock dies down to a third. 30, unless told otherwise */ far?: number; /** how many metres a second a knock goes along it, where a steel rope does 24 */ fast?: number;
   /** how far it dips at most, in metres, and how far from what holds it it has to be to give that much. 0.34 and 7, unless told otherwise */ dip?: number; gives?: number;
 }
 /** Where on a wire something is, in metres from its start. For what hangs from it `from` and `to` are the same, and a stretch of the wire itself goes `way` from its pivot. */

@@ -43,11 +43,17 @@ export function afloat(k: Kit, p: V3, yaw: number, most: number, draw: () => voi
  * A cable through `pts` that dips when something on it is knocked, and passes that on along its whole length. It's fast at every point `held` names, such as where it goes over a wheel, and gives most half way between.
  * `draw` draws one stretch of it, from `a` to `b`. Give it a point every couple of metres, or the dip has corners. What comes back says where on it a spot is, for the `strung` of whatever hangs there.
  * `tied` is where on another cable it starts, as that one gives it. From then on the two are one, and a knock on either runs on along both.
+ * `fast` is how many metres a second a knock goes along it. Left out, that's a steel rope, which is over before you've seen it. At 6 or so you can watch it go from one thing to the next.
  */
 export function cable(k: Kit, pts: readonly V3[], held: (p: V3, i: number) => boolean, draw: (a: V3, b: V3, i: number) => void, { tied, feel, cry, ...gives }: Omit<Wire, "holds"> & { tied?: Strung; cry?: Cry; /** draws one stretch thicker than it is, for a hit to meet */ feel?: (a: V3, b: V3) => void } = {}): (p: V3) => Strung {
   const run = [tied?.from ?? 0]; for (let i = 1; i < pts.length; i++) run.push(run[i - 1]! + Math.hypot(...pts[i]!.map((v, j) => v - pts[i - 1]![j]!))); const wire: Wire = tied?.wire ?? { holds: [], ...gives }; wire.holds.push(...run.filter((_, i) => held(pts[i]!, i)));
   for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, b = pts[i + 1]!; hung(k, a, () => draw(a, b, i), { most: 0, cry, feel: feel && (() => feel(a, b)), strung: { wire, from: run[i]!, to: run[i + 1]!, way: [b[0] - a[0], b[1] - a[1], b[2] - a[2]] } }); }
   return (p) => { let near = Infinity, at = 0; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, d = pts[i + 1]!.map((v, j) => v - a[j]!), L = run[i + 1]! - run[i]!, t = Math.max(0, Math.min(1, d.reduce((s, v, j) => s + v * (p[j]! - a[j]!), 0) / (L * L))), far = Math.hypot(...a.map((v, j) => v + d[j]! * t - p[j]!)); if (far < near) { near = far; at = run[i]! + L * t; } } return { wire, from: at, to: at, way: [0, 0, 0] }; };
+}
+/** The same for a row of things on something stiff, such as the beams of a roof, that runs from `a` to `b`: a knock on one goes along to the rest, and what they hang from never gives. */
+export function row(a: V3, b: V3, fast?: number): (p: V3) => Strung {
+  const d = b.map((v, i) => v - a[i]!), L = Math.hypot(...d), wire: Wire = { holds: [0, L], fast };
+  return (p) => { const at = Math.max(0, Math.min(L, d.reduce((s, v, i) => s + v * (p[i]! - a[i]!), 0) / L)); wire.holds.push(at); wire.holds.sort((x, y) => x - y); return { wire, from: at, to: at, way: [0, 0, 0] }; };
 }
 
 /** Something flat that stands on its foot: everything drawn between two corners of the map. */

@@ -1,3 +1,8 @@
+import { expect, test } from "bun:test";
+import * as THREE from "three";
+import { Bells, kick } from "../src/game/bells";
+import { GUNS } from "../src/game/config";
+import { buildKit, loadMap } from "../src/world/build";
 import { jumps } from "./jumps";
 
 /** Every takeoff painted in the near half. The far half is the same turned round. */
@@ -24,3 +29,23 @@ await jumps("paperlanterns", [
   { name: "one flat to the next", from: [8, 3, 33], toward: "z-", edge: 28.2, lands: 3, past: 25.95 },
   { name: "and back", from: [8, 3, 21.5], toward: "z+", edge: 25.95, lands: 3, past: 28.2 },
 ]);
+
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+test("shoot the end lantern of any string and the rest swing after it, each in its turn, whichever way the round flew", async () => {
+  const k = buildKit(await loadMap("paperlanterns")), hard = kick(GUNS.find((g) => g.id === "scout")!), strings = Map.groupBy(k.hung.flatMap((h, i) => (h.strung && h.most ? [i] : [])), (i) => k.hung[i]!.strung!.wire); expect(strings.size).toBeGreaterThan(20);
+  for (const way of [1, -1]) for (const all of strings.values()) {
+    all.sort((a, b) => k.hung[a]!.strung!.from - k.hung[b]!.strung!.from); const b = new Bells(k.hung), [x, y, z] = k.hung[all[0]!]!.pivot, when = all.map(() => Infinity); b.strike(all[0]!, V(x, y - 0.4, z), V(0, 0, way * hard));
+    for (let t = 0; t < 4; t += 1 / 60) { b.update(1 / 60); all.forEach((i, n) => { const s = b.state[i]!; if (when[n] === Infinity && Math.hypot(s.x, s.z) > 0.15) when[n] = t; }); }
+    all.forEach((i, n) => { expect(when[n]).toBeLessThan(4); all.slice(0, n).forEach((j, m) => { if (k.hung[i]!.strung!.from - k.hung[j]!.strung!.from > 0.5) expect(when[n]!).toBeGreaterThan(when[m]!); }); }); expect(b.state.filter((s) => s.moving).length).toBe(all.length);
+  }
+});
+test("running under the lanterns never starts a wave: only what's within two metres stirs, a couple of degrees, and walking stirs nothing", async () => {
+  const def = await loadMap("paperlanterns"), k = buildKit(def); let stirred = 0;
+  for (const speed of [8, 3]) for (const lane of def.lanes!) {
+    const b = new Bells(k.hung), was = new Set<number>(), p = V(...lane[0]!); for (const next of lane.slice(1)) for (const to = V(...next); p.distanceTo(to) > speed / 60;) {
+      const vel = to.clone().sub(p).setLength(speed); p.addScaledVector(vel, 1 / 60); b.stir({ alive: true, pos: p, vel }, () => true); const now = b.state.flatMap((s, i) => (s.moving ? [i] : []));
+      for (const i of now) if (!was.has(i)) { stirred++; expect(speed).toBe(8); expect(V(...k.hung[i]!.at).distanceTo(p.clone().setY(p.y + 1.2))).toBeLessThan(2.01); } was.clear(); for (const i of now) was.add(i); b.update(1 / 60); for (const i of now) expect(Math.hypot(b.state[i]!.x, b.state[i]!.z)).toBeLessThan(0.06);
+    }
+  }
+  expect(stirred).toBeGreaterThan(10);
+});

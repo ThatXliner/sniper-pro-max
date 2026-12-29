@@ -14,7 +14,7 @@ import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
 import { buildKit, loadMap, stamp } from "../src/world/build";
 import { Kit, type Batch } from "../src/world/kit";
 import { placed } from "../src/world/parts/mesh";
-import { flats, hung, type Hang } from "../src/world/parts/hung";
+import { cable, flats, hung, row, type Hang } from "../src/world/parts/hung";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), clear = () => true;
 /** A lamp on a metre of flex, its shade 3 m up. */
@@ -119,4 +119,19 @@ test("a clip that opens while the wheel is going round shows it where it was", (
 test("Goat Path's mill turns when it's shot, and all of the herd's bells hang", async () => {
   const k = buildKit(await loadMap("goatpath")), n = k.hung.findIndex((h) => h.wheel), b = new Bells(k.hung); expect(k.hung.filter((h) => h.cry?.[0] === "can_clank").length).toBe(10);
   const at = V(...k.hung[n]!.pivot), hit = [...Array(24).keys()].map((i) => b.meet(at.clone().add(V(9, Math.cos(i / 3.8) * 3, Math.sin(i / 3.8) * 3)), V(-1, 0, 0), 12)).filter((m) => m?.i === n); expect(hit.length).toBeGreaterThan(8); b.strike(n, hit[0]!.point, V(-0.35, 0, 0)); b.update(0.3); expect(Math.abs(b.state[n]!.turn)).toBeGreaterThan(0.1);
+});
+
+/** Six paper lamps two metres apart. */
+const line = (on: (p: [number, number, number]) => ReturnType<ReturnType<typeof row>>) => { const k = new Kit(); for (let i = 0; i < 6; i++) hung(k, [i * 2, 4, 0], () => k.box("cloth", i * 2, 3, 0, 0.4, 0.4, 0.4, { solid: false }), { light: true, weight: 0.1, most: 0.9, strung: on([i * 2, 4, 0]) }); return k; };
+test("a knock goes along a slow string one lamp at a time, slowly enough to watch, and a row under a beam hands it on without dipping", () => {
+  const pts = Array.from({ length: 7 }, (_, i) => [i * 2 - 1, 4, 0] as [number, number, number]), rope = cable(new Kit(), pts, (_, i) => !i || i === 6, () => {}, { fast: 6 }), stiff = row([0, 4, 0], [10, 4, 0], 6);
+  for (const [on, dips] of [[rope, true], [stiff, false]] as const) {
+    const k = line(on), b = new Bells(k.hung), when = k.hung.map(() => -1); let dip = 0; b.strike(0, V(0, 3.2, 0), V(0, 0, 0.1));
+    for (let t = 0; t < 30 && b.moving; t += 1 / 60) { b.update(1 / 60); k.hung.forEach((h, i) => { if (when[i]! < 0 && lean(b, i) > 0.05) when[i] = t; dip = Math.max(dip, Math.abs(b.heave(h.strung!.wire, h.strung!.from))); }); }
+    expect(b.moving).toBe(false); for (let i = 1; i < 6; i++) { expect(when[i]! - when[i - 1]!).toBeGreaterThan(0.1); expect(when[i]! - when[i - 1]!).toBeLessThan(0.7); } expect(dip > 0.02).toBe(dips);
+  }
+});
+test("a clip that starts with a knock halfway along a string sees it go on to the end", () => {
+  const k = line(row([0, 4, 0], [10, 4, 0], 6)), b = new Bells(k.hung), clip = new Bells(k.hung); b.strike(0, V(0, 3.2, 0), V(0, 0, 0.1)); for (let i = 0; i < 48; i++) b.update(1 / 60);
+  expect(lean(b, 5)).toBe(0); clip.load(b.save()); let far = 0; for (let i = 0; i < 90; i++) { b.update(1 / 60); clip.update(1 / 60); far = Math.max(far, lean(clip, 5)); expect(lean(clip, 5)).toBeCloseTo(lean(b, 5), 1); } expect(far).toBeGreaterThan(0.1);
 });
