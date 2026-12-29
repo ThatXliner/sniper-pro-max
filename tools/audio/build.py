@@ -439,6 +439,8 @@ out("bell_temple", BELL(516052, 843915, 6.163, 13, 60) * decay(13 * SR, 7), -13,
 out("bell_cracked", BELL(554175, 2397507, .234, .9, 150), -15, 80, i=.001, o=.35)
 # the hanging lanterns: knocks on a real one (Percussion on an Old Electric Lantern) by f-r-a-g-i-l-e, CC0
 for i, a in enumerate((23.862, 18.772, 33.122)): out(f"bell_lantern{i + 1}", BELL(506273, 8466114, a, .6, 200), -17, 72, i=.001, o=.2)
+# the chandelier's strings shaken, a real one rattled by hand (Glass Chandelier Rattle) by PhilllChabbb, CC0, with the rumble of the room taken out
+for i, (a, d, o) in enumerate(((12.15, 2.7, .5), (10.7, 2.4, 1), (17, 1.6, .5))): out(f"bell_crystal{i + 1}", BELL(345745, 4205952, a, d, 2000), -18, 80, i=.004, o=o)
 # a chair on a ski lift: timbers rubbing (Two Barges Rubbing Against One-Another In Choppy Water) by ericnorcross81, CC0, without the water under them
 for i, (a, d) in enumerate(((4.02, .75), (11.12, .6), (17.42, .55)), 1): out(f"bell_chair{i}", BELL(555134, 6970469, a, d, 380), -20, 80, i=.02, o=.25)
 # a tram's gong, hammered the way the driver's pedal does it (tram bell.wav, a tram in Edinburgh) by AmazingRolo, CC0: three goes at it, at the speed they were recorded
@@ -474,6 +476,12 @@ for i, (a, d) in enumerate(((.06, .6), (8.32, .48), (10.68, .92), (1.57, .5)), 1
 for i, (n, user, a, d) in enumerate(((563197, 9271584, .0, .4), (537897, 11979494, .14, .4)), 1): out(f"balloon_pop{i}", PARTY(n, user, a, d, 90), -13, 96, i=.001, o=.12)
 out("coin_spill", PARTY(242138, 2979316, 1.85, 4.75, 250), -16, 80, i=.01, o=.3)
 out("hydrant", PARTY(637125, 6361379, 10, 8, 120), -20, 80, i=.08, o=2.2)
+# the library, all CC0 and at the speed they were made. Pages: Paper Flutter by mickdow and Paper Fluttering by bbrocer. Books coming down: Falling Book by JGarc, with a slap of the same pages in it, since that one is nearly all thump.
+# The orrery: a spring being wound (clockwork by ChemiCatz), then a clockwork motor running down (Clockwork motor by robindouglasjohnson). The clock has four faces, so its race is one clock (Small clock fast tick tock by TRP) four times over, each a little after the last: they come in one by one and drop out again
+for i, (n, user, a, d) in enumerate(((320913, 2636846, 17.86, .75), (382654, 4297074, 13.17, .6), (382654, 4297074, 15.7, .9)), 1): out(f"page_burst{i}", LOOSE(n, user, a, d, 200), -19, 80, i=.003, o=.3)
+for i, a in enumerate((18.29, 32.48, 41.08), 1): out(f"book_drop{i}", mix(.4, (LOOSE(427290, 6102266, a, .35, 60), 0, 1), (LOOSE(382654, 4297074, 13.28, .2, 300), 0, .3)), -17, 80, i=.001, o=.12)
+out("clockwork", mix(7, (flt(LOOSE(586150, 59530, 3.55, 1.7, 200), None, 9000), 0, .8), (flt(LOOSE(698991, 4452941, 10, 6.8, 200), None, 7000) * np.interp(np.arange(int(6.8 * SR)) / SR, [0, .8, 2.5, 6.8], [0, 1, .8, 0])[:, None], .2, .5)), -21, 80, i=.002, o=.4)
+out("clock_race", mix(6, *((LOOSE(574400, 97550, 10 + j * 7, 6 - 1.4 * j, 150), .02 + j * .775, 1) for j in range(4))), -19, 80, i=.002, o=.3)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
 # the zap by itself, for a live wire that's been hit

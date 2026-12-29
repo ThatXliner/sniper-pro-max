@@ -9,20 +9,22 @@ export interface Hang {
   /** radians a second it rocks at. What hangs goes by how long it is, and what stands is springy, unless told otherwise */ beat?: number;
   /** which way the bar it hangs from runs, for a sign that only swings to and fro */ yoke?: Hung["yoke"];
   /** it's light enough to stir when somebody runs by */ light?: boolean; /** how fast it dies down: a bell is 0.32, and a thin rod that sings is 0.05 */ dies?: number; /** how loosely it turns about its pivot, from 1 up */ twist?: number;
+  /** whole turns a hit winds it up by, and then it runs down over ten seconds or so. Under 0 for the other way round */ spins?: number; /** a name shared by whatever runs on the same clockwork: hit one and they all go */ train?: string;
   /** what it sounds like when it's hit, over the knock itself, for one that isn't a bell */ cry?: Hung["cry"];
   /** bullets stop on it, or on something plain inside it */ solid?: boolean; /** cloth or rubber, so a round into it thuds and doesn't spark */ soft?: boolean;
+  /** something solid it hangs from, which stays where it is but passes a knock on: where the middle of its foot is, and its outline from there up as [radius, height] */ mount?: Hung["mount"];
   /** the cable it hangs from, as `cable` gives it */ strung?: Strung; /** where people can stand on it */ seat?: Hung["seat"];
 }
 /**
  * Something that hangs from `pivot` and swings when it's hit, or stands on it and sways, as an aerial does. `draw` draws it as it hangs still, where it hangs.
  * What of it is solid or baked stays as it is: only the picture swings. It's cheap, so a map can have hundreds.
- * Gives back its place in `k.hung`, for a machine that starts when it's knocked. See `bells` in machine.ts.
+ * Gives back its place in `k.hung`, for a machine that starts when it's knocked (see `bells` in machine.ts) and for `loose` things that swing along with it.
  */
 export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}): number {
   if (k.still) { draw(); return -1; } const body = new Map<SurfaceId, Batch>(); k.apart(body, draw); let lo = Infinity, hi = -Infinity, out = 0.03;
   for (const { pos } of body.values()) for (let i = 0; i < pos.length; i += 3) { lo = Math.min(lo, pos[i + 1]!); hi = Math.max(hi, pos[i + 1]!); out = Math.max(out, Math.hypot(pos[i]! - pivot[0], pos[i + 2]! - pivot[2])); }
   if (hi < lo) return -1; const stands = (lo + hi) / 2 > pivot[1], foot = stands ? pivot[1] : lo, tall = Math.max(0.05, hi - foot);
-  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.yoke ?? null, weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft }) - 1;
+  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.yoke ?? null, weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, spins: o.spins, train: o.train }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, mount: o.mount ?? null }) - 1;
 }
 /**
  * A cable through `pts` that dips when something on it is knocked, and passes that on along its whole length. It's fast at every point `held` names, such as where it goes over a wheel, and gives most half way between.
@@ -55,6 +57,6 @@ export function flats(k: Kit, list: readonly Flat[]) {
   list.forEach(({ lo, hi, along, most = 0.05, tall = hi[1] - lo[1], cry }, n) => {
     const body = bodies[n]!; if (!body.size) return; const mid: V3 = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], lean = most / tall;
     // a big rifle halfway up takes it nearly as far as it goes, and it's still again in two seconds
-    k.hung.push({ toll: null, pitch: 1, at: mid, outline: [[0.1, 0], [0.1, tall]], solid: true, pivot: [...mid], yoke: along ?? null, weight: 0.12 / lean, most: lean, beat: 16 / Math.sqrt(tall), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: false, dies: 0.16, twist: 1, nailed: true }, strung: null, seat: null, cry: cry ?? ["hit_wood", 0.7] });
+    k.hung.push({ toll: null, pitch: 1, at: mid, outline: [[0.1, 0], [0.1, tall]], solid: true, pivot: [...mid], yoke: along ?? null, weight: 0.12 / lean, most: lean, beat: 16 / Math.sqrt(tall), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: false, dies: 0.16, twist: 1, nailed: true }, strung: null, seat: null, cry: cry ?? ["hit_wood", 0.7], mount: null });
   });
 }
