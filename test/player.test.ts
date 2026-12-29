@@ -272,7 +272,7 @@ describe("the end of a grapple", () => {
   });
   test("the faster you already go, the less letting go throws you, so a quick pull doesn't carry you past where you meant to land", () => {
     const gain = (speed: number) => { const { p, i } = place(30, 10); run(p, i, 0.1); p.vel.setLength(speed); const was = p.vel.length(); i.tap("jump"); run(p, i, 1 / 60); return p.vel.length() - was; };
-    const slow = gain(8), quick = gain(24), flat = gain(31.5);
+    const slow = gain(8), quick = gain(24), flat = gain(33.5);
     expect(slow).toBeGreaterThan(quick + 6); expect(flat).toBeLessThan(1);
   });
   test("letting go says how hard it threw you: most with lots of rope left, nothing at the end of it", () => {

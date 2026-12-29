@@ -51,7 +51,7 @@ const STEP = 2.15;
 /** How far above the hook the top of a wall can be, and still be climbed when you get there, and how far from the wall you can be when you look for it. */
 const HOOK_TOP = 5, HOOKED = 3.5;
 /** The hop off the end of a rope: up, on top of what you had. Let go with rope still to reel and the pull you gave up throws you where you're looking instead, SLING m/s for each metre of it, up to FLING, and lifts you by up to LOFT more on top of the hop. The faster you already go the less of both you get, little at a swing's pace and none at LAUNCH, so a quick pull isn't carried past where you meant to land; the hop itself stays whole, for the ledge at the end. Never faster than LAUNCH. */
-const POP = 7, LOFT = 7, SLING = 0.8, FLING = 20, LAUNCH = 32;
+const POP = 8, LOFT = 10, SLING = 0.8, FLING = 22, LAUNCH = 34;
 const LIFT = Math.sqrt(2 * G * 0.35 * 8), GLIDE = -2.4;
 const up = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
