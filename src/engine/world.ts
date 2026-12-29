@@ -38,7 +38,7 @@ import { marks, trod } from "./trod";
 import albedo from "../world/albedo.json";
 import { setWeather, weathered } from "./weather";
 
-export { Collision, newContact, type Block, type Contact, type RayHit } from "./collision";
+export { Collision, newContact, type Block, type Contact, type Nearby, type RayHit } from "./collision";
 
 const texLoader = new THREE.TextureLoader();
 export const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

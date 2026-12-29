@@ -59,6 +59,46 @@ export class Collision {
   cast(o: THREE.Vector3, d: THREE.Vector3, far: number, near = 0, clips = false, team?: number): RayHit | null {
     const map = this.map(o, d, far, near, clips); return this.blocks.length ? this.meet(o, d, near, map?.distance ?? far, team) ?? map : map;
   }
+  /** For a lot of short rays inside `box`, clip volumes included: the map's triangles there are gathered once, so each ray tests those few instead of walking the whole tree. `meets` answers as `cast(o, d, far, 0, true)` would whether there's anything, `first` where the nearest thing is and which way it faces, and `crosses` whether `crossed` would find something, all measured as the tree measures. A ray that leaves the box is asked of the whole map. */
+  nearby(box: THREE.Box3): Nearby {
+    const pos = this.bvh.geometry.attributes.position!, tris: THREE.Vector3[] = [], ids: number[] = [], t = new THREE.Box3(), end = new THREE.Vector3(), ray = new THREE.Ray(), at = new THREE.Vector3(), n = new THREE.Vector3();
+    this.bvh.shapecast({
+      intersectsBounds: (b) => b.intersectsBox(box),
+      intersectsTriangle: (_t: THREE.Triangle, i: number) => { const a = new THREE.Vector3().fromBufferAttribute(pos, i * 3), b = new THREE.Vector3().fromBufferAttribute(pos, i * 3 + 1), c = new THREE.Vector3().fromBufferAttribute(pos, i * 3 + 2); if (t.makeEmpty().expandByPoint(a).expandByPoint(b).expandByPoint(c).intersectsBox(box)) { tris.push(a, b, c); ids.push(i); } return false; },
+    });
+    const inside = (o: THREE.Vector3, d: THREE.Vector3, far: number) => box.containsPoint(o) && box.containsPoint(end.copy(o).addScaledVector(d, far));
+    return {
+      meets: (o, d, far) => {
+        if (!inside(o, d, far)) return !!this.cast(o, d, far, 0, true);
+        ray.origin.copy(o); ray.direction.copy(d);
+        for (let k = 0; k < tris.length; k += 3) if (ray.intersectTriangle(tris[k]!, tris[k + 1]!, tris[k + 2]!, false, at)) { const s = ray.origin.distanceTo(at); if (s >= 0 && s <= far) return true; }
+        for (const b of this.blocks) if (into(b, o, d, 0, n) <= far) return true;
+        return false;
+      },
+      first: (o, d, far) => {
+        if (!inside(o, d, far)) return this.cast(o, d, far, 0, true);
+        ray.origin.copy(o); ray.direction.copy(d); let best = Infinity, hit = -1, tie = false;
+        for (let k = 0; k < tris.length; k += 3) if (ray.intersectTriangle(tris[k]!, tris[k + 1]!, tris[k + 2]!, false, at)) { const s = ray.origin.distanceTo(at); if (s >= 0 && s <= far && s <= best) { tie = s === best; best = s; hit = k; } }
+        // two faces met at the very same distance: only the tree knows which of them it would give
+        if (tie) return this.cast(o, d, far, 0, true);
+        let out: Pick<RayHit, "point" | "normal"> | null = null;
+        if (hit >= 0) { ray.intersectTriangle(tris[hit]!, tris[hit + 1]!, tris[hit + 2]!, false, at); const m = THREE.Triangle.getNormal(tris[hit]!, tris[hit + 1]!, tris[hit + 2]!, new THREE.Vector3()); if (m.dot(d) > 0) m.negate(); out = { point: at.clone(), normal: m }; }
+        for (const b of this.blocks) { const s = into(b, o, d, 0, n); if (s <= (out ? best : far)) { best = s; out = { point: o.clone().addScaledVector(d, s), normal: n.clone() }; } }
+        return out;
+      },
+      crosses: (a, b) => {
+        if (!box.containsPoint(a) || !box.containsPoint(b)) return !!this.crossed(a, b);
+        const d = ray.direction.subVectors(b, a), far = d.length(); if (far < 1e-6) return false; d.divideScalar(far); ray.origin.copy(a);
+        for (let near = 0; ;) {
+          let best = Infinity, hit = -1, tie = false;
+          for (let k = 0; k < tris.length; k += 3) if (ray.intersectTriangle(tris[k]!, tris[k + 1]!, tris[k + 2]!, false, at)) { const s = ray.origin.distanceTo(at); if (s >= near && s <= far && s <= best) { tie = s === best; best = s; hit = k; } }
+          if (hit < 0) return false; if (tie) return !!this.crossed(a, b);
+          if (this.clip[ids[hit / 3]!] && THREE.Triangle.getNormal(tris[hit]!, tris[hit + 1]!, tris[hit + 2]!, n).dot(d) > 0) { near = best + 1e-4; continue; }
+          return true;
+        }
+      },
+    };
+  }
   private map(o: THREE.Vector3, d: THREE.Vector3, far: number, near: number, clips: boolean): RayHit | null {
     this.ray.origin.copy(o); this.ray.direction.copy(d);
     // however many clip volumes are in the way, whatever stands behind them still counts
@@ -213,6 +253,13 @@ function into(b: Block, o: THREE.Vector3, d: THREE.Vector3, near: number, n: THR
   for (const a of AXES) { if (Math.abs(v[a]!) < 1e-9) { if (p[a]! < lo[a]! || p[a]! > hi[a]!) return NaN; continue; } const x = (lo[a]! - p[a]!) / v[a]!, y = (hi[a]! - p[a]!) / v[a]!, i = Math.min(x, y), j = Math.max(x, y); if (i > t0) { t0 = i; a0 = a; } if (j < t1) { t1 = j; a1 = a; } }
   if (t0 > t1) return NaN; const out = t0 < near, t = out ? t1 : t0, a = out ? a1 : a0; if (t < near) return NaN;
   const m = [0, 0, 0]; m[a] = v[a]! > 0 ? -1 : 1; n.set(m[0]! * b.ux - m[2]! * b.uz, m[1]!, m[0]! * b.uz + m[2]! * b.ux); return t;
+}
+/** Rays asked of one small part of the map. See `Collision.nearby`. */
+export interface Nearby {
+  meets(o: THREE.Vector3, d: THREE.Vector3, far: number): boolean;
+  first(o: THREE.Vector3, d: THREE.Vector3, far: number): Pick<RayHit, "point" | "normal"> | null;
+  /** Whether `crossed(a, b)` would find something. */
+  crosses(a: THREE.Vector3, b: THREE.Vector3): boolean;
 }
 export interface Contact { ground: boolean; wall: boolean; ceil: boolean; groundN: THREE.Vector3; wallN: THREE.Vector3 }
 export const newContact = (): Contact => ({ ground: false, wall: false, ceil: false, groundN: new THREE.Vector3(), wallN: new THREE.Vector3() });
