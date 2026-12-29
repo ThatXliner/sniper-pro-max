@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Input } from "../engine/input";
-import { newContact, type Collision, type Nearby, type RayHit } from "../engine/world";
+import { newContact, type Block, type Collision, type Nearby, type RayHit } from "../engine/world";
 import type { Legs, Physics } from "./config";
 import { ACCEL, AIR, AIR_CAP, AIR_TOP, LAND_TOP, PRONE_GRIP, SLIDE_RUB, SLIDE_SKID, SLIDE_START, SLIDE_TURN, accelerate, carryLanding, drag, rub, steer } from "./core";
 
@@ -114,7 +114,7 @@ export class Player {
   onEvent: (e: MoveEvent, power: number) => void = () => {};
   private c = newContact(); private spare = newContact(); private from = new THREE.Vector3(); /** your speed across the ground as a step began, before your legs added to it */ private carried = new THREE.Vector3(); private barA = new THREE.Vector3(); private barB = new THREE.Vector3(); /** where you last found no way past, and which way you were heading */ private shut = { at: new THREE.Vector3(1e9, 0, 0), d: new THREE.Vector3() };
   private mob = 1; private crouched = false; private lastYaw = 0; private turn = 0; private carved = 0; private pace = 0; private slideNext = false; private buffered = 0; private coyote = 0; private slideReady = 0; private jumps = 0; private wallLock = 0; private height = STAND; private squeezed = false; private flat = false; private stepAcc = 0; private dipV = 0;
-  private lastWall = new THREE.Vector3(); private rest = 0; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
+  private lastWall = new THREE.Vector3(); /** where the wall you last kicked off stood: how far along its normal, and the block if it is one, so a second wall that faces the same way isn't taken for it */ private lastPlane = 0; private lastBlock: Block | undefined; private rest = 0; private kicks = 0; /** seconds left of being thrown off a wall, when holding a key toward it can't pull you back */ private flung = 0; /** how fast you last ran into something, and how long ago */ private ram = { into: 0, ago: 9 };
 
   /** the last place you stood that you'd got to with nothing in between */ private sound = new THREE.Vector3(); /** where you were at the last look, in the air or not */ private came = new THREE.Vector3(); private look = 0;
 
@@ -137,7 +137,7 @@ export class Player {
   /** Stands you here at once, at rest, with nothing left over from before. The same jump from the same spot always starts the same way. */
   place(at: THREE.Vector3, yaw: number, pitch: number) {
     this.spawn(at, yaw); this.pitch = pitch; this.move = { at: "ground" }; this.c = newContact(); this.jumps = 1; this.squeezed = false;
-    this.buffered = this.coyote = this.slideReady = this.carved = this.wallLock = this.flung = this.rest = this.kicks = this.roll = this.dip = this.dipV = this.bob = this.bobAmp = this.stepAcc = 0; this.lastWall.set(0, 0, 0); this.ram = { into: 0, ago: 9 }; this.shut.at.set(1e9, 0, 0);
+    this.buffered = this.coyote = this.slideReady = this.carved = this.wallLock = this.flung = this.rest = this.kicks = this.roll = this.dip = this.dipV = this.bob = this.bobAmp = this.stepAcc = 0; this.lastWall.set(0, 0, 0); this.lastBlock = undefined; this.ram = { into: 0, ago: 9 }; this.shut.at.set(1e9, 0, 0);
     // under something low you come back ducked, or you'd be shoved out of the floor
     if (this.world.cast(new THREE.Vector3(at.x, at.y + LOW - 0.1, at.z), up, STAND - LOW + 0.1)) { this.height = LOW; this.eye = LOW - 0.16; }
   }
@@ -327,7 +327,7 @@ export class Player {
         // flat out, there's no hopping out of it: a jump pressed in the air is lost
         if (this.flat || lies) this.buffered = 0;
         const hop = this.buffered > 0;
-        this.dipV -= Math.min(3.2, -vy * 0.11) * (hop ? 0.4 : 1); this.jumps = 1; this.kicks = 0; this.lastWall.set(0, 0, 0);
+        this.dipV -= Math.min(3.2, -vy * 0.11) * (hop ? 0.4 : 1); this.jumps = 1; this.kicks = 0; this.lastWall.set(0, 0, 0); this.lastBlock = undefined;
         this.onEvent("land", Math.min(1, -vy / 24)); this.pace = Math.min(this.speed, SPRINT * mob);
         if (lies) { this.lieDown(); this.move = { at: "ground" }; }
         else if (this.slideNext && this.speed > WALK * mob) {
@@ -519,22 +519,23 @@ export class Player {
     }
   }
 
-  /** The wall a jump in the air kicks off: its outward normal, "soon" when you'll reach one within `ahead` seconds, or null. */
-  private wallFor(wish: THREE.Vector3, ahead: number): THREE.Vector3 | "soon" | null {
-    const { vel, pos } = this, s = this.speed, right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), heading = new THREE.Vector3(vel.x, 0, vel.z), o = new THREE.Vector3(pos.x, pos.y + 0.8, pos.z); let n: THREE.Vector3 | null = null, best = R + 0.4;
-    for (const d of [heading, wish, right, right.clone().negate(), new THREE.Vector3(-right.z, 0, right.x), new THREE.Vector3(right.z, 0, -right.x)]) { if (d.lengthSq() < 0.01) continue; const h = this.world.cast(o, d.clone().normalize(), best); if (h && Math.abs(h.normal.y) < 0.3) { n = h.normal.setY(0).normalize(); best = h.distance; } }
-    if (n) return n; const soon = s > 3 && this.world.cast(o, heading.normalize(), best + s * ahead); return soon && Math.abs(soon.normal.y) < 0.3 ? "soon" : null;
+  /** The wall a jump in the air kicks off: where it is and which way it faces, "soon" when you'll reach one within `ahead` seconds, or null. */
+  private wallFor(wish: THREE.Vector3, ahead: number): { n: THREE.Vector3; hit: RayHit } | "soon" | null {
+    const { vel, pos } = this, s = this.speed, right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), heading = new THREE.Vector3(vel.x, 0, vel.z), o = new THREE.Vector3(pos.x, pos.y + 0.8, pos.z); let found: { n: THREE.Vector3; hit: RayHit } | null = null, best = R + 0.4;
+    for (const d of [heading, wish, right, right.clone().negate(), new THREE.Vector3(-right.z, 0, right.x), new THREE.Vector3(right.z, 0, -right.x)]) { if (d.lengthSq() < 0.01) continue; const h = this.world.cast(o, d.clone().normalize(), best); if (h && Math.abs(h.normal.y) < 0.3) { found = { n: h.normal.setY(0).normalize(), hit: h }; best = h.distance; } }
+    if (found) return found; const soon = s > 3 && this.world.cast(o, heading.normalize(), best + s * ahead); return soon && Math.abs(soon.normal.y) < 0.3 ? "soon" : null;
   }
+  /** Whether that wall is the one you last kicked off. Current takes any wall facing the same way for it. Core wants the same block, or the same plane on the map, so a second wall that faces the same way is a new one. */
+  private sameWall({ n, hit }: { n: THREE.Vector3; hit: RayHit }) { return n.dot(this.lastWall) > 0.9 && (!this.core || (hit.block === this.lastBlock && Math.abs(n.dot(hit.point) - this.lastPlane) < 0.5)); }
   /** Jumps off a wall beside, ahead or behind. The faster you hit it the faster you leave, and the speed you had along it stays. True when there was one, or is about to be, so the press isn't spent on a double jump just short of it.
-   *  Under Core every kick costs stamina, the same wall again included, and one you can't pay for is no kick, so the press goes to a double jump. Current lets you kick only off a fresh wall at full height, and each repeat off the same one jumps less. */
+   *  Under Core a kick off a different wall from your last is free, so two walls never run you out, and one off the same wall again costs stamina; one you can't pay for is no kick, so the press goes to a double jump. Current lets you kick only off a fresh wall at full height, and each repeat off the same one jumps less. */
   private kick(wish: THREE.Vector3, mob: number): boolean {
-    if (this.core && !this.affords(KICK_COST)) return false;
-    const n = this.wallFor(wish, this.buffered); if (!n) return false; if (n === "soon") return true;
-    const same = n.dot(this.lastWall) > 0.9, fresh = !same || this.core;
-    if (this.core) this.spend(KICK_COST);
+    const w = this.wallFor(wish, this.buffered); if (!w) return false; if (w === "soon") return true;
+    const { n, hit } = w, same = this.sameWall(w), fresh = !same || this.core;
+    if (this.core && same && !this.spend(KICK_COST)) return false;
     const { vel } = this, s = this.speed, into = -(vel.x * n.x + vel.z * n.z), away = Math.max(SHOVE, -into, 0.9 * Math.max(into, this.ram.ago < 0.2 ? this.ram.into : 0));
     vel.addScaledVector(n, into + away); if (this.core) this.aimOff(n); this.limit(Math.max(s, TOP * mob)); this.kicks = fresh ? 0 : this.kicks + 1; if (fresh) this.jumps = 1;
-    this.lastWall.copy(n); this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); this.onEvent("walljump", +!same); return true;
+    this.lastWall.copy(n); this.lastPlane = n.dot(hit.point); this.lastBlock = hit.block; this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); this.onEvent("walljump", +!same); return true;
   }
   /** Under Core you leave a wall toward where you look, at the speed the jump gave: a look into the wall is mirrored off it, and one along it still takes you OFF_WALL out. */
   private aimOff(n: THREE.Vector3) {
@@ -554,7 +555,7 @@ export class Player {
     if (mv.at !== "air") return false;
     if (m === "push") return !this.slideNext && !this.flat && (this.core || (!mv.dived && this.speed > RUNUP * mob));
     if (this.legs !== "flow" || mv.since + buffer <= 0.08) return false;
-    if (m === "kick") return !(this.core && !this.affords(KICK_COST)) && !!this.wallFor(new THREE.Vector3(), buffer);
+    if (m === "kick") { const w = this.wallFor(new THREE.Vector3(), buffer); return w === "soon" || (!!w && !(this.core && this.sameWall(w) && !this.affords(KICK_COST))); }
     return this.jumps > 0 && !this.floating && !(this.core && this.landsWithin(buffer));
   }
 

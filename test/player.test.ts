@@ -122,6 +122,21 @@ describe("movement", () => {
       const fresh = go(1); expect(fresh).toHaveLength(2); expect(fresh[1]!).toBeLessThan(1 - 0.1);
       expect(go(0.05)).toHaveLength(1);
     });
+    // a climb under Core, pressing as each wall comes up: `turn` looks back across the gap after every kick, else you keep facing one wall and get sent back at it
+    const rideCore = (turn: boolean, bar: "on" | "off") => {
+      const { p, i } = enter(); p.physics = "core"; p.paced = bar === "off"; let kicks = 0, top = 0, wait = 0, low = 1;
+      p.onEvent = (e) => { if (e === "walljump") { kicks++; } };
+      press(p, i);
+      for (let n = 0; n < 480 && p.airborne; n++) { wait--; if (wait < 0 && 2 - Math.abs(p.pos.x) < 0.7 && p.vel.x * p.pos.x >= 0) { press(p, i); wait = 9; if (turn) p.yaw += Math.PI; else { run(p, i, 0.1); p.vel.x = 8; } } else run(p, i, 1 / 60); top = Math.max(top, p.pos.y); low = Math.min(low, p.stamina); }
+      return { kicks, top, low };
+    };
+    test("under Core, going wall to wall costs no stamina, however long it goes on", () => { const on = rideCore(true, "on"); expect(on.kicks).toBeGreaterThan(8); expect(on.low).toBe(1); expect(on.top).toBeGreaterThan(8); });
+    test("under Core, climbing one wall runs out after a handful of kicks, and stamina off climbs no more than the bar", () => {
+      const on = rideCore(false, "on"), off = rideCore(false, "off");
+      expect(on.kicks).toBeGreaterThanOrEqual(4); expect(on.kicks).toBeLessThanOrEqual(7); expect(on.low).toBeLessThan(0.2);
+      expect(off.kicks).toBeLessThanOrEqual(on.kicks); expect(off.top).toBeLessThanOrEqual(on.top + 0.01);
+      for (const turn of [true, false]) { const a = rideCore(turn, "on"), b = rideCore(turn, "off"); expect(b.kicks).toBeLessThanOrEqual(a.kicks); expect(b.top).toBeLessThanOrEqual(a.top + 0.01); }
+    });
     test("nothing to hop off out in the open", () => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; let off = 0; p.onEvent = (e) => { if (e === "wall") off++; }; i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); press(p, i); run(p, i, 0.2); expect(off).toBe(0); });
   });
   const hopping = (each: (p: Player, i: Pad, t: number) => void, seconds = 4) => { const p = at(0, 0, 50), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.6); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); i.tap("jump"); let t = 0; run(p, i, seconds, () => { rehop(p, i); each(p, i, (t += 1 / 60)); }); return p; };
