@@ -79,7 +79,7 @@ export function crane(k: Kit, s: S, look: CraneLook) {
   const { x: bx, y: by, z: bz } = CRANE.box; k.box("paint", bx, boom - 1.35, zc, 3.4, 0.3, 3, { ...show, ...dark }); unseen(k, () => k.box("paint", bx - 3.2, boom - 3.6, zc, 1.9, 2.2, 1.9, { tint: 0xe8e4d8, bevel: 0 })); cabin(k, bx - 3.2, boom - 3.6, zc, 1.9, 2.2, 1.9, 0xe8e4d8);
   const sy = by + CAN_H + 0.35; unseen(k, () => { k.box("paint", bx, sy - 0.28, s * bz, 1.6, 0.42, 12, { ...show, tint: 0xe0b030 }); for (const e of [-1, 1]) for (const f of [-1, 1]) rod(k, [bx + e * 1.0, boom - 1.3, zc + f * 1.1], [bx + e * 0.6, sy, s * bz + f * 2], 0.025, 0x2a2e30); });
 }
-const ROPE = (k: Kit) => (a: V3, b: V3) => rod(k, a, b, 0.025, 0x2a2e30), FOUR = [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
+const ROPE = (k: Kit) => (a: V3, b: V3, sling: boolean) => rod(k, a, b, sling ? 0.02 : 0.025, sling ? 0x8a8f90 : 0x2a2e30), FOUR = [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
 /** Flakes of rust, let go all along both bottom edges of a box as it's knocked. */
 const rusts = (k: Kit, x: number, y: number, z: number, bells: number[]) => machine(k, 3, [-1, 1].flatMap((e) => [-4.5, -1.5, 1.5, 4.5].map((d) => sheds([x + e * 1.1, y - 0.05, z + d], [0, 0, 1], 1.4))), { bells, cue: null, spread: { speed: 30, dust: 0xa8623c } });
 /** The box that crane was holding when the whistle went, locked to its beam, on four long ropes. Only drawn: `crane` has its shape. */

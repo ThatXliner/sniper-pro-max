@@ -43,11 +43,11 @@ const LEANS = 0.15, TURNS = 0.035, WHIPS = 0.012, /** and how long a stretch of 
  * People can stand on `load`, so its picture goes no further than `gives` metres from where it was built. The swing is all in what nobody can touch: the `beam` over it, and the ropes that go `up` from the beam to the crane and `down` to the load. Without a beam the ropes hold the load itself, and only they move much.
  * Gives back the place of every piece in `k.hung`, for the `bells` of a machine.
  */
-export function slung(k: Kit, top: V3, { load, beam, up, down = [], rope, gives = 0.018, long = 6 }: { load: () => void; beam?: { y: number; draw: () => void }; /** from the crane to the beam */ up: [V3, V3][]; /** from the beam to the load */ down?: [V3, V3][]; rope: (a: V3, b: V3) => void; gives?: number; /** metres from the middle of it to its end */ long?: number }): number[] {
+export function slung(k: Kit, top: V3, { load, beam, up, down = [], rope, gives = 0.018, long = 6 }: { load: () => void; beam?: { y: number; draw: () => void }; /** from the crane to the beam */ up: [V3, V3][]; /** from the beam to the load */ down?: [V3, V3][]; rope: (a: V3, b: V3, /** it's one of those that go `down` */ sling: boolean) => void; gives?: number; /** metres from the middle of it to its end */ long?: number }): number[] {
   const on = k.hung.length, deep = top[1] - (beam?.y ?? up[0]![1][1]), small = gives / (LEANS * deep + TURNS * long), all: number[] = [];
   const piece = (draw: () => void, solid: boolean, held: Slung["held"], part?: Slung["part"]) => all.push(hung(k, top, draw, { most: LEANS, weight: 2, beat: 1.75, dies: 0.2, yoke: [0, 1], solid, slung: { on, deep, held, part, groans: ["load_groan", 1] } }));
   piece(load, true, [[top, small]]); if (beam) piece(beam.draw, false, [[[top[0], beam.y, top[2]], 1]]);
-  const run = (a: V3, b: V3, from: number, to: number, whips: number) => { const L = Math.hypot(...b.map((v, i) => v - a[i]!)), n = whips ? Math.max(2, Math.round(L / STRETCH)) : 1, at = (t: number) => a.map((v, i) => v + (b[i]! - v) * t) as V3; for (let i = 0; i < n; i++) piece(() => rope(at(i / n), at((i + 1) / n)), false, [[a, from], [b, to]], [i / n, (i + 1) / n, whips * L]); };
+  const run = (a: V3, b: V3, from: number, to: number, whips: number) => { const L = Math.hypot(...b.map((v, i) => v - a[i]!)), n = whips ? Math.max(2, Math.round(L / STRETCH)) : 1, at = (t: number) => a.map((v, i) => v + (b[i]! - v) * t) as V3; for (let i = 0; i < n; i++) piece(() => rope(at(i / n), at((i + 1) / n), !whips), false, [[a, from], [b, to]], [i / n, (i + 1) / n, whips * L]); };
   for (const [a, b] of up) run(a, b, 0, beam ? 1 : small, WHIPS); for (const [a, b] of down) run(a, b, 1, small, 0); return all;
 }
 /**
