@@ -56,7 +56,7 @@ export class Fittings {
   show(who: Fixtures, loose?: LooseThings) {
     this.riders ??= new Map(loose?.list.flatMap((t, i) => (t.on ? [[t.on, i] as const] : []))); const off = loose && this.riders.size ? loose.turn : -1;
     if (this.who === who && this.turn === who.turn && this.off === off) return; this.who = who; this.turn = who.turn; this.off = off;
-    this.shown.forEach((s, i) => { const hit = who.hits[i]!, gone = hit && calm() ? 1 : who.gone(i); if (s.hit === hit && s.gone === gone) return; const moved = s.hit !== hit; s.hit = hit; s.gone = gone; this.light(i, hit, gone, moved); });
+    this.shown.forEach((s, i) => { const hit = who.hits[i]!, gone = hit && calm() ? +(hit.age >= 0) : who.gone(i); if (s.hit === hit && s.gone === gone) return; const moved = s.hit !== hit; s.hit = hit; s.gone = gone; this.light(i, hit, gone, moved); });
     this.run((j) => who.hits[this.shown.length + j] ?? null, (p) => { const i = this.riders!.get(p); return i !== undefined && !loose!.whole(i); }); this.movers.send();
   }
   private run(hit: (j: number) => Hit | null, gone: (p: Part) => boolean = () => false) {
@@ -66,10 +66,11 @@ export class Fittings {
     });
   }
   private light(i: number, hit: Hit | null, gone: number, moved: boolean) {
+    /* it went by itself, so there's no hole in it: that's far off to the side */ const whole = hit && !hit.out.lengthSq();
     const u = new THREE.Vector3(), v = new THREE.Vector3(), p = new THREE.Vector3(); if (hit) { u.set(0, 1, 0).cross(hit.out); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize(); v.crossVectors(hit.out, u); }
     for (const { geo, list, rest } of this.spots[i]!) {
       const at = geo.getAttribute("shot") as THREE.BufferAttribute, to = at.array as Float32Array; let lo = Infinity, hi = -1;
-      for (let k = 0; k < list.length; k++) { const c = list[k]!; lo = Math.min(lo, c); hi = Math.max(hi, c); to[c * 4] = gone; if (!moved) continue; if (hit) { p.set(rest[c * 3]!, rest[c * 3 + 1]!, rest[c * 3 + 2]!).sub(hit.point); to[c * 4 + 1] = p.dot(u); to[c * 4 + 2] = p.dot(v); } to[c * 4 + 3] = hit ? this.seed[i]! : 0; }
+      for (let k = 0; k < list.length; k++) { const c = list[k]!; lo = Math.min(lo, c); hi = Math.max(hi, c); to[c * 4] = gone; if (!moved) continue; if (whole) to[c * 4 + 1] = to[c * 4 + 2] = 9; else if (hit) { p.set(rest[c * 3]!, rest[c * 3 + 1]!, rest[c * 3 + 2]!).sub(hit.point); to[c * 4 + 1] = p.dot(u); to[c * 4 + 2] = p.dot(v); } to[c * 4 + 3] = hit ? this.seed[i]! : 0; }
       if (hi >= 0) { at.addUpdateRange(lo * 4, (hi - lo + 1) * 4); at.needsUpdate = true; }
     }
   }

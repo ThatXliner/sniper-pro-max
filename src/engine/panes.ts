@@ -35,7 +35,7 @@ export class Glazing {
   private glass = new Map<SurfaceId, Skin>(); private behind = new Map<SurfaceId, Skin>(); private shards: { pos: Track; nor: Track; geo: THREE.BufferGeometry } | null = null; private shown: { who: Panes; turns: number[]; goods: string[][]; /** the break it last drew, or null for whole glass */ glass: (Panes["state"][number]["broken"] | undefined)[]; level: number[]; done: boolean[] } | null = null; private frames: THREE.Quaternion[] = [];
   constructor(readonly list: readonly Pane[], group: THREE.Group, mesh: (id: SurfaceId, b: Batch) => THREE.Mesh) {
     if (!list.length) return; for (const [into, of] of [[this.glass, "glass"], [this.behind, "behind"]] as const) for (const id of new Set(list.flatMap((p) => [...p.drawn[of].keys()]))) {
-      const all: Required<Omit<Batch, "free">> = { pos: [], nor: [], uv: [], col: [], idx: [], fade: [] }, at: Skin["at"] = [], far: number[][] = [];
+      const all: Required<Omit<Batch, "free" | "piece">> = { pos: [], nor: [], uv: [], col: [], idx: [], fade: [] }, at: Skin["at"] = [], far: number[][] = [];
       for (const p of list) {
         const b = p.drawn[of].get(id), from = all.pos.length / 3, back: number[] = []; far.push(back);
         if (b) {
