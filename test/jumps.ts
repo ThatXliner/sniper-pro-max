@@ -11,7 +11,7 @@ export interface Jump { name: string; from: [number, number, number]; toward: "z
 /** One go at a jump with jump held, pressing it again on each of the frames in `presses`. Says where it ended, and the frame of a landing it didn't hop out of, short of the far side. */
 function go(world: Collision, j: Jump, how: "sprint" | "slide", presses: ReadonlySet<number>) {
   const down = new Set<Action>(), hit = new Set<Action>(), pad = { down, take: (a: Action) => hit.delete(a), axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) } as unknown as Input;
-  const yaw = { "z-": 0, "z+": Math.PI, "x+": -Math.PI / 2, "x-": Math.PI / 2 }[j.toward], sg = j.toward[1] === "+" ? 1 : -1, axis = j.toward[0] as "x" | "z", p = new Player(world);
+  const yaw = { "z-": 0, "z+": Math.PI, "x+": -Math.PI / 2, "x-": Math.PI / 2 }[j.toward], sg = j.toward[1] === "+" ? 1 : -1, axis = j.toward[0] as "x" | "z", p = new Player(world, "current");
   p.spawn(new THREE.Vector3(...j.from), yaw); down.add("forward").add("sprint");
   let jumped = false, slid = false, n = 0, landed = -1, hopped = false;
   p.onEvent = (e) => { if (e === "land") { landed = n; hopped = false; } else if (e === "jump") hopped = true; };

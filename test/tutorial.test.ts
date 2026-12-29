@@ -25,11 +25,11 @@ let world: Collision, kit: Lettered;
 beforeAll(() => { kit = new Lettered(yard.build); world = new Collision(kit.soup); });
 
 /** A run of the lessons with these ids, and the ids of the ones done in it. */
-const play = (...ids: string[]) => { const t = new Tutorial(runOf(ids)), done = new Set<string>(); t.onPass = (l) => done.add(l.id); return { t, done }; };
+const play = (...ids: string[]) => { const t = new Tutorial(runOf(ids), "current"), done = new Set<string>(); t.onPass = (l) => done.add(l.id); return { t, done }; };
 const lessonOf = (id: string) => LESSONS.find((l) => l.id === id)!;
 /** One person at one go of a lesson: put on its spot as the tutorial would, pressing what `press` says each frame, for up to `secs`. Says whether the lesson's judge saw it done. */
 function attempt(id: string, press: (q: { p: Player; i: Pad; t: number; log: string[] }) => void, o: { secs?: number; from?: THREE.Vector3; yaw?: number } = {}) {
-  const l = lessonOf(id), judge = l.watch(() => {}), stand = STANDS[l.at], p = new Player(world), i = pad(), log: string[] = []; let done = false;
+  const l = lessonOf(id), judge = l.watch(() => {}), stand = STANDS[l.at], p = new Player(world, "current"), i = pad(), log: string[] = []; let done = false;
   p.place(o.from ?? new THREE.Vector3(...stand.at), o.yaw ?? stand.yaw, 0); p.legs = l.flow ? "flow" : "classic"; p.tireless = true;
   const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
   p.onEvent = (e, power) => { log.push(e); if (judge.hear?.({ kind: "move", e, power }, seen(0))) done = true; };
@@ -175,7 +175,7 @@ describe("a sequence lesson lights each key only when pressing it works", () => 
     expect(yes).toBeGreaterThan(3); expect(no).toBeGreaterThan(3);
   });
   test("cutting a reload short lights the swap once the new magazine is in", () => {
-    const l = lessonOf("cancel"), p = new Player(world), at = (t: number | null): Seen => ({ p, held: () => false, ads: 0, dt: D, reload: t === null ? null : { t, seat: 0.6 } });
+    const l = lessonOf("cancel"), p = new Player(world, "current"), at = (t: number | null): Seen => ({ p, held: () => false, ads: 0, dt: D, reload: t === null ? null : { t, seat: 0.6 } });
     const lights = (t: number | null) => { const c = new Cadence(l.beats!); c.tick(at(t)); return c.lights(at(t)); };
     expect(lights(null)[0]).toBe("best"); expect(lights(0.3)[1]).toBe("wait"); expect(lights(0.7)[1]).toBe("best");
     const c = new Cadence(l.beats!); c.tick(at(0.3)); expect(c.press("secondary", at(0.3))?.miss).toBe("early");
@@ -185,7 +185,7 @@ describe("a sequence lesson lights each key only when pressing it works", () => 
 /** A whole lesson as the game plays it: every frame is D of real time, slowed by the run's pace, from `t` of -1. `hands` holds keys and steers; the rest is pressing each key a person's reaction after the card lights it.
  *  Says how slow time got and when: `start` is how fast it ran over the second before you start, `stray` the frames it ran slow with no beat's moment near, `lows` the slowest it got in each beat's moment, and `stages` each lesson stage the first time the card ticked it. */
 function coached(id: string, hands: (q: { p: Player; i: Pad; t: number; log: string[]; tut: Tutorial }) => void, o: { secs?: number; from?: THREE.Vector3; yaw?: number; patient?: number } = {}) {
-  const { t: tut, done } = play(id), p = new Player(world), i = pad(), log: string[] = [], stand = tut.stand, was: Light[] = [], ups: [Action, number][] = [], notes: string[] = [], stages: string[] = [], lows: number[] = [];
+  const { t: tut, done } = play(id), p = new Player(world, "current"), i = pad(), log: string[] = [], stand = tut.stand, was: Light[] = [], ups: [Action, number][] = [], notes: string[] = [], stages: string[] = [], lows: number[] = [];
   p.place(o.from ?? new THREE.Vector3(...stand.at), o.yaw ?? stand.yaw, 0); p.legs = tut.legs ?? "classic"; p.tireless = true;
   const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
   p.onEvent = (e, power) => { log.push(e); tut.hear({ kind: "move", e, power }, seen(0)); };
@@ -282,7 +282,7 @@ describe("a sequence lesson, followed by its lights, is done once with slow moti
   });
   test("pressed too soon while time slows to a stop is still too early", () => {
     // the dive pressed a moment into the jump, before its moment, with time slowing for it
-    const { t } = play("super"), p = new Player(world), i = pad(), notes: string[] = []; p.place(new THREE.Vector3(...t.stand.at), t.stand.yaw, 0); p.tireless = true;
+    const { t } = play("super"), p = new Player(world, "current"), i = pad(), notes: string[] = []; p.place(new THREE.Vector3(...t.stand.at), t.stand.yaw, 0); p.tireless = true;
     const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt }); p.onEvent = (e, power) => t.hear({ kind: "move", e, power }, seen(0));
     let pressed = false;
     for (let s = 0; s < 3 && !pressed; s += D) {
@@ -294,15 +294,15 @@ describe("a sequence lesson, followed by its lights, is done once with slow moti
     expect(pressed).toBe(true); expect(notes[0]).toMatch(/^Too early/);
   });
   test("a lesson starts at full speed", () => {
-    for (const l of LESSONS.filter((l) => l.beats)) { const t = new Tutorial([l]), p = new Player(world); p.place(new THREE.Vector3(...t.stand.at), t.stand.yaw, 0); const s: Seen = { p, held: () => false, ads: 0, dt: D }; for (let k = 0; k < 60; k++) { p.update(D, null, 0, 1); t.tick(s, D); } expect([l.id, t.time]).toEqual([l.id, 1]); }
+    for (const l of LESSONS.filter((l) => l.beats)) { const t = new Tutorial([l], "current"), p = new Player(world, "current"); p.place(new THREE.Vector3(...t.stand.at), t.stand.yaw, 0); const s: Seen = { p, held: () => false, ads: 0, dt: D }; for (let k = 0; k < 60; k++) { p.update(D, null, 0, 1); t.tick(s, D); } expect([l.id, t.time]).toEqual([l.id, 1]); }
   });
   test("plain and gun lessons stay at full speed", () => {
-    for (const id of ["sprint", "slide", "dive", "ledge", "wallrun", "scope", "cancel", "cook"]) { const t = new Tutorial(runOf([id])), s: Seen = { p: new Player(world), held: () => false, ads: 0, dt: D }; for (let k = 0; k < 120; k++) t.tick(s, D); expect([id, t.time]).toEqual([id, 1]); }
+    for (const id of ["sprint", "slide", "dive", "ledge", "wallrun", "scope", "cancel", "cook"]) { const t = new Tutorial(runOf([id]), "current"), s: Seen = { p: new Player(world, "current"), held: () => false, ads: 0, dt: D }; for (let k = 0; k < 120; k++) t.tick(s, D); expect([id, t.time]).toEqual([id, 1]); }
   });
 });
 
 describe("a press out of time says which way it missed", () => {
-  const go = (dive: number) => { const { t } = play("super"), p = new Player(world), i = pad(), stand = t.stand, notes: string[] = []; p.place(new THREE.Vector3(...stand.at), stand.yaw, 0); const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt }); p.onEvent = (e, power) => t.hear({ kind: "move", e, power }, seen(0));
+  const go = (dive: number) => { const { t } = play("super"), p = new Player(world, "current"), i = pad(), stand = t.stand, notes: string[] = []; p.place(new THREE.Vector3(...stand.at), stand.yaw, 0); const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt }); p.onEvent = (e, power) => t.hear({ kind: "move", e, power }, seen(0));
     for (let s = 0; s < 2.5; s += D) { run(i); if (at(s, 0.6)) i.tap("jump"); if (at(s, 0.63)) i.up("jump"); if (at(s, 0.6 + dive)) i.tap("dive"); for (const a of t.keys) if (i.hit.has(a)) t.press(a, seen(0)); p.update(D, i as unknown as Input, 0, 1); t.tick(seen(D), D); for (const a of i.hit) i.take(a); if (t.note && notes.at(-1) !== t.note.say) notes.push(t.note.say); }
     return notes; };
   test("a dive soon after the jump is too early, and one after landing too late", () => {
@@ -310,7 +310,7 @@ describe("a press out of time says which way it missed", () => {
   });
   test("a dive in time says nothing but well done", () => { expect(go(0.17).some((n) => n.startsWith("Too"))).toBe(false); expect(go(0.17)).toContain("That's it. Now once more at full speed."); });
   test("a failed try says why", () => {
-    const why = (id: string, press: Parameters<typeof attempt>[1], secs = 2.5) => { const l = lessonOf(id), said: string[] = [], judge = l.watch((w) => said.push(w)), p = new Player(world), i = pad(), stand = STANDS[l.at]; p.place(new THREE.Vector3(...stand.at), stand.yaw, 0); p.tireless = true; p.legs = l.flow ? "flow" : "classic"; const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt }); p.onEvent = (e, power) => judge.hear?.({ kind: "move", e, power }, seen(0)); for (let t = 0; t < secs; t += D) { press({ p, i, t, log: [] }); p.update(D, i as unknown as Input, 0, 1); judge.tick?.(seen(D)); } return said; };
+    const why = (id: string, press: Parameters<typeof attempt>[1], secs = 2.5) => { const l = lessonOf(id), said: string[] = [], judge = l.watch((w) => said.push(w)), p = new Player(world, "current"), i = pad(), stand = STANDS[l.at]; p.place(new THREE.Vector3(...stand.at), stand.yaw, 0); p.tireless = true; p.legs = l.flow ? "flow" : "classic"; const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt }); p.onEvent = (e, power) => judge.hear?.({ kind: "move", e, power }, seen(0)); for (let t = 0; t < secs; t += D) { press({ p, i, t, log: [] }); p.update(D, i as unknown as Input, 0, 1); judge.tick?.(seen(D)); } return said; };
     const carve = (key: "left" | "right" | null, turn: number) => ({ i, p, t }: { i: Pad; p: Player; t: number }) => { run(i); if (at(t, 0.8)) i.tap("jump"); if (at(t, 0.85)) i.up("jump"); if (p.move.at === "air" && key) { i.down.delete("forward"); i.down.add(key); p.yaw += turn * D; } };
     expect(why("carve", carve("left", -1.4))[0]).toBe("Turn into the key, not away from it.");
     expect(why("carve", carve(null, 0))[0]).toBe("Didn't turn into the key.");
@@ -321,7 +321,7 @@ describe("a press out of time says which way it missed", () => {
     expect(why("slidesuper", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("jump"); if (at(t, 0.83)) i.up("jump"); if (at(t, 0.97)) i.tap("dive"); })[0]).toBe("Jump out of a slide, not a run.");
   });
   test("wall to wall counts the marks you climb past and ticks its stages off on the card", () => {
-    const { t } = play("climb"), p = new Player(world), s: Seen = { p, held: () => false, ads: 0, dt: D }, hear = (e: "walljump" | "land") => t.hear({ kind: "move", e, power: 1 }, s), ticked = () => t.stages?.filter((x) => x.done).map((x) => x.name);
+    const { t } = play("climb"), p = new Player(world, "current"), s: Seen = { p, held: () => false, ads: 0, dt: D }, hear = (e: "walljump" | "land") => t.hear({ kind: "move", e, power: 1 }, s), ticked = () => t.stages?.filter((x) => x.done).map((x) => x.name);
     expect(t.progress).toEqual({ n: 0, of: SHAFT.marks.length, what: "marks up" }); expect(ticked()).toEqual([]);
     hear("walljump"); p.pos.y = SHAFT.marks[0] + 0.1; t.tick(s, D); expect(t.progress?.n).toBe(1); hear("walljump"); expect(ticked()).toEqual(["Across"]);
     // a drop starts the climb again, but a stage once ticked stays ticked
@@ -334,7 +334,7 @@ describe("a press out of time says which way it missed", () => {
 
 /** A lesson as the game runs it, at full speed, pressing only what `hands` says: the notes it showed, the drill it got to, the gauges it drew, and the speed and goal each time a drill or the lesson was passed. */
 function drive(id: string, hands: (q: { p: Player; i: Pad; t: number; tut: Tutorial }) => void, secs = 6) {
-  const { t: tut, done } = play(id), p = new Player(world), i = pad(), notes: string[] = [], meters: Meter[] = [], passes: { part: string; speed: number; goal: number | null }[] = [];
+  const { t: tut, done } = play(id), p = new Player(world, "current"), i = pad(), notes: string[] = [], meters: Meter[] = [], passes: { part: string; speed: number; goal: number | null }[] = [];
   p.place(new THREE.Vector3(...tut.stand.at), tut.stand.yaw, 0); p.legs = tut.legs ?? "classic"; p.tireless = true;
   // the part you were on and its goal, as of the start of the frame it was passed in
   let was = { part: tut.part.name, goal: tut.goal };
@@ -367,7 +367,7 @@ describe("a hard move is taught a part at a time, with what's hard shown as you 
   });
   test("slide hop's chain counts a hop without a push against you, and says so", () => {
     // the whole move's judge, with one push and then none
-    const said: string[] = [], judge = lessonOf("chain").watch((w) => said.push(w)), p = new Player(world), i = pad(), stand = STANDS.field, press = hops(0.15); let pushes = 0;
+    const said: string[] = [], judge = lessonOf("chain").watch((w) => said.push(w)), p = new Player(world, "current"), i = pad(), stand = STANDS.field, press = hops(0.15); let pushes = 0;
     p.place(new THREE.Vector3(...stand.at), stand.yaw, 0); p.tireless = true; const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt });
     p.onEvent = (e, power) => { if (e === "tuck") pushes++; judge.hear?.({ kind: "move", e, power }, seen(0)); };
     for (let t = 0; t < 3; t += D) { press({ i, p, t }); if (pushes) i.hit.delete("slide"); p.update(D, i as unknown as Input, 0, 1); expect(judge.tick?.(seen(D))).toBe(false); }
@@ -421,7 +421,7 @@ const slider = (dive: boolean) => { let t0 = -9; return ({ i, p, t, tut }: { i: 
 }; };
 
 describe("the gun lessons listen for what your hands do", () => {
-  const judge = (id: string, cues: Cue[], ads = 0) => { const { t, done } = play(id), seen: Seen = { p: new Player(world), held: () => false, ads, dt: D }; for (const c of cues) t.hear(c, seen); return done.has(id); };
+  const judge = (id: string, cues: Cue[], ads = 0) => { const { t, done } = play(id), seen: Seen = { p: new Player(world, "current"), held: () => false, ads, dt: D }; for (const c of cues) t.hear(c, seen); return done.has(id); };
   test("zooming counts only through the scope", () => { expect(judge("scope", [{ kind: "zoom" }], 1)).toBe(true); expect(judge("scope", [{ kind: "shot", scoped: true }], 1)).toBe(false); });
   test("each drop lesson wants a hit with its own gun", () => {
     expect(judge("flat", [{ kind: "hit", walls: 0, gun: "Intervention" }])).toBe(true); expect(judge("flat", [{ kind: "hit", walls: 0, gun: "Sharps 1874" }])).toBe(false);
@@ -429,7 +429,7 @@ describe("the gun lessons listen for what your hands do", () => {
   });
   /** The bolt as you'd play it: each entry is a shot, or how far into the scope you are for a frame, with `aimed` whether you're still holding to aim. */
   const bolt = (...go: (Cue | { ads: number; aimed?: boolean })[]) => {
-    const { t, done } = play("bolt"), p = new Player(world), steps: string[] = [];
+    const { t, done } = play("bolt"), p = new Player(world, "current"), steps: string[] = [];
     for (const g of go) { const s: Seen = { p, held: () => false, ads: "ads" in g ? g.ads : 1, aimed: "ads" in g ? (g.aimed ?? true) : true, dt: D }; if ("kind" in g) t.hear(g, s); else t.tick(s, D); steps.push(t.beats(s)?.map((b) => b.light).join(",") ?? "done"); }
     return { done: done.has("bolt"), steps, note: t.note?.say };
   };
@@ -454,7 +454,7 @@ describe("the gun lessons listen for what your hands do", () => {
 });
 
 describe("a run is a list of lessons, played back to back", () => {
-  const seen = (dt = D): Seen => ({ p: new Player(world), held: () => false, ads: 0, dt });
+  const seen = (dt = D): Seen => ({ p: new Player(world, "current"), held: () => false, ads: 0, dt });
   const cheer = (t: Tutorial) => { for (let s = 0; s < CHEER + 0.1; s += D) t.tick(seen(), D); };
   test("the gallery has two shelves, every lesson on one, and ids are unique", () => {
     expect([...new Set(LESSONS.map((l) => l.group))]).toEqual([...GROUPS]); expect(new Set(LESSONS.map((l) => l.id)).size).toBe(LESSONS.length);
@@ -464,7 +464,7 @@ describe("a run is a list of lessons, played back to back", () => {
   test("however they're ticked, they play in gallery order", () => {
     expect(runOf(["cook", "sprint", "flat", "slide"]).map((l) => l.id)).toEqual(["sprint", "slide", "flat", "cook"]);
     expect(runOf(["slide", "slide"]).map((l) => l.id)).toEqual(["slide"]);
-    expect(() => new Tutorial(runOf([]))).toThrow();
+    expect(() => new Tutorial(runOf([]), "current")).toThrow();
   });
   test("done, it goes straight on to the next, moving you only when it's somewhere else", () => {
     const { t, done } = play("ledge", "slide", "sprint", "flat"), went: [string, boolean][] = []; t.onGo = (l, move) => went.push([l.id, move]);
@@ -488,7 +488,7 @@ describe("a run is a list of lessons, played back to back", () => {
     const one = play("slide"); let last = false, over = 0; one.t.onPass = (_, l) => { last = l; }; one.t.onEnd = () => over++; one.t.hear({ kind: "move", e: "slide", power: 1 }, seen()); expect(last).toBe(true); cheer(one.t); expect(over).toBe(1);
   });
   test("Flow lessons lend you Flow legs, and nothing else does", () => {
-    for (const l of LESSONS) { const t = new Tutorial([l]); expect(t.legs).toBe(l.flow ? "flow" : null); }
+    for (const l of LESSONS) { const t = new Tutorial([l], "current"); expect(t.legs).toBe(l.flow ? "flow" : null); }
     expect(LESSONS.filter((l) => l.flow).map((l) => l.at)).toEqual(["alley", "alley", "alley", "shaft"]);
   });
   test("its words name the player's own keys and no number a rebalance would change", () => {
@@ -498,7 +498,7 @@ describe("a run is a list of lessons, played back to back", () => {
 
 describe("every lesson hands you its own gun", () => {
   test("bullet drop then the bolt: the Sharps, then the Intervention, though both are on the range", () => {
-    const { t } = play("drop", "bolt"), settings = loadSettings(), held = () => outfit(lend(settings, t.gun)).guns[0].gun.id, seen: Seen = { p: new Player(world), held: () => false, ads: 0, dt: D }, went: [string, boolean, string][] = [];
+    const { t } = play("drop", "bolt"), settings = loadSettings(), held = () => outfit(lend(settings, t.gun)).guns[0].gun.id, seen: Seen = { p: new Player(world, "current"), held: () => false, ads: 0, dt: D }, went: [string, boolean, string][] = [];
     t.onGo = (l, move) => went.push([l.id, move, held()]);
     expect(held()).toBe("sharps");
     t.hear({ kind: "hit", walls: 0, gun: "Sharps 1874" }, seen); for (let s = 0; s < CHEER + 0.1; s += D) t.tick(seen, D);

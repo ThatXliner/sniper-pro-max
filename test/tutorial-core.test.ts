@@ -259,5 +259,5 @@ describe("under Core, a try that doesn't count says why", () => {
 });
 
 describe("under Current, nothing changes", () => {
-  test("a run is today's lessons, as they are", () => { const t = new Tutorial(runOf(LESSONS.map((l) => l.id))); expect(t.run).toEqual(runOf(LESSONS.map((l) => l.id))); });
+  test("a run is today's lessons, as they are", () => { const t = new Tutorial(runOf(LESSONS.map((l) => l.id)), "current"); expect(t.run).toEqual(runOf(LESSONS.map((l) => l.id))); });
 });

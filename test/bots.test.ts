@@ -140,7 +140,7 @@ test("one that meets you in the open dodges or takes cover, and the chill ones d
   const share = (d: Difficulty) => { let met = 0, moved = 0, dodged = false; for (const i of SEEDS) { const r = seeded(i, () => play(d)); met += r.met; moved += r.moved; dodged ||= r.dodged; } return { met, share: moved / met, dodged }; };
   const at = Object.fromEntries((["chill", "normal", "sharp", "sweaty", "promax"] as const).map((d) => [d, share(d)])) as Record<"chill" | "normal" | "sharp" | "sweaty" | "promax", ReturnType<typeof share>>;
   // Chill never dodges, and gets met so seldom out in the open that there's hardly a share to count
-  expect(at.chill.dodged).toBe(false); expect(at.chill.share).toBeLessThan(0.1);
+  expect(at.chill.dodged).toBe(false); expect(at.chill.met ? at.chill.share : 0).toBeLessThan(0.1);
   // the share climbs a level at a time, with room between each so a match more or less can't swap two: Normal ~57%, Sharp ~74%, Sweaty and Pro Max every time
   for (const d of ["normal", "sharp", "sweaty"] as const) expect(at[d].met).toBeGreaterThan(100);
   expect(at.sharp.share).toBeGreaterThan(at.normal.share + 0.08); expect(at.sweaty.share).toBeGreaterThan(at.sharp.share + 0.1); expect(at.promax.share).toBeGreaterThanOrEqual(at.sweaty.share);
