@@ -1,14 +1,8 @@
-import { describe, expect, setDefaultTimeout, test } from "bun:test";
-import * as THREE from "three";
-import type { Action, Input } from "../src/engine/input";
-import { Collision } from "../src/engine/world";
-import { Nav } from "../src/game/nav";
-import { Player } from "../src/game/player";
-import { buildKit, loadMap } from "../src/world/build";
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import type { MapChecks, Pool } from "./pools.worker";
 
 setDefaultTimeout(60_000);
-/** A pool people can get to. `reach` is how far from its middle you're out of it on every side, and `jump` is for one with a wall or stones round it. */
-interface Pool { name: string; map: string; at: readonly [x: number, z: number]; water: number; deep: number; reach: readonly [x: number, z: number]; jump?: boolean }
+
 const POOLS: Pool[] = [
   { name: "the bath house", map: "paperlanterns", at: [20.4, 22.9], water: 0.34, deep: 0.74, reach: [2, 3.1] },
   { name: "the other bath house", map: "paperlanterns", at: [-20.4, -22.9], water: 0.34, deep: 0.74, reach: [2, 3.1] },
@@ -25,26 +19,55 @@ const POOLS: Pool[] = [
   { name: "the bowl over it", map: "blockparty", at: [48.1, 23], water: 2.17, deep: 0.09, reach: [2.9, 1.8], jump: true },
   { name: "the duck tank", map: "blockparty", at: [-20.3, 17.5], water: 0.67, deep: 0.3, reach: [1.1, 1.1], jump: true },
 ];
-const SIDES = Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4), DOWN = new THREE.Vector3(0, -1, 0);
-const keys = (down: Set<Action>, jump = false) => ({ down, take: (a: Action) => jump && a === "jump", axis: (n: Action, p: Action) => (down.has(p) ? 1 : 0) - (down.has(n) ? 1 : 0) }) as unknown as Input;
+
+function checkMap(map: string, pools: Pool[]): Promise<MapChecks> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL("./pools.worker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = ({ data }: MessageEvent<MapChecks>) => {
+      worker.terminate();
+      resolve(data);
+    };
+    worker.onerror = (event) => {
+      worker.terminate();
+      reject(new Error(`Pool fixture for ${map} failed: ${event.message}`));
+    };
+    worker.postMessage({ map, pools });
+  });
+}
+
+const maps = new Map<string, Promise<MapChecks>>();
+beforeAll(() => {
+  // Each map builds its collision mesh and navigation once for all of its pools.
+  for (const [map, pools] of Map.groupBy(POOLS, (pool) => pool.map)) {
+    const checks = checkMap(map, pools);
+    // A later map may finish before the tests reach it.
+    checks.catch(() => {});
+    maps.set(map, checks);
+  }
+});
 
 for (const p of POOLS) describe(`${p.name} on ${p.map}`, () => {
-  const [x, z] = p.at, load = async () => { const def = await loadMap(p.map), world = new Collision(buildKit(def).soup); return { def, world }; }, out = (q: THREE.Vector3) => Math.abs(q.x - x) > p.reach[0] || Math.abs(q.z - z) > p.reach[1];
-  const wade = (world: Collision) => { const w = new Player(world); w.spawn(new THREE.Vector3(x, p.water + 0.1, z), 0); for (let t = 0; t < 1; t += 1 / 60) w.update(1 / 60, keys(new Set()), 0, 1); return w; };
+  const checks = async () => (await maps.get(p.map)!).pools[p.name]!;
   test("you sink in it, and not so far that anybody crouching is out of sight", async () => {
-    const { world } = await load(), w = wade(world), deep = p.water - w.pos.y; expect(deep).toBeGreaterThan(p.deep); expect(deep).toBeLessThan(0.8);
+    const { depth } = await checks();
+    expect(depth).toBeGreaterThan(p.deep);
+    expect(depth).toBeLessThan(0.8);
   });
-  // jump pressed on every frame, or tapped now and then: a jump straight off each landing from a standstill never gets going
   test("you can get out on every side", async () => {
-    const { world } = await load(), leaves = (yaw: number, every: number) => { const w = wade(world); w.yaw = yaw; let n = 0; for (; n < 240 && !out(w.pos); n++) w.update(1 / 60, keys(new Set<Action>(["forward"]), !!p.jump && n % every === 0), 0, 1); return out(w.pos); };
-    for (const yaw of SIDES) expect({ yaw, out: leaves(yaw, 1) || leaves(yaw, 21) }).toEqual({ yaw, out: true });
+    const { escapes } = await checks();
+    for (const { yaw, out } of escapes) expect({ yaw, out }).toEqual({ yaw, out: true });
   });
   test("a bot that's in it knows the way out, and nothing lies over the water", async () => {
-    const { def, world } = await load(), nav = new Nav(world, def), home = new THREE.Vector3(...def.spawns[0]![0]!); expect(nav.path(new THREE.Vector3(x, p.water - p.deep, z), home)).not.toBeNull(); expect(world.cast(new THREE.Vector3(x, p.water + 0.5, z), DOWN, 2)!.distance).toBeGreaterThan(p.deep + 0.5);
+    const { hasPath, distance } = await checks();
+    expect(hasPath).toBe(true);
+    expect(distance).toBeGreaterThan(p.deep + 0.5);
   });
 });
 
 test("a bathtub on Block Party is too narrow to stand down in, and never holds on to whoever lands in it", async () => {
-  const world = new Collision(buildKit(await loadMap("blockparty")).soup);
-  for (const s of [1, -1]) for (const along of [-0.5, 0, 0.5]) { const w = new Player(world); w.spawn(new THREE.Vector3(s * -31.12, 4.1, s * (57.85 + along)), 0); for (let t = 0; t < 1; t += 1 / 60) w.update(1 / 60, keys(new Set()), 0, 1); expect(w.pos.y).toBeGreaterThan(3.75); w.yaw = s > 0 ? -Math.PI / 2 : Math.PI / 2; let t = 0; for (; t < 2 && w.pos.y > 3.5; t += 1 / 60) w.update(1 / 60, keys(new Set<Action>(["forward"]), true), 0, 1); expect({ s, along, y: w.pos.y < 3.5 }).toEqual({ s, along, y: true }); }
+  const { bathtubs } = await maps.get("blockparty")!;
+  for (const { s, along, settledY, exitY } of bathtubs) {
+    expect(settledY).toBeGreaterThan(3.75);
+    expect({ s, along, y: exitY < 3.5 }).toEqual({ s, along, y: true });
+  }
 });
