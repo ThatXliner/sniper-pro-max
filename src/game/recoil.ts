@@ -34,23 +34,32 @@ export const STILL = 0.55;
 export const loose = (r: Rifle) => r.hipSpread * STILL + (r.flint?.wander ?? 0);
 /** How far up a sight has to come before a shot goes where it looks. */
 export const AIMED = 0.3;
+/** How far up the sight has to be for a shot to go true: AIMED, or the moment it starts up with a bipod braced, since a rested rifle is already lined up. */
+export const trueFrom = (braced: boolean) => (braced ? 0 : AIMED);
+/** Whether a shot with the sight `ads` of the way up goes where the sight looks. */
+export const aimed = (ads: number, braced = false) => ads > trueFrom(braced);
 /** What anybody's body is doing, as far as their gun cares. */
 export interface Gait { airborne: boolean; sliding: boolean; speed: number }
 /** Degrees a shot can go off from the hip, before firing adds to it: wider on the move and wider still in the air, and a fifth of that with the sight `ads` of the way up. */
 export const hip = (r: Pick<Rifle, "hipSpread" | "flint">, g: Gait, ads: number) => r.hipSpread * (g.airborne ? 1.7 : g.sliding ? 0.8 : STILL + g.speed * 0.07) * (1 - ads * 0.8) + (r.flint?.wander ?? 0);
-/** Degrees a shot can go off for anybody holding `r`: with the sight up only what firing left behind, otherwise the hip. `heat` is the bloom from firing. */
-export const spreadOf = (r: Pick<Rifle, "hipSpread" | "flint">, g: Gait, ads: number, heat: number) => (ads > AIMED ? r.flint?.wander ?? 0 : hip(r, g, ads)) + heat;
+/** Degrees a shot can go off for anybody holding `r`: with the sight up (or braced, see `trueFrom`) only what firing left behind, otherwise the hip. `heat` is the bloom from firing. */
+export const spreadOf = (r: Pick<Rifle, "hipSpread" | "flint">, g: Gait, ads: number, heat: number, braced = false) => (aimed(ads, braced) ? r.flint?.wander ?? 0 : hip(r, g, ads)) + heat;
 /** Where a bipod's legs can go on something in front of you: this far ahead of the eye, and the top they stand on this far below it, low enough to look over and high enough not to be the floor you're stood on. */
-const LEGS = [0.35, 0.5, 0.65], SILL = { over: 0.12, under: 0.8, /** above your feet, so a step or a kerb isn't one */ up: 0.45 };
+const LEGS = [0.3, 0.45, 0.6, 0.75, 0.9], SILL = { over: 0.08, under: 1, /** above your feet, so a step or a kerb isn't one */ up: 0.4 };
+/** Metres to either side of the barrel a leg can still find the end of a wall. */
+const SPLAY = [0, -0.18, 0.18];
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** Whether there's a ledge, a sill or a crate top in front of `eye` to set a bipod down on, looking along `look`, standing at height `feet`. */
 export function ledged(walls: { cast(o: THREE.Vector3, d: THREE.Vector3, far: number): { distance: number } | null }, eye: THREE.Vector3, look: THREE.Vector3, feet: number) {
   const flat = new THREE.Vector3(look.x, 0, look.z); if (flat.lengthSq() < 1e-6) return false; flat.normalize();
   const clear = walls.cast(eye, flat, LEGS.at(-1)!)?.distance ?? Infinity;
-  return LEGS.some((d) => { if (clear < d) return false; const top = walls.cast(eye.clone().addScaledVector(flat, d), DOWN, SILL.under); return !!top && top.distance > SILL.over && eye.y - top.distance > feet + SILL.up; });
+  const side = new THREE.Vector3(-flat.z, 0, flat.x);
+  return LEGS.some((d) => clear >= d && SPLAY.some((w) => { const top = walls.cast(eye.clone().addScaledVector(flat, d).addScaledVector(side, w), DOWN, SILL.under); return !!top && top.distance > SILL.over && eye.y - top.distance > feet + SILL.up; }));
 }
-/** How much a round kicks somebody with a bipod down, or not. */
-export const kickOf = (r: Rifle, braced: boolean) => r.kick * (braced ? 0.35 : 1);
+/** Whether a bipod is down, for players and bots alike: on the ground and nearly still, and crouched or resting it on a ledge in front (`ledge` is only asked when it matters). */
+export const bracing = (r: Pick<Rifle, "bipod">, g: Gait, low: boolean, ledge: () => boolean) => !!r.bipod && !g.airborne && !g.sliding && g.speed < 0.7 && (low || ledge());
+/** How much a round kicks somebody with a bipod down, or not. Braced, the ground takes nearly all of one round's kick; a planted automatic only steadies, so a spray still has to be pulled down. */
+export const kickOf = (r: Rifle, braced: boolean) => r.kick * (!braced ? 1 : r.auto ? 0.35 : 0.05);
 /** Radians a raised sight drifts about, `e` of the way up, moving at `speed`. Open sights barely do and a bipod holds it still. */
 export const swayOf = (r: Rifle, e: number, speed: number) => (r.scope === "none" || r.bipod ? 0 : (picture(r) ? 1 : 0.4) * e * (0.35 + Math.min(1, speed / 6) * 0.5) * 0.0021);
 /** Where a sway of `k` has the sight at time `t`: up, and round to the left. */
