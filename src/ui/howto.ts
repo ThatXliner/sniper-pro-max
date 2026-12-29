@@ -14,7 +14,7 @@ export const TABS: { id: Tab; label: string }[] = [{ id: "movement", label: "Mov
 
 /** How each power is used, in the player's own keys. */
 const POWERS: Record<Tool, (c: Ctx) => string> = {
-  grapple: () => "Aim at anything and press {tool} to fire a hook that pulls you there. Press {jump} to let go. Let go on the way and you're slung where you're looking, harder the further the rope has pulled you. Hooks come back with time, and a kill hands you one.",
+  grapple: () => "Aim at anything and press {tool} to fire a hook that pulls you there. Press {jump} to let go. Let go with rope still to reel in and you're slung where you're looking. Hooks come back with time, and a kill hands you one.",
   blink: () => "Press {tool}, look where you want to be, then {fire} to go there. {ads} backs out. You arrive quietly, still moving the way you went in, so a slide comes out a slide.",
   wall: () => "Hold {tool} to see where the wall goes, and let go to raise it. {fire} instead if you change your mind. Your side sees and shoots through it, and the other side sees frosted ice. Every round you send through chips it. It melts away after a while, and each part of it can be shot down.",
   pulse: () => "Press {tool} to see every enemy through the walls for a little while. The number on each is how much stone is in the way.",
