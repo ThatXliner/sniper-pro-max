@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import type { Batch, LooseThing, PropPlacement } from "../world/kit";
+import type { Batch, LooseThing, PropPlacement, Sheet } from "../world/kit";
 import { surfaceOf, type SurfaceId } from "../world/surfaces";
 import type { Fall, LooseThings } from "../game/loose";
 import type { BooksDrawn } from "./shelves";
 import type { LeavesDrawn } from "./leaves";
+import { hangs, SQUARES, type Torn } from "../game/torn";
 import { spin, type Movers } from "./movers";
 
 interface Skin { pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; /** both as they were built */ rest: { pos: Float32Array; nor: Float32Array }; /** where each thing's corners are */ at: [from: number, to: number][]; /** how each corner is off from perfectly round once it's crumpled: its rim, its body, and the heap it leaves. Worked out the first time it's needed */ own: Float32Array }
@@ -26,7 +27,7 @@ function spares(t: LooseThing, b: Batch, all: Batch) {
 /** Every loose thing on a map: one mesh for each surface they're made of, however many there are. While they stay put it's a wall like any other, and nothing is worked out or sent. */
 export class LooseDrawn {
   private skins: Skin[] = []; private held = new Map<number, { all: THREE.InstancedMesh; j: number; rest: THREE.Matrix4 }[]>(); private who: LooseThings | null = null; private turn = -1; /** the sun shadows still have something in them that has moved */ private stale = false; /** what isn't where it was built, and the fall it was last drawn for once that was over */ private moved = new Map<number, Fall | null>(); /** what swings along with each thing that hangs */ private riders = new Map<number, number[]>(); private rocked = new Set<number>();
-  constructor(readonly list: readonly LooseThing[], group: THREE.Group, /** `casts` says whether it's in everybody's sun shadow */ mesh: (id: SurfaceId, b: Batch, casts: boolean) => THREE.Mesh, /** draws the sun shadows of whatever stands still again */ private recast: () => void, /** what the things some of them hang on are drawn by */ private movers: Pick<Movers, "at"> = { at: () => null }, /** what the map's own leaves are drawn with */ private leaves: () => THREE.BufferGeometry | null = () => null, /** the books, which are drawn on their own */ readonly books: BooksDrawn | null = null, /** and the leaves that come out of its trees */ private fallen: LeavesDrawn | null = null) {
+  constructor(readonly list: readonly LooseThing[], group: THREE.Group, /** `casts` says whether it's in everybody's sun shadow */ mesh: (id: SurfaceId, b: Batch, casts: boolean) => THREE.Mesh, /** draws the sun shadows of whatever stands still again */ private recast: () => void, /** what the things some of them hang on are drawn by */ private movers: Pick<Movers, "at"> = { at: () => null }, /** what the map's own leaves and its own cloth are drawn with */ private own: (id: "leaves" | "cloth") => THREE.BufferGeometry | null = () => null, /** the books, which are drawn on their own */ readonly books: BooksDrawn | null = null, /** and the leaves that come out of its trees */ private fallen: LeavesDrawn | null = null) {
     list.forEach(({ hangs }, i) => { if (hangs === undefined) return; const all = this.riders.get(hangs); if (all) all.push(i); else this.riders.set(hangs, [i]); });
     for (const id of new Set(list.flatMap((t) => [...t.drawn.keys()]))) {
       const lit = list.some((t) => t.drawn.get(id)?.fade), all: Batch = { pos: [], nor: [], uv: [], col: [], idx: [], ...(lit && { fade: [] }) }, at: Skin["at"] = [];
@@ -78,12 +79,20 @@ export class LooseDrawn {
   private snowy = new Map<number, Float32Array>();
   /** A tree's branches go green from the top down, as far as its snow has come. */
   private strip(i: number, who: LooseThings | null) {
-    const [from, to] = this.list[i]!.leaves!, geo = this.leaves(); if (!geo) return; const col = geo.getAttribute("color") as THREE.BufferAttribute, pos = geo.getAttribute("position"), C = col.array as Float32Array; let was = this.snowy.get(i); if (!was) this.snowy.set(i, (was = C.slice(from * 3, to * 3)));
+    const [from, to] = this.list[i]!.leaves!, geo = this.own("leaves"); if (!geo) return; const col = geo.getAttribute("color") as THREE.BufferAttribute, pos = geo.getAttribute("position"), C = col.array as Float32Array; let was = this.snowy.get(i); if (!was) this.snowy.set(i, (was = C.slice(from * 3, to * 3)));
     if (!who) { C.set(was, from * 3); this.snowy.delete(i); } else { const s = who.shedding(i); for (let v = from; v < to; v++) { const under = s.from - pos.getY(v), k = Math.min(1, Math.max(0, under / 1.1)) * Math.min(1, Math.max(0, (s.down - under) / 1.6 + 0.3)); for (let c = 0; c < 3; c++) C[v * 3 + c] = was[(v - from) * 3 + c]! * (1 + (BARE[c]! - 1) * k); } }
     col.addUpdateRange(from * 3, (to - from) * 3); col.needsUpdate = true;
   }
+  /** The cloths that have torn, as they were built, and where on its cloth each corner of them is. */
+  private cloths = new Map<number, Weave>();
+  /** Moves what's drawn of a cloth along with its knots, or puts it back. Whatever was drawn on it goes with it. */
+  private tear(i: number, sheet: Sheet, torn: Torn | null) {
+    const geo = this.own("cloth"); if (!geo) return; const { from, to } = sheet, pos = geo.getAttribute("position") as THREE.BufferAttribute, nor = geo.getAttribute("normal") as THREE.BufferAttribute, free = geo.getAttribute("free") as THREE.BufferAttribute; let w = this.cloths.get(i); if (!w) this.cloths.set(i, (w = new Weave(sheet, pos.array, nor.array, free.array)));
+    if (torn) w.lay(torn, pos.array as Float32Array, nor.array as Float32Array, free.array as Float32Array); else { pos.array.set(w.pos, from * 3); nor.array.set(w.nor, from * 3); free.array.set(w.free, from); }
+    for (const c of [pos, nor, free]) { c.addUpdateRange(from * c.itemSize, (to - from) * c.itemSize); c.needsUpdate = true; }
+  }
   private put(i: number, who: LooseThings | null) {
-    const t = this.list[i]!; if (t.leaves) return this.strip(i, who); this.stale ||= casts(t) && !t.on; const spill = who?.spill(i); if (spill) return this.pour(i, spill); const { p, q, v, n } = this, { size, lump, heap } = who?.pose(i, p, q) ?? { size: 1, lump: 0, heap: 0 }, [ax, ay, az] = t.at, thin = t.half.indexOf(Math.min(...t.half)), up = t.axes[thin]!, [one, two] = [(thin + 1) % 3, (thin + 2) % 3], a = t.axes[one]!, b = t.axes[two]!, ha = t.half[one]!, hb = t.half[two]!, high = t.half[thin]!, /** what comes down all along a roof lies as one low bank, not a row of heaps */ [wide, low] = t.kind.runs ? [1.7, 0.55] : [1, 1], [wa, wb] = one === 0 ? [wide, 1] : [1, wide];
+    const t = this.list[i]!; if (t.leaves) return this.strip(i, who); this.stale ||= casts(t) && !t.on; if (t.sheet) return this.tear(i, t.sheet, who?.falls.get(i)?.way?.torn ?? null); const spill = who?.spill(i); if (spill) return this.pour(i, spill); const { p, q, v, n } = this, { size, lump, heap } = who?.pose(i, p, q) ?? { size: 1, lump: 0, heap: 0 }, [ax, ay, az] = t.at, thin = t.half.indexOf(Math.min(...t.half)), up = t.axes[thin]!, [one, two] = [(thin + 1) % 3, (thin + 2) % 3], a = t.axes[one]!, b = t.axes[two]!, ha = t.half[one]!, hb = t.half[two]!, high = t.half[thin]!, /** what comes down all along a roof lies as one low bank, not a row of heaps */ [wide, low] = t.kind.runs ? [1.7, 0.55] : [1, 1], [wa, wb] = one === 0 ? [wide, 1] : [1, wide];
     const f = who?.falls.get(i), left = f ? 1 - (f.age - f.wait) / LEAVES : 0, m = left > 0 && t.hangs !== undefined ? this.movers.at(t.hangs) : null; if (m) p.addScaledVector(v.fromArray(t.at).applyMatrix4(m).sub(n.fromArray(t.at)), left);
     for (const { pos, nor, rest, at, own } of this.skins) {
       const [from, to] = at[i]!; if (from === to) continue; const P = pos.array as Float32Array, N = nor.array as Float32Array;
@@ -107,4 +116,41 @@ export class LooseDrawn {
     }
     for (const { all, j, rest } of this.held.get(i) ?? []) { all.setMatrixAt(j, who ? this.m.compose(p, q, this.s.setScalar(size)).multiply(this.back.makeTranslation(-ax, -ay, -az)).multiply(rest) : rest); all.instanceMatrix.needsUpdate = true; }
   }
+}
+
+const ROW = SQUARES + 1, /** a step along the cloth and one down it, at every knot */ ALONG = new Float32Array(ROW * ROW * 3), DOWN = new Float32Array(ROW * ROW * 3), /** the three ways everything on the cloth is measured in at one spot: along it, across that, and out of it */ U = new THREE.Vector3(), V = new THREE.Vector3(), N = new THREE.Vector3(), AT = new THREE.Vector3(), S = new THREE.Vector3();
+/** What's drawn of a cloth that can tear, as it hung, and where each corner of that is from the nearest spot on it. */
+class Weave {
+  readonly pos: Float32Array; readonly nor: Float32Array; readonly free: Float32Array; private spots: Float32Array; private much: number;
+  constructor(private sheet: Sheet, pos: ArrayLike<number>, nor: ArrayLike<number>, free: ArrayLike<number>) {
+    const { from, to } = sheet, n = to - from, take = (a: ArrayLike<number>, each: number) => Float32Array.from({ length: n * each }, (_, i) => a[from * each + i]!); this.pos = take(pos, 3); this.nor = take(nor, 3); this.free = take(free, 1); this.spots = new Float32Array(n * 8);
+    const rest = new Float32Array(ROW * ROW * 3); for (let k = 0; k < ROW * ROW; k++) hangs(sheet, (k % ROW) / SQUARES, Math.floor(k / ROW) / SQUARES, S).toArray(rest, k * 3); slopes(rest);
+    const u0 = new THREE.Vector3(), v0 = new THREE.Vector3(), p = new THREE.Vector3(), nor0 = new THREE.Vector3(); let deep = 0, most = 0;
+    for (let k = 0; k < n; k++) {
+      // the nearest spot on a cloth that may be a little askew: a few steps toward it
+      let u = 0.5, v = 0.5; p.fromArray(this.pos, k * 3); for (let s = 0; s < 6; s++) { hangs(sheet, u, v, AT); u0.copy(hangs(sheet, 1, v, S)).sub(hangs(sheet, 0, v, U)); v0.copy(hangs(sheet, u, 1, S)).sub(hangs(sheet, u, 0, U)); S.subVectors(p, AT); const a = u0.dot(u0), b = u0.dot(v0), c = v0.dot(v0), e = S.dot(u0), f = S.dot(v0), d = a * c - b * b || 1; u += (e * c - f * b) / d; v += (f * a - e * b) / d; }
+      u = THREE.MathUtils.clamp(u, 0, 1); v = THREE.MathUtils.clamp(v, 0, 1); spot(rest, u, v); p.sub(AT); nor0.fromArray(this.nor, k * 3); this.spots.set([u, v, p.dot(U), p.dot(V), p.dot(N), nor0.dot(U), nor0.dot(V), nor0.dot(N)], k * 8);
+      deep = Math.max(deep, v * hangs(sheet, u, 0, S).distanceTo(hangs(sheet, u, 1, AT))); most = Math.max(most, this.free[k]!);
+    }
+    this.much = most / (deep || 1);
+  }
+  /** Lays it over the knots. The wind takes it by how far it is from the corner that still holds. */
+  lay({ knots, age, loose }: Torn, pos: Float32Array, nor: Float32Array, free: Float32Array) {
+    const { spots, sheet, much } = this, { from } = sheet, late = Math.min(1, age); slopes(knots);
+    for (let k = 0, q = 0; q < spots.length; k++, q += 8) {
+      const u = spots[q]!, v = spots[q + 1]!, o = (from + k) * 3; spot(knots, u, v);
+      for (let c = 0; c < 3; c++) { const x = U.getComponent(c), y = V.getComponent(c), z = N.getComponent(c); pos[o + c] = AT.getComponent(c) + x * spots[q + 2]! + y * spots[q + 3]! + z * spots[q + 4]!; nor[o + c] = x * spots[q + 5]! + y * spots[q + 6]! + z * spots[q + 7]!; }
+      const held = hangs(sheet, u, v, AT).distanceTo(S.fromArray(sheet.corners[loose ? 0 : 1])) * much, was = this.free[k]!; free[from + k] = was + (held - was) * late;
+    }
+  }
+}
+/** Works out which way the cloth runs at each of its knots. */
+function slopes(knots: Float32Array) {
+  for (let j = 0; j < ROW; j++) for (let i = 0; i < ROW; i++) { const o = (j * ROW + i) * 3, l = (j * ROW + Math.max(0, i - 1)) * 3, r = (j * ROW + Math.min(SQUARES, i + 1)) * 3, a = (Math.max(0, j - 1) * ROW + i) * 3, b = (Math.min(SQUARES, j + 1) * ROW + i) * 3; for (let c = 0; c < 3; c++) { ALONG[o + c] = knots[r + c]! - knots[l + c]!; DOWN[o + c] = knots[b + c]! - knots[a + c]!; } }
+}
+/** Puts `AT`, `U`, `V` and `N` at a spot on the cloth. */
+function spot(knots: Float32Array, u: number, v: number) {
+  const i = Math.min(SQUARES - 1, Math.floor(u * SQUARES)), j = Math.min(SQUARES - 1, Math.floor(v * SQUARES)), s = u * SQUARES - i, t = v * SQUARES - j, o = (j * ROW + i) * 3, p = o + 3, q = o + ROW * 3, r = q + 3, a = (1 - s) * (1 - t), b = s * (1 - t), c = (1 - s) * t, d = s * t;
+  const mid = (from: Float32Array, out: THREE.Vector3) => out.set(from[o]! * a + from[p]! * b + from[q]! * c + from[r]! * d, from[o + 1]! * a + from[p + 1]! * b + from[q + 1]! * c + from[r + 1]! * d, from[o + 2]! * a + from[p + 2]! * b + from[q + 2]! * c + from[r + 2]! * d);
+  mid(knots, AT); mid(ALONG, U).normalize(); mid(DOWN, V); N.crossVectors(U, V).normalize(); V.crossVectors(N, U);
 }

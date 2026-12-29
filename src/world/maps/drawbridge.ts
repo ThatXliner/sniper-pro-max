@@ -68,7 +68,7 @@ function castle(k: Kit): Stones {
   // the outside stair to the keep's first floor, and the bridge from the wall at the back to its second
   const [, , hz] = stairs(k, -10.1, 0, 44.6 + 1.6, "z+", 1.6, 4, { m: paint("castle", 0xfff4e4), rails: [1], run: 4.4, rail: "wood" }); k.slab("slab", -11, -9, 3.7, 4, hz - 0.02, 53, { bevel: 0, tint: SLABS.tint }); rail(k, [-10.95, 4, hz], [-10.95, 4, 53], "wood"); rail(k, [-10.95, 4, 52.95], [-9.05, 4, 52.95], "wood"); for (const z of [hz + 0.2, 52.7]) k.box("blocks", -10.8, 0, z, 0.4, 3.7, 0.4, { tint: 0xe8dccc });
   bridge(k, [0, WALK, BACK - DEEP], [0, 8, 60], { kind: "plank", w: 2.2, bed: 0 });
-  hanging({ k, side: "z-", at: 44 }, -3, 10.8, 1.5, 4.6, BLUE); hanging({ k, side: "z-", at: 44 }, 3, 10.8, 1.5, 4.6, BLUE); hanging({ k, side: "z-", at: -1.5 }, 0, 9.6, 2.1, 3.6, BLUE);
+  hanging({ k, side: "z-", at: 44 }, -3, 10.8, 1.5, 4.6, BLUE, 0); hanging({ k, side: "z-", at: 44 }, 3, 10.8, 1.5, 4.6, BLUE, 1); hanging({ k, side: "z-", at: -1.5 }, 0, 9.6, 2.1, 3.6, BLUE);
   banner(k, [-9, K + 1.7, 44], BLUE, 5); banner(k, [9, K + 1.7, 60], BLUE, 5); banner(k, [-39, 10.5, -2.9], BLUE, 3.6); banner(k, [39, 10.5, -2.9], BLUE, 3.6); banner(k, [9.4, 12.2, -4.2], BLUE, 4.2);
   return { south, sides, gate, west, east, keep, drums, ...bailey(k) };
 }

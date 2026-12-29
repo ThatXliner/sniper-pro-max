@@ -1,8 +1,9 @@
 import * as THREE from "three";
 import type { Collision } from "../engine/world";
-import type { Cry, Crown, LooseThing, Part } from "../world/kit";
+import type { Cry, Crown, LooseThing, Part, Sheet as Cloth } from "../world/kit";
 import type { Fx } from "./fx";
 import { dice } from "./panes";
+import { hangs, SETTLES, tearsAt, Torn } from "./torn";
 import { airtime, reaches, type Sheet, type Shelf } from "./shelves";
 
 /** Where something met a loose thing. */
@@ -10,7 +11,7 @@ export interface Touch { i: number; point: THREE.Vector3; distance: number }
 /** A stretch of a fall with nothing in the way: from `p` at `t` seconds, setting off at `v`. */
 interface Leg { t: number; p: THREE.Vector3; v: THREE.Vector3 }
 /** How one thing comes down, from start to finish. It's worked out once, when it lets go, so where it is depends only on how long ago that was. */
-interface Way { /** which way it slides, and seconds until it's over the edge */ down: THREE.Vector3; slide: number; legs: Leg[]; /** when it first lands, and when it lies still */ lands: number; ends: number; /** where it ends up, or null if that's nowhere anybody can see */ rest: THREE.Vector3 | null; lie: THREE.Quaternion; axis: THREE.Vector3; spin: number; /** how much of a heap there's room for */ room: number; /** for what spills: the edge it runs over */ edge: THREE.Vector3 | null; /** for one that rolls: how far it would go and in how many seconds, how far it gets, half its depth that way, and whether it falls over there */ roll?: { would: number; secs: number; far: number; deep: number; tips: boolean }; /** for a book: the pages that come out of it */ sheets: Sheet[]; /** when the last of those is down too */ still: number }
+interface Way { /** which way it slides, and seconds until it's over the edge */ down: THREE.Vector3; slide: number; legs: Leg[]; /** when it first lands, and when it lies still */ lands: number; ends: number; /** where it ends up, or null if that's nowhere anybody can see */ rest: THREE.Vector3 | null; lie: THREE.Quaternion; axis: THREE.Vector3; spin: number; /** how much of a heap there's room for */ room: number; /** for what spills: the edge it runs over */ edge: THREE.Vector3 | null; /** for one that rolls: how far it would go and in how many seconds, how far it gets, half its depth that way, and whether it falls over there */ roll?: { would: number; secs: number; far: number; deep: number; tips: boolean }; /** for cloth: how it hangs by now */ torn?: Torn; /** for a book: the pages that come out of it */ sheets: Sheet[]; /** when the last of those is down too */ still: number }
 /** What has happened to one thing since it was hit. */
 export interface Fall { /** seconds since, and how many of those it held on for */ age: number; wait: number; point: THREE.Vector3; push: THREE.Vector3; way: Way | null; /** nothing about it changes any more */ done: boolean }
 
@@ -37,6 +38,8 @@ const SETTLED = 16;
 const TOUCH = 0.3;
 /** Seconds between two sounds of a kind, or a dozen icicles would be one loud bang. */
 const APART = 0.05;
+/** Seconds until torn cloth has dropped as far as it goes, and flaps. */
+const FLAPS = 0.6;
 /** Books one round may bring down besides the one it hits, and a blast in all. */
 const ROW = 4, HEAP = 14;
 /** Seconds before a tree that has just burst can do it again, so that a load of shot is one burst and a long burst of fire is several. */
@@ -96,7 +99,7 @@ export class LooseThings {
   /** Whether another round has only just hit the shelf right there, or one that skims along a row would clear all of it. */
   private shaken(i: number) { for (const k of this.live) { const f = this.falls.get(k)!; if (k >= this.list.length && !f.age && !f.wait && f.point.distanceTo(S4.fromArray(this.shelf!.middle(i))) < 0.6) return true; } return false; }
   /** Whether a spot is on one, there or gone, where a mark would be left hanging in the air. */
-  on(at0: THREE.Vector3) { const { balls } = this; return !!this.shelf?.on(at0) || this.list.some(({ kind, at, axes, half, drawn, prop, on }, i) => { if (!drawn.size && !prop && !on) return false; const p = this.from(i, at0), x = p.x - at[0], y = p.y - at[1], z = p.z - at[2], r = balls[i * 4 + 3]! + 0.03; return x * x + y * y + z * z < r * r && axes.every((a, k) => Math.abs(x * a[0] + y * a[1] + z * a[2]) < half[k]! + 0.03); }); }
+  on(at0: THREE.Vector3) { const { balls } = this; return !!this.shelf?.on(at0) || this.list.some(({ kind, at, axes, half, drawn, prop, on, sheet }, i) => { if (sheet) return clothed(sheet, at0); if (!drawn.size && !prop && !on) return false; const p = this.from(i, at0), x = p.x - at[0], y = p.y - at[1], z = p.z - at[2], r = balls[i * 4 + 3]! + 0.03; return x * x + y * y + z * z < r * r && axes.every((a, k) => Math.abs(x * a[0] + y * a[1] + z * a[2]) < half[k]! + 0.03); }); }
 
   /** Something hits thing `i`. `push` is which way, as long as the knock is hard (see `kick`). It may bring some of its neighbours along. */
   strike(i: number, point: THREE.Vector3, push: THREE.Vector3) {
@@ -144,7 +147,8 @@ export class LooseThings {
     // what will be a heap comes apart as it goes over the edge, and trails after itself
     if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 1.5 * puffs) > Math.floor(before * 1.5 * puffs)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.6, 0.6); }
     if (kind.glints && t < w.lands && !quiet && Math.floor(t * 40) > Math.floor(before * 40)) this.glint(this.spot(i, t, S5), t, kind.glints[(i + Math.floor(t * 40)) % kind.glints.length]!);
-    if (kind.does !== "bursts" && kind.does !== "trickles" && kind.does !== "spills" && (!w.roll || w.legs.length || w.roll.tips) && before < w.lands && t >= w.lands && w.rest && !quiet) this.arrive(i, w);
+    if (w.torn) { w.torn.to(t); if (!quiet && before < FLAPS && t >= FLAPS) this.say(kind.land, f.point); }
+    if (kind.does !== "tears" && kind.does !== "bursts" && kind.does !== "trickles" && kind.does !== "spills" && (!w.roll || w.legs.length || w.roll.tips) && before < w.lands && t >= w.lands && w.rest && !quiet) this.arrive(i, w);
     if (t < w.still) return; this.live.delete(i); if (kind.does === "trickles") this.falls.delete(i); else f.done = true;
   }
 
@@ -153,6 +157,7 @@ export class LooseThings {
   private course(i: number, f: Fall): Way {
     const t = this.thing(i)!, { kind } = t, roll = dice(i, 11, f.point), at = V(t.at), thin = t.half.indexOf(Math.min(...t.half)), way: Way = { down: V(t.axes[2]), slide: 0, legs: [], lands: 0, ends: 0, rest: null, lie: new THREE.Quaternion(), axis: V(t.axes[0]), spin: 0, room: 1, edge: null, sheets: [], still: 0 };
     if (kind.does === "bursts" || kind.does === "scatters") { way.ends = AGAIN; return way; } if (kind.does === "trickles") { way.ends = RUNS; return way; }
+    if (t.sheet) { way.torn = new Torn(t.sheet, tearsAt(t.sheet, f.point), f.point, f.push); way.ends = SETTLES; return way; }
     if (kind.does === "spills") { this.brink(t, f, way); way.ends = SPILLS; return way; }
     if (kind.does === "rolls" && this.wheel(i, f, way, roll)) return way;
     if (kind.does === "sheds") { way.rest = at.clone().setY(at.y - t.half[1]); way.lands = Math.min(SHEDS, (this.sill(i) - way.rest.y) / COMES); way.ends = SHEDS; return way; }
@@ -231,7 +236,7 @@ export class LooseThings {
   }
   /** Puts `p` and `q` where thing `i` is now and how it's turned from how it was built. Says what there is to see of it: how big it is, how far it has crumpled into a lump in the air and how far it has slumped into a heap, both from 0 to 1. */
   pose(i: number, p: THREE.Vector3, q: THREE.Quaternion): { size: number; lump: number; heap: number } {
-    const t = this.thing(i)!, f = this.falls.get(i), w = f?.way, { kind } = t; q.identity(); if (!f || !w || f.age < f.wait || kind.does === "trickles" || kind.does === "spills") { p.fromArray(t.at); return ASIS; } if (kind.does === "bursts") return GONE;
+    const t = this.thing(i)!, f = this.falls.get(i), w = f?.way, { kind } = t; q.identity(); if (!f || !w || f.age < f.wait || kind.does === "trickles" || kind.does === "spills" || kind.does === "tears") { p.fromArray(t.at); return ASIS; } if (kind.does === "bursts") return GONE;
     if (w.roll && !w.legs.length) {
       // it wobbles as it goes and turns a little, and against a wall it goes over backwards
       const t = f.age - f.wait, { would, secs, deep, tips } = w.roll, u = Math.min(1, Math.min(t, w.slide) / secs); this.spot(i, t, p); q.setFromAxisAngle(UP, w.spin * u).premultiply(Q1.setFromAxisAngle(w.down, Math.sin(Math.min(t, w.slide) * 11) * 0.06 * (1 - u) * Math.min(1, would)));
@@ -257,7 +262,7 @@ export class LooseThings {
     for (const bits of kind.bits ?? []) for (let k = 0; k < bits.n; k++) { const v = S2.set(r() * fling, 0.5 + Math.random() * fling, r() * fling); if (push) v.addScaledVector(push, 4); const s = bits.size * (0.5 + Math.random()); if (bits.cloth) v.multiplyScalar(1.3).y += 1.2; this.fx?.bit(bits.glass ? 4 : 2, S1.set(r(), Math.abs(r()) * 0.5, r()).multiplyScalar(big).add(at), v, S3.set(s, bits.cloth ? 0.014 : s * (0.35 + Math.random() * 0.5), s * (0.6 + Math.random() * 0.5)), (bits.cloth ? 9 : 2.5) + Math.random(), 0, bits.hex); }
   }
   /** It lets go. */
-  private leave(i: number, f: Fall) { const { kind, crown } = this.thing(i)!, mid = crown ? f.point : this.mid(i); this.say(kind.off, mid); if (crown) { const reach = Math.min(5, this.balls[i * 4 + 3]!); this.shiver(f.point, reach, reach * 0.1); this.dust(f.point, kind.dust!.n, kind.dust!.hex, 1, 1.1); return; } if (kind.does === "bursts") { this.crumbs(i, mid, 1.8, f.push); if (kind.dust) this.dust(mid, kind.dust.n, kind.dust.hex, 0.5, 0.6); } else if (kind.glints) this.crumbs(i, mid, 0.7); else if (kind.does === "spills") this.spray(f, kind.dust!); else if (kind.does === "trickles") this.crumbs(i, f.point, 0.7); else if (kind.dust) this.dust(f.point, Math.ceil(kind.dust.n / 4), kind.dust.hex, 0.4, 0.6); }
+  private leave(i: number, f: Fall) { const { kind, crown } = this.thing(i)!, mid = crown ? f.point : this.mid(i); this.say(kind.off, mid); if (crown) { const reach = Math.min(5, this.balls[i * 4 + 3]!); this.shiver(f.point, reach, reach * 0.1); this.dust(f.point, kind.dust!.n, kind.dust!.hex, 1, 1.1); return; } if (kind.does === "bursts") { this.crumbs(i, mid, 1.8, f.push); if (kind.dust) this.dust(mid, kind.dust.n, kind.dust.hex, 0.5, 0.6); } else if (kind.glints) this.crumbs(i, mid, 0.7); else if (kind.does === "tears") { this.crumbs(i, f.point, 0.8); this.dust(f.point, kind.dust!.n, kind.dust!.hex, 0.35, 0.5); } else if (kind.does === "spills") this.spray(f, kind.dust!); else if (kind.does === "trickles") this.crumbs(i, f.point, 0.7); else if (kind.dust) this.dust(f.point, Math.ceil(kind.dust.n / 4), kind.dust.hex, 0.4, 0.6); }
   /** It lands. */
   private arrive(i: number, w: Way) { const { kind } = this.thing(i)!, at = w.legs.find((l) => l.t >= w.lands)?.p ?? w.rest!; this.say(kind.land, at); this.crumbs(i, at, 1.5); if (kind.dust) this.dust(S4.copy(at).setY(at.y + 0.08), kind.dust.n, kind.dust.hex, 0.75, 1); }
   /** A round goes through a mound: a cloud of it out of both sides, and grains flung up and away. */
@@ -282,6 +287,8 @@ export class LooseThings {
   /** Does something with nothing heard and nothing thrown about. */
   quietly(f: () => void) { this.mute = true; try { f(); } finally { this.mute = false; } }
 }
+/** Whether a spot is on cloth that can tear, where a mark would be left behind in the air. The wall it hangs on isn't. */
+function clothed(sheet: Cloth, p: THREE.Vector3) { const a = hangs(sheet, 0, 0, S1), u = hangs(sheet, 1, 0, S2).sub(a), v = hangs(sheet, 0, 1, S3).sub(a), n = S4.crossVectors(u, v).normalize(), d = S5.subVectors(p, a), s = d.dot(u) / u.lengthSq(), t = d.dot(v) / v.lengthSq(); return Math.abs(d.dot(n)) < 0.06 && s > 0 && s < 1 && t > 0 && t < 1; }
 /** When the last of what came out of it is down. */
 const done = ({ sheets, ends }: Way) => sheets.reduce((t, s) => Math.max(t, s.wait + s.lands), ends);
 const UP = new THREE.Vector3(0, 1, 0), Q1 = new THREE.Quaternion(), BACK = new THREE.Matrix4(), P1 = new THREE.Vector3(), D1 = new THREE.Vector3(), S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3(), S5 = new THREE.Vector3(), ASIS = { size: 1, lump: 0, heap: 0 }, GONE = { size: 0, lump: 0, heap: 0 };

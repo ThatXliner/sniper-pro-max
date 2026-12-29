@@ -131,6 +131,11 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
   - `leaf` is their length in metres. Go for bigger than life, since people see them from 20 m off: 0.46 on Green Stone's giants, 0.24 on its bushes. `many` is how many fly at a hit from a big gun, and `times` how often it can happen in a round. All the leaves on a map are one draw call, and there's none until the first hit.
   - Wrap each tree by itself, and only those a round can get to.
 - `crumbles(k, lo, hi)` has dust and crumbs pour out of old stone for a couple of seconds wherever it's shot. It draws nothing and keeps the bullet marks: give it the corners of a wall you've built already.
+- `tears(k, corners, draw, { out, only })` round a banner lets it tear. Shot along its top, it rips from the nearer corner, drops, swings from the other one and hangs there askew until the next round. `corners` are the four `k.drape` gets, the two it hangs from first, and anything else `draw` puts on it in `cloth` comes along:
+  - `const at: [V3, V3, V3, V3] = [[-1, 6, 0.1], [1, 6, 0.1], [1, 3, 0.1], [-1, 3, 0.1]];`
+  - `tears(k, at, () => k.drape(...at, 0.02, [0x3355aa], 1, "wall"), { out: [0, 0, 1] });`
+  - `out` points away from the wall, and the cloth never goes through that. It ends up about half as wide, over to the side of the corner that holds, and hangs lower by up to half its width. Where that would cover a window, `only: 0` or `only: 1` names the one end that may come off. test/tears.test.ts checks Drawbridge's.
+  - Leave out cloth that somebody can stand behind, since it wouldn't hide them any more. It stays part of the map's own cloth, so it adds no draw call.
 - `jungleTree(k, p, { vines: "swing" })` hangs its vines so they swing when they're shot or run past. Hang your own with `VINE` from green.ts: `hung(k, [x, top, z], (g) => drawVine(g), VINE);`
 
 **Thin ice.** Say where it is in the map's plan, beside `ambience`. Shots and grenades crack it, the cracks stay until the next round, and it creaks under whoever walks on it, for them alone. It's still as solid as you built it.
