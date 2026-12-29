@@ -100,9 +100,10 @@ const HANDS: Record<string, Hands> = {
   wallrun: ({ i, p }) => alley(i, p),
   walljump: ({ i, p }) => { alley(i, p); if (p.move.at === "wall" && p.move.since > 0.3) i.tap("jump"); },
   double: ({ i, p }) => { i.down.add("forward"); if (p.move.at === "ground") i.tap("jump"); if (p.move.at === "air" && p.move.since > 0.2 && p.vel.y < 4) i.tap("jump"); },
-  // no move keys and no turning: jump, then tap a person's reaction after each kick lights; on the ground away from the wall, step across to it
+  // looking across at the far wall, as the lesson says, with the near wall behind; no move keys and no turning: jump, then tap a person's reaction after each kick lights; on the ground away from the wall, step back to it
   climb: (() => { let lit = -1; return ({ i, p, t }) => {
-    const away = Math.abs(p.pos.z - STANDS.shaft.at[2]) > 0.15; if (p.move.at === "ground" && away) i.down.add("right"); else i.down.delete("right"); if (p.move.at === "ground" && !away && t > 0.2) i.tap("jump");
+    if (p.move.at === "ground") p.yaw = 0;
+    const away = Math.abs(p.pos.z - STANDS.shaft.at[2]) > 0.15; if (p.move.at === "ground" && away) i.down.add("back"); else i.down.delete("back"); if (p.move.at === "ground" && !away && t > 0.2) i.tap("jump");
     const can = p.could("kick") && !(p.move.at === "air" && p.move.since < 0.1); if (!can) lit = -1; else if (lit < 0) lit = t; else if (t - lit >= REACT) { i.tap("jump"); lit = -1; }
   }; })(),
 };

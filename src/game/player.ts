@@ -45,6 +45,8 @@ const SLIDE_COST = 0.26, PUSH_COST = 0.12, DIVE_COST = 0.3, DOUBLE_COST = 0.25, 
 const LAND_COST = 0.16;
 /** Jumping off a wall: how fast it sends you away at least, and how much of each jump is left when you use the same wall again. */
 const SHOVE = 7.475, TIRED = 0.7;
+/** Under Core, the least a jump off a wall leaves at, out from the wall's face, however close along it you look (radians). */
+const OFF_WALL = Math.PI / 4;
 /** Pressing sprint again just after hopping out of a slide. */
 const KICK = 2.5 * STUD;
 /** An updraft clears eight metres, and a glide falls this fast. */
@@ -278,7 +280,7 @@ export class Player {
       if (along.lengthSq() > 0.01) along.setLength(want);
       vel.x = along.x - m.n.x * 1.5; vel.z = along.z - m.n.z * 1.5;
       if (this.buffered > 0) {
-        this.lastWall.copy(m.n); vel.x += m.n.x * 7.5; vel.z += m.n.z * 7.5; this.wallLock = 0.22; this.jumps = 1; this.jump(JUMP * 1.05); this.onEvent("walljump", 1);
+        this.lastWall.copy(m.n); vel.x += m.n.x * 7.5; vel.z += m.n.z * 7.5; if (this.core) this.aimOff(m.n); this.wallLock = 0.22; this.jumps = 1; this.jump(JUMP * 1.05); this.onEvent("walljump", 1);
       } else if (m.since > 1.6 || fwd <= 0) { this.wallLock = 0.35; this.move = { at: "air", since: 0.3, dived: false }; }
     } else {
       const to = new THREE.Vector3().subVectors(m.to, this.eyePos()), L = to.length(); to.divideScalar(L);
@@ -499,8 +501,14 @@ export class Player {
     const n = this.wallFor(wish, this.buffered); if (!n) return false; if (n === "soon") return true;
     if (this.core && n.dot(this.lastWall) > 0.9) return false;
     const { vel } = this, s = this.speed, into = -(vel.x * n.x + vel.z * n.z), away = Math.max(SHOVE, -into, 0.9 * Math.max(into, this.ram.ago < 0.2 ? this.ram.into : 0)), same = n.dot(this.lastWall) > 0.9;
-    vel.addScaledVector(n, into + away); this.limit(Math.max(s, TOP * mob)); this.kicks = same ? this.kicks + 1 : 0; if (!same) this.jumps = 1;
+    vel.addScaledVector(n, into + away); if (this.core) this.aimOff(n); this.limit(Math.max(s, TOP * mob)); this.kicks = same ? this.kicks + 1 : 0; if (!same) this.jumps = 1;
     this.lastWall.copy(n); this.slideNext = false; this.wallLock = 0.22; this.flung = 0.25; this.jump(JUMP * 1.05 * TIRED ** this.kicks); this.onEvent("wall", 1); this.onEvent("walljump", +!same); return true;
+  }
+  /** Under Core you leave a wall toward where you look, at the speed the jump gave: a look into the wall is mirrored off it, and one along it still takes you OFF_WALL out. */
+  private aimOff(n: THREE.Vector3) {
+    const { vel } = this, h = Math.hypot(vel.x, vel.z), lx = -Math.sin(this.yaw), lz = -Math.cos(this.yaw), d = lx * n.x + lz * n.z, tx = lx - d * n.x, tz = lz - d * n.z, t = Math.hypot(tx, tz);
+    const out = Math.max(Math.abs(d), Math.sin(OFF_WALL)), k = t > 1e-6 ? Math.sqrt(1 - out * out) / t : 0;
+    vel.x = (n.x * out + tx * k) * h; vel.z = (n.z * out + tz * k) * h;
   }
   /** Whether pressing that move's key right now does it, by the same checks the move makes, so the tutorial can light the key. It changes nothing. A jump pressed a moment early still counts, as the jump buffer lets it, less a frame, since the buffer has begun to run down by the time it's first checked.
    *  `hop` is a jump that keeps all your speed: off the floor or a slide at once, or in the air pressed late enough that the buffer carries it to the landing. */

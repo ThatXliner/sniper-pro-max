@@ -101,6 +101,13 @@ describe("movement", () => {
     test("jumping against a wall throws you off it and up", () => { const { p, i } = enter(); press(p, i); until(p, i, 1.3); press(p, i); expect(p.vel.x).toBeLessThan(-6); expect(p.vel.y).toBeGreaterThan(9); run(p, i, 0.2); expect(p.vel.x).toBeLessThan(-4); });
     test("classic legs don't", () => { const { p, i, log } = enter(undefined, "classic"); press(p, i); until(p, i, 1.3); press(p, i); expect(p.vel.x).toBeGreaterThan(-1); expect(log).not.toContain("wall"); });
     test("the speed you had along the wall stays", () => { const { p, i } = enter(-1.1); until(p, i, -0.2); press(p, i); const along = -p.vel.z; until(p, i, 1.25); press(p, i); run(p, i, 0.05); expect(p.vel.x).toBeLessThan(-4); expect(-p.vel.z).toBeGreaterThan(along - 0.6); });
+    test("under Core you leave toward where you look, as fast as the kick throws you, and never back into the wall", () => {
+      // the wall faces -x; a look is the angle off that, toward -z, and past 90° it points into the wall. No keys held at the press, so only the kick moves you
+      const leave = (physics: "current" | "core", look: number) => { const { p, i } = enter(); p.physics = physics; press(p, i); until(p, i, 1.3); const r = (look * Math.PI) / 180; p.yaw = Math.atan2(Math.cos(r), Math.sin(r)); i.down.clear(); press(p, i); return { off: (Math.atan2(-p.vel.z, -p.vel.x) * 180) / Math.PI, speed: Math.hypot(p.vel.x, p.vel.z) }; };
+      const thrown = leave("current", 0).speed;
+      for (const [look, off] of [[0, 0], [30, 30], [45, 45], [90, 45], [135, 45], [160, 20], [180, 0]] as const) { const l = leave("core", look); expect([look, Math.round(l.off) + 0]).toEqual([look, off]); expect(l.speed).toBeCloseTo(thrown, 1); }
+      expect(Math.abs(leave("current", 45).off - leave("current", 0).off)).toBeLessThan(1);
+    });
     test("pressing just before you touch still hops, without spending the double jump", () => { const { p, i, log } = enter(); press(p, i); until(p, i, 0.8); press(p, i); expect(log).not.toContain("wall"); run(p, i, 0.12); expect(log).toContain("wall"); expect(log).not.toContain("double"); });
     const climb = (turn: boolean) => { const { p, i } = enter(); let top = 0, wait = 0; press(p, i); for (let n = 0; n < 480; n++) { wait--; if (wait < 0 && 2 - Math.abs(p.pos.x) < 0.7 && p.vel.x * p.pos.x >= 0) { press(p, i); wait = 9; if (turn) p.yaw += Math.PI; } else run(p, i, 1 / 60); top = Math.max(top, p.pos.y); } return top; };
     test("wall to wall climbs, one wall alone runs out", () => { expect(climb(true)).toBeGreaterThan(8); expect(climb(false)).toBeLessThan(5.5); });

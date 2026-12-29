@@ -483,6 +483,8 @@ export const LESSONS: Lesson[] = [
     id: "climb", group: "Movement", flow: true, name: "Wall to wall", blurb: "Bounce between two walls to climb.", at: "shaft", demo: true,
     say: (k) => `Look along the gap, not at a wall, and let go of the move keys. Jump, then tap ${k("jump")} each time it lights, just before you touch a wall. No need to turn. Climb onto a roof.`,
     beats: [{ ...BEAT.start, open: byWall, early: always, quiet: false, tips: { early: "Step right up to a wall first." } }, BEAT.kick], loop: 1, restart: true, watch: (fail) => climbing(fail),
+    // under Core you leave a wall toward where you look: looking across sends you to the far wall, and off it, since you look into it, straight back
+    core: { demo: false, say: (k) => `Look across the gap at the far wall and let go of the move keys. Jump, then tap ${k("jump")} each time it lights, just before you touch a wall. You leave toward where you look. Climb onto a roof.` },
   },
   {
     id: "scope", group: "Guns", name: "Scope and zoom", blurb: "Aim down the scope and zoom.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `Hold ${k("ads")} to look through the scope. While you're in it, roll the mouse wheel to zoom in or out.`,
