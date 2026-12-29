@@ -307,7 +307,8 @@ export class Player {
       if (hit && hit.normal.y > 0.64) { pos.y = this.stepDown(hit.point.y); c.ground = true; c.groundN.copy(hit.normal); }
     }
     if (c.ground && !rising) {
-      if (!this.grounded) {
+      // a low hook drags you along the ground, and touching it doesn't let go of the rope: it reels you on to the wall and up
+      if (!this.grounded && this.move.at !== "hook") {
         const { high, pushed, up } = this.move as Extract<Move, { at: "air" }>, lies = !this.core && !!high;
         // flat out, there's no hopping out of it: a jump pressed in the air is lost
         if (this.flat || lies) this.buffered = 0;
@@ -578,7 +579,9 @@ export class Player {
   /** Something heavy landed next to you. It takes you off your feet, or the floor would stop you at once. */
   knock(push: THREE.Vector3, up: number) { this.vel.add(push); if (!this.grounded) return; this.vel.y = up; this.move = { at: "air", since: 0.05, dived: false }; }
   hook(to: THREE.Vector3) { this.flat = false; this.move = { at: "hook", since: 0, to, len: 0 }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
-  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; const share = boost ? Math.min(1, SLING * Math.max(0, this.move.len - 2.1) / FLING) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { const x = Math.min(1, this.vel.length() / LAUNCH), k = share * (Math.exp(-3 * x * x) - Math.exp(-3)) / (1 - Math.exp(-3)); this.vel.y = Math.max(this.vel.y, 0) + POP + LOFT * k; this.vel.addScaledVector(this.dir(), FLING * k); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", share); }
+  /** How much of the release boost you keep, at `x` of the way to LAUNCH: a bell curve, nearly all of it from a standstill and none at the limit. Swappable so tools/grapple-sweep.ts can try others. */
+  static kept = (x: number) => (Math.exp(-3 * x * x) - Math.exp(-3)) / (1 - Math.exp(-3));
+  releaseHook(boost: boolean) { if (this.move.at !== "hook") return; this.jumps = 1; const share = boost ? Math.min(1, SLING * Math.max(0, this.move.len - 2.1) / FLING) : 0; if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; } if (boost) { const k = share * Player.kept(Math.min(1, this.vel.length() / LAUNCH)); this.vel.y = Math.max(this.vel.y, 0) + POP + LOFT * k; this.vel.addScaledVector(this.dir(), FLING * k); if (this.vel.length() > LAUNCH) this.vel.setLength(LAUNCH); } this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: true }; this.onEvent("unhook", share); }
 
   /** Finds where you'd stand if you went where you're looking, or null when there's no room. The top of a wall means on top of it, the rest of a wall means its foot, and open air means whatever is below. The path is the drop from where you're looking to there. */
   point(range: number): Route | null {

@@ -305,6 +305,11 @@ describe("the end of a grapple", () => {
       const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(20, 0, 0), 0); p.yaw = Math.atan2(-1, 0); run(p, pad(), 0.2); p.hook(at); run(p, pad(), 4); return p;
     };
     test("from a hook four and a half metres under the top", () => { const p = reach(new THREE.Vector3(39.95, 5.5, 0)); expect(p.pos.y).toBeCloseTo(10, 1); expect(p.pos.x).toBeGreaterThan(40); });
+    test("from a hook low on a wall, which drags you along the ground on the way and doesn't drop you there", () => {
+      const k = new Kit(); k.slab("cobble", -100, 100, -1, 0, -50, 50); k.slab("cobble", 40, 60, 0, 4, -20, 20);
+      const p = new Player(new Collision(k.soup)); p.spawn(new THREE.Vector3(0, 0, 0), 0); p.yaw = Math.atan2(-1, 0); run(p, pad(), 0.2); p.hook(new THREE.Vector3(39.95, 1, 0)); run(p, pad(), 4);
+      expect(p.pos.y).toBeCloseTo(4, 1); expect(p.pos.x).toBeGreaterThan(40);
+    });
     test("from a hook on the roof past the lip, which you'd never reach from under it", () => {
       for (const x of [43, 52]) { const p = reach(new THREE.Vector3(x, 10, 0)); expect(p.pos.y).toBeCloseTo(10, 1); expect(p.pos.x).toBeGreaterThan(40); }
     });
