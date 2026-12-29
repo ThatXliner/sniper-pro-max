@@ -7,6 +7,7 @@ import { noTags, type Actor } from "../src/game/actor";
 import { Bullets } from "../src/game/bullets";
 import { GUNS, type Settings } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
+import { LooseDrawn } from "../src/engine/loose";
 import { LooseThings } from "../src/game/loose";
 import { Reel } from "../src/game/reel";
 import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
@@ -44,7 +45,7 @@ test("it falls, lands on what's under it and stays gone, and a new round has it 
 test("every common sort comes to rest, does something to see, and has its sounds", () => {
   for (const [name, kind] of Object.entries(LOOSE) as [keyof typeof LOOSE, LooseKind][]) {
     let puffs = 0; const bits: unknown[] = [], k = row(name, 1), l = new LooseThings(k.looseThings, new Collision(k.soup), { emit: () => puffs++, bit: () => bits.push(0) } as unknown as Fx); poke(l, 0); run(l, 12); expect(l.moving).toBe(false); expect(puffs + bits.length + (kind.leaves === "whole" ? 1 : 0)).toBeGreaterThan(0);
-    expect(l.whole(0)).toBe(kind.does === "trickles"); const end = spot(l, 0); expect(end.size > 0).toBe(!!kind.leaves || kind.does === "trickles"); if (kind.leaves) expect(end.p.y).toBeLessThan(0.3);
+    expect(l.whole(0)).toBe(kind.does === "trickles"); const end = spot(l, 0); expect(end.size > 0).toBe(!!kind.leaves || kind.does === "trickles" || kind.does === "spills"); if (kind.leaves) expect(end.p.y).toBeLessThan(0.3);
     for (const cry of [kind.off, kind.land]) if (cry) expect((cues as string[]).some((c) => c.replace(/\d+$/, "") === cry[0])).toBe(true);
   }
 });
@@ -59,6 +60,23 @@ test("a blast brings down what it can get to and no more than a couple of dozen,
   const l = open(row("icicle", 60, 0.12)); l.blast(V(0, 4, 2), 0.45, 9, () => false); expect(off(l)).toEqual([]); l.blast(V(0, 4, 2), 0.45, 9, () => true); expect(off(l).length).toBeGreaterThan(8); expect(off(l).length).toBeLessThanOrEqual(24); expect(l.whole(0) && l.whole(59)).toBe(true);
   const f = open(row("icicle", 60, 0.12)); f.thud(V(0, 0, 0.5)); expect(off(f)).toEqual([]); f.thud(V(0, 3.6, 0.5)); expect(off(f).length).toBeGreaterThan(0); expect(off(f).length).toBeLessThanOrEqual(8);
   const pots = open(row("pot")); pots.thud(V(0, 3.8, 0.5)); expect(off(pots)).toEqual([]);
+});
+/** A counter a metre high with a mound of spice on it, over a floor. */
+const counter = () => { const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -9, 9); k.slab("wood", -0.6, 0.6, 0, 1, -2, 2); loose(k, "spice", (g) => g.cyl("gravel", 0, 1, 0, 0.27, 0.02, 0.26, 14)); return k; };
+/** Where the lot of what's drawn of a map's loose things reaches to. */
+const drawing = (k: Kit) => { const group = new THREE.Group(), d = new LooseDrawn(k.looseThings, group, (_, b) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(b.pos), 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(b.nor), 3)); g.setIndex(b.idx); return new THREE.Mesh(g); }, () => {}); return { box: (l: LooseThings) => { d.show(l); const b = new THREE.Box3(); for (const m of group.children) b.union(new THREE.Box3().setFromBufferAttribute((m as THREE.Mesh).geometry.getAttribute("position") as THREE.BufferAttribute)); return b; } }; };
+test("a mound that's shot sinks and runs over the edge on the side it was hit from, onto a pile that stays until the next round", () => {
+  for (const side of [-1, 1]) {
+    const k = counter(), l = open(k), { box } = drawing(k), rest = box(l); expect(rest.max.y).toBeCloseTo(1.26, 3); expect(rest.min.y).toBeCloseTo(1, 3); expect(rest.max.x).toBeCloseTo(0.27, 2);
+    l.strike(0, V(side * 0.2, 1.1, 0), V(-side * 0.3, 0, 0)); run(l, 0.1); expect(box(l).min.y).toBeGreaterThan(0.6); run(l, 1.5); const some = box(l); expect(some.min.y).toBeLessThan(0.05); run(l, 4); expect(l.moving).toBe(false); const all = box(l);
+    expect(all.max.y).toBeLessThan(some.max.y); expect(all.max.y).toBeLessThan(1.2); expect(all.min.y).toBeGreaterThan(-0.02); expect(side > 0 ? all.max.x : -all.min.x).toBeGreaterThan(0.9); expect(side > 0 ? -all.min.x : all.max.x).toBeLessThan(0.3); l.clear(); expect(box(l).equals(rest)).toBe(true);
+    // a clip that starts later shows the same, and the match has its own back afterwards
+    l.strike(0, V(side * 0.2, 1.1, 0), V(-side * 0.3, 0, 0)); run(l, 2); const mine = box(l), clip = open(k); clip.load(l.save()); const theirs = box(clip); expect(theirs.min.distanceTo(mine.min)).toBeLessThan(0.02); expect(theirs.max.distanceTo(mine.max)).toBeLessThan(0.02); run(clip, 9); box(clip); expect(box(l).equals(mine)).toBe(true);
+  }
+});
+test("Saffron Row's spice all has an edge to run over, and what's knocked off its stalls ends up lying on something", async () => {
+  const k = buildKit(await loadMap("souk")), c = new Collision(k.soup), l = new LooseThings(k.looseThings, c), of = (does: string) => l.list.flatMap((t, i) => (t.kind.does === does ? [i] : [])); expect(of("spills").length).toBeGreaterThanOrEqual(16);
+  for (const push of [V(0.3, 0, 0), V(-0.3, 0, 0), V(0, 0, 0.3), V(0, 0, -0.3)]) { l.clear(); l.list.forEach((t, i) => l.shed(i, V(...t.at), push, 0)); run(l, 12, 30); expect(l.moving).toBe(false); for (const i of of("spills")) expect(l.spill(i)!.rest!.y).toBeLessThan(0.6); for (const i of of("drops")) { const { p, size } = spot(l, i); expect(size).toBe(1); expect(c.cast(p.add(V(0, 0.2, 0)), V(0, -1, 0), 0.7)).not.toBeNull(); } }
 });
 test("two screens told of the same hits show the same thing, however fast they run", () => {
   const a = open(roof()), b = open(roof()); for (const [l, hz] of [[a, 60], [b, 144]] as const) { l.strike(1, V(-1.5, 3.5, 2.5), V(0, 0, -0.3)); run(l, 1, hz); } expect(rows(a).map((r) => r[0])).toEqual(rows(b).map((r) => r[0])); for (const i of off(a)) expect(spot(a, i).p.distanceTo(spot(b, i).p)).toBeLessThan(0.01); for (const [l, hz] of [[a, 60], [b, 144]] as const) { l.strike(4, V(1.5, 3.5, 2.5), V(0, 0, -0.3)); run(l, 9, hz); } expect(rows(b)).toEqual(rows(a));

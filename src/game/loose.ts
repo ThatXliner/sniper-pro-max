@@ -127,8 +127,8 @@ export class LooseThings {
       }
     }
   }
-  /** How far a mound has run out: how much of it has gone, how fast it still runs, both from 0 to 1, and where it goes. */
-  spill(i: number) { const f = this.falls.get(i), w = f?.way; if (!f || !w || f.age < f.wait || this.list[i]!.kind.does !== "spills") return null; const flow = 1 - Math.min(1, (f.age - f.wait) / SPILLS); return { gone: 1 - 0.85 * flow * flow, flow: w.edge ? flow : 0, way: w.down, edge: w.edge, rest: w.rest }; }
+  /** How far a mound has run out: how much of it has gone, how fast it still runs, how far down the first of it has got and how much is on the pile, all from 0 to 1, and where it goes. */
+  spill(i: number) { const f = this.falls.get(i), w = f?.way; if (!f || !w || f.age < f.wait || this.list[i]!.kind.does !== "spills") return null; const t = f.age - f.wait, left = (s: number) => 1 - Math.min(1, Math.max(0, s) / SPILLS), drop = w.edge ? Math.max(0.05, w.edge.y - w.rest!.y) : 1, late = Math.sqrt((2 * drop) / G); return { gone: 1 - 0.7 * left(t) ** 2, flow: w.edge ? left(t) : 0, down: Math.min(1, (t / late) ** 2), piled: 1 - left((t - late) * (SPILLS / (SPILLS - late))) ** 2, way: w.down, edge: w.edge, rest: w.rest }; }
   /** Follows a throw until something is in the way. */
   private fly(p: THREE.Vector3, v: THREE.Vector3) {
     const S = 0.09, a = p.clone(), b = new THREE.Vector3(), d = new THREE.Vector3(); if (!this.world) return null;
@@ -160,13 +160,13 @@ export class LooseThings {
   private arrive(i: number, w: Way) { const { kind } = this.list[i]!, at = w.legs.find((l) => l.t >= w.lands)?.p ?? w.rest!; this.say(kind.land, at); if (kind.leaves !== "whole") this.crumbs(i, at, 1.5); if (kind.dust) this.dust(S4.copy(at).setY(at.y + 0.08), kind.dust.n, kind.dust.hex, 0.75, 1); }
   /** A round goes through a mound: a cloud of it out of both sides, and grains flung up and away. */
   private spray(f: Fall, { n, hex }: { n: number; hex: number }) {
-    const r = () => Math.random() - 0.5, d = S4.copy(f.push).normalize(); for (let k = 0; k < n; k++) this.fx?.emit({ pos: S1.copy(f.point), vel: S2.set(r() * 1.6, 0.5 + Math.random() * 1.3, r() * 1.6).addScaledVector(d, k % 3 ? Math.random() * 3.2 : -Math.random() * 1.6), color: hex, life: 0.5 + Math.random() * 0.8, size: 0.08, grow: 0.5, alpha: 0.6, drag: 4, grav: 0.7 });
-    for (let k = 0; k < n * 4; k++) this.fx?.emit({ pos: S1.copy(f.point), vel: S2.set(r() * 2, 0.6 + Math.random() * 2.2, r() * 2).addScaledVector(d, r() * 3 + 0.6), color: hex, life: 0.35 + Math.random() * 0.45, size: 0.008 + Math.random() * 0.012, alpha: 1, drag: 0.8, grav: 9 });
+    const r = () => Math.random() - 0.5, d = S4.copy(f.push).normalize(); for (let k = 0; k < n; k++) this.fx?.emit({ pos: S1.set(r() * 0.16, r() * 0.1, r() * 0.16).add(f.point), vel: S2.set(r() * 2.2, 0.3 + Math.random() * 1.7, r() * 2.2).addScaledVector(d, k % 3 ? Math.random() * 3.2 : -Math.random() * 1.6), color: hex, life: 0.4 + Math.random() * 0.65, size: 0.1, grow: 0.8, alpha: 0.6, drag: 4, grav: 0.7 });
+    for (let k = 0; k < n * 3; k++) this.fx?.emit({ pos: S1.copy(f.point), vel: S2.set(r() * 2, 0.6 + Math.random() * 2.2, r() * 2).addScaledVector(d, r() * 3 + 0.6), color: hex, life: 0.35 + Math.random() * 0.45, size: 0.01 + Math.random() * 0.012, alpha: 1, drag: 0.8, grav: 9 });
   }
   /** Grains rolling to the edge and over it, and a little dust where they land. */
   private run(i: number, w: Way, t: number) {
     const { hex } = this.list[i]!.kind.dust!, r = () => Math.random() - 0.5, flow = 1 - t / SPILLS, e = w.edge!; if (flow <= 0) return;
-    for (let k = 0; k < 4 * flow; k++) this.fx?.emit({ pos: S1.set(e.x + r() * 0.07, e.y + 0.01, e.z + r() * 0.07), vel: S2.copy(w.down).multiplyScalar(0.12 + Math.random() * 0.25).add(S3.set(r() * 0.14, 0, r() * 0.14)), color: hex, life: Math.sqrt((2 * Math.max(0.05, e.y - w.rest!.y)) / 9), size: 0.008 + Math.random() * 0.008, alpha: 1, drag: 0.1, grav: 9 });
+    for (let k = 0; k < 7 * flow; k++) this.fx?.emit({ pos: S1.set(e.x + r() * 0.09, e.y + 0.01, e.z + r() * 0.09), vel: S2.copy(w.down).multiplyScalar(0.12 + Math.random() * 0.25).add(S3.set(r() * 0.14, 0, r() * 0.14)), color: hex, life: Math.sqrt((2 * Math.max(0.05, e.y - w.rest!.y)) / 9), size: 0.008 + Math.random() * 0.011, alpha: 1, drag: 0.1, grav: 9 });
     if (Math.random() < flow * 0.35) this.fx?.emit({ pos: S1.copy(w.rest!).setY(w.rest!.y + 0.08), vel: S2.set(r() * 0.7, 0.15, r() * 0.7), color: hex, life: 0.8, size: 0.05, grow: 0.25, alpha: 0.25, drag: 3 });
   }
   private pour(i: number, f: Fall, t: number) { const { dust } = this.list[i]!.kind, r = () => Math.random() - 0.5, out = S2.copy(f.push).setY(0).normalize().multiplyScalar(-0.35); for (let k = 0; k < dust!.n * (1 - t / RUNS); k++) this.fx?.emit({ pos: S1.copy(f.point).addScaledVector(out, 0.1), vel: S3.set(out.x + r() * 0.25, r() * 0.2, out.z + r() * 0.25), color: dust!.hex, life: 0.7 + Math.random() * 0.3, size: 0.022, grow: 0.03, alpha: 0.9, drag: 0.2, grav: 9 }); }

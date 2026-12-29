@@ -15,6 +15,8 @@ const WARES = {
   wicker_basket_01: [LOOSE.basket, 0.25, 0.18], brass_vase_03: [LOOSE.brass, 0.08, 0.36], jug_01: [JUG, 0.14, 0.3], antique_ceramic_vase_01: [JUG, 0.13, 0.44],
   rubber_duck_toy: [{ ...LOOSE.coconut, flies: 2.2, off: ["hit_cloth", 0.7, 1.3], land: ["hit_cloth", 0.5, 1.3] }, 0.12, 0.28],
 } as const satisfies Partial<Record<PropId, readonly [LooseKind, r: number, high: number]>>;
+/** The powder in the air goes by the colour of the heap, which is redder than its tint. */
+const powder = (hex: number) => (((hex >> 16) & 255) << 16) | (Math.round(((hex >> 8) & 255) * 0.76) << 8) | Math.round((hex & 255) * 0.55);
 function ware(k: Kit, id: keyof typeof WARES, x: number, y: number, z: number, yaw = 0, scale = 1) { const [kind, r, high] = WARES[id]; k.prop(id, x, y, z, yaw, scale); loose(k, kind, undefined, { prop: k.props.at(-1)!, size: [r * scale, high * scale] }); }
 
 const posts: Post[] = [];
@@ -104,7 +106,7 @@ function stall(k: Kit, x: number, z: number, face: 1 | -1) {
       k.cyl("wood", x, 0.9, pz, 0.25, 0.29, 0.12, 12, { solid: false });
       const hex = SPICE[(i + Math.floor(kind * 40)) % SPICE.length]!;
       const heap = (g: Kit) => g.cyl("gravel", x, 1.01, pz, 0.27, 0.02, 0.26, 14, { solid: false, tint: hex });
-      instead(k, () => heap(k), (g) => loose(g, { ...LOOSE.spice, dust: { ...LOOSE.spice.dust, hex } }, heap));
+      instead(k, () => heap(k), (g) => loose(g, { ...LOOSE.spice, dust: { ...LOOSE.spice.dust, hex: powder(hex) } }, heap));
     }
   } else if (kind < 0.75) {
     for (let i = 0; i < 3; i++) ware(k, "wicker_basket_01", x, 0.9, z - 0.9 + i * 0.9, Math.PI / 2 + k.rand(-0.2, 0.2));

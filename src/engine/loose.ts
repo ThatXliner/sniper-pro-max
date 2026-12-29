@@ -38,16 +38,16 @@ export class LooseDrawn {
   private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private n = new THREE.Vector3(); private m = new THREE.Matrix4(); private back = new THREE.Matrix4(); private s = new THREE.Vector3();
   /** A mound that's running out. All its parts are the one shape, pulled about. */
   private pour(i: number, s: NonNullable<ReturnType<LooseThings["spill"]>>) {
-    const t = this.list[i]!, { n } = this, { gone, flow, way: { x: wx, z: wz }, edge, rest: foot } = s, [ax, ay, az] = t.at, wide = Math.max(t.half[0], t.half[2]), high = t.half[1] * 2, low = ay - t.half[1], grown = Math.cbrt(gone), run = edge ? Math.hypot(edge.x - ax, edge.z - az) : 0;
+    const t = this.list[i]!, { n } = this, { gone, flow, down, piled, way: { x: wx, z: wz }, edge, rest: foot } = s, [ax, ay, az] = t.at, wide = Math.max(t.half[0], t.half[2]), high = t.half[1] * 2, low = ay - t.half[1], grown = Math.cbrt(piled), trail = Math.sqrt(gone), run = edge ? Math.hypot(edge.x - ax, edge.z - az) : 0;
     for (const { pos, nor, rest, at } of this.skins) {
       const [from, to] = at[i]!, each = (to - from) / (1 + SPARE); if (!each) continue; const P = pos.array as Float32Array, N = nor.array as Float32Array;
       for (let part = 0; part <= (edge ? SPARE : 0); part++) for (let v = 0; v < each; v++) {
         const r = (from + v) * 3, o = (from + part * each + v) * 3, x = (rest.pos[r]! - ax) / wide, y = (rest.pos[r + 1]! - low) / high, z = (rest.pos[r + 2]! - az) / wide, a = x * wx + z * wz, b = z * wx - x * wz, far = Math.hypot(x, z); n.fromArray(rest.nor, r); let along: number, side: number, up: number, tall: number;
         // it sinks most on the side it runs out of
         if (!part) { const k = 1 - gone * (0.5 + 0.35 * a); along = a * wide - y * gone * 0.07; side = b * wide; up = low + y * high * k; tall = high * k; }
-        else if (part === 1) { const long = run - wide * 0.6; along = run - long / 2 + a * long * 0.56; side = b * (0.05 + 0.06 * grown) * (1 + 0.25 * Math.sin(a * 6 + i)); up = edge!.y + y * 0.035 * grown; tall = 0.035; }
-        else if (part === 2) { const thick = (0.012 + 0.012 * (1 - y)) * Math.sqrt(flow) * (far ? 1 / far : 0); along = run + 0.03 + 0.13 * Math.sqrt(1 - Math.min(1, y)) + a * thick; side = b * thick; up = foot!.y + y * (edge!.y - foot!.y); tall = 9; }
-        else { const q = Math.atan2(b, a), k = grown * wide * (1.15 + 0.1 * Math.sin(q * 3 + i) + 0.05 * Math.sin(q * 7 + i * 2)); along = run + 0.16 + a * k; side = b * k; up = foot!.y - 0.01 + y * high * 0.75 * grown; tall = high * 0.75; }
+        else if (part === 1) { const long = run - wide * 0.55; along = run - long / 2 + a * long * 0.54; side = b * (0.05 + 0.08 * trail) * (1 + 0.25 * Math.sin(a * 6 + i) - a * 0.3); up = edge!.y + y * (0.02 + 0.05 * (1 - a)) * trail; tall = 0.07; }
+        else if (part === 2) { const thick = (0.006 + 0.009 * (1 - y)) * Math.sqrt(flow) * (far ? 1 / far : 0); along = run + 0.03 + 0.13 * Math.sqrt((1 - Math.min(1, y)) * down) + a * thick; side = b * thick; up = edge!.y - (1 - y) * down * (edge!.y - foot!.y); tall = 9; }
+        else { const q = Math.atan2(b, a), k = grown * wide * (1.15 + 0.1 * Math.sin(q * 3 + i) + 0.05 * Math.sin(q * 7 + i * 2)); along = run + 0.16 + a * k; side = b * k; up = piled ? foot!.y - 0.01 + y * high * 0.75 * grown : edge!.y; tall = high * 0.75; }
         P[o] = ax + along * wx - side * wz; P[o + 1] = up; P[o + 2] = az + along * wz + side * wx; n.y *= high / tall; n.normalize().toArray(N, o);
       }
       for (const c of [pos, nor]) { c.addUpdateRange(from * 3, (to - from) * 3); c.needsUpdate = true; }
