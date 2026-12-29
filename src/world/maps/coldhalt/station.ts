@@ -1,11 +1,13 @@
 import type { Kit } from "../../kit";
 import { building, hipRoof, STYLES, type Style } from "../../parts/buildings";
+import { bell } from "../../parts/bells";
 import { beam, IRON, on, paint, pole, STONE, type Dir, type Face } from "../../parts/forms";
 import { instead, luck } from "../../parts/hand";
 import { signboard, tubeLight } from "../../parts/inside";
-import { mix } from "../../parts/mesh";
+import { mix, rgb } from "../../parts/mesh";
 import type { Plan } from "../../parts/plan";
 import { landing, rail, spread, stairs, wallLamp } from "../../parts/ways";
+import { lathe } from "../goatpath/turn";
 import { bank, crest, icicles, patch, snowGable, snowHip } from "../thinice/snow";
 
 const DOCK = 1.2, H = 2.8, BRIDGE = DOCK + H * 2, TOP = DOCK + H * 4, X0 = -18.8, X1 = -12.2, R = 3.3;
@@ -24,7 +26,7 @@ export function station(k: Kit, plan: Plan) {
   // the belfry: four posts and a hat. Anybody up here is seen from both ends of the line
   for (const x of [X0 + 0.35, X1 - 0.35]) for (const z of [-R + 0.35, R - 0.35]) { k.box("oldBrick", x, TOP, z, 0.62, 2.7, 0.62, { bevel: 0.02, tint: 0xf0c8b8 }); k.box("limewash", x, TOP + 2.4, z, 0.76, 0.14, 0.76, { bevel: 0.03, tint: STONE }); } const roof = { x0: X0, x1: X1, z0: -R, z1: R, y: TOP + 2.8 }; hipRoof(k, { ...roof, m: paint("slate", 0xd0d8e4), wall: paint("oldBrick"), pitch: 0.75, over: 0.45 }); k.slab("wood", X0 + 0.1, X1 - 0.1, TOP + 2.62, TOP + 2.78, -R + 0.1, R - 0.1, { bevel: 0, tint: 0xc8a888 });
   snowHip(k, { ...roof, pitch: 0.75, over: 0.45 }); pole(k, paint("plating", IRON), [-15.5, TOP + 5.4, 0], [-15.5, TOP + 7.2, 0], 0.04); beam(k, paint("plating", 0xc89a3a), [-15.5, TOP + 6.8, -0.7], [-15.5, TOP + 6.8, 0.7], 0.03, 0.08);
-  k.cyl("paint", -15.2, TOP + 1.65, 0, 0.42, 0.2, 0.5, 18, { solid: false, tint: 0xc89a3a }); k.cyl("paint", -15.2, TOP + 1.6, 0, 0.46, 0.42, 0.06, 18, { solid: false, tint: 0xa87a2a }); beam(k, paint("wood", 0x9a7a5c), [-15.2, TOP + 2.25, -R + 0.5], [-15.2, TOP + 2.25, R - 0.5], 0.16, 0.2);
+  const B = TOP + 1.6; bell(k, { at: [-15.2, B, 0], outline: [[0.46, 0], [0.42, 0.06], [0.2, 0.55]], m: paint("paint", 0xc89a3a), seg: 18, solid: false, own: () => instead(k, () => { k.cyl("paint", -15.2, B + 0.05, 0, 0.42, 0.2, 0.5, 18, { solid: false, tint: 0xc89a3a }); k.cyl("paint", -15.2, B, 0, 0.46, 0.42, 0.06, 18, { solid: false, tint: 0xa87a2a }); }, (g) => { const c = rgb(0xc89a3a); lathe(g, "paint", [-15.2, B, 0], [[0, 0.46], [0.16, 0.44], [0.32, 0.1], [0.42, 0], [0.46, 0.015], [0.36, 0.14], [0.28, 0.33], [0.24, 0.46], [0.15, 0.54], [0, 0.56]], { seg: 20, tint: (_, j) => { const f = j < 3 ? 0.4 : j === 5 || j === 7 ? 0.8 : 1; return [c[0] * f, c[1] * f, c[2] * f]; } }); }), pivot: TOP + 2.2, yoke: [0, 1], toll: "chapel", weight: 0.7 }); beam(k, paint("wood", 0x9a7a5c), [-15.2, TOP + 2.25, -R + 0.5], [-15.2, TOP + 2.25, R - 0.5], 0.16, 0.2);
   signboard({ k, side: "x+", at: X1 }, "COLD HALT", 0, DOCK + 4.35, 0.62, { board: paint("wood", 0x2f4a58) });
 
   // ---- waiting room and tea room, with a canopy out over the platform

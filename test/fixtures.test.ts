@@ -152,3 +152,40 @@ test("a clapperboard claps shut at once, eases open again, and can be clapped ag
   const hit = () => f.strike(b.lights.length, V(0.5, 1, 0), OUT); hit(); const shut = at(0.06); expect(shut).not.toBe(open); expect(at(0.3)).toBe(shut); const half = at(0.6); expect(half).not.toBe(shut); expect(half).not.toBe(open); expect(at(1)).toBe(open); hit(); expect(at(0.06)).toBe(shut); expect(heard).toEqual(["slate_clap", "slate_clap"]);
   f.clear(); fit.show(f); expect(now()).toBe(open);
 });
+test("a round into a steam engine's pipe lets a jet out of the hole for a few seconds, too thin to hide anybody, and it can be hit again", async () => {
+  const k = buildKit(await loadMap("coldhalt")), b = board(k), puffs: { pos: THREE.Vector3; vel: THREE.Vector3; life: number; size: number; grow: number; alpha: number; drag: number; left: number }[] = [], heard: string[] = []; expect(b.works.filter((w) => w.steam).length).toBe(4);
+  const f = new Fixtures(b, { emit: (o: never) => puffs.push({ ...(o as (typeof puffs)[number]), left: (o as { life: number }).life }) } as unknown as Fx, (cue) => heard.push(cue)), from = V(0.2, 2.2, -37), hit = f.meet(from, V(-3.5, 3.01, -39).sub(from).normalize(), 9)!; expect(b.works[hit.who - b.lights.length]!.steam).toBe(true);
+  f.strike(hit.who, hit.point, hit.normal); expect(heard).toEqual(["steam_hiss"]); let far = 0;
+  for (let i = 0; i < 360; i++) { f.update(1 / 60); for (const p of puffs) { p.left -= 1 / 60; p.vel.multiplyScalar(Math.exp(-p.drag / 60)); p.pos.addScaledVector(p.vel, 1 / 60); if (p.left > 0) far = Math.max(far, p.pos.distanceTo(hit.point) + p.size + p.grow * (p.life - p.left)); } }
+  // a person is 1.8 high, and what spreads at all is never more than half as thick as a wall
+  expect(puffs.length).toBeGreaterThan(100); expect(far).toBeGreaterThan(0.6); expect(far).toBeLessThan(2.6); for (const p of puffs) { const wide = p.size + p.grow * p.life; expect(wide).toBeLessThan(0.5); if (wide > 0.1) expect(p.alpha).toBeLessThanOrEqual(0.5); }
+  expect(f.moving).toBe(false); const n = puffs.length; f.update(1); expect(puffs.length).toBe(n); f.strike(hit.who, hit.point, hit.normal); expect(heard.length).toBe(2); f.update(0.5); expect(puffs.length).toBeGreaterThan(n);
+});
+/** Something to fire Barrett rounds with, which lets each fly for half a second. */
+function range(k: Kit, f: Fixtures) {
+  const fx = { impact() {}, whiz() {}, tracer() {}, puff() {}, trail() {}, streak() {} } as unknown as Fx, gun = GUNS.find((g) => g.id === "barrett")!, me = { id: 1, human: true, team: 0, alive: true, pos: V(0, 0, 0) } as unknown as Actor;
+  const q = new Bullets(new Collision(k.soup), fx, () => [], () => V(0, 999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false, fixtures: f });
+  return (from: THREE.Vector3, dir: THREE.Vector3) => { q.fire({ origin: from, muzzle: from, dir, speed: gun.velocity, drop: 0, power: gun.power, from: me, gun, slack: 0, tags: noTags(), color: 0 }); for (let i = 0; i < 30; i++) q.update(1 / 60); };
+}
+const north = V(0, 0, -1);
+const out = (b: Board, f: Fixtures) => b.lights.filter((_, i) => f.hits[i]).map((l) => [+l.at[0].toFixed(1), +l.at[2].toFixed(1)]);
+test("one window of a pair goes dark by itself, with glass falling out, and none behind it goes too", () => {
+  const k = new Kit(); for (const z of [0, -10]) for (const x of [-0.5, 0.5]) k.box("winWarm", x, 3, z, 0.9, 1.3, 0.02, { solid: false }); // a metre from middle to middle, as on the houses across the water
+  let glass = 0; const b = board(k), heard: string[] = [], f = new Fixtures(b, { emit() {}, bit: () => void glass++ } as never, (cue) => heard.push(cue)); expect(b.lights.length).toBe(4); const fire = range(k, f);
+  fire(V(0.5, 3.2, 20), north); expect(out(b, f)).toEqual([[0.5, 0]]); expect(glass).toBeGreaterThan(5); expect(heard).toContain("bottle_break");
+  fire(V(0.5, 3.2, 20), north); expect(out(b, f)).toEqual([[0.5, 0]]); // the hole hides them still
+});
+test("a round through a wall still puts out what's in the room behind, window or no window", () => {
+  const k = new Kit(); k.box("winWarm", 0, 3, 0.1, 0.9, 1.3, 0.02, { solid: false }); k.box("wood", 0, 3, 0, 4, 4, 0.05); k.box("lampCool", 0, 3, -2, 1, 0.06, 0.06, { solid: false }); const b = board(k), f = new Fixtures(b);
+  range(k, f)(V(0, 3, 20), north); expect(out(b, f).length).toBe(2);
+});
+test("every lit window of Blue Hour in plain view of a roof goes out when it's shot, and no other window with it", async () => {
+  const k = buildKit(await loadMap("rooftops")), b = board(k), world = new Collision(k.soup), f = new Fixtures(b), fire = range(k, f); let shot = 0;
+  for (const eye of [V(-3, 1.6, 49), V(3, 1.6, -49), V(3, 4.6, 28), V(-15, 6, 18)]) for (const [i, l] of b.lights.entries()) {
+    const { surf, list } = l.corners[0]!, pos = k.batches.get(surf)?.pos; if (!l.pane || !pos) continue;
+    // the middle of one pane, since there's a bar across the middle of the window
+    const at = V(0, 0, 0); for (const v of list.slice(0, 4)) at.add(V(pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!)); at.divideScalar(4); const d = at.sub(eye), far = d.length(); d.divideScalar(far);
+    if (far > 200 || world.cast(eye, d, far - 0.2) || f.meet(eye, d, far + 1)?.who !== i) continue;
+    fire(eye.clone(), d); expect(f.hits[i]).not.toBeNull(); expect(b.lights.filter((q, j) => q.pane && f.hits[j]).length).toBe(1); f.clear(); shot++;
+  } expect(shot).toBeGreaterThan(100);
+}, 120000);

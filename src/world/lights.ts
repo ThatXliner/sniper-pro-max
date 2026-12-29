@@ -7,14 +7,15 @@ interface Drawn { pos: Numbers; col: Numbers; idx: Numbers; fade?: Numbers; piec
 /** One thing that gives light, as far as the eye can tell: a tube, a bulb, a letter of neon, a screen, a window with somebody home. A hit puts it out. What it lights up is baked, and stays. */
 export interface Light {
   /** its middle, and how far it reaches from there */ at: V3; r: number; /** what moves and takes it along, by its place in the kit's `hung`, or -1 */ on: number;
+  /** it's a window, so its glass falls out, and nobody can see a light behind it */ pane: boolean;
   /** its corners, by surface */ corners: { surf: SurfaceId; list: number[] }[];
   /** for a piece of a sign, which sign: the rest of it goes too, one after another */ sign?: number;
 }
 
 /** Longer than this it's a whole ceiling or the sky, and no one shot puts that out. */
-const LONGEST = 14, /** a window's panes go out together, and no more of a wall than this */ WINDOW = 4;
-/** What's nearer than this is one light: the strokes of a letter, a tube and its cap. Panes have bars between them. */
-const GAP = 0.03, BAR = 0.1, /** and all of one hanging lamp goes together */ LAMP = 0.3;
+const LONGEST = 14, /** a window's panes go out together, and no more of a wall than this */ WINDOW = 4, /** how high glass has to be before it's a window, and not a screen */ HIGH = 0.8;
+/** What's nearer than this is one light: the strokes of a letter, a tube and its cap. Panes have bars between them, and two windows side by side have a hand's breadth of wall. */
+const GAP = 0.03, BAR = 0.095, /** and all of one hanging lamp goes together */ LAMP = 0.3;
 const WINDOWS: SurfaceId[] = ["winWarm", "winDim", "winBlue"];
 
 /** Whether a corner has light of its own that can go. Fires and hot iron have been marked, see `aglow`. */
@@ -53,7 +54,7 @@ export function lightsOf(batches: ReadonlyMap<SurfaceId, Drawn>, pieces: readonl
     near.push(q);
   }
   /* counted afresh for each map, so that the same map always gets the same */ const signs = new Map<number, number>(), sign = (piece: number) => { const id = Math.floor(piece / PIECES); return signs.get(id) ?? (signs.set(id, signs.size + 1), signs.size); };
-  const out = bits.filter((q) => !q.into && long(q.lo, q.hi) <= LONGEST).map((q): Light => ({ at: [0, 1, 2].map((k) => (q.lo[k]! + q.hi[k]!) / 2) as V3, r: Math.hypot(...q.lo.map((v, k) => q.hi[k]! - v)) / 2, on: q.on, corners: [...q.by].map(([surf, list]) => ({ surf, list })), ...(q.piece && { sign: sign(q.piece) }) }));
+  const out = bits.filter((q) => !q.into && long(q.lo, q.hi) <= LONGEST).map((q): Light => ({ at: [0, 1, 2].map((k) => (q.lo[k]! + q.hi[k]!) / 2) as V3, r: Math.hypot(...q.lo.map((v, k) => q.hi[k]! - v)) / 2, on: q.on, pane: q.on < 0 && q.hi[1]! - q.lo[1]! > HIGH && WINDOWS.some((s) => q.by.has(s)), corners: [...q.by].map(([surf, list]) => ({ surf, list })), ...(q.piece && { sign: sign(q.piece) }) }));
   // the glow and the moths go with the lamp they're round
   for (const { at, on, list } of air) { let best: Light | null = null, d = 0.5; for (const l of out) { const far = l.on === on ? Math.hypot(l.at[0] - at[0], l.at[1] - at[1], l.at[2] - at[2]) : d; if (far < d) { d = far; best = l; } } const has = best?.corners.find((c) => c.surf === "lampAir"); if (has) has.list.push(...list); else best?.corners.push({ surf: "lampAir", list }); }
   return out;

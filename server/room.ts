@@ -5,7 +5,7 @@ import { Credit } from "../src/game/credit";
 import { cleanLevel } from "../src/game/level";
 import { Bot, Squad } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, FINAL, HEAL, NADES, RIFLES, earshot, healed, weaponOf, type Difficulty, type Held, type NadeId, type Tool } from "../src/game/config";
+import { DIFFICULTY, FINAL, LOBBY, HEAL, NADES, RIFLES, earshot, healed, weaponOf, type Difficulty, type Held, type NadeId, type Tool } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import type { Nav } from "../src/game/nav";
 import { blown, nearest, type Sheet } from "../src/game/panes";
@@ -94,7 +94,7 @@ export class Room {
       // a dive goes out as the jump it starts with. Screens work out landings for themselves
       cue: (b, kind, at) => { if (kind !== "land" && kind !== "mantle") this.tell({ t: "cue", id: b.id, kind: kind === "dive" ? "jump" : kind, p: flat(at) }); },
       step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
-    }, () => new Bones(soldier), [botsFor(this.rules, 0, this.count(0)), botsFor(this.rules, 1, this.count(1))], "both sides");
+    }, () => new Bones(soldier), [botsFor(this.rules, 0, this.count(0)), botsFor(this.rules, 1, this.count(1))], "both sides", this.open ? LOBBY.map(({ level, share }) => ({ skill: DIFFICULTY[level], share })) : []);
     this.squad.rule(this.rules);
   }
   /** Seats nobody has yet on this team. */
@@ -103,6 +103,8 @@ export class Room {
   /** The map the rules ask for is the one that's laid out. In a lobby it takes a moment after the owner picks another. */
   get ready() { return this.ground.def.id === this.rules.map; }
   get ranked() { return this.kind === "ranked"; }
+  /** Open to anyone: its bots are a lobby of Normal players with a few sweats, not one level. */
+  get open() { return this.kind === "live" && !this.grounds; }
   /** Nobody is coming and nobody is left, so the room can go. */
   get dead() { return this.ranked && !this.people.length && (this.done || !this.match || this.now - this.match.born > ARRIVE); }
   /** Sets a ranked match for these two accounts, to be settled by `rate`. Nobody else gets in. */
@@ -244,7 +246,7 @@ export class Room {
       g.blasts = [...g.blasts.filter((b) => this.now - b.at < FLY), { at: this.now, p: m.p, kind: m.kind }].slice(-12);
       if (this.ranked) g.ledger.bursts.push({ at: this.now, kind: m.kind, p: m.p });
       this.tell({ t: "burst", id: g.id, n: m.n, kind: m.kind, p: m.p, cooked: m.cooked }, g); const at = vec(m.p);
-      if (m.kind === "smoke") this.smoke.add(at);
+      if (m.kind === "smoke") { this.smoke.add(at); this.squad.fog(at, g.team); }
       if (m.kind === "stun") { at.y += 0.3; for (const b of this.squad.bots) if (b.alive && b.team !== g.team) { const h = b.head(new THREE.Vector3()), D = h.distanceTo(at); if (D < NADES.stun.radius && this.world.clear(at, h)) this.squad.blind(b, 3.6 - 1.6 * (D / NADES.stun.radius)); } }
     }
     else if (m.t === "wall") { const at = vec(m.p); if (!g.alive || this.rest || this.now - g.walled < 1 || Math.hypot(at.x - g.pos.x, at.z - g.pos.z) > WALL.reach + 4 || Math.abs(at.y - g.pos.y) > WALL.reach + FALL + 4 || !this.walls.raise(`${g.id}:${m.n}`, at, m.yaw)) return; g.walled = this.now; this.tell({ t: "wall", id: g.id, n: m.n, p: m.p, yaw: m.yaw }, g); }

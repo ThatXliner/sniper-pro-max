@@ -73,8 +73,8 @@ describe("what they do with them", () => {
     expect(yours).toBeCloseTo(SPRINT, 1); expect(ran).toBeGreaterThan(100); expect(ground).toBeGreaterThan(WALK); expect(ground).toBeLessThan(yours * 1.01); expect(top).toBeLessThan(yours * 1.2);
   });
   for (const d of ["normal", "sharp"] as const) test(`${d}: they sprint, climb and slide, hop if they've learnt it, and do nothing they haven't`, () => {
-    let fast = 0; const s = watch(SOUK, 90, (b) => { if (b.feet?.heading != null) fast = Math.max(fast, Math.hypot(b.vel.x, b.vel.z)); }, "flow", d), t = s.tally, knows = DIFFICULTY[d].moves; expect(fast).toBeGreaterThan(6);
-    for (const trick of ["link", "slide", "hop"].filter((k) => knows.includes(k as Trick))) expect([trick, (t[trick] ?? 0) > 0]).toEqual([trick, true]); for (const trick of DIFFICULTY.promax.moves) if (!knows.includes(trick)) expect([trick, t[trick] ?? 0]).toEqual([trick, 0]);
+    let fast = 0; const unknown = new Set<string>(); const s = watch(SOUK, 90, (b) => { if (b.feet?.heading != null) fast = Math.max(fast, Math.hypot(b.vel.x, b.vel.z)); const k = b.feet?.trick; if (k && !b.skill.moves.includes(k)) unknown.add(k); }, "flow", d), t = s.tally, knows = [...new Set(s.bots.flatMap((b) => b.skill.moves))], all = knows.filter((k) => s.bots.every((b) => b.skill.moves.includes(k))); expect(fast).toBeGreaterThan(6); expect([...unknown]).toEqual([]);
+    for (const trick of ["link", "slide", "hop"].filter((k) => all.includes(k as Trick))) expect([trick, (t[trick] ?? 0) > 0]).toEqual([trick, true]); for (const trick of DIFFICULTY.promax.moves) if (!knows.includes(trick)) expect([trick, t[trick] ?? 0]).toEqual([trick, 0]);
   });
   test("over a canyon, one that falls doesn't get put back only to walk off again", async () => {
     const [map] = await pick("staredown"), world = new Collision(buildKit(map!).soup), nav = new Nav(world, map!); let squad!: Squad; play(map!, world, nav, "normal", 90, (s) => { squad = s; }); expect(squad.tally.fell ?? 0).toBeLessThan(25);

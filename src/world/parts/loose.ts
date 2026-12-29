@@ -4,14 +4,17 @@
  */
 import * as THREE from "three";
 import type { Kit, LooseKind, LooseThing, Part, PropPlacement } from "../kit";
+import type { PropId } from "../props";
 import { seen, sizes } from "./hand";
 import { cross, unit, type V3 } from "./mesh";
 
 /** The common sorts. Change one for a single map by spreading it: `{ ...LOOSE.pot, bits: [...] }`. */
 export const LOOSE = {
   snow: { does: "slides", dust: { n: 26, hex: 0xf2f6ff }, bits: [{ n: 8, size: 0.075, hex: 0xf4f8ff }], leaves: "heap", shy: 1.5, off: ["snow_slip", 0.8], land: ["snow_drop", 1.1] },
+  /** snow on something long, all of which goes when any of it does. There's a lot of it at once, so each lump makes little dust */ slab: { does: "slides", dust: { n: 7, hex: 0xf2f6ff }, bits: [{ n: 6, size: 0.075, hex: 0xf4f8ff }], leaves: "heap", shy: 1.5, runs: 11, off: ["snow_slip", 0.8], land: ["snow_drop", 1.1] },
   icicle: { does: "drops", bits: [{ n: 5, size: 0.05, hex: 0xe8f6ff, glass: true }], dust: { n: 2, hex: 0xeaf4ff }, shy: 0.22, off: ["hit_ice", 0.5, 1.25], land: ["icicle_smash", 0.7] },
   tile: { does: "slides", bits: [{ n: 7, size: 0.06, hex: 0xa8583c }], dust: { n: 4, hex: 0xb89078 }, off: ["hit_tile", 0.6], land: ["hit_tile", 1, 0.85] },
+  /** tiles off a wall, a few still stuck together: hit one and more let go after it */ wallTile: { does: "drops", leaves: "whole", bits: [{ n: 4, size: 0.035, hex: 0xe0f0ee }, { n: 2, size: 0.03, hex: 0xb8b0a0 }], dust: { n: 4, hex: 0xd8d2c4 }, shy: 0.34, off: ["hit_tile", 0.5, 1.15], land: ["pot_smash", 0.6, 1.3] },
   pot: { does: "bursts", bits: [{ n: 13, size: 0.075, hex: 0x8c4a30 }, { n: 7, size: 0.05, hex: 0x4a382c }, { n: 9, size: 0.055, hex: 0x3a5a26 }], dust: { n: 9, hex: 0x5a4434 }, off: ["pot_smash", 1.1] },
   /** sugar glass: a few big flakes, a lot of little ones, and a puff of sugar. `bottled` gives it another colour */ bottle: { does: "bursts", bits: [{ n: 9, size: 0.055, hex: 0xa8d8b8, glass: true }, { n: 18, size: 0.026, hex: 0xa8d8b8, glass: true }, { n: 14, size: 0.012, hex: 0xffffff }], dust: { n: 6, hex: 0xf4faf6 }, off: ["bottle_break", 1] },
   crockery: { does: "bursts", bits: [{ n: 8, size: 0.035, hex: 0xf0ece4 }, { n: 10, size: 0.016, hex: 0xf0ece4 }], dust: { n: 4, hex: 0xf4f0e8 }, off: ["pot_smash", 0.5, 1.25] },
@@ -67,3 +70,15 @@ export function laden(k: Kit, p: V3, h: number, wide: number, draw: () => void) 
   const count = () => sizes(k).get("leaves")?.[0] ?? 0, from = count(); draw(); const to = count(); if (to === from) return; const low = h * 0.1, high = h * 0.85, half: V3 = [wide * 0.6, (high - low) / 2, wide * 0.6];
   k.looseThings.push({ kind: LOOSE.laden, at: [p[0], p[1] + (low + high) / 2, p[2]], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half, far: 0, drawn: new Map(), leaves: [from, to] });
 }
+/** The same for something the map has always had: `draw` puts it down as it did before, on the map's own dice, and feet and the bake go by it as they did. */
+export function comesOff(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: () => void) { const was: LooseThing["drawn"] = new Map(); k.apart(was, draw); loose(k, kind, (g) => { for (const [s, b] of was) g.batches.set(s, b); }); }
+
+const JUG: LooseKind = { ...LOOSE.pot, bits: [{ n: 14, size: 0.07, hex: 0xd8d0c0 }, { n: 8, size: 0.035, hex: 0xb8ae9c }], dust: { n: 5, hex: 0xd8d0c0 } };
+/** The small models that stand about on tables and floors, how each goes when it's shot, and how big round and high it is. */
+const WARES = {
+  wicker_basket_01: [LOOSE.basket, 0.25, 0.18], brass_vase_03: [LOOSE.brass, 0.08, 0.36], jug_01: [JUG, 0.14, 0.3], antique_ceramic_vase_01: [JUG, 0.13, 0.44], watering_can_metal_01: [LOOSE.brass, 0.2, 0.2],
+  garden_gnome: [{ ...LOOSE.pot, bits: [{ n: 8, size: 0.07, hex: 0xc02a20 }, { n: 10, size: 0.065, hex: 0x8a9a20 }, { n: 8, size: 0.05, hex: 0xe8e4e0 }, { n: 5, size: 0.05, hex: 0x3a5aa0 }], dust: { n: 7, hex: 0xe8dccc } }, 0.12, 0.6],
+  rubber_duck_toy: [{ ...LOOSE.duck, flies: 2.2 }, 0.12, 0.28],
+} as const satisfies Partial<Record<PropId, readonly [LooseKind, r: number, high: number]>>;
+/** Puts down one of those models, for somebody to knock off or smash. */
+export function ware(k: Kit, id: keyof typeof WARES, x: number, y: number, z: number, yaw = 0, scale = 1) { const [kind, r, high] = WARES[id]; k.prop(id, x, y, z, yaw, scale); loose(k, kind, undefined, { prop: k.props.at(-1)!, size: [r * scale, high * scale] }); }

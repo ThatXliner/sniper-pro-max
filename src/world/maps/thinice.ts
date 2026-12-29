@@ -195,6 +195,7 @@ const thinice: MapPlan = {
   ), [...RIGHT, ...OVER, ...LEFT.map(turned).reverse()], [...LEFT, ...OVER.toReversed(), ...RIGHT.map(turned).reverse()]],
   spawns: plan.spawns([[-19, 0, 28.6], [-16, 0, 30.6], [-20.6, 0, 31.6], [-1, 0, 31.4], [1.6, 0, 32], [15, 0, 29.4], [17.6, 0, 31], [20, 0, 28.8]]),
   posts: plan.posts, menu: { pos: [11.6, 4.4, 15.6], look: [-4, 0.2, -4] },
+  ice: [{ x: [-BANK - 0.1, BANK + 0.1], z: [-24.1, 24.1], y: ICE, holes: [[-5.8, 5.6, 1.1], [5.8, -5.6, 1.1]] }],
   ambience: [{ cue: "creak", at: [0, -0.5, 0], radius: 14, gain: 0.7 }, { cue: "wind", at: [0, 9, 0], radius: 45, gain: 0.35 }],
   build: (k) => { plan.build(k, half, middle); unseeable(k, "slate"); grain(k); },
 };

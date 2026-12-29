@@ -312,14 +312,20 @@ export interface Craft {
 }
 export interface BotSkill {
   /** 0 to 1, how often in each 0.4 s it notices somebody sprinting within 14 m. Walking gets past it */ listen: number;
+  /** 0 to 1, how often it runs somewhere nothing it knows of calls for running. The rest of the time it walks and looks about. Fresh word of somebody makes it likelier */ hurry: number;
+  /** 0 to 1, how often it puts smoke down of its own accord: to cross ground somebody could see, or between itself and whoever has it pinned */ smokes: number;
   /** seconds it takes to decide to shoot somebody new */ react: number;
   /** degrees its aim is off by at first, and seconds holding still that narrows it to about a quarter. Moving and turning open it again */ aim: number; settle: number;
   /** metres off it could be, at the most, where its target stands, before it fires: close up it shoots sooner than far off */ sure: number; /** seconds behind it is: it aims at where you were that long ago, and can't fire until it has seen you that long */ lag: number; /** radians a second its view turns at the most */ turn: number;
+  /** 0 to 1, how readily it picks out somebody straight ahead and commits to a shot at them the longer it has them there, rather than waiting on a perfect picture. At 0 the middle of its view is no sharper than the rest and it never settles for less */ keen: number;
+  /** 0 to 1, the share of teammates it sees drop that go past it, busy looking elsewhere. Mid-reload it misses more */ heedless: number;
+  /** 0 to 1, the share of its scoped shots it takes the moment the sight is true, a quickscope, rather than once it is all the way in */ quick: number;
+  /** seconds a quarter turn takes when something makes it look round: quick to start, easing in at the end. A smaller turn takes less, and none goes faster than `turn` */ flick: number; /** share of a flick it swings past where it meant to look, before it pulls back onto it */ rough: number;
   /** false and they never fire: sitting ducks */ shoots: boolean; assist: number; peek: number;
   /** kills from one spot before they come for you there */ camp: number; /** most that come at once, and the seconds between one setting off and the next */ push: number; rally: number;
   /** false and they only throw smoke */ frags: boolean; /** 0 to 1, how often they do the clever thing: duck, move on, look where a shot came from */ wits: number;
   /** 0 to 1, how often one caught out dodges, takes cover or comes after you, and how hard it dances when it does. At 0 it walks its route whatever happens */ fight: number;
-  /** bots here aren't all alike: most draw their fight from `low` to `high`, and a `sweaty` share of them keep the full `fight` */ mixed?: { low: number; high: number; sweaty: number };
+  /** bots here aren't all alike: a `sweaty` share keep the full `fight` and know every move, a `calm` share never fight at all, and the rest draw their fight from `low` to `high` */ mixed?: { low: number; high: number; sweaty: number; calm: number };
   /** 0 to 1, how often it moves on to somewhere else when a peek ends, rather than ducking back and peeking the same spot again. Left out, it moves on now and then, more once you've gone quiet */ roam?: number;
   /** what it does on legs like yours: footwork.ts. With none it walks, sprints and crouches, and hops only to get over something it has caught on */ moves: readonly Trick[];
   /** 0 to 1, the share of its scoped shots it stands still for, moving only between them. The rest it takes on the run. Anything without a scope fires on the run at every level */ steady: number;
@@ -327,7 +333,7 @@ export interface BotSkill {
   craft?: Craft;
   /** what it has become by the time you reach `GROWN`, for the numbers that change. Below that it's partway there */ grown?: Grown;
 }
-type Grown = { steady?: number; eyes?: number; listen?: number; react?: number; aim?: number; settle?: number; sure?: number; lag?: number; turn?: number; peek?: number; wits?: number; mixed?: Partial<NonNullable<BotSkill["mixed"]>>; craft?: Partial<Craft> };
+type Grown = { steady?: number; eyes?: number; listen?: number; react?: number; aim?: number; settle?: number; sure?: number; lag?: number; turn?: number; flick?: number; rough?: number; peek?: number; wits?: number; mixed?: Partial<NonNullable<BotSkill["mixed"]>>; craft?: Partial<Craft> };
 /** Who each level plays like, for the menu's card about the bots. */
 export const CAST: Record<Difficulty, string> = {
   ducks: "Target practice. They stand there and never fire.",
@@ -340,15 +346,17 @@ export const CAST: Record<Difficulty, string> = {
 };
 /** Easiest first, the way the menu shows them. */
 export const DIFFICULTY: Record<Difficulty, BotSkill & { name: string; blurb: string }> = {
-  ducks: { name: "Sitting ducks", eyes: 0.4, listen: 0, react: 9, aim: 8, settle: 9, sure: 3, lag: 0.6, turn: 3, shoots: false, assist: 0.075, peek: 20, camp: 999, push: 0, rally: 99, frags: false, wits: 0, fight: 0, moves: [], steady: 1, blurb: "They stand there. Nobody shoots back." },
-  braindead: { name: "Braindead", eyes: 0.5, listen: 0, react: 1.8, aim: 16, settle: 3.6, sure: 4, lag: 0.35, turn: 3, shoots: true, assist: 0.075, peek: 1.5, camp: 6, push: 1, rally: 9, frags: false, wits: 0.3, fight: 0, moves: [], steady: 1, blurb: "They stroll about and mostly miss." },
-  chill: { name: "Chill", eyes: 0.7, listen: 0.03, react: 1.2, aim: 13, settle: 3.2, sure: 3.2, lag: 0.3, turn: 4, shoots: true, assist: 0.04, peek: 1.4, roam: 0.15, camp: 4, push: 2, rally: 8, frags: true, wits: 0.6, fight: 0, moves: [], steady: 1, blurb: "They shoot back, but they won't dodge." },
-  normal: { name: "Normal", eyes: 0.9, listen: 0.05, react: 1.1, aim: 8.3, settle: 2.9, sure: 1.5, lag: 0.25, turn: 6, shoots: true, assist: 0, peek: 1.15, camp: 4, push: 2, rally: 6, frags: true, wits: 0.7, fight: 0.95, mixed: { low: 0.35, high: 0.55, sweaty: 0.1 }, moves: BASICS, steady: 0.95, grown: { eyes: 1.05, listen: 0.1, steady: 0.75, react: 1, aim: 7.5, settle: 2.6, sure: 1.25, lag: 0.22, turn: 7, wits: 0.8, mixed: { low: 0.5, high: 0.7, sweaty: 0.2 } }, blurb: "A casual lobby, with the odd sweat." },
-  sharp: { name: "Sharp", eyes: 1.25, listen: 0.12, react: 0.75, aim: 5.6, settle: 1.8, sure: 1, lag: 0.16, turn: 9, shoots: true, assist: 0, peek: 0.85, camp: 3, push: 3, rally: 3.5, frags: true, wits: 0.97, fight: 0.97, moves: EVERYTHING, steady: 0.7, craft: { gap: 15, cook: 0, bait: 0.15, punish: 0.35, trade: 0.35, leap: 0.1, pairs: false, read: 0, hold: 0.1, track: 0 }, grown: { eyes: 1.45, listen: 0.2, steady: 0.45, react: 0.6, aim: 5, settle: 1.6, sure: 0.9, lag: 0.14, turn: 11, craft: { gap: 13, bait: 0.25, punish: 0.5, trade: 0.5, leap: 0.15, hold: 0.2 } }, blurb: "Stand still or reload loudly and you're done." },
-  sweaty: { name: "Sweaty", eyes: 1.7, listen: 0.5, react: 0.18, aim: 5.5, settle: 1.5, sure: 0.9, lag: 0.08, turn: 14, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0.3, craft: { gap: 9, cook: 0, bait: 0.5, punish: 0.85, trade: 0.95, leap: 0.3, pairs: true, read: 0.5, hold: 0.4, track: 0.25 }, blurb: "You're cooked." },
-  promax: { name: "Sweaty Pro Max", eyes: 2.2, listen: 1, react: 0.18, aim: 5.5, settle: 1.5, sure: 0.9, lag: 0.08, turn: 14, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0, craft: { gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true, read: 0.9, hold: 0.75, track: 0.6 }, blurb: "No showers. One group chat. They can hear you sprint." },
+  ducks: { name: "Sitting ducks", eyes: 0.4, hurry: 0, smokes: 0, listen: 0, react: 9, aim: 8, settle: 9, sure: 3, lag: 0.6, turn: 3, keen: 0, heedless: 0.5, quick: 0, flick: 1, rough: 0.3, shoots: false, assist: 0.075, peek: 20, camp: 999, push: 0, rally: 99, frags: false, wits: 0, fight: 0, moves: [], steady: 1, blurb: "They stand there. Nobody shoots back." },
+  braindead: { name: "Braindead", eyes: 0.5, hurry: 0.2, smokes: 0, listen: 0, react: 1.8, aim: 16, settle: 3.6, sure: 4, lag: 0.35, turn: 3, keen: 0, heedless: 0.45, quick: 0, flick: 0.9, rough: 0.3, shoots: true, assist: 0.075, peek: 1.5, camp: 6, push: 1, rally: 9, frags: false, wits: 0.3, fight: 0, moves: [], steady: 1, blurb: "They stroll about and mostly miss." },
+  chill: { name: "Chill", eyes: 0.7, hurry: 0.3, smokes: 0, listen: 0.03, react: 1.2, aim: 13, settle: 3.2, sure: 3.2, lag: 0.3, turn: 4, keen: 0, heedless: 0.35, quick: 0, flick: 0.7, rough: 0.22, shoots: true, assist: 0.04, peek: 1.4, roam: 0.15, camp: 4, push: 2, rally: 8, frags: true, wits: 0.6, fight: 0, moves: [], steady: 1, blurb: "They shoot back, but they won't dodge." },
+  normal: { name: "Normal", eyes: 0.9, hurry: 0.3, smokes: 0.1, listen: 0.05, react: 0.4, aim: 8.3, settle: 2.9, sure: 2.2, lag: 0.25, turn: 6, keen: 1, heedless: 0.2, quick: 0, flick: 0.5, rough: 0.16, shoots: true, assist: 0, peek: 1.15, camp: 4, push: 2, rally: 6, frags: true, wits: 0.7, fight: 0.95, mixed: { low: 0.35, high: 0.55, sweaty: 0.1, calm: 0.25 }, moves: BASICS, steady: 0.95, grown: { eyes: 1.05, listen: 0.1, steady: 0.75, react: 0.35, aim: 7.5, settle: 2.6, sure: 1.8, lag: 0.22, turn: 7, flick: 0.42, rough: 0.13, wits: 0.8, mixed: { low: 0.5, high: 0.7, sweaty: 0.2, calm: 0.15 } }, blurb: "A casual lobby, with the odd sweat." },
+  sharp: { name: "Sharp", eyes: 1.25, hurry: 1, smokes: 0.12, listen: 0.12, react: 0.3, aim: 5.6, settle: 1.8, sure: 1, lag: 0.16, turn: 9, keen: 1, heedless: 0.1, quick: 0.2, flick: 0.32, rough: 0.1, shoots: true, assist: 0, peek: 0.85, camp: 3, push: 3, rally: 3.5, frags: true, wits: 0.97, fight: 0.97, mixed: { low: 0.97, high: 0.97, sweaty: 0.3, calm: 0 }, moves: BASICS, steady: 0.7, craft: { gap: 15, cook: 0, bait: 0, punish: 0.35, trade: 0, leap: 0.1, pairs: false, read: 0, hold: 0, track: 0 }, grown: { eyes: 1.45, listen: 0.2, steady: 0.45, react: 0.25, aim: 5, settle: 1.6, sure: 0.9, lag: 0.14, turn: 11, flick: 0.26, rough: 0.08, mixed: { sweaty: 0.5 }, craft: { gap: 13, punish: 0.5, leap: 0.15 } }, blurb: "Stand still or reload loudly and you're done." },
+  sweaty: { name: "Sweaty", eyes: 1.7, hurry: 1, smokes: 0.15, listen: 0.5, react: 0.18, aim: 5.5, settle: 1.5, sure: 0.9, lag: 0.08, turn: 14, keen: 1, heedless: 0.04, quick: 0.7, flick: 0.14, rough: 0.04, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0.3, craft: { gap: 9, cook: 0, bait: 0.5, punish: 0.85, trade: 0.95, leap: 0.3, pairs: true, read: 0.5, hold: 0.4, track: 0.25 }, blurb: "You're cooked." },
+  promax: { name: "Sweaty Pro Max", eyes: 2.2, hurry: 1, smokes: 0.2, listen: 1, react: 0.18, aim: 5.5, settle: 1.5, sure: 0.9, lag: 0.08, turn: 14, keen: 1, heedless: 0.03, quick: 0.9, flick: 0.12, rough: 0.03, shoots: true, assist: 0, peek: 0.65, camp: 2, push: 4, rally: 2, frags: true, wits: 1, fight: 1, moves: EVERYTHING, steady: 0, craft: { gap: 6, cook: 1.3, bait: 0.6, punish: 0.95, trade: 1, leap: 0.4, pairs: true, read: 0.9, hold: 0.75, track: 0.6 }, blurb: "No showers. One group chat. They can hear you sprint." },
 };
 export const LEVELS = Object.keys(DIFFICULTY) as Difficulty[];
+/** The sweats in an open live game, about one in five, as in any lobby. The rest are the room's own level. */
+export const LOBBY: readonly { level: Difficulty; share: number }[] = [{ level: "sweaty", share: 0.2 }];
 /** The player level where Normal and Sharp reach full strength, about sixty matches in: before it they go easier on you. Normal at its best is still short of Sharp at its least. */
 export const GROWN = 30;
 /** How far from where they start to `GROWN`, 0 to 1, bots are for somebody at `level`. */
@@ -360,7 +368,16 @@ export function seasoned(s: BotSkill, level: number): BotSkill {
   const { grown, ...rest } = s; return mix(rest as BotSkill, grown as Partial<BotSkill>);
 }
 /** How much fight one bot has, from its own `nerve`, 0 to 1, which it keeps for the match. */
-export const fightOf = (s: BotSkill, nerve: number) => { const m = s.mixed; return !m || nerve < m.sweaty ? s.fight : m.low + (m.high - m.low) * (nerve - m.sweaty) / (1 - m.sweaty); };
+export const fightOf = (s: BotSkill, nerve: number) => { const m = s.mixed; if (!m || nerve < m.sweaty) return s.fight; const n = nerve - m.sweaty; return n < m.calm ? 0 : m.low + (m.high - m.low) * (n - m.calm) / (1 - m.sweaty - m.calm); };
+/** How often the sweats among a mixed level quickscope. */
+const SWEAT_QUICK = 0.6;
+/** How much likelier than the rest of its level the calm ones are to miss a teammate going down, and how much less the sweats. */
+const CALM_HEEDLESS = 1.4, SWEAT_HEEDLESS = 0.3;
+/** One bot's own skill, from its `nerve`: at a level where bots differ, whether it's one of the sweaty ones, one of the calm ones, or in between. */
+export function own(s: BotSkill, nerve: number): BotSkill {
+  const m = s.mixed; if (!m) return s; const sweat = nerve < m.sweaty, fight = fightOf(s, nerve);
+  return { ...s, mixed: undefined, fight, moves: sweat ? EVERYTHING : s.moves, quick: sweat ? Math.max(s.quick, SWEAT_QUICK) : s.quick, heedless: s.heedless * (sweat ? SWEAT_HEEDLESS : fight === 0 ? CALM_HEEDLESS : 1) };
+}
 /** How many times its points a kill on bots this good adds to your level. Easier ones are for warming up and add nothing. */
 export const XP_RATE: Record<Difficulty, number> = { ducks: 0, braindead: 0, chill: 0, normal: 1, sharp: 1.25, sweaty: 1.75, promax: 2 };
 /** What a level whose bots grow with you pays once they're grown. Each stays short of the next level up at its least, as the bots do. */

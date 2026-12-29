@@ -1,6 +1,6 @@
 import type { Kit, LooseKind } from "../../kit";
 import { bell, duck } from "../../parts/bells";
-import { LOOSE, loose } from "../../parts/loose";
+import { LOOSE, loose, ware } from "../../parts/loose";
 import { paint, pole, prism, type V2, type V3 } from "../../parts/forms";
 import { limb, mix, rgb, stick } from "../../parts/mesh";
 import { billows, blend, luck, near, seen, stain, turned, type Luck } from "../../parts/hand";
@@ -105,12 +105,11 @@ function wiring(g: Kit, [x, y, z]: V3, l: Luck) {
   for (const [i, u] of [-0.09, 0.02, 0.1].entries()) { const a: V3 = [x + u, y + 0.01, z - 0.06], b: V3 = [x - 0.35 + i * 0.16 + l(-0.05, 0.05), 0.018, z - 0.5 + i * 0.06]; lathe(g, "rubber", [a[0], a[1] - 0.05, a[2]], [[0.012, 0], [0.021, 0.02], [0.021, 0.055]], { seg: 6, tint: 0x6a6464 }); tube(g, "rubber", [[a[0], a[1] - 0.04, a[2]], [a[0], y * 0.55, a[2] - 0.02], [mix(a[0], b[0], 0.5), 0.2, z - 0.2], [b[0], 0.035, b[2] + 0.1], b], () => 0.011, 4, { tint: [0xffffff, 0xd87838, 0xffffff][i] }); }
 }
 
-const GNOME: LooseKind = { ...LOOSE.pot, bits: [{ n: 9, size: 0.07, hex: 0xe8dcc8 }, { n: 6, size: 0.05, hex: 0xb83028 }, { n: 6, size: 0.05, hex: 0x3a6a9a }], dust: { n: 6, hex: 0xe8dcc8 } };
 /** An eight-sided stall with a counter all round, heaped with prizes, under a hat you can land on. */
 export function hoopla(k: Kit, x: number, z: number, tints: [number, number]) {
   const at = (a: number, q: number, y: number): V3 => [x + Math.cos(a) * q, y, z + Math.sin(a) * q], N = 16, R = 1.75, [c1, c2] = tints; instead(k, () => { k.cyl("wood", x, 0, z, R, R, 0.9, 16, { tint: 0xc0a888 }); k.cyl("woodLight", x, 0.9, z, R + 0.08, R + 0.08, 0.07, 16, { tint: 0xe8d0a8 });
   for (let i = 0; i < N; i++) { const p = (i / N) * TAU, q = ((i + 1) / N) * TAU; flat(k, "paint", [at(p, R + 0.03, 0.03), at(p, R + 0.03, 0.88), at(q, R + 0.03, 0.88), at(q, R + 0.03, 0.03)], i % 2 ? c1 : c2, false); }
-  k.cyl("siding", x, 0.9, z, 0.5, 0.42, 1.9, 8, { tint: c1 }); for (let i = 0; i < 9; i++) { const a = i * 0.698, tall = 0.12 + (i % 3) * 0.12, p = at(a, 1.05 + (i % 2) * 0.25, 0.97); k.box(i % 2 ? "paint" : "woodLight", p[0], p[1], p[2], 0.26, tall, 0.26, { ...show, yaw: a, tint: i % 2 ? c2 : 0xffffff }); if (i % 3 === 0) { k.prop("garden_gnome", p[0], p[1] + tall, p[2], -a + Math.PI / 2, 0.8); loose(k, GNOME, undefined, { prop: k.props.at(-1)!, size: [0.09, 0.48] }); } else if (i % 3 === 1) k.cyl("glass", p[0], p[1] + tall, p[2], 0.07, 0.05, 0.28, 8, { solid: false, tint: 0x6ab0a0 }); }
+  k.cyl("siding", x, 0.9, z, 0.5, 0.42, 1.9, 8, { tint: c1 }); for (let i = 0; i < 9; i++) { const a = i * 0.698, tall = 0.12 + (i % 3) * 0.12, p = at(a, 1.05 + (i % 2) * 0.25, 0.97); k.box(i % 2 ? "paint" : "woodLight", p[0], p[1], p[2], 0.26, tall, 0.26, { ...show, yaw: a, tint: i % 2 ? c2 : 0xffffff }); if (i % 3 === 0) { ware(k, "garden_gnome", p[0], p[1] + tall, p[2], -a + Math.PI / 2, 0.8); } else if (i % 3 === 1) k.cyl("glass", p[0], p[1] + tall, p[2], 0.07, 0.05, 0.28, 8, { solid: false, tint: 0x6ab0a0 }); }
   for (let i = 0; i < 4; i++) { const a = (i + 0.5) * (TAU / 4), p = at(a, R - 0.1, 0.95); k.cyl("paint", ...p, 0.05, 0.05, 1.85, 8, { tint: GOLD }); }
   const put = (r0: number, y0: number, r1: number, y1: number, both = true) => { for (let i = 0; i < N; i++) { const p = (i / N) * TAU, q = ((i + 1) / N) * TAU, f = r1 ? [at(p, r0, y0), at(p, r1, y1), at(q, r1, y1), at(q, r0, y0)] : [at(p, r0, y0), at(p, 0, y1), at(q, r0, y0)]; flat(k, "paint", f, i % 2 ? c1 : c2); if (both) flat(k, "paint", [...f].reverse(), 0xe8d8b8); } };
   put(2.15, 2.72, 0, 3.2); for (let i = 0; i < N; i++) { const p = (i / N) * TAU, q = ((i + 1) / N) * TAU; flat(k, "paint", [at(p, 2.16, 2.5), at(p, 2.16, 2.74), at(q, 2.16, 2.74), at(q, 2.16, 2.5)], i % 2 ? c2 : c1); k.box("lampWarm", ...at(p, 2.2, 2.44), 0.08, 0.08, 0.08, show); } }, (g) => placed(g, [x, 0, z], 0, () => hoops(g, c1, c2))); k.lamp([x, 2.2, z + 1.5], 0xffc070, 10, 7); k.lamp([x, 2.2, z - 1.5], 0xffc070, 10, 7);

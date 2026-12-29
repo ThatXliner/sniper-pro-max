@@ -354,6 +354,9 @@ out("wall_rise", mix(1.45, (pk(stone), 0, .85), (pk(S(thud, .535, .5)), 0, .7), 
 for i, x in enumerate((stone, S(puddle, .04, .5), chunk)): out(f"hit_ice{i + 1}", pk(flt(x, 90)), -19, 80, o=.08)
 out("wall_break", mix(1.5, (pk(broke), 0, .9), (pk(S(icicles, 2.28, 1.1)), .03, .6), (pk(S(icicles, 5.0, .9)), .35, .35)), -12, o=.4)
 out("wall_melt", mix(1.3, (pk(S(icicles, 7.42, 1.3)), 0, .8), (flt(pk(S(creak, 9.3, 1.2)), 200), .05, .3)), -21, 96, o=.5)
+# thin ice that's been shot, from the same two recordings of ice cracking: cracks running out from the hit, and it giving under somebody's feet
+for i, (a, d) in enumerate(((3.9, .5), (4.45, .75), (2.45, .7)), 1): out(f"ice_crack{i}", pk(flt(S(cracked, a, d), 110)), -18, 80, i=.004, o=.2)
+for i, (a, d) in enumerate(((10.7, .8), (12.95, .65), (15.6, .7)), 1): out(f"ice_creak{i}", pk(flt(S(creak, a, d), 90)), -22, 80, i=.05, o=.25)
 # the .50's reload, at the speed it was recorded: the M82A1's own charging handle, a box magazine going in, and a clunk with some iron behind it
 handle, box, deck, deck2, field = (freesound(n, n // 1000, u, "fifty") for n, u in ((855598, 71257), (855601, 71257), (855597, 71257), (855596, 71257), (169170, 1050391)))
 clunk, iron = head(pk(S(thud, 2.0, .3))), pk(flt(S(load(glob.glob(f"{SRC}musket/391794_*.mp3")[0]), 9.56, .2), 150))
@@ -462,6 +465,8 @@ out("slate_clap", LOOSE(207867, 2901073, 0, .38, 120), -13, 96, i=.0004, o=.05)
 BAG = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "finalcall"), a, d), lo))
 for i, a in enumerate((6, 21, 52), 1): out(f"belt_run{i}", BAG(519027, 2247456, a, 4, 70), -24, 72, i=.9, o=1.1)
 out("bag_roll", BAG(423702, 8455865, .2, 3.3, 90), -18, 80, i=.02, o=.6)
+# steam let out of a real little locomotive (small steam locomotive hiss and honk) by Garuda1982, CC0, at the speed it was recorded: from where it's hardest to where it has nearly gone, without the rumble under it
+out("steam_hiss", pk(flt(S(freesound(575649, 575, 2061858, "steam"), 26.05, 5.4), 260)), -20, 80, i=.006, o=2.6)
 # a rudder knocked about on dry hinges, both CC0 and at the speed they were made: Metal Creak 1 by ingudios, and a wooden gate's wire (Creaking Metal Wire of Wooden Gate) by qubodup
 for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257, .08, 1.6), (861827, 71257, 1.76, .62)), 1): out(f"flap_creak{i}", LOOSE(n, user, a, d, 140), -19, 80, i=.01, o=.2)
 # a neon sign that has been shot, buzzing until its last letter goes: a real sign (neon sign buzz hum frizzy mono3) by kyles, CC0, at the speed it was recorded

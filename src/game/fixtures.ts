@@ -4,7 +4,8 @@ import type { Light } from "../world/lights";
 import type { SurfaceId } from "../world/surfaces";
 import { Faces, type Skin, type Touch } from "./faces";
 import type { Fx } from "./fx";
-import { posed } from "../engine/fittings";
+import { posed, POPS } from "../engine/fittings";
+import { splinters } from "./splinters";
 
 type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
@@ -31,10 +32,10 @@ const P = new THREE.Vector3();
 /** The knock that only just gets a puck to the bell: a big rifle does it and a small pistol doesn't. The least it jumps, in metres, and how much of its speed it keeps off the bell and off the bottom. */
 const RINGS = 0.18, HOP = 0.25, OFF = 0.25, KEEPS = 0.36;
 /** Where a puck is, in metres from where it was built, `h.age` seconds after a blow, and when it meets the bell, how fast, and when it's first down again. Up and down a wire, so it's only a throw. */
-export function flight({ by, falls = 0 }: Part, h: Hit) {
-  const top = by + falls, from = h.again ? 0 : falls, high = Math.max(from + HOP, top * Math.sqrt((h.hard ?? RINGS) / RINGS)), v = Math.sqrt(2 * G * (high - from)), rings = high >= top - 1e-6, fast = Math.sqrt(Math.max(0, v * v - 2 * G * (top - from))), up = rings ? (v - fast) / G : v / G, peak = rings ? top : high, back = rings ? fast * OFF : 0, hit = Math.sqrt(back * back + 2 * G * peak), down = up + (hit - back) / G;
+export function flight({ by, below = 0 }: Part, h: Hit) {
+  const top = by + below, from = h.again ? 0 : below, high = Math.max(from + HOP, top * Math.sqrt((h.hard ?? RINGS) / RINGS)), v = Math.sqrt(2 * G * (high - from)), rings = high >= top - 1e-6, fast = Math.sqrt(Math.max(0, v * v - 2 * G * (top - from))), up = rings ? (v - fast) / G : v / G, peak = rings ? top : high, back = rings ? fast * OFF : 0, hit = Math.sqrt(back * back + 2 * G * peak), down = up + (hit - back) / G;
   let y: number, t = h.age; if (t < up) y = from + v * t - (G * t * t) / 2; else if (t < down) { t -= up; y = peak - back * t - (G * t * t) / 2; } else { t -= down; y = 0; for (let u = hit * KEEPS; u > 0.3; u *= KEEPS) { const long = (2 * u) / G; if (t < long) { y = u * t - (G * t * t) / 2; break; } t -= long; } }
-  return { y: y - falls, up, down, bell: rings ? fast : null };
+  return { y: y - below, up, down, bell: rings ? fast : null };
 }
 /** Metres a second a second. */
 const G = 9.8;
@@ -45,6 +46,8 @@ const uneven = (i: number) => (i * 0.618) % 1;
 const COUGHS = [[0.3, 0.14], [0.85, 0.14], [1.5, 1.3]] as const, /** puffs a second */ PUFFS = 45;
 /** Clips keep how things stand as numbers, and this is a light that went long ago. */
 const LONG = 99;
+/** How hard steam comes out of a pipe, in metres a second, and how many puffs of it. It's only thick for a hand's breadth, and thin enough to see anybody through after that. */
+const JET = 7, WISPS = 90;
 const /** how far under where it comes out water lands */ DOWN = 0.42;
 
 /** Seconds from a hit at `at` until a part of a machine starts. */
@@ -75,11 +78,11 @@ export class Fixtures {
   /** Whether the `n`th thing that hangs is still packed away in its machine. */
   stowed(n: number) { const q = this.packed.get(n), h = q && this.hits[q.i]; return !!q && (!h || (h.age < q.w.secs && h.age <= opens(q.w, q.p, h.point))); }
 
-  /** Something hits light or machine `i`. `out` is which way that side of it faces. A light that's out stays out, and a machine that's running runs on. */
-  strike(i: number, point: THREE.Vector3, out: THREE.Vector3) {
-    if (i >= this.hits.length || this.out(i)) return; const { lights, works } = this.board, work = works[i - lights.length]; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
-    if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.sparks) this.spark(point, out, 26, true); return; }
-    this.fail(i, point); const now = this.fresh; if (now <= SPARKS) this.spark(point, out, 14); if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, 0.45); }
+  /** Something hits light or machine `i`. `out` is which way that side of it faces. A light that's out stays out, and a machine that's running runs on. Says whether it hides what's behind it, as a window does. */
+  strike(i: number, point: THREE.Vector3, out: THREE.Vector3): boolean {
+    const { lights, works } = this.board, pane = lights[i]?.pane ?? false; if (i >= this.hits.length || this.out(i)) return pane; const work = works[i - lights.length]; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
+    if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.sparks) this.spark(point, out, 26, true); if (work.cue === "hit_wood" && this.fx && !this.mute) splinters(this.fx, point, out, 1); return pane; }
+    this.fail(i, point); const now = this.fresh; if (now <= SPARKS) { this.spark(point, out, pane ? 4 : 14); if (pane) this.shards(point, out); } if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, pane ? 0.9 : 0.45); } return pane;
   }
   /** Whether `i` has been hit, or its turn has come. */
   private out(i: number) { const h = this.hits[i]; return !!h && h.age >= 0; }
@@ -89,8 +92,8 @@ export class Fixtures {
     const rest = all.filter((n) => n !== i).sort((a, b) => far(a) - far(b) || a - b), next = Math.min(NEXT, ALL / rest.length); if (rest.length) this.say("neon_buzz", point, 0.8);
     rest.forEach((n, j) => { this.hits[n] = { point: new THREE.Vector3(...lights[n]!.at), out: new THREE.Vector3(), age: -(HOLDS + next * (j + 0.8 * uneven(n))) }; this.live.add(n); });
   }
-  /** A round, a blade or a blast meets light or machine `i`, this hard. */
-  knock(i: number, point: THREE.Vector3, out: THREE.Vector3, hard: number) { if (this.puck(i)) this.slam(i, point, out, hard); else this.strike(i, point, out); }
+  /** A round or a blade meets light or machine `i`, this hard. Gives back what `strike` does. */
+  knock(i: number, point: THREE.Vector3, out: THREE.Vector3, hard: number): boolean { if (!this.puck(i)) return this.strike(i, point, out); this.slam(i, point, out, hard); return false; }
   /** The part of machine `i` that's shot up by the blow, if it has one. */
   private puck(i: number) { return this.board.works[i - this.board.lights.length]?.parts.find((p) => p.move === "leap"); }
   /** Hits the pad under a puck. While that's in the air there's nothing on the pad to send up, but the pellets of one shell all push together. */
@@ -133,6 +136,8 @@ export class Fixtures {
       const h = this.hits[i]!, was = h.age, work = works[i - lights.length]; h.age += dt; if (!work) { if (was < 0 && h.age >= 0) { this.say("tube_click", h.point, 0.6); this.spark(h.point, h.out, 3); } if (was < LAST && h.age >= LAST && this.going <= SPARKS) this.spark(h.point, h.out, 6); if (h.age > DYING * 1.2) this.live.delete(i); continue; }
       if (work.hum && h.age < work.secs - HUM / 2 && Math.ceil(h.age / HUM) > Math.ceil(was / HUM)) this.say(work.hum, h.point, 0.9);
       if (work.sparks) for (const at of SPITS) if (was < at && h.age >= at) this.spark(h.point, h.out, 9, true);
+      if (work.steam) this.hiss(h, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
+      if (work.parts[0]?.move === "fall" && was < work.secs - POPS && h.age >= work.secs - POPS) this.say("slate_clap", h.point, 0.35);
       if (work.spills) this.spill(work.spills, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
       const puck = this.puck(i); if (puck) this.leap(puck, h, was);
       if (work.spread) this.open(work, h, was); if (h.age >= work.secs) { this.live.delete(i); if (!work.once && !puck) this.hits[i] = null; }
@@ -153,6 +158,14 @@ export class Fixtures {
   private win(at: THREE.Vector3) {
     if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5; for (let i = 0; i < 46; i++) { const a = Math.random() * Math.PI * 2, s = 0.7 + Math.random() * 1.9; this.fx.bit(2, at.clone().add(new THREE.Vector3(r() * 0.3, r() * 0.2, r() * 0.3)), new THREE.Vector3(Math.cos(a) * s, 1.2 + Math.random() * 3, Math.sin(a) * s), new THREE.Vector3(0.06 + Math.random() * 0.06, 0.004, 0.03 + Math.random() * 0.02), 6 + Math.random() * 3, 0, PAPER[i % PAPER.length]!); }
   }
+  /** Steam out of a hole: hard and thin where it leaves, then slower, wider and gone. It gives out as the pressure does. */
+  private hiss({ point, out }: Hit, from: number, to: number, secs: number) {
+    if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5;
+    for (let i = Math.ceil(from * WISPS); i < to * WISPS; i++) {
+      const left = 1 - i / WISPS / secs, jet = i % 2 === 0, pos = point.clone().addScaledVector(out, 0.03), vel = new THREE.Vector3(r(), r() + 0.5, r()).multiplyScalar(jet ? 0.5 : 1.1).addScaledVector(out, JET * (0.25 + 0.75 * left) * (0.8 + Math.random() * 0.4));
+      if (jet) this.fx.emit({ pos, vel, color: 0xffffff, life: 0.09 + Math.random() * 0.06, size: 0.02, grow: 0.3, alpha: 0.9 * left, drag: 1, grav: 0, stretch: 0.02 }); else this.fx.emit({ pos, vel, color: 0xf4f6f8, life: 0.25 + Math.random() * 0.45, size: 0.05, grow: 0.6, alpha: 0.1 + 0.4 * left, drag: 4.5, grav: -0.9 });
+    }
+  }
   private say(cue: Parameters<Noise>[0], at: THREE.Vector3, gain: number) { if (!this.mute) this.noise(cue, at.clone(), gain); }
   private cough(at: readonly number[], way: readonly number[], was: number, now: number) {
     const from = new THREE.Vector3(...at), dir = new THREE.Vector3(...way), r = () => Math.random() - 0.5;
@@ -161,6 +174,12 @@ export class Fixtures {
   private spark(at: THREE.Vector3, out: THREE.Vector3, n: number, live = false) {
     if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02); if (live) this.fx.emit({ pos, color: 0xc8e0ff, life: 0.12, size: 0.25 + 0.012 * n, glow: 16 });
     for (let i = 0; i < n; i++) this.fx.emit({ pos, vel: new THREE.Vector3(r() * 2.4, r() * 1.6, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.6), color: live ? (i % 3 ? 0xa8d0ff : 0xffffff) : i % 3 ? 0xffb45a : 0xfff0d0, life: (0.35 + Math.random() * 0.5) * (live ? 1.5 : 1), size: live ? 0.022 : 0.007, glow: 9, drag: 0.8, grav: 9, stretch: 0.014 });
+  }
+
+  /** Glass out of a window, falling down the front of the house. */
+  private shards(at: THREE.Vector3, out: THREE.Vector3) {
+    if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5;
+    for (let i = 0; i < 26; i++) { const long = 0.025 + Math.random() ** 2 * 0.1; this.fx.bit(4, new THREE.Vector3(r(), r(), r()).multiplyScalar(0.25).addScaledVector(out, 0.08).add(at), new THREE.Vector3(r() * 2.4, r() * 2, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.5), new THREE.Vector3(long, 0.006, long * (0.4 + Math.random() * 0.4)), 2.5 + Math.random(), 0, 0xe4f2f4); }
   }
 
   /** Whatever isn't as it was built, as rows of numbers, for a clip that starts here. */
