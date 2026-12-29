@@ -1,7 +1,7 @@
 /** Water with a bottom you can stand on: a square pool with a wall round it and a ledge to sit on, and what round basins and ponds need. */
 import type { Kit } from "../kit";
 import type { SurfaceId } from "../surfaces";
-import { around, type Paint, type Rect, type V3 } from "./forms";
+import { around, type Paint, type Rect, type V2, type V3 } from "./forms";
 import { instead, luck, near, seen } from "./hand";
 import { skin } from "./mesh";
 
@@ -36,6 +36,10 @@ export function pool(k: Kit, p: Pool) {
   });
 }
 const slabOf = ([a, b, c, d]: Rect, y0: number, y1: number) => [a, b, y0, y1, c, d] as const;
+/** Something round that you can stand in. `line` is [radius, height] from the foot of the wall up, over the rim, down the inside and in to the middle. */
+export function tub(k: Kit, s: SurfaceId, [x, y, z]: V3, line: readonly V2[], seg: number, tint: number) {
+  skin(k, s, Array.from({ length: seg }, (_, i) => { const a = (-i / seg) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a); return line.map(([r, h]): V3 => [x + c * r, y + h, z + n * r]); }), { closed: true, crease: 0.4, tint });
+}
 /** Flat ground at `y` from the edge of something round out to the hole it stands in, a square with the same middle. */
 export function collar(k: Kit, s: SurfaceId, hole: Rect, { x, z, r }: { x: number; z: number; r: number }, y: number, tint: number, N = 32) {
   const P = Array.from({ length: N }, (_, i) => { const a = (-i / N) * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), out = Math.min((c > 0 ? hole[1] - x : x - hole[0]) / Math.max(Math.abs(c), 1e-9), (n > 0 ? hole[3] - z : z - hole[2]) / Math.max(Math.abs(n), 1e-9)); return [out, r].map((d): V3 => [x + c * d, y, z + n * d]); });
