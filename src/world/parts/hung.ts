@@ -28,11 +28,11 @@ export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}): number 
 }
 /**
  * A cable through `pts` that dips when something on it is knocked, and passes that on along its whole length. It's fast at every point `held` names, such as where it goes over a wheel, and gives most half way between.
- * `draw` draws one stretch of it, from `a` to `b`. Give it a point every couple of metres, or the dip has corners. What comes back says where on it a spot is, for the `strung` of whatever hangs there.
+ * `draw` draws one stretch of it, from `a` to `b`. Give it a point every couple of metres, or the dip has corners. What comes back says where on it a spot is, for the `strung` of whatever hangs there. `cry` is what a hit on it sounds like.
  */
-export function cable(k: Kit, pts: readonly V3[], held: (p: V3, i: number) => boolean, draw: (a: V3, b: V3, i: number) => void): (p: V3) => Strung {
+export function cable(k: Kit, pts: readonly V3[], held: (p: V3, i: number) => boolean, draw: (a: V3, b: V3, i: number) => void, o: Pick<Hang, "cry"> = {}): (p: V3) => Strung {
   const run = [0]; for (let i = 1; i < pts.length; i++) run.push(run[i - 1]! + Math.hypot(...pts[i]!.map((v, j) => v - pts[i - 1]![j]!))); const wire: Wire = { holds: run.filter((_, i) => held(pts[i]!, i)) };
-  for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, b = pts[i + 1]!; hung(k, a, () => draw(a, b, i), { most: 0, strung: { wire, from: run[i]!, to: run[i + 1]!, way: [b[0] - a[0], b[1] - a[1], b[2] - a[2]] } }); }
+  for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, b = pts[i + 1]!; hung(k, a, () => draw(a, b, i), { ...o, most: 0, strung: { wire, from: run[i]!, to: run[i + 1]!, way: [b[0] - a[0], b[1] - a[1], b[2] - a[2]] } }); }
   return (p) => { let near = Infinity, at = 0; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, d = pts[i + 1]!.map((v, j) => v - a[j]!), L = run[i + 1]! - run[i]!, t = Math.max(0, Math.min(1, d.reduce((s, v, j) => s + v * (p[j]! - a[j]!), 0) / (L * L))), far = Math.hypot(...a.map((v, j) => v + d[j]! * t - p[j]!)); if (far < near) { near = far; at = run[i]! + L * t; } } return { wire, from: at, to: at, way: [0, 0, 0] }; };
 }
 

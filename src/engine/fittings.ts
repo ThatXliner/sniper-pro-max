@@ -3,7 +3,7 @@ import type { Board, Fixtures, Hit } from "../game/fixtures";
 import { opens } from "../game/fixtures";
 import type { LooseThings } from "../game/loose";
 import type { Part, Work } from "../world/kit";
-import { onLine } from "../world/parts/machine";
+import { ECHOES, onLine } from "../world/parts/machine";
 import type { SurfaceId } from "../world/surfaces";
 import { calm } from "./lens";
 import type { Movers } from "./movers";
@@ -37,8 +37,16 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, wa
 
 /** Which way round its hinge a hit pushes something. */
 const leans = ({ pivot, axis }: Part, { point, out }: Hit) => (A.set(...axis).cross(P.set(point.x - pivot[0], point.y - pivot[1], point.z - pivot[2])).dot(out) > 0 ? -1 : 1);
+/** How fast the ring from a hit runs over loose plates, in metres a second, how far off it throws them a third as high, how far off not at all, how long one is in the air, and how much of that it bounces, and how far it tips, in radians. */
+const WAVE = { speed: 15, fades: 9, far: 24, air: 0.3, bounce: 0.4, tips: 0.028 };
+/** Where a loose plate is, `age` seconds after a hit at `at`: up as the ring gets to it, leading edge first, down, and one bounce. It never goes lower than it lies. */
+function hopped({ pivot: [x, y, z], axis, by }: Part, age: number, at: THREE.Vector3): THREE.Matrix4 | null {
+  const dx = x - at.x, dz = z - at.z, d = Math.hypot(dx, y - at.y, dz); if (d > WAVE.far) return null; const high = Math.exp(-d / WAVE.fades) * (1 - d / WAVE.far); let up = 0, tip = 0;
+  for (let i = -1; i < ECHOES.length; i++) { const e = ECHOES[i], t = (age - (e?.after ?? 0) - d / WAVE.speed) / WAVE.air, loud = (e?.loud ?? 1) * high; if (t <= 0 || t >= 1 + WAVE.bounce) continue; const u = t < 1 ? t : (t - 1) / WAVE.bounce, k = t < 1 ? loud : loud * WAVE.bounce ** 2; up += 4 * u * (1 - u) * k; tip += Math.sin(u * Math.PI * 2) * k * WAVE.tips; }
+  if (!up) return null; const L = Math.hypot(dx, dz) || 1; A.set(-dz / L, 0, dx / L); up *= by; return M.makeTranslation(x + axis[0] * up, y + axis[1] * up, z + axis[2] * up).multiply(N.makeRotationAxis(A, tip)).multiply(N.makeTranslation(-x, -y, -z));
+}
 /** Where one part of a machine is after hit `h` on it, or null for where it was built. */
-export const posed = (w: Work, p: Part, h: Hit | null) => stance(p, h && (h.age < w.secs ? h.age - opens(w, p, h.point) + p.wait : Infinity), h && p.move === "sway" ? leans(p, h) : 1);
+export const posed = (w: Work, p: Part, h: Hit | null) => p.move === "hop" ? h && hopped(p, h.age, h.point) : stance(p, h && (h.age < w.secs ? h.age - opens(w, p, h.point) + p.wait : Infinity), h && p.move === "sway" ? leans(p, h) : 1);
 /** Draws a map's lights as they've been shot and its machines as they run. While nothing is hit it does nothing, and only what changed is sent. */
 export class Fittings {
   private spots: Spot[][]; private shown: { hit: Hit | null; gone: number }[]; private who: Fixtures | null = null; private turn = -1; /** loose things that machines carry, by the part that is one */ private riders: Map<Part, number> | null = null; private off = -1; private seed: number[]; /** what each machine was last drawn for */ private ran: { hit: Hit | null; age: number; off: number }[] = [];
