@@ -169,6 +169,17 @@ test("normal and sharp go easier on you until the cap, and a level never catches
   const ts = top(sharp); expect(ts.react).toBeGreaterThan(sweaty.react); expect(ts.lag).toBeGreaterThan(sweaty.lag); expect(ts.turn).toBeLessThan(sweaty.turn); expect(ts.listen).toBeLessThan(sweaty.listen); for (const k of ["bait", "punish", "trade", "leap", "read", "hold", "track"] as const) expect(ts.craft![k]).toBeLessThan(sweaty.craft![k]); expect(ts.craft!.pairs).toBe(false);
   for (const l of ["ducks", "braindead", "chill", "sweaty", "promax"] as const) expect(top(DIFFICULTY[l])).toEqual(DIFFICULTY[l]);
 });
+test("from Normal up each level is about one notch harder than the last, with no cliff between two of them", () => {
+  // the rungs a player climbs: Normal and Sharp as they start and once grown, then Sweaty and Pro Max
+  const rungs = [seasoned(DIFFICULTY.normal, 1), seasoned(DIFFICULTY.normal, GROWN), seasoned(DIFFICULTY.sharp, 1), seasoned(DIFFICULTY.sharp, GROWN), DIFFICULTY.sweaty, DIFFICULTY.promax];
+  // how hard its bots fight on average, over every nerve: what decides how often they stand still out in the open
+  const fight = (s: BotSkill) => Array.from({ length: 1000 }, (_, i) => fightOf(s, i / 1000)).reduce((a, f) => a + f, 0) / 1000;
+  // each harder the higher it goes, and no single step more than a third or so of the whole climb
+  for (const [what, of] of [["fight", fight], ["moving shots", (s: BotSkill) => 1 - s.steady], ["aim", (s: BotSkill) => -s.aim], ["settle", (s: BotSkill) => -s.settle], ["sure", (s: BotSkill) => -s.sure], ["lag", (s: BotSkill) => -s.lag], ["react", (s: BotSkill) => -s.react]] as const) {
+    const xs = rungs.map(of), span = xs.at(-1)! - xs[0]!;
+    for (let i = 1; i < xs.length; i++) { expect(xs[i]! - xs[i - 1]! >= -1e-9 ? what : `${what} drops at ${i}`).toBe(what); expect((xs[i]! - xs[i - 1]!) / span <= 0.4 ? what : `${what} cliff at ${i}`).toBe(what); }
+  }
+});
 test("sitting ducks never fire a round or throw anything", () => { const m = match("ducks", nest), full = () => m.squad.bots.every((b) => !b.alive || b.mag === b.gun.mag); m.run(10); m.farm(12); m.run(60, () => expect(full()).toBe(true)); expect(m.thrown.length).toBe(0); expect(m.coming().length).toBe(0); });
 test("a bot that has to reload does it behind cover or on the move", () => { const m = match("normal", nest); let still = 0, busy = 0; m.run(90, () => { for (const b of m.squad.bots) if (b.alive && b.reload > 0) { busy++; if (b.brain.do === "peek") still++; } }); expect(busy).toBeGreaterThan(0); expect(still / busy).toBeLessThan(0.05); });
 for (const def of MAPS) test(`${def.id}: no bot freezes on an edge`, () => {
