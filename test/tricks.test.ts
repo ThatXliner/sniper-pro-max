@@ -16,16 +16,19 @@ setDefaultTimeout(2_400_000);
 const SEED_PAIRS = [[1, 2], [3, 4]] as const;
 const LEGS = ["classic", "flow"] as const;
 const MATCH_SECONDS = 20;
+const GRENADE_MATCH_SECONDS = 100;
+const MIN_GRENADE_ESCAPES = 75;
 const escapes = () => ({ flee: 0, fleeProne: 0, runs: 0, runsFlat: 0 });
 const seat = () => ({ done: [] as Done[], carves: [] as Carve[], ...escapes() });
 const played = { classic: seat(), flow: seat() };
-const alerted = { classic: escapes(), flow: escapes() };
+const natural = { classic: escapes(), flow: escapes() };
 const linkTrials = new Map(KINDS.map((kind) => [kind, { made: 0, tried: 0 }]));
 
 beforeAll(() => {
   for (const [mapIndex, def] of MAPS.entries()) {
     const world = new Collision(buildKit(def).soup);
     const nav = new Nav(world, def);
+    const seeds = SEED_PAIRS[mapIndex % SEED_PAIRS.length]!;
 
     // Keep the same every-tenth-link sample and try every starting condition.
     for (const [index, link] of linksOf(def, nav).entries()) {
@@ -40,7 +43,7 @@ beforeAll(() => {
 
     for (const legs of LEGS) {
       const p = played[legs];
-      for (const seed of SEED_PAIRS[mapIndex % SEED_PAIRS.length]!) {
+      for (const seed of seeds) {
         const m = match(def, world, nav, legs, MATCH_SECONDS, "promax", seed);
         p.done.push(...m.done);
         p.carves.push(...m.carves);
@@ -49,39 +52,31 @@ beforeAll(() => {
         p.runs += m.runs;
         p.runsFlat += m.runsFlat;
       }
-      observeGrenadeEscapes(def, world, nav, legs, mapIndex % 2 === 0 ? 1 : -1, alerted[legs]);
+      for (const seed of seeds) {
+        observeGrenadeEscapes(def, world, nav, legs, seed, natural[legs]);
+      }
     }
   }
 });
-// Give live bots extra chances to run from a landed grenade during a short match.
-// The same alert used by an actual landing sets each bot's reaction delay and fuse.
-function observeGrenadeEscapes(def: MapDef, world: Collision, nav: Nav, legs: Legs, direction: 1 | -1, result: ReturnType<typeof escapes>) {
-  const step = 1 / 60;
-  let tick = 0;
+// Longer matches give bots time to start throwing grenades. Only record escape
+// behavior here, so these matches do not change the movement sample.
+function observeGrenadeEscapes(def: MapDef, world: Collision, nav: Nav, legs: Legs, seed: number, result: ReturnType<typeof escapes>) {
+  let now = 0;
   const runs = new Map<NonNullable<Bot["flee"]>, boolean>();
   const random = Math.random;
-  let seed = 1;
   Math.random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 2 ** 32;
   };
   try {
-    play(def, world, nav, "promax", 4, (squad) => {
+    play(def, world, nav, "promax", GRENADE_MATCH_SECONDS, (squad, dt) => {
       squad.legs = legs;
-      tick++;
-      if (tick === 120) {
-        for (const bot of squad.bots) {
-          if (!bot.alive || bot.flee || !bot.feet?.body.grounded) continue;
-          // Alternate alerts ahead of and behind moving bots across maps.
-          const at = bot.pos.clone().addScaledVector(bot.vel, step * direction);
-          squad.scare(at, 0.5, 1.9, bot.team === 0 ? 1 : 0);
-        }
-      }
+      now += dt;
       for (const bot of squad.bots) {
         const feet = bot.feet, flee = bot.flee;
-        if (!bot.alive || !feet || !flee || tick * step <= flee.at) continue;
-        result.flee += step;
-        if (feet.body.prone && feet.trick !== "link") result.fleeProne += step;
+        if (!bot.alive || !feet || !flee || now <= flee.at) continue;
+        result.flee += dt;
+        if (feet.body.prone && feet.trick !== "link") result.fleeProne += dt;
         runs.set(flee, runs.get(flee) === true || (feet.body.prone && feet.trick === "link"));
       }
     });
@@ -104,14 +99,13 @@ describe("every trick a bot knows", () => {
     // every one comes off from a standing start, but in a match a bot can come at one from anywhere, with anyone in the way
     test(`${legs}: a jump on the way somewhere nearly always gets there`, () => { const l = played[legs].done.filter((d) => d.trick === "link"); expect(l.length).toBeGreaterThan(80); expect(l.filter((d) => d.missed).length / l.length).toBeLessThan(0.1); });
     test(`${legs}: nobody lies flat in the open: not running from a grenade, not popping out of cover, only after a super jump`, () => {
-      const p = played[legs], a = alerted[legs];
-      expect(p.flee + a.flee).toBeGreaterThan(5);
-      expect(p.fleeProne + a.fleeProne).toBe(0);
-      // A grenade escape can end flat over a super jump. Check the match rate on its own
-      // so the extra alerts cannot hide a regression in naturally occurring escapes.
-      expect(p.runs + a.runs).toBeGreaterThan(40);
-      expect((p.runsFlat + a.runsFlat) / (p.runs + a.runs)).toBeLessThan(0.05);
-      expect(p.runsFlat / p.runs).toBeLessThan(0.05);
+      const p = played[legs], longer = natural[legs];
+      const escapes = p.runs + longer.runs;
+      expect(p.flee + longer.flee).toBeGreaterThan(5);
+      expect(p.fleeProne + longer.fleeProne).toBe(0);
+      // A grenade escape can end flat over a super jump. It has to stay rare.
+      expect(escapes).toBeGreaterThanOrEqual(MIN_GRENADE_ESCAPES);
+      expect((p.runsFlat + longer.runsFlat) / escapes).toBeLessThan(0.05);
       expect(p.done.filter((d) => d.prone > 0 && d.trick !== "link").map((d) => d.trick)).toEqual([]);
     });
     test(`${legs}: a chain keeps up a slide's pace once it lands the first one`, () => {
