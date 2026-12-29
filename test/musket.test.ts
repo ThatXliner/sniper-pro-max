@@ -7,7 +7,7 @@ import { noTags, type Actor, type ShotTags } from "../src/game/actor";
 import { choose } from "../src/game/arsenal";
 import { Bot, animate } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { LINGER, Tracker, landing } from "../src/game/tracker";
+import { LINGER, Tracker } from "../src/game/tracker";
 import { cleanHeld, readUp } from "../src/net/protocol";
 import { KNIVES, PARTS, RAMROD, RIFLES, fitted, gap, holdover, loadSettings, slotsOf, tuned, weaponOf, zeroLift } from "../src/game/config";
 import { COCKED, DRILL, Flintlock, RODDED, during } from "../src/game/flintlock";
@@ -109,7 +109,7 @@ test("the tracker writes down the flight, ending where the ball came down", () =
   const o = new THREE.Vector3(), aim = new THREE.Vector3(0, 0, -1), tr = new Tracker(), run = tr.follow(o, aim); let done = 0;
   b.fire({ origin: o, muzzle: o, dir: aim, speed: r.velocity, drop: r.drop, power: r.power, from: me, gun: r, slack: 0, tags: noTags(), color: 0, trace: { path: run.path, done: () => { done++; run.done(); } } });
   for (let i = 0; i < 600 && b.count; i++) b.update(1 / 60);
-  const { metres, low } = landing(run); expect(done).toBe(1); expect(tr.group.children.length).toBe(1); expect(metres).toBeGreaterThan(55); expect(metres).toBeLessThan(61); expect(low).toBeCloseTo(0.5 * r.drop * (metres / r.velocity) ** 2, 0);
+  const end = run.path[run.path.length - 1]!, metres = o.distanceTo(end), low = -end.y; expect(done).toBe(1); expect(tr.group.children.length).toBe(1); expect(metres).toBeGreaterThan(55); expect(metres).toBeLessThan(61); expect(low).toBeCloseTo(0.5 * r.drop * (metres / r.velocity) ** 2, 0);
   expect(run.path.every((p, i) => i === 0 || p.y <= run.path[i - 1]!.y + 1e-9)).toBe(true);
   tr.update(LINGER + 1, o); expect(tr.group.children.length).toBe(0);
 });
@@ -171,6 +171,7 @@ test("a marker is for the enemy you're looking at: not a teammate, not one behin
   expect(mark(open, [foe], 1)).toBeNull(); // foe is on team 1, so to a team 1 shooter it is a teammate
   expect(mark(open, [behind, far])).toBeNull();
   expect(mark(wall, [foe])).toBeNull();
+  expect(aimMark(open, cam, EYE, [foe], 0, fit, 150, () => true)).toBeNull(); // in smoke you can't see through
   const aside = (x: number, id: number) => { const b = stand(60, id); b.pos.x = x; animate(b, 1 / 60, () => {}); return b; };
   expect(mark(open, [aside(60, 6)])).toBeNull(); expect(mark(open, [aside(8, 8)])).toBeNull(); // 45° and about 7.5° off the crosshair
   const dead = stand(60, 7); dead.alive = false; expect(mark(open, [dead])).toBeNull();

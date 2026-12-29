@@ -41,14 +41,14 @@ export function aimFor(eye: THREE.Vector3, head: THREE.Vector3, vel: THREE.Vecto
 /** How far off the crosshair, in degrees, a head can be and still get the marker. */
 export const CONE = 5;
 
-/** Where in the world, on the line from your eye, the crosshair goes to hit the head of the enemy you're looking at: the one nearest the crosshair, within `CONE`, in range and in plain sight. */
-export function aimMark(world: Collision, cam: THREE.PerspectiveCamera, eye: THREE.Vector3, foes: readonly Actor[], team: number, r: Flight, reach: number): THREE.Vector3 | null {
+/** Where in the world, on the line from your eye, the crosshair goes to hit the head of the enemy you're looking at: the one nearest the crosshair, within `CONE`, in range and in plain sight: `hidden` says what smoke hides from you. */
+export function aimMark(world: Collision, cam: THREE.PerspectiveCamera, eye: THREE.Vector3, foes: readonly Actor[], team: number, r: Flight, reach: number, hidden: (a: THREE.Vector3, b: THREE.Vector3) => boolean = () => false): THREE.Vector3 | null {
   const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), head = new THREE.Vector3(), to = new THREE.Vector3(), cos = Math.cos(THREE.MathUtils.degToRad(CONE));
   let best: Actor | null = null, near = cos, L = 0;
   for (const b of foes) {
     if (!b.alive || b.team === team) continue;
     b.head(head); to.subVectors(head, eye); const d = to.length(), off = to.dot(fwd) / d;
-    if (d > reach || off < near || !world.clear(eye, head, -1, team)) continue;
+    if (d > reach || off < near || !world.clear(eye, head, -1, team) || hidden(eye, head)) continue;
     best = b; near = off; L = d;
   }
   if (!best) return null;

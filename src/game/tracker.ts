@@ -6,14 +6,6 @@ const FADE = 1.5, MOST = 6, /** how thick the line is at the gun, and how much t
 
 /** What a ball did, recorded as it flew: every spot it was at, ending where it came down. */
 export interface Flown { path: THREE.Vector3[]; /** the way you aimed */ aim: THREE.Vector3 }
-/** Metres from where the ball started to where it landed, and how far under your line of sight it came down at that distance. */
-export function landing({ path, aim }: Flown) {
-  const from = path[0]!, end = path[path.length - 1]!, flat = new THREE.Vector3(aim.x, 0, aim.z), run = flat.length() || 1; flat.divideScalar(run);
-  const along = new THREE.Vector3().subVectors(end, from).dot(flat);
-  return { metres: from.distanceTo(end), low: from.y + (along * aim.y) / run - end.y };
-}
-const say = ({ metres, low }: ReturnType<typeof landing>) => `${Math.round(metres)} m${Math.abs(low) < 0.05 ? ", on your line" : `, ${Math.abs(low).toFixed(1)} m ${low > 0 ? "low" : "high"}`}`;
-
 interface Shown { group: THREE.Group; age: number; mats: THREE.Material[]; label: THREE.Sprite }
 
 /** The Ballistic tracker: draws where each ball you fire really went, and where it came down, so you can learn how far it drops. Only you see it, and it shows nothing before you shoot. */
@@ -32,7 +24,7 @@ export class Tracker {
     f.path.slice(1).forEach((b, i) => { const a = f.path[i]!, d = new THREE.Vector3().subVectors(b, a), len = d.length() || 1e-3; q.setFromUnitVectors(up, d.divideScalar(len)); sticks.setMatrixAt(i, at.compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, len, 1).multiply(thick(f.path[0]!.distanceTo(a))))); });
     sticks.frustumCulled = false; sticks.renderOrder = 8;
     const end = f.path[f.path.length - 1]!, mark = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), ball); mark.position.copy(end); mark.renderOrder = 9;
-    const label = text(say(landing(f))); label.position.copy(end);
+    const label = text(`${Math.round(f.path[0]!.distanceTo(end))} m`); label.position.copy(end);
     group.add(sticks, mark, label); this.group.add(group); this.shown.push({ group, age: 0, mats: [tube, ball, label.material], label });
     while (this.shown.length > MOST) this.drop(this.shown.shift()!);
   }
