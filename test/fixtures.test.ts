@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
 import type { Audio } from "../src/engine/audio";
-import { Fittings } from "../src/engine/fittings";
+import { Fittings, stance } from "../src/engine/fittings";
 import { Movers } from "../src/engine/movers";
 import { Collision } from "../src/engine/world";
 import { noTags, type Actor } from "../src/game/actor";
@@ -17,7 +17,8 @@ import { Kit, type Batch } from "../src/world/kit";
 import { lightsOf } from "../src/world/lights";
 import { aglow, piecemeal } from "../src/world/parts/hand";
 import { hung } from "../src/world/parts/hung";
-import { button, machine, runs, sheds, shifts, slides, snaps, sways, turns } from "../src/world/parts/machine";
+import { button, hops, flaps, machine, runs, sags, shakes, sheds, shifts, slides, snaps, sways, turns } from "../src/world/parts/machine";
+import { place } from "../src/world/parts/plan";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), OUT = V(0, 0, 1);
 const board = (k: Kit): Board => { const pieces = k.hung.map((h) => h.drawn.body); return { lights: lightsOf(k.batches, pieces), works: k.works, batches: k.batches, hung: pieces }; };
@@ -25,7 +26,7 @@ const board = (k: Kit): Board => { const pieces = k.hung.map((h) => h.drawn.body
 const tubes = () => { const k = new Kit(); k.slab("concrete", -5, 5, 0, 6, -1, 0); for (const x of [-1, 1]) k.box("lampCool", x, 3, 0.05, 1, 0.06, 0.06, { solid: false }); return k; };
 /** The nth light from the left. */
 const lit = (b: Board, n: number) => b.lights.map((l, i) => ({ i, x: l.at[0] })).sort((p, q) => p.x - q.x)[n]!.i;
-const mesh = (_: never, b: Batch) => { const g = new THREE.BufferGeometry(); for (const [n, a] of [["position", b.pos], ["normal", b.nor]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial()); };
+const mesh = (_: never, b: Batch) => { const g = new THREE.BufferGeometry(); for (const [n, a] of [["position", b.pos], ["normal", b.nor]] as const) g.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); g.setIndex([...b.idx]); return new THREE.Mesh(g, new THREE.MeshBasicMaterial()); };
 /** Draws a board the way the world does. */
 function draw(k: Kit) {
   const b = board(k), group = new THREE.Group(), movers = new Movers([...b.hung, ...k.works.flatMap((w) => w.parts.map((p) => p.drawn))], group, mesh as never), geos = new Map([...k.batches].map(([id, q]) => [id, mesh(id as never, q).geometry]));
@@ -58,6 +59,11 @@ test("a knock on a lampshade takes its bulb with it, and one far up the flex doe
   const make = () => { const k = new Kit(); hung(k, [0, 5, 0], () => { k.box("enamel", 0, 3, 0, 0.4, 0.2, 0.4, { solid: false }); k.box("lampWarm", 0, 2.88, 0, 0.1, 0.04, 0.1, { solid: false }); k.box("rubber", 0, 4, 0, 0.02, 2, 0.02, { solid: false }); }); return new Fixtures(board(k)); };
   const a = make(), c = make(); a.jolt(0, V(0.2, 3, 0), OUT); expect(a.hits.filter(Boolean).length).toBe(1); c.jolt(0, V(0, 4.6, 0), OUT); expect(c.hits.some(Boolean)).toBe(false);
 });
+test("a paper lantern that's hit goes dark with a wisp of smoke: no glass, no sparks, and no cracks in the paper", () => {
+  const k = new Kit(); hung(k, [0, 4, 0], () => k.box("winWarm", 0, 3, 0, 0.4, 0.4, 0.4, { solid: false }), { soft: true }); const b = { ...board(k), paper: new Set([0]) }, heard: string[] = []; let smoke = 0, bits = 0; expect(b.lights.length).toBe(1);
+  const f = new Fixtures(b, { emit: () => void smoke++, bit: () => void bits++, streak: () => void bits++ } as never, (cue) => heard.push(cue)); f.strike(0, V(0, 3, 0.2), OUT); for (let i = 0; i < 180; i++) f.update(1 / 60);
+  expect(f.gone(0)).toBe(1); expect(heard).toEqual(["page_burst"]); expect(smoke).toBeGreaterThan(0); expect(bits).toBe(0);
+});
 test("a fire isn't a light bulb: nothing puts it out", () => {
   const k = new Kit(); aglow(k, () => k.box("lampWarm", 0, 1, 0, 0.3, 0.3, 0.3, { solid: false })); expect(board(k).lights.length).toBe(0);
 });
@@ -77,6 +83,32 @@ test("a live wire is hit by a round that only just misses it, spits, whips about
   expect(f.meet(low.clone().setY(3.76), V(-1, 0, 0), 9)?.who).toBe(0); expect(f.meet(low.clone().setY(3.3), V(-1, 0, 0), 9)).toBeNull();
   f.strike(0, V(0, 3.7, 0), OUT); expect(heard).toEqual(["wire_zap"]); const first = spat.length; expect(first).toBeGreaterThan(5); f.update(0.1); fit.show(f); expect(now()).not.toBe(rest);
   for (let i = 0; i < 60; i++) f.update(1 / 60); expect(spat.length).toBeGreaterThan(first); f.update(1); fit.show(f); expect(now()).toBe(rest); expect(f.moving).toBe(false);
+});
+/** A tin tray four metres across that plays its hits back from a metre and a half above its middle, a trace that jumps with it, and a live box far off. */
+const tray = () => { const k = new Kit(), hull = { pos: [-2, 0, -2, -2, 0, 2, 2, 0, 2, 2, 0, -2], idx: [0, 1, 2, 0, 2, 3] };
+  machine(k, 5.4, [-1, 1].map((x) => hops([x, 0, 0], [0, 1, 0], 0.2, () => k.box("enamel", x, -0.02, 0, 1.9, 0.04, 4, { solid: false }))), { cue: null, hull, under: 0.1, echo: [0, 1.5, 0] });
+  machine(k, 5, [runs([20, 1, 0], () => k.box("lampWarm", 20, 1, 0, 0.5, 0.3, 0.1, { solid: false }))], { cue: null, hears: true }); machine(k, 0.6, [], { cue: "wire_zap", feel: () => k.box("enamel", 40, 1, 0, 1, 1, 1, { solid: false }) }); return k; };
+type Heard = { cue: string; at: number[]; loud: number; dull?: number; t: number };
+const listen = (b: Board) => { const heard: Heard[] = []; let t = 0; const f = new Fixtures(b, undefined, (cue, at, loud, dull) => heard.push({ cue, at: at.toArray(), loud, dull, t })); return { f, heard, run: (s: number, each = () => {}) => { for (let n = Math.round(s * 60); n-- > 0;) { t += 1 / 60; f.update(1 / 60); each(); } } }; };
+test("something with an echo rings where it's hit, then plays that back from its own middle, later, quieter and duller each time", () => {
+  const { b, fit, now } = draw(tray()), { f, heard, run } = listen(b), rest = now(), hit = V(1.4, 0, 1); f.strike(0, hit, V(0, 1, 0)); expect(heard.map((h) => h.at)).toEqual([hit.toArray()]);
+  const jumps: number[] = []; let t = 0; run(5.5, () => { t += 1 / 60; fit.show(f); if (now() !== rest) jumps.push(t); }); const back = heard.slice(1); expect(back.length).toBeGreaterThan(1); expect(back[0]!.t).toBeGreaterThan(0.9);
+  for (const [i, h] of back.entries()) { const last = heard[i]!; expect(h.cue).toBe(heard[0]!.cue); expect(h.at).toEqual([0, 1.5, 0]); expect(h.t).toBeGreaterThan(last.t); expect(h.loud).toBeLessThan(last.loud); expect(h.dull!).toBeGreaterThan(last.dull ?? 0); }
+  expect(jumps.length).toBeGreaterThan(0); expect(now()).toBe(rest); expect(f.moving).toBe(false);
+});
+test("fast fire still gets its echoes, and a blast of pellets rings once", () => {
+  const { f, heard, run } = listen(board(tray())); for (let i = 0; i < 9; i++) f.strike(0, V(i / 9, 0, 0), V(0, 1, 0)); expect(heard.length).toBe(1); run(0.1);
+  for (let i = 0; i < 30; i++) { f.strike(0, V(1, 0, 0), V(0, 1, 0)); run(0.1); } expect(heard.filter((h) => h.dull !== undefined).length).toBeGreaterThan(1);
+});
+test("what hears an echo jumps for that and nothing else, a hit elsewhere isn't echoed, a clip shows it and a new round stops it", () => {
+  const { b, fit, now } = draw(tray()), { f, heard, run } = listen(b), rest = now(); f.strike(2, V(40, 1, 0.5), OUT); run(3); expect(heard.map((h) => h.cue)).toEqual(["wire_zap"]); expect(f.hits[1]).toBeNull();
+  f.strike(0, V(1, 0, 0), V(0, 1, 0)); run(0.3); fit.show(f); const lit = now(); expect(lit).not.toBe(rest); const clip = new Fixtures(b); clip.load(f.save()); fit.show(clip); expect(now()).toBe(lit);
+  const n = heard.length; f.clear(); run(3); fit.show(f); expect(now()).toBe(rest); expect(heard.length).toBe(n);
+});
+test("Big Ear's dish answers wherever it's shot, from above and from underneath, and nothing round it does", async () => {
+  const b = board(buildKit(await loadMap("bigear"))), ear = b.works.findIndex((w) => w.echo) + b.lights.length, f = new Fixtures(b); expect(b.works.filter((w) => w.echo).length).toBe(1); expect(b.works.some((w) => w.hears)).toBe(true);
+  let over = 0, under = 0; for (let x = -45; x <= 45; x += 5.3) for (let z = -45; z <= 45; z += 5.3) { if (f.meet(V(x, 6, z), V(0, -1, 0), 30)?.who === ear) over++; if (f.meet(V(x, -22, z), V(0, 1, 0), 26)?.who === ear) under++; } expect(over).toBeGreaterThan(150); expect(under).toBeGreaterThan(50);
+  expect(f.meet(V(-3.2, 9.4, 105.3), V(2.8, -0.4, 1.9).normalize(), 6)?.who).not.toBe(ear); expect(f.meet(V(0, 6, 80), V(0, -1, 0), 30)?.who).not.toBe(ear);
 });
 test("what waits for a bell starts when that bell is knocked and by nothing else, and a clip that opens halfway shows it", () => {
   const k = new Kit(), bell = (x: number) => hung(k, [x, 3, 0], () => k.box("enamel", x, 2.8, 0, 0.2, 0.2, 0.2, { solid: false })), mine = bell(0); bell(2);
@@ -135,9 +167,29 @@ test("every map's lights are found, each corner belongs to one, and none is a wh
 }, 300000);
 test("Night Shift's tubes, screens, taps and departures, and Blue Hour's windows and neon, all answer", async () => {
   const annex = board(buildKit(await loadMap("annex"))), roofs = board(buildKit(await loadMap("rooftops"))), has = (b: Board, s: string) => b.lights.filter((l) => l.corners.some((c) => c.surf === s)).length;
-  expect(has(annex, "lampCool") + has(annex, "lens")).toBeGreaterThan(20); expect(has(annex, "drinks")).toBeGreaterThan(20); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "turn")).length).toBe(2); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "run")).length).toBe(4);
+  expect(has(annex, "lampCool") + has(annex, "lens")).toBeGreaterThan(20); expect(has(annex, "drinks")).toBeGreaterThan(20); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "flap")).length).toBe(2); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "run")).length).toBe(4);
   expect(has(roofs, "winWarm")).toBeGreaterThan(50); expect(has(roofs, "neonRose")).toBeGreaterThan(5);
 }, 120000);
+test("a letter on a split-flap board turns through what it can say, stops on the right one for good, reads the same from its own side on both halves of a map, and a new round has the first back", () => {
+  for (const flip of [false, true]) {
+    const k = new Kit(), of = 5, steps = 13; let front = OUT; place(k, { yaw: flip ? 0.7 : 0, flip }, () => machine(k, 2, flaps(k, [0, 3, 0], [1, 0, 0], of, steps, (n, upper) => { const x = n * 0.2, y = upper ? 0.01 : -0.09; k.poly("paint", [[x, 3 + y, 0.01], [x + 0.1, 3 + y, 0.01], [x + 0.1, 3 + y + 0.08, 0.01], [x, 3 + y + 0.08, 0.01]], [0, 0, 1], [[0, 0], [1, 0], [1, 1], [0, 1]], 0xffffff); }), { once: true }));
+    { const [q] = [...k.works[0]!.parts[0]!.drawn.values()]; front = V(q!.nor[0]!, q!.nor[1]!, q!.nor[2]!); } const along = V(...k.works[0]!.parts[0]!.axis), group = new THREE.Group(), b = board(k), movers = new Movers(k.works[0]!.parts.map((p) => p.drawn), group, mesh as never), fit = new Fittings(b, movers, 0, () => []), f = new Fixtures(b);
+    /** Which text shows above the crack and which below, to somebody in front of it. */
+    const reads = () => { const seen: Record<string, number[]> = { up: [], down: [] }; for (const m of group.children) { const g = (m as THREE.Mesh).geometry, p = g.getAttribute("position"), idx = g.index!; for (let i = 0; i < idx.count; i += 3) { const [a, c, e] = [0, 1, 2].map((j) => new THREE.Vector3().fromBufferAttribute(p, idx.getX(i + j))) as [THREE.Vector3, THREE.Vector3, THREE.Vector3], n = c.clone().sub(a).cross(e.clone().sub(a)); if (n.length() < 1e-6 || n.normalize().dot(front) < 0.99) continue; const mid = a.add(c).add(e).divideScalar(3); (mid.y > 3 ? seen.up : seen.down)!.push(Math.floor(Math.abs(mid.dot(along)) / 0.2 + 1e-6)); } } return JSON.stringify([...new Set(seen.up)]) + JSON.stringify([...new Set(seen.down)]); };
+    fit.show(f); expect(reads()).toBe("[0][0]"); f.strike(0, V(0, 3, 0), OUT); const said = new Set<string>(); for (let i = 0; i < 130; i++) { f.update(1 / 60); fit.show(f); said.add(reads()); } for (let n = 0; n < of; n++) expect(said.has(`[${n}][${n}]`)).toBe(true); expect(reads()).toBe(`[${steps % of}][${steps % of}]`);
+    f.strike(0, V(0, 3, 0), OUT); f.update(0.5); fit.show(f); expect(reads()).toBe(`[${steps % of}][${steps % of}]`); f.clear(); fit.show(f); expect(reads()).toBe("[0][0]");
+  }
+});
+test("a lamp that comes off its hook is dark and hangs there until the next round, and what a train shakes is still again after it", () => {
+  const k = new Kit(), lamp = hung(k, [0, 4, 0], () => k.box("lampCool", 1, 3.9, 0, 2, 0.06, 0.1, { solid: false })), sign = hung(k, [6, 4, 0], () => k.box("paint", 6, 3, 0, 1, 0.3, 0.05, { solid: false })); machine(k, 1.6, [sags(k, lamp, [0, 0, -1], 0.4)], { once: true, bells: [lamp] }); machine(k, 3, [button([0, 0, -1], () => k.box("paint", 9, 1, 0, 0.1, 0.1, 0.1, { solid: false })), shakes(k, sign, [0, 0, 1], 0.02, 20)], { once: true });
+  const { b, fit, now: all } = draw(k), f = new Fixtures(b), now = () => JSON.stringify((JSON.parse(all()) as unknown[][]).map(([where]) => where)), rest = now(); f.jolt(lamp, V(1, 3.9, 0), OUT); for (let i = 0; i < 200; i++) f.update(1 / 60); fit.show(f); const down = now(); expect(down).not.toBe(rest); expect(f.gone(0)).toBe(1); expect(f.moving).toBe(false); for (let i = 0; i < 200; i++) f.update(1 / 60); fit.show(f); expect(now()).toBe(down); f.clear(); fit.show(f); expect(now()).toBe(rest);
+  f.strike(b.lights.length + 1, V(9, 1, 0), OUT); f.update(1.52); fit.show(f); expect(now()).not.toBe(rest); f.update(2); fit.show(f); expect(now()).toBe(rest);
+});
+test("Night Shift's boards go from wherever they're hit, and no strip light comes down to where anybody's head is", async () => {
+  const k = buildKit(await loadMap("annex")), b = board(k), f = new Fixtures(b), first = b.lights.length, boards = b.works.flatMap((w, j) => (w.cue === "flap_board" ? [first + j] : [])); expect(boards.length).toBe(2);
+  for (const [n, z] of [[boards[0]!, 6], [boards[1]!, -6]] as const) for (const side of [-1, 1]) for (const [x, y] of [[-15, 3.3], [-14.05, 3.6], [-13.1, 4], [-14.4, 4.1]] as const) expect(f.meet(V(x, y, z + side * 3), V(0, 0, -side), 6)?.who).toBe(n);
+  const lamps = b.works.filter((w) => w.parts.some((p) => p.move === "sag")); expect(lamps.length).toBeGreaterThan(10); for (const w of lamps) { const p = w.parts[0]!, m = stance(p, Infinity)!; let low = Infinity; for (const q of k.hung[p.hung!]!.drawn.body.values()) for (let i = 0; i < q.pos.length; i += 3) low = Math.min(low, V(q.pos[i]!, q.pos[i + 1]!, q.pos[i + 2]!).applyMatrix4(m).y); expect(low).toBeGreaterThan(2.6); expect(low).toBeLessThan(p.pivot[1] - 0.4); }
+}, 60000);
 test("Crossing Guard's four gongs each wake the tram they're on, either box by the road changes the lights, and its wires are live", async () => {
   const b = board(buildKit(await loadMap("crossingguard"))), f = new Fixtures(b), first = b.lights.length, running = () => b.works.flatMap((_, j) => (f.hits[first + j] ? [j] : []));
   const trams = b.works.flatMap((w) => w.bells ?? []); expect(trams.length).toBe(4); const woke = trams.map((n) => { f.clear(); f.jolt(n, V(0, 0, 0), OUT); return running(); }); expect(woke.map((w) => w.length)).toEqual([1, 1, 1, 1]); expect(new Set(woke.flat()).size).toBe(2);

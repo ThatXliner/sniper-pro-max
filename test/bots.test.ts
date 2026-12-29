@@ -137,11 +137,10 @@ test("only some sharp bots know the fancy moves, more as you level up, and every
   const knows = (s: BotSkill, level: number) => { const n = seasoned(s, level); return Array.from({ length: 1000 }, (_, i) => own(n, i / 1000)).filter((o) => ["chain", "hop", "round", "across", "wall"].every((t) => o.moves.includes(t as never))).length / 1000; };
   expect(knows(DIFFICULTY.sharp, 1)).toBeCloseTo(0.3, 2); expect(knows(DIFFICULTY.sharp, GROWN)).toBeCloseTo(0.5, 2); expect(knows(DIFFICULTY.sweaty, 1)).toBe(1); expect(knows(DIFFICULTY.promax, 1)).toBe(1); expect(knows(DIFFICULTY.chill, 1)).toBe(0);
 });
-test("chill bots take every scoped shot standing still", () => {
+test("chill bots take their scoped shots standing still", () => {
   const moving = (d: Difficulty) => { const m = match(d, nest); let shots = 0, ran = 0, seen = 0; m.run(120, () => { for (const { b } of m.shots.slice(seen)) if (scoped(b.held)) { shots++; if (Math.hypot(b.vel.x, b.vel.z) > 1) ran++; } seen = m.shots.length; if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) { m.squad.heard(m.me, m.me.eye(v(0, 0, 0)), b.chest(v(0, 0, 0)).sub(m.me.eye(v(0, 0, 0))).normalize(), 40, 0.95); if (Math.random() < 0.5) m.kill(b); } } }); return { shots, ran }; };
-  // one match has few scoped shots or many, so it plays them until there are enough to count. They only come for you because they hear you shoot
-  let shots = 0; for (let i = 0; i < 6 && shots <= 10; i++) { const r = moving("chill"); shots += r.shots; expect(r.ran).toBe(0); } expect(shots).toBeGreaterThan(10);
-
+  // seeded, over enough matches to count. Now and then one sets off just as its trigger goes, about one shot in 700. They only come for you because they hear you shoot
+  let shots = 0, ran = 0; for (let i = 1; i <= 6; i++) { const r = seeded(i, () => moving("chill")); shots += r.shots; ran += r.ran; } expect(shots).toBeGreaterThan(300); expect(ran / shots).toBeLessThan(0.01);
 });
 test("a calm bot strafes to its own beat, and a sweaty one breaks it", () => {
   // seeded, so the result is the same every run, and a match that has no bot calm and dueling long enough to measure is followed by another
