@@ -21,6 +21,8 @@ import { MAPS } from "./originals";
 setDefaultTimeout(180_000);
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), ME = 1;
+/** Runs `go` with Math.random seeded from `seed`, so a test of what bots choose by chance gets the same chances every run. */
+function seeded<T>(seed: number, go: () => T): T { const rand = Math.random; let h = seed; Math.random = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; }; try { return go(); } finally { Math.random = rand; } }
 describe("what they remember of your spot", () => {
   const nest = v(0, 0, 0), victim = v(0, 0, -30), wait = (h: Haunts, s: number) => { for (let t = 0; t < s; t += 0.1) h.update(0.1); };
   const farm = (n: number, patience = 4) => { const h = new Haunts(patience); for (let i = 0; i < n; i++) h.killed(ME, nest, victim); return h; };
@@ -88,10 +90,13 @@ function match(difficulty: Difficulty, at: THREE.Vector3, map = MAPS[0]!, sizes:
 }
 const nest = v(...MAPS[0]!.lanes[0]![1]!);
 describe("a camper's spot", () => {
-  for (const d of ["chill", "normal", "sharp"] as const) test(`${d}: they come round to it, but only ${DIFFICULTY[d].push} at a time`, () => {
-    const m = match(d, nest); m.run(3); expect(m.coming().length).toBe(0); m.farm(DIFFICULTY[d].camp + 5); /* whoever is already on the way set off before the clock starts */ let most = 0, ever = new Set<Bot>(m.coming()), sent: number[] = [], t = 0;
-    m.run(25, () => { t += 1 / 40; m.squad.haunts[1].sign(ME, nest); const now = m.coming(); most = Math.max(most, now.length); for (const b of now) if (!ever.has(b)) { ever.add(b); sent.push(t); } }); expect(ever.size).toBeGreaterThan(0); expect(most).toBeLessThanOrEqual(DIFFICULTY[d].push); for (let i = 1; i < sent.length; i++) expect(sent[i]! - sent[i - 1]!).toBeGreaterThan(DIFFICULTY[d].rally - 0.1);
-  });
+  for (const d of ["chill", "normal", "sharp"] as const) test(`${d}: they come round to it, but only ${DIFFICULTY[d].push} at a time`, () => seeded(1, () => {
+    // seeded, and over eight matches. Now and then all of them are trading shots with you from their posts the whole time, and nobody leaves to come round: one match in about seventy
+    let came = 0; for (let k = 0; k < 8; k++) {
+      const m = match(d, nest); m.run(3); expect(m.coming().length).toBe(0); m.farm(DIFFICULTY[d].camp + 5); /* whoever is already on the way set off before the clock starts */ let most = 0, ever = new Set<Bot>(m.coming()), sent: number[] = [], t = 0;
+      m.run(25, () => { t += 1 / 40; m.squad.haunts[1].sign(ME, nest); const now = m.coming(); most = Math.max(most, now.length); for (const b of now) if (!ever.has(b)) { ever.add(b); sent.push(t); } }); if (ever.size) came++; expect(most).toBeLessThanOrEqual(DIFFICULTY[d].push); for (let i = 1; i < sent.length; i++) expect(sent[i]! - sent[i - 1]!).toBeGreaterThan(DIFFICULTY[d].rally - 0.1);
+    } expect(came).toBeGreaterThanOrEqual(6);
+  }));
   test("they go to where you were, not where you slipped off to, then give up", () => {
     const m = match("normal", nest); m.run(3); m.farm(9); expect(m.squad.haunts[1].heat(ME)).toBeGreaterThan(0.5); m.me.pos.set(0, -40, 0); let looked = false; m.run(1.5, () => { looked ||= !m.squad.haunts[1].of(ME) && m.squad.bots.some((b) => b.alive && b.pos.distanceTo(nest) < 16); }); /* a quick one may have been there already and found nobody */ const h = m.squad.haunts[1].of(ME); if (h) expect(h.at.distanceTo(nest)).toBeLessThan(1); else expect(looked).toBe(true);
     for (const b of m.coming()) expect((b.brain as { path: THREE.Vector3[] }).path.at(-1)!.distanceTo(nest)).toBeLessThan(3); m.run(45); expect(m.squad.haunts[1].of(ME)).toBeUndefined(); expect(m.coming().length).toBe(0);
@@ -128,15 +133,14 @@ test("chill bots take every scoped shot standing still", () => {
 });
 test("a calm bot strafes to its own beat, and a sweaty one breaks it", () => {
   // seeded, so the result is the same every run, and a match that has no bot calm and dueling long enough to measure is followed by another
-  const rand = Math.random; let h = 1; Math.random = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; };
-  try {
+  seeded(1, () => {
     // how far each bot's gaps between turns wander from its own average: 0 is a metronome
     const once = (d: Difficulty, calm: (b: Bot) => boolean) => { const m = match(d, nest), gaps = new Map<Bot, number[]>(), last = new Map<Bot, number>(); m.run(150, () => { for (const b of m.squad.bots) { const br = b.brain; if (!b.alive || br.do !== "duel" || !calm(b)) { last.delete(b); continue; } const was = last.get(b); if (was !== undefined && br.flip !== was) { const g = gaps.get(b) ?? []; g.push(br.flip - m.clock.t); gaps.set(b, g); } last.set(b, br.flip); } if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } });
       const all = [...gaps.values()].filter((g) => g.length >= 2).flatMap((g) => { const mean = g.reduce((a, x) => a + x, 0) / g.length; return g.map((x) => Math.abs(x / mean - 1)); }); return all.length ? Math.max(...all) : null; };
     const wander = (d: Difficulty, calm: (b: Bot) => boolean) => { for (let i = 0; i < 6; i++) { const r = once(d, calm); if (r !== null) return r; } return null; };
     const calm = wander("normal", (b) => fightOf(DIFFICULTY.normal, b.nerve) < 0.8), sweaty = wander("sweaty", () => true);
     expect(calm).not.toBeNull(); expect(calm!).toBeLessThan(0.1); expect(sweaty).not.toBeNull(); expect(sweaty!).toBeGreaterThan(0.15);
-  } finally { Math.random = rand; }
+  });
 });
 test("normal and sharp go easier on you until the cap, and a level never catches the one above it", () => {
   const { normal, sharp, sweaty } = DIFFICULTY, top = (s: BotSkill) => seasoned(s, GROWN);
@@ -168,8 +172,8 @@ describe("what they know", () => {
   });
   test("with no word of you, where they set off for doesn't depend on where you are", () => {
     for (const id of ["souk", "annex"]) { const def = MAPS.find((x) => x.id === id)!, lane = def.lanes[0]!.map((p) => v(...p)).sort((a, b) => a.z - b.z), A = lane.at(-1)!, B = lane.find((p) => p.z > -25)!;
-      /** how far up the map, on average, their plans end in the first 40 seconds, with you hidden at `at` */
-      const ends = (at: THREE.Vector3) => { const zs: number[] = []; for (let i = 0; i < 4; i++) { const m = match("normal", at, def); m.there.seen = false; const had = new Set<object>(); m.run(40, () => { for (const b of m.squad.enemies) { const br = b.brain; if (!b.alive || had.has(br)) continue; had.add(br); if (br.do === "travel" && !br.hunt && br.after === undefined && !br.bolt && br.path.length) zs.push(br.path.at(-1)!.z); } }); } expect(zs.length).toBeGreaterThan(40); return zs.reduce((a, z) => a + z, 0) / zs.length; };
+      /** how far up the map, on average, their plans end in the first 40 seconds, with you hidden at `at`. Seeded the same both times, so anything that heeds where you are is all that can tell them apart */
+      const ends = (at: THREE.Vector3) => seeded(1, () => { const zs: number[] = []; for (let i = 0; i < 4; i++) { const m = match("normal", at, def); m.there.seen = false; const had = new Set<object>(); m.run(40, () => { for (const b of m.squad.enemies) { const br = b.brain; if (!b.alive || had.has(br)) continue; had.add(br); if (br.do === "travel" && !br.hunt && br.after === undefined && !br.bolt && br.path.length) zs.push(br.path.at(-1)!.z); } }); } expect(zs.length).toBeGreaterThan(40); return zs.reduce((a, z) => a + z, 0) / zs.length; });
       // they used to follow you there: the ends moved 30 to 50 m with you
       expect(A.z - B.z).toBeGreaterThan(40); expect(Math.abs(ends(A) - ends(B))).toBeLessThan(8); }
   });
@@ -226,12 +230,13 @@ describe("playing clever", () => {
   });
   /** Somebody showing a shoulder, and the shot they wanted. */
   const baited = (cycle: number) => { for (let i = 0; i < 12; i++) { const m = match("sweaty", nest); let b: Bot | undefined; if (!until(m, 60, () => !!(b = m.squad.bots.find((x) => x.alive && x.brain.do === "bait")))) continue; const post = (b!.brain as { post: { peek: number[] } }).post, from = nest.clone().setY(nest.y + 1.6); m.run(0.2); if (b!.brain.do !== "bait") continue; m.squad.heard(m.me, from, b!.chest(v(0, 0, 0)).add(v(0, 0.9, 0)).sub(from).normalize(), 40, cycle); return { m, b: b!, post, swung: until(m, 0.4, () => b!.brain.do === "peek") }; } throw new Error("nobody ever tried it"); };
-  test("a shoulder draws your shot, then they swing out before a bolt is worked", () => { const s = baited(0.95); expect(s.swung).toBe(true); expect((s.b.brain as { keen?: boolean }).keen).toBe(true); });
-  test("they don't swing into a gun that's still firing", () => { expect(baited(0.1).swung).toBe(false); });
+  // seeded, and tried on a few seeds, since who baits and when is a roll of the dice
+  test("a shoulder draws your shot, then they swing out before a bolt is worked", () => { for (const k of [1, 2, 3]) { const s = seeded(k, () => baited(0.95)); expect(s.swung).toBe(true); expect((s.b.brain as { keen?: boolean }).keen).toBe(true); } });
+  test("they don't swing into a gun that's still firing", () => { for (const k of [1, 2, 3]) expect(seeded(k, () => baited(0.1)).swung).toBe(false); });
   test("the shoulder is all there is to see", () => { let shown = 0, head = 0; const m = match("promax", nest); m.run(150, () => { for (const b of m.squad.bots) if (b.alive && b.brain.do === "bait" && !b.brain.taken && m.clock.t > 0 && b.pos.distanceTo(b.brain.at) < 0.15) { shown++; if (m.world.clear(m.me.eye(v(0, 0, 0)), b.brain.at.clone().setY(b.pos.y + 1.35))) head++; } }); expect(shown).toBeGreaterThan(0); expect(head / shown).toBeLessThan(0.1); });
   test("drop one and somebody near and free comes straight for you", () => {
-    let n = 0, came = 0; for (let i = 0; i < 25; i++) { const m = match("promax", nest); m.there.seen = false; m.run(6); const b = m.squad.bots.find((x) => x.alive)!, coming = (o: Bot) => (o.brain.do === "travel" && !!o.brain.rush && o.brain.hunt!.distanceTo(nest) < 1) || (o.brain.do === "peek" && !!o.brain.keen), free = m.squad.bots.filter((o) => o !== b && o.alive && !o.target && !o.flee && !o.cook && o.reload <= 0 && o.pos.distanceTo(b.pos) < 26 && !coming(o)); if (!free.length) continue; n++; m.kill(b); /* it takes a moment to say where from */ m.run(1.3); if (free.some(coming)) came++; }
-    expect(n).toBeGreaterThan(10); expect(came / n).toBeGreaterThan(0.7);
+    /* seeded, and over fifty: any seed lands at 0.85 to 1 */ const [n, came] = seeded(1, () => { let n = 0, came = 0; for (let i = 0; i < 50; i++) { const m = match("promax", nest); m.there.seen = false; m.run(6); const b = m.squad.bots.find((x) => x.alive)!, coming = (o: Bot) => (o.brain.do === "travel" && !!o.brain.rush && o.brain.hunt!.distanceTo(nest) < 1) || (o.brain.do === "peek" && !!o.brain.keen), free = m.squad.bots.filter((o) => o !== b && o.alive && !o.target && !o.flee && !o.cook && o.reload <= 0 && o.pos.distanceTo(b.pos) < 26 && !coming(o)); if (!free.length) continue; n++; m.kill(b); /* it takes a moment to say where from */ m.run(1.3); if (free.some(coming)) came++; } return [n, came]; });
+    expect(n).toBeGreaterThan(20); expect(came / n).toBeGreaterThan(0.7);
   });
   test("work a bolt in view of their cover and they step out together, but not into a gun that's still firing", () => {
     /* whether they step out is a roll of the dice, so it stops trying once enough have */
@@ -243,13 +248,13 @@ describe("playing clever", () => {
     expect(came / near).toBeGreaterThan(0.6); const m = match("sweaty", away); m.run(6); m.squad.reloading(m.me); expect(m.squad.bots.some((o) => o.brain.do === "travel" && o.brain.rush)).toBe(false);
   });
   for (const d of CLEVER) test(`${d}: some come out sliding and some jumping, and they land where they can stand`, () => { const m = match(d, nest); let low = 9, high = 0; m.run(60, () => { for (const b of m.squad.bots) if (b.alive) { const g = m.nav.floor(b.pos); if (g === null) continue; const h = b.head(v(0, 0, 0)).y - g; low = Math.min(low, h); high = Math.max(high, h); } }); expect(m.cues.some((c) => c.kind === "slide")).toBe(true); expect(m.cues.some((c) => c.kind === "jump")).toBe(true); expect(high - low).toBeGreaterThan(0.8); });
-  test("while one has you in its sights another comes round", () => { const pairs = (d: Difficulty) => { let n = 0; for (let i = 0; i < 8; i++) { const m = match(d, nest); m.run(12, () => { if (m.squad.bots.some((b) => b.alive && b.seen && b.target === m.me) && m.squad.bots.some((o) => o.alive && !o.seen && o.brain.do === "travel" && o.brain.rush)) n++; }); } return n; }; expect(pairs("promax")).toBeGreaterThan(20); expect(pairs("sweaty")).toBeGreaterThan(20); expect(pairs("normal")).toBe(0); });
+  test("while one has you in its sights another comes round", () => { /* seeded, since a side that rolls almost no fast guns has few to pin you with: seed 1 gives some hundreds of frames each */ const pairs = (d: Difficulty) => seeded(1, () => { let n = 0; for (let i = 0; i < 8; i++) { const m = match(d, nest); m.run(12, () => { if (m.squad.bots.some((b) => b.alive && b.seen && b.target === m.me) && m.squad.bots.some((o) => o.alive && !o.seen && o.brain.do === "travel" && o.brain.rush)) n++; }); } return n; }); expect(pairs("promax")).toBeGreaterThan(20); expect(pairs("sweaty")).toBeGreaterThan(20); expect(pairs("normal")).toBe(0); });
   test("step out where Pro Max was watching and it's half way to a good shot already, and Normal starts from nothing", () => {
     const best = (d: Difficulty) => { const m = match(d, nest), had = new Map<Bot, boolean>(); let heat = 0; for (let i = 0; i < 40; i++) { m.there.seen = i % 2 === 0; m.run(i % 2 ? 1.6 : 0.6, () => { for (const b of m.squad.enemies) { const has = b.alive && !!b.target; if (has && !had.get(b)) heat = Math.max(heat, b.focus.settled); had.set(b, has); } }); } return heat; };
     expect(best("promax")).toBeGreaterThan(0.7); expect(best("normal")).toBeLessThan(0.1);
   });
   /** Somebody close by behind a wall, going this fast. How many of those near enough turned to look, over `n` matches seeded from `seed`, so it's the same every run. */
-  const noticed = (d: Difficulty, speed: number, wait = 0.5, n = 30, seed = 1) => { const rand = Math.random; let h = seed; Math.random = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; }; try { let near = 0, turned = 0; for (let i = 0; i < n; i++) { const m = match(d, away); m.run(5); m.there.seen = false; const b = m.squad.enemies.find((x) => x.alive && !x.target && !x.mind); if (!b) continue; m.me.pos.copy(b.pos).add(v(6, 0, 6)); m.me.vel.set(speed, 0, 0); near++; let heard = false; m.run(wait, () => { if (b.mind && b.mind.at.distanceTo(m.me.pos) < 6) heard = true; }); if (heard) turned++; } expect(near).toBeGreaterThan(n / 2); return turned / near; } finally { Math.random = rand; } };
+  const noticed = (d: Difficulty, speed: number, wait = 0.5, n = 30, seed = 1) => seeded(seed, () => { let near = 0, turned = 0; for (let i = 0; i < n; i++) { const m = match(d, away); m.run(5); m.there.seen = false; const b = m.squad.enemies.find((x) => x.alive && !x.target && !x.mind); if (!b) continue; m.me.pos.copy(b.pos).add(v(6, 0, 6)); m.me.vel.set(speed, 0, 0); near++; let heard = false; m.run(wait, () => { if (b.mind && b.mind.at.distanceTo(m.me.pos) < 6) heard = true; }); if (heard) turned++; } expect(near).toBeGreaterThan(n / 2); return turned / near; });
   test("Pro Max hears a sprint close by at once, and nobody hears a walk", () => { expect(noticed("promax", 7.2)).toBeGreaterThan(0.8); expect(noticed("promax", 5.2)).toBe(0); });
   // over 60 matches the rates sit well clear of these on any seed: Sharp about 0.45 to 0.6, Chill about 0.2 to 0.4 given 8 seconds and 0.15 to 0.2 given 3
   test("below Sweaty they hear a sprint now and then, Sharp sooner than Chill, and Braindead never", () => { const sharp = noticed("sharp", 7.2, 3, 60); expect(sharp).toBeGreaterThan(0.25); expect(sharp).toBeLessThan(0.95); expect(noticed("chill", 7.2, 8, 60)).toBeGreaterThan(0.1); expect(noticed("chill", 7.2, 3, 60)).toBeLessThan(sharp); expect(noticed("braindead", 7.2, 8)).toBe(0); expect(noticed("sharp", 5.2, 3)).toBe(0); }, 600_000);
