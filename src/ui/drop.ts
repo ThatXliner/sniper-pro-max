@@ -1,4 +1,4 @@
-import { holdover, type Rifle } from "../game/config";
+import { holdover, strays, type Rifle } from "../game/config";
 import { h } from "./dom";
 
 const W = 640, H = 84, L = 6, R = 58, FAR = 212, MEN = [50, 100, 150, 200], TOP = 9, /** pixels to a metre of height */ TALL = 30, /** middle of a head, in metres off the ground, which is where the crosshair is */ EYE = 1.68;
@@ -12,7 +12,7 @@ const man = (m: number) => `<g class="soft man" transform="translate(${X(m)} 0)"
 /** How far above the crosshair a bullet is at `m` when the gun is tipped up so it falls onto the head at `at`. */
 const rise = (r: Rifle, m: number, at = 0) => (at ? (low(r, at) / at) * m : 0) - low(r, m);
 /** How far a flintlock's ball can stray, in metres up or down for every metre it flies. */
-const wander = (r: Rifle) => (r.flint ? Math.tan((r.flint.wander * Math.PI) / 180) : 0);
+const wander = (r: Rifle) => (r.flint && strays(r) ? Math.tan((r.flint.wander * Math.PI) / 180) : 0);
 /** Everywhere the ball can go when it wanders, as a band around the path. */
 const band = (r: Rifle, at = 0) => { const up: string[] = [], down: string[] = []; for (let i = 0; i <= 160; i++) { const m = (i / 160) * FAR, c = Y(EYE + rise(r, m, at)), w = wander(r) * m * TALL, x = X(m).toFixed(1); if (c - w >= GROUND) break; up.push(`${x} ${(c - w).toFixed(1)}`); down.unshift(`${x} ${Math.min(c + w, GROUND).toFixed(1)}`); } return `M${[...up, ...down].join("L")}Z`; };
 const path = (r: Rifle, at = 0) => { let p = ""; for (let i = 0; i <= 160; i++) { const m = (i / 160) * FAR, y = Y(EYE + rise(r, m, at)); p += `${p ? "L" : "M"}${X(m).toFixed(1)} ${Math.min(y, GROUND).toFixed(1)}`; if (y >= GROUND) break; } return p; };
@@ -20,7 +20,7 @@ const path = (r: Rifle, at = 0) => { let p = ""; for (let i = 0; i <= 160; i++) 
 /** How to put this gun's bullet on a head at `m`, in terms you can find in the scope. */
 const hold = (r: Rifle, m: number) => {
   const d = low(r, m), people = Math.round((d / 1.8) * 2) / 2, tall = d < 1.3 ? "" : `, about ${people === 1 ? "one person" : `${people} people`} tall`;
-  return `At ${m} m, ${r.scope === "ladder" ? `put the scope's ${m} m mark on their head` : `aim ${cm(d)} over their head${tall}`}${r.flint ? `. The ball still strays up to ${cm(wander(r) * m)}` : ""}`;
+  return `At ${m} m, ${r.scope === "ladder" ? `put the scope's ${m} m mark on their head` : `aim ${cm(d)} over their head${tall}`}${strays(r) ? `. The ball still strays up to ${cm(wander(r) * m)}` : ""}`;
 };
 
 /** Where a bullet goes when you put the crosshair on somebody's head. Heights are to scale. The dashed path is the gun you have now. */
@@ -28,7 +28,7 @@ export function bulletDrop(r: Rifle, was: Rifle) {
   const flat = !r.drop, other = was.drop !== r.drop || (r.drop && was.velocity !== r.velocity), rest = flat ? "None. It goes where you point it" : `Aim at the head at 100 m and it hits ${lands(low(r, 100))}`;
   const f = h("figure", "drop", `<figcaption><b>Bullet drop</b><span>${rest}</span></figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Bullet drop. ${flat ? "None" : MEN.map((m) => `${cm(low(r, m))} at ${m} metres`).join(", ")}.">
     ${MEN.map(man).join("")}<path class="ground" d="M0 ${GROUND}H${W}"/><path class="sight" d="M${L} ${Y(EYE)}H${W}"/>
-    ${other ? `<path class="was" d="${path(was)}"/>` : ""}${r.flint ? `<path class="band" d="${band(r)}"/><path class="band aim"/>` : ""}<path class="shot" d="${path(r)}"/><path class="head"/>
+    ${other ? `<path class="was" d="${path(was)}"/>` : ""}${strays(r) ? `<path class="band" d="${band(r)}"/><path class="band aim"/>` : ""}<path class="shot" d="${path(r)}"/><path class="head"/>
     ${/* the path only ever comes down, so on the near side of somebody it's above the label, unless it's about to land */ MEN.map((m) => { const d = low(r, m), hit = d < EYE, near = d < 1.15; return `${hit ? `<circle class="hit" cx="${X(m)}" cy="${Y(EYE - d).toFixed(1)}" r="3.5"/>` : ""}<text x="${X(m) + (near ? -11 : 11)}" y="${GROUND - 7}" class="cm ${hit ? "" : "miss"}" text-anchor="${near ? "end" : "start"}">${flat ? "" : cm(d)}</text><text class="dim" x="${X(m)}" y="${H - 4}" text-anchor="middle">${m} m</text>`; }).join("")}
     <circle class="at" r="3.5"/></svg>`), svg = f.querySelector("svg")!, dot = f.querySelector<SVGCircleElement>(".at")!;
   const men = f.querySelectorAll(".man"), labels = f.querySelectorAll(".cm"), head = f.querySelector<SVGPathElement>(".head")!, spread = f.querySelector<SVGPathElement>(".band.aim"), caption = f.querySelector("figcaption span")!;
