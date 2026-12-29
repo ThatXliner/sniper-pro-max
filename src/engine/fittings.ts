@@ -87,7 +87,7 @@ export class Fittings {
     });
   }
   private light(i: number, hit: Hit | null, gone: number, moved: boolean) {
-    /* it went by itself, so there's no hole in it: that's far off to the side */ const whole = hit && !hit.out.lengthSq();
+    /* it went by itself or it's paper, so there are no cracks in it: they're far off to the side */ const whole = hit && (!hit.out.lengthSq() || !!this.board.paper?.has(this.board.lights[i]!.on));
     const u = new THREE.Vector3(), v = new THREE.Vector3(), p = new THREE.Vector3(); if (hit) { u.set(0, 1, 0).cross(hit.out); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize(); v.crossVectors(hit.out, u); }
     for (const { geo, list, rest } of this.spots[i]!) {
       const at = geo.getAttribute("shot") as THREE.BufferAttribute, to = at.array as Float32Array; let lo = Infinity, hi = -1;

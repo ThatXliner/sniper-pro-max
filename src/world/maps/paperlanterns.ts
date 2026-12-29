@@ -1,5 +1,5 @@
 import type { Kit, MapPlan } from "../kit";
-import { bell as cast } from "../parts/bells";
+import { bell as cast, duck } from "../parts/bells";
 import { aerial, balcony, building, hipRoof, mass, skyline, STYLES, type Built, type Style } from "../parts/buildings";
 import { around, beam, paint, pole, prism, type Dir, type Face, type Rect, type V3 } from "../parts/forms";
 import { broadleaf, bush, pine } from "../parts/green";
@@ -9,11 +9,12 @@ import { instead, seen } from "../parts/hand";
 import { prepare } from "./paperlanterns/ghost";
 import { MOODS } from "../parts/moods";
 import { Plan } from "../parts/plan";
+import { row } from "../parts/hung";
 import { dug, pool } from "../parts/pool";
 import { bridge, landing, rail, ramp, stairs, takeoff, wallLamp } from "../parts/ways";
 import { weatherHouse, type Weather } from "../parts/wear";
 import { barrels, bench, crates, stall } from "../parts/yard";
-import { arcade, banner, battens, DARKWOOD, crest, dryingDeck, float, LACQUER, lantern, noren, redBridge, roped, slats, stoneLantern, string, tall, washing, type Glow } from "./paperlanterns/festival";
+import { arcade, banner, battens, DARKWOOD, crest, dryingDeck, float, LACQUER, lantern, noren, redBridge, roped, slats, stoneLantern, string, tall, washing, WAVE, type Glow } from "./paperlanterns/festival";
 import { bay, fireTower, lookout, vent } from "./paperlanterns/fronts";
 import { faraway, finish, laid } from "./paperlanterns/grain";
 import { hollow } from "./paperlanterns/pond";
@@ -73,7 +74,7 @@ function temple(k: Kit) {
   for (const s of [-1, 1]) { k.slab(stone.surf, s * 2.5, s * 2.95, 0, 0.9, 40.8, FRONT, { bevel: 0, tint: stone.tint }); k.slab(cap.surf, s * 2.46, s * 2.99, 0.9, 1.02, 40.74, FRONT, { tint: cap.tint }); stoneLantern(k, s * 2.72, 1.02, 41.1, 1.2); }
   // the gate, and a screen behind it so nobody shoots in from the street
   for (const s of [-1, 1]) { k.cyl("wood", s * 2.9, TEMPLE, 46.4, 0.24, 0.21, 4, 12, { tint: LACQUER }); instead(k, () => k.cyl("castle", s * 2.9, TEMPLE, 46.4, 0.34, 0.3, 0.3, 12, { tint: 0xc8c8c0 }), (g) => footing(g, s * 2.9, TEMPLE, 46.4, 0.38)); } k.slab("wood", -4, 4, 6.35, 6.65, 46.26, 46.54, { tint: LACQUER, bevel: 0.03 }); k.slab("wood", -4.5, 4.5, 7, 7.28, 46.18, 46.62, { tint: LACQUER, bevel: 0.03 }); k.slab("slate", -4.8, 4.8, 7.28, 7.42, 46.08, 46.72, { tint: 0x8a96a0, bevel: 0.03 }); k.slab("wood", -0.24, 0.24, 6.65, 7, 46.3, 46.5, { solid: false, tint: LACQUER });
-  lantern(k, [0, 6.34, 46.4], 0.5, glow(), 22); for (const s of [-1, 1]) lantern(k, [s * 1.7, 6.34, 46.4], 0.26, glow());
+  const on = row([-1.7, 6.34, 46.4], [1.7, 6.34, 46.4], WAVE), hang = (x: number, r: number, light = 0) => lantern(k, [x, 6.34, 46.4], r, glow(), light, on([x, 6.34, 46.4])); hang(0, 0.5, 22); for (const s of [-1, 1]) hang(s * 1.7, 0.26);
   k.slab("limewash", -3.1, 3.1, TEMPLE, TEMPLE + 2.1, 49.1, 49.34, { bevel: 0, tint: 0xf4e8d8 }); instead(k, () => { k.slab("slate", -3.4, 3.4, TEMPLE + 2.1, TEMPLE + 2.3, 48.9, 49.54, { tint: 0x8a96a0 }); k.slab("castle", -3.2, 3.2, TEMPLE, TEMPLE + 0.4, 49.04, 49.4, { tint: 0xc8c8c0, bevel: 0.02 }); }, (g) => { coping(g, "x", -3.45, 3.45, 49.22, TEMPLE + 2.1, 0.36, [1, -1], 0x8a96a0); for (let i = 0; i < 6; i++) g.slab("blocks", -3.2 + (i * 6.4) / 6 + 0.008, -3.2 + ((i + 1) * 6.4) / 6 - 0.008, TEMPLE, TEMPLE + 0.36 + (i % 3) * 0.015, 49.04, 49.4, { bevel: 0.025, tint: [0xc8c4bc, 0xb4b0a8, 0xd4d0c4][i % 3]! }); }); signboard({ k, side: "z-", at: 49.1 }, plan.by("MIND THE CANDLES", "PLEASE DRUM LATER"), 0, TEMPLE + 1.1, 0.34, { board: paint("wood", plan.by(0x8a3a2c, 0x34507a)) });
   // the hall at the back
   const hall: Style = { ...plan.by(WARM, COOL), upper: undefined, wall: paint("limewash", 0xffe8cc), storey: 3.6, trim: paint("wood", plan.by(LACQUER, 0x3f5474)), window: { ...STYLES.timbered.window, every: 2.2, shutters: undefined, boxes: 0 } };
@@ -164,7 +165,7 @@ function roofs(k: Kit) {
   const [, , head] = stairs(k, 14.4, 0, 15.7, "z+", 1.5, TEA, { kind: "open", run: 8.4, rails: [1, -1], rail: "wood", m: paint("woodLight", 0xb89878) }); landing(k, 13.6, 15.3, TEA, head, 26.2, { kind: "wood", rails: ["z1"], legs: 0 }); takeoff(k, [15.25, head + 0.2], [15.25, 26], TEA); takeoff(k, [17.45, 23.8], [17.45, 26], 5.6);
   dryingDeck(k, 8.6, 13.62, TEA, 24.3, 25.7, (_, z) => tiles(6, 0.4, 25 - z)); takeoff(k, [11, 25.65], [13.5, 25.65], TEA); dryingDeck(k, 11, 13.7, FAR, 28.4, 31.4, (x, z) => 6.12 + (Math.min(13 - x, z - 29) + OVER) * 0.38, ["x1"]); takeoff(k, [11.1, 28.45], [13.6, 28.45], FAR);
   // over the street, from the near roof to the tea house
-  roped(k, (k) => ramp(k, [-3.1, tiles(6, 0.38, 0) - 0.05, 21.4], [3.1, tiles(6, 0.4, 3.6), 21.4], 1.4, { m: paint("woodLight", 0xc8b090), rails: "rope", cleats: true })); for (const x of [-2, 0, 2]) lantern(k, [x, 6.2 + x * 0.2, 21.4], 0.32, glow(), x ? 0 : 14);
+  roped(k, (k) => ramp(k, [-3.1, tiles(6, 0.38, 0) - 0.05, 21.4], [3.1, tiles(6, 0.4, 3.6), 21.4], 1.4, { m: paint("woodLight", 0xc8b090), rails: "rope", cleats: true })); const on = row([-2, 5.8, 21.4], [2, 6.6, 21.4], WAVE); for (const x of [-2, 0, 2]) { const p: V3 = [x, 6.2 + x * 0.2, 21.4]; lantern(k, p, 0.32, glow(), x ? 0 : 14, on(p)); }
   arcade(k, -3.3, 3.3, 3.85, 30, 38, glow());
   // what people leave on roofs
   washing(k, [r + 1.4, LONG + 1.9, 30], [r + 1.4, LONG + 1.9, 34.6], SHEETS); for (const z of [30, 34.6]) pole(k, paint("woodLight", 0xc8b070), [r + 1.4, 7.6, z], [r + 1.4, LONG + 2, z], 0.03); washing(k, [18.4, 7.5, 27], [23, 7.5, 27], SHEETS); for (const x of [18.4, 23]) pole(k, paint("woodLight", 0xc8b070), [x, 5.6, 27], [x, 7.6, 27], 0.03);
@@ -212,7 +213,7 @@ function alleys(k: Kit) {
   item(k, "crates", 13.1, 0, 28.4 + 8, Math.PI / 2); stoneWall(k, [15, 27.4], [17.3, 27.4]); k.prop("covered_car", 15.9, 0, 40.2, 0.1, 0.9); item(k, "barrels", 17.3, 0, 21.4, -Math.PI / 2); k.prop("planter_pot_clay", 16.9, 0, 30.4, 0); washing(k, [13.1, 4.8, 31], [17.4, 4.8, 30.2], SHEETS); string(k, [13.1, 4.3, 36], [17.4, 2.9, 38.6], glow(), { gap: 1.2, light: 9 }); k.prop("street_rat", 16.8, 0, 19, 0.7);
   // the bath house inside: a tiled pool sunk in the floor with a ledge to sit on, buckets, and a curtain by the door
   pool(k, { at: BATH, top: 0.42, water: 0.34, seat: 0.005, floor: -0.41, cap: paint("whiteTile", 0xd8f0ec), side: paint("whiteTile", 0xa8d8d8), bed: paint("whiteTile", 0x78bcc8), line: paint("whiteTile", 0x2f6f94) }); for (const [x, z] of [[18.3, 19.5], [22.6, 21], [22.5, 26.3]] as const) instead(k, () => k.cyl("woodLight", x, 0.01, z, 0.16, 0.2, 0.26, 10, { solid: false }), (g) => pail(g, x, 0.01, z, 0.2, 0.26));
-  seen(k, (g) => { mountain(g, facing([18, 0.62, 16.33], "z+"), 5.3, 2.3, plan.by(false, true)); taps(g, 17.72, 20.2, 24.6, 4); heap(g, 23.1, 26.6, 3); }); noren(k, 17.3, 2.35, 18.2, 1.7, [plan.by(0xb03a30, 0x2f5080)]); noren(k, 17.3, 2.35, 27.6, 1.7, [plan.by(0x2f5080, 0xb03a30)]); k.lamp([20.2, 3.6, 19.4], 0xffd8a8, 26, 10); k.lamp([20.2, 3.6, 27.4], 0xffd8a8, 26, 10); for (const z of [19.4, 27.4]) lantern(k, [20.2, 5.3, z], 0.4, "warm"); signboard({ k, side: "x-", at: 17.4 }, plan.by("HOT WATER", "HOTTER WATER"), 22.9, 2.15, 0.4, { board: paint("wood", 0x34505c) }); k.slab("wood", 18.5, 21.5, 0.01, 0.46, 28.9, 29.3, { tint: 0xc8a888 }); k.prop("rubber_duck_toy", 20.4, 0.32, 23, 0.6);
+  seen(k, (g) => { mountain(g, facing([18, 0.62, 16.33], "z+"), 5.3, 2.3, plan.by(false, true)); taps(g, 17.72, 20.2, 24.6, 4); heap(g, 23.1, 26.6, 3); }); noren(k, 17.3, 2.35, 18.2, 1.7, [plan.by(0xb03a30, 0x2f5080)]); noren(k, 17.3, 2.35, 27.6, 1.7, [plan.by(0x2f5080, 0xb03a30)]); k.lamp([20.2, 3.6, 19.4], 0xffd8a8, 26, 10); k.lamp([20.2, 3.6, 27.4], 0xffd8a8, 26, 10); for (const z of [19.4, 27.4]) lantern(k, [20.2, 5.3, z], 0.4, "warm"); signboard({ k, side: "x-", at: 17.4 }, plan.by("HOT WATER", "HOTTER WATER"), 22.9, 2.15, 0.4, { board: paint("wood", 0x34505c) }); k.slab("wood", 18.5, 21.5, 0.01, 0.46, 28.9, 29.3, { tint: 0xc8a888 }); duck(k, [20.4, 0.32, 23], 0.6);
 }
 
 function middle(k: Kit) {

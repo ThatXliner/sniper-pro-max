@@ -117,6 +117,9 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **Water that answers.** `bell(k, { ..., ripples: 56 })` sends rings that many metres out over all the still water round a bell each time it rings. They need nothing else from the map, and flat water costs what it did.
 - `floating(k, () => { ... })` round leaves lying on the water, drawn in `cloth`, lets them slide aside as somebody wades past: `floating(k, () => k.poly("cloth", [a, b, c, d], [0, 1, 0], uvs, 0x8a9a3a));`
+  - A last number is how fast the knock goes, in metres a second. Left out, it's a steel rope and over at once. At 6 you can watch it go from lantern to lantern.
+  - `const on = row(a, b, 6)` is the same for a row of things under something stiff, like a beam, which doesn't dip.
+- A light in something `soft` is a flame behind paper: hit, it goes out with a wisp of smoke, and no glass breaks.
 
 **loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, and `wheelie` rolls off the way it was hit until it meets a wall or an edge. The rest are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass. With `hangs` it swings along with something `hung`, and a knock on that shakes some of them off: `for (const p of drops) loose(k, "crystal", (g) => drop(g, p), { hangs: on });`
 - Snow on something long goes all at once as `clod(k, at, deep, far, fine, "slab")`, lump after lump away from the hit. A gap of more than 0.3 m stops it. For another sort of thing that does that, say `runs`, in metres a second.

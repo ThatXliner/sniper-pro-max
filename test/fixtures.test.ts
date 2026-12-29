@@ -59,6 +59,11 @@ test("a knock on a lampshade takes its bulb with it, and one far up the flex doe
   const make = () => { const k = new Kit(); hung(k, [0, 5, 0], () => { k.box("enamel", 0, 3, 0, 0.4, 0.2, 0.4, { solid: false }); k.box("lampWarm", 0, 2.88, 0, 0.1, 0.04, 0.1, { solid: false }); k.box("rubber", 0, 4, 0, 0.02, 2, 0.02, { solid: false }); }); return new Fixtures(board(k)); };
   const a = make(), c = make(); a.jolt(0, V(0.2, 3, 0), OUT); expect(a.hits.filter(Boolean).length).toBe(1); c.jolt(0, V(0, 4.6, 0), OUT); expect(c.hits.some(Boolean)).toBe(false);
 });
+test("a paper lantern that's hit goes dark with a wisp of smoke: no glass, no sparks, and no cracks in the paper", () => {
+  const k = new Kit(); hung(k, [0, 4, 0], () => k.box("winWarm", 0, 3, 0, 0.4, 0.4, 0.4, { solid: false }), { soft: true }); const b = { ...board(k), paper: new Set([0]) }, heard: string[] = []; let smoke = 0, bits = 0; expect(b.lights.length).toBe(1);
+  const f = new Fixtures(b, { emit: () => void smoke++, bit: () => void bits++, streak: () => void bits++ } as never, (cue) => heard.push(cue)); f.strike(0, V(0, 3, 0.2), OUT); for (let i = 0; i < 180; i++) f.update(1 / 60);
+  expect(f.gone(0)).toBe(1); expect(heard).toEqual(["page_burst"]); expect(smoke).toBeGreaterThan(0); expect(bits).toBe(0);
+});
 test("a fire isn't a light bulb: nothing puts it out", () => {
   const k = new Kit(); aglow(k, () => k.box("lampWarm", 0, 1, 0, 0.3, 0.3, 0.3, { solid: false })); expect(board(k).lights.length).toBe(0);
 });
