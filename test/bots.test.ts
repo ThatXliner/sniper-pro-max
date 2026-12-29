@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, setDefaultTimeout } from "bun:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
@@ -24,7 +24,12 @@ setDefaultTimeout(180_000);
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), ME = 1;
 /** Runs `go` with Math.random seeded from `seed`, so a test of what bots choose by chance gets the same chances every run. */
-function seeded<T>(seed: number, go: () => T): T { const rand = Math.random; let h = seed; Math.random = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; }; try { return go(); } finally { Math.random = rand; } }
+const dice = (seed: number) => { let h = seed; return () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; }; };
+function seeded<T>(seed: number, go: () => T): T { const rand = Math.random; Math.random = dice(seed); try { return go(); } finally { Math.random = rand; } }
+// and every test is: a bot's dice left to chance land on a bad roll now and then, and which tests ran before decides how often
+const rand = Math.random;
+beforeEach(() => { Math.random = dice(1); });
+afterEach(() => { Math.random = rand; });
 describe("what they remember of your spot", () => {
   const nest = v(0, 0, 0), victim = v(0, 0, -30), wait = (h: Haunts, s: number) => { for (let t = 0; t < s; t += 0.1) h.update(0.1); };
   const farm = (n: number, patience = 4) => { const h = new Haunts(patience); for (let i = 0; i < n; i++) h.killed(ME, nest, victim); return h; };
@@ -128,10 +133,21 @@ test("a hit from behind makes it look round or run, not carry on", () => {
   let hit = 0, did = 0; for (let i = 0; i < 25; i++) { const m = match("sharp", v(0, -60, 0)); m.run(5); for (const b of m.squad.bots.filter((x) => x.alive && !x.target)) { const back = b.pos.clone().add(v(Math.sin(b.yaw) * 15, 1, Math.cos(b.yaw) * 15)), was = b.pos.clone(); m.me.pos.copy(back); b.hurt({ zone: "limb", point: b.pos.clone(), dir: v(0, 0, -1), damage: 30, from: m.me, weapon: "Intervention", distance: 15, tags: null! }); m.me.pos.set(0, -60, 0); m.run(0.8); hit++; const a = Math.atan2(-(back.x - b.pos.x), -(back.z - b.pos.z)) - b.yaw; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 1 || (b.brain.do === "travel" && b.brain.bolt) || b.brain.do === "hide" || b.pos.distanceTo(was) > 3.5) did++; break; } }
   expect(hit).toBeGreaterThan(15); expect(did / hit).toBeGreaterThan(0.75);
 });
-test("one that meets you in the open dodges or takes cover, and the chill ones don't", () => {
+test("one that meets you in the open dodges or takes cover, and the chill ones don't, with each level up doing it more", () => {
   // a chill one that panics and runs from somebody it didn't see coming isn't dodging
-  const share = (d: Difficulty) => { const m = match(d, nest); let met = 0, moved = 0, dodged = false; const was = new Map<Bot, string>(); m.run(120, () => { for (const b of m.squad.bots) { const now = b.alive ? `${b.brain.do}${b.brain.do === "travel" && b.brain.bolt && !b.brain.scared ? "!" : ""}` : "dead"; if (b.alive && b.fresh === false && was.get(b) === "travel+" && b.seen) { met++; if (now === "duel" || now === "travel!") moved++; } if (now === "duel" || now === "travel!") dodged = true; was.set(b, b.fresh && now === "travel" && b.seen ? "travel+" : now); } if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } }); return { share: moved / met, dodged }; };
-  const sharp = share("sharp"), old = share("chill"); expect(sharp.share).toBeGreaterThan(0.75); expect(old.dodged).toBe(false);
+  const play = (d: Difficulty) => { const m = match(d, nest); let met = 0, moved = 0, dodged = false; const was = new Map<Bot, string>(); m.run(120, () => { for (const b of m.squad.bots) { const now = b.alive ? `${b.brain.do}${b.brain.do === "travel" && b.brain.bolt && !b.brain.scared ? "!" : ""}` : "dead"; if (b.alive && b.fresh === false && was.get(b) === "travel+" && b.seen) { met++; if (now === "duel" || now === "travel!") moved++; } if (now === "duel" || now === "travel!") dodged = true; was.set(b, b.fresh && now === "travel" && b.seen ? "travel+" : now); } if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } }); return { met, moved, dodged }; };
+  // seeded, and pooled over eight matches per level, so the share is the same every run
+  const share = (d: Difficulty) => { let met = 0, moved = 0, dodged = false; for (const i of SEEDS) { const r = seeded(i, () => play(d)); met += r.met; moved += r.moved; dodged ||= r.dodged; } return { met, share: moved / met, dodged }; };
+  const at = Object.fromEntries((["chill", "normal", "sharp", "sweaty", "promax"] as const).map((d) => [d, share(d)])) as Record<"chill" | "normal" | "sharp" | "sweaty" | "promax", ReturnType<typeof share>>;
+  // Chill never dodges, and gets met so seldom out in the open that there's hardly a share to count
+  expect(at.chill.dodged).toBe(false); expect(at.chill.share).toBeLessThan(0.1);
+  // the share climbs a level at a time, with room between each so a match more or less can't swap two: Normal ~57%, Sharp ~74%, Sweaty and Pro Max every time
+  for (const d of ["normal", "sharp", "sweaty"] as const) expect(at[d].met).toBeGreaterThan(100);
+  expect(at.sharp.share).toBeGreaterThan(at.normal.share + 0.08); expect(at.sweaty.share).toBeGreaterThan(at.sharp.share + 0.1); expect(at.promax.share).toBeGreaterThanOrEqual(at.sweaty.share);
+  // Sharp sits about halfway between Normal and Sweaty (54cc8ff1), not near either end
+  const mid = (at.normal.share + at.sweaty.share) / 2; expect(Math.abs(at.sharp.share - mid)).toBeLessThan(0.15);
+  // and still dodges most of the time it meets you in the open
+  expect(at.sharp.share).toBeGreaterThan(0.6);
 });
 test("normal bots aren't all alike: some never dodge, most dodge half-heartedly, and a few are sweats who know every move", () => {
   for (const [level, calm, sweaty] of [[1, 0.25, 0.1], [GROWN, 0.15, 0.2]] as const) {
@@ -407,7 +423,9 @@ describe("smoke", () => {
         m.kill(mate, from); let looked = false; m.run(2, () => { looked ||= b.mind !== was && !!b.mind && b.mind.at.distanceTo(from) < 10; }); if (looked) did++;
       } expect(n).toBeGreaterThan(20); return did / n;
     };
-    test("one it saw drop out of the corner of its eye: a Chill bot misses it now and then, a sweat hardly ever", () => { const chill = noticed("chill", "aside"), sweaty = noticed("sweaty", "aside"); expect(1 - chill).toBeGreaterThan(0.35); expect(1 - chill).toBeLessThan(0.85); expect(1 - sweaty).toBeLessThan(0.15); });
+    /** The same share over 120 drops, thirty from each of four seeds: one seed's thirty put a sweat anywhere from 0.03 to 0.2 */
+    const often = (d: Difficulty, where: "aside" | "behind") => [1, 2, 3, 4].reduce((all, sd) => all + seeded(sd, () => noticed(d, where)), 0) / 4;
+    test("one it saw drop out of the corner of its eye: a Chill bot misses it now and then, a sweat hardly ever", () => { const chill = often("chill", "aside"), sweaty = often("sweaty", "aside"); expect(1 - chill).toBeGreaterThan(0.35); expect(1 - chill).toBeLessThan(0.85); expect(1 - sweaty).toBeLessThan(0.15); });
     test("one that dropped behind its back it doesn't know of from the death alone", () => { expect(noticed("sweaty", "behind")).toBe(0); });
   });
   test("what one sees go up it tells the others", () => {

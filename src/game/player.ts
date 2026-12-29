@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Input } from "../engine/input";
-import { newContact, type Collision, type RayHit } from "../engine/world";
+import { newContact, type Collision, type Nearby, type RayHit } from "../engine/world";
 import type { Legs, Physics } from "./config";
 import { ACCEL, AIR, AIR_CAP, AIR_TOP, LAND_TOP, PRONE_GRIP, SLIDE_RUB, SLIDE_SKID, SLIDE_START, SLIDE_TURN, accelerate, carryLanding, drag, rub, steer } from "./core";
 
@@ -584,12 +584,13 @@ export class Player {
   private barred(a: THREE.Vector3, b: THREE.Vector3, tallA: number, tallB: number): THREE.Vector3 | null {
     const p = this.barA, q = this.barB; return this.world.crossed(p.set(a.x, a.y + MIDDLE, a.z), q.set(b.x, b.y + MIDDLE, b.z)) ?? this.world.crossed(p.setY(a.y + tallA - R), q.setY(b.y + tallB - R));
   }
-  /** The first way up to `to` that goes through nothing, or null. Nothing would stop you once you'd set off. */
-  private wayUp(to: THREE.Vector3, dur: number, look: THREE.Vector3, low: boolean): Climb | null {
-    const a = new THREE.Vector3(), b = new THREE.Vector3();
+  /** The first way up to `to` that goes through nothing, or null. Nothing would stop you once you'd set off. `crosses` says, as `barred` would ask the map, whether there's something between two points. */
+  private wayUp(to: THREE.Vector3, dur: number, look: THREE.Vector3, low: boolean, crosses = (p: THREE.Vector3, q: THREE.Vector3) => !!this.world.crossed(p, q)): Climb | null {
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), p = new THREE.Vector3(), q = new THREE.Vector3();
+    const barred = (tallA: number, tallB: number) => crosses(p.set(a.x, a.y + MIDDLE, a.z), q.set(b.x, b.y + MIDDLE, b.z)) || crosses(p.setY(a.y + tallA - R), q.setY(b.y + tallB - R));
     for (const [out, over] of WAYS) {
       const c: Climb = { from: this.pos.clone(), to, dur: dur + out * BACKING, ox: -look.x, oz: -look.z, out, over }, tall = (t: number) => (low ? Math.max(LOW, this.height - 9 * t * c.dur) : this.height); let ok = true; a.copy(this.pos);
-      for (let i = 1; ok && i <= BITS; i++) { climb(c, i / BITS, b); ok = !this.barred(a, b, tall((i - 1) / BITS), tall(i / BITS)); a.copy(b); }
+      for (let i = 1; ok && i <= BITS; i++) { climb(c, i / BITS, b); ok = !barred(tall((i - 1) / BITS), tall(i / BITS)); a.copy(b); }
       if (ok) return c;
     } return null;
   }
@@ -613,16 +614,22 @@ export class Player {
   private climbOut(wall: RayHit, look: THREE.Vector3, highest: number): boolean {
     const { pos, spare: t } = this, d = wall.normal.clone().setY(0).normalize().negate(); if (look.dot(d) < 0.7) return false;
     const p = new THREE.Vector3(), face = (wall.point.x - pos.x) * d.x + (wall.point.z - pos.z) * d.z, at = (side: number, on: number, y: number) => p.set(pos.x - d.z * side + d.x * on, y, pos.z + d.x * side + d.z * on);
-    const fits = (side: number, on: number, y: number) => { at(side, on, y); const { x, z } = p; this.world.capsule(p, R, LOW, t); return Math.hypot(p.x - x, p.z - z) < 0.02 && !t.ceil; };
-    const clear = (side: number, h: number) => !this.world.cast(at(side, 0, pos.y + h), d, face + 0.9, 0, true);
+    // every ray below stays within half a metre either side, from you to just past the wall, and from your feet to the top of the search
+    const box = new THREE.Box3(); for (const [side, on] of [[-0.5, 0], [0.5, 0], [-0.5, face + 0.9], [0.5, face + 0.9]] as const) box.expandByPoint(at(side, on, pos.y)); box.max.y = pos.y + highest + 0.5; box.expandByScalar(0.05);
+    const { meets, first } = this.world.nearby(box), clear = (side: number, h: number) => !meets(at(side, 0, pos.y + h), d, face + 0.9);
+    // and every way up, which can back off a metre first and go up to a metre over the top, standing tall; asked about only once there's a way to try
+    let climbs: Nearby | undefined; const climbing = () => { const b = new THREE.Box3(); for (const [side, on] of [[-0.5, -1], [0.5, -1], [-0.5, face + 0.9], [0.5, face + 0.9]] as const) b.expandByPoint(at(side, on, pos.y)); b.max.y = pos.y + highest + 1 + this.height; return b.expandByScalar(0.05); };
+    // a higher look often finds the same sill as a lower one, so what was already learned about a spot isn't asked again
+    const fitted = new Map<string, boolean>(), failed = new Set<string>();
+    const fits = (side: number, on: number, y: number) => { const key = `${side},${on},${y}`, was = fitted.get(key); if (was !== undefined) return was; at(side, on, y); const { x, z } = p; this.world.capsule(p, R, LOW, t); const ok = Math.hypot(p.x - x, p.z - z) < 0.02 && !t.ceil; fitted.set(key, ok); return ok; };
     // anything you'd fit through is wide and tall enough for one of these to find, so a plain wall costs little
     for (let h = 0.6; h < highest + 0.5; h += 0.4) if ([0, 0.5, -0.5].some((side) => clear(side, h))) for (const side of ASIDE) {
       if (!clear(side, h)) continue;
-      const sill = this.world.cast(at(side, face + 0.05, pos.y + h), DOWN, h, 0, true), y = sill ? sill.point.y + 0.02 : 0; if (!sill || sill.normal.y < 0.75 || y - pos.y < 0.35 || y - pos.y > highest) continue;
-      let deep = 0.05; while (deep < 0.8 && this.world.cast(at(side, face + deep, pos.y + h), DOWN, pos.y + h - y + 0.1, 0, true)) deep += 0.05;
+      const sill = first(at(side, face + 0.05, pos.y + h), DOWN, h), y = sill ? sill.point.y + 0.02 : 0; if (!sill || sill.normal.y < 0.75 || y - pos.y < 0.35 || y - pos.y > highest) continue;
+      let deep = 0.05; while (deep < 0.8 && meets(at(side, face + deep, pos.y + h), DOWN, pos.y + h - y + 0.1)) deep += 0.05;
       // room for all of you from here to clear of the wall
-      if (deep >= 0.8 || ![0, face, face + deep, face + deep + R + 0.05].every((on) => fits(side, on, y))) continue;
-      const rise = y - pos.y, way = this.wayUp(at(side, face + deep, y).clone(), 0.19 + rise * 0.09, d, true); if (!way) continue;
+      const spot = `${side},${y},${deep}`; if (deep >= 0.8 || failed.has(spot) || ![0, face, face + deep, face + deep + R + 0.05].every((on) => fits(side, on, y))) continue;
+      const rise = y - pos.y, way = this.wayUp(at(side, face + deep, y).clone(), 0.19 + rise * 0.09, d, true, (a, b) => (climbs ??= this.world.nearby(climbing())).crosses(a, b)); if (!way) { failed.add(spot); continue; }
       this.move = { at: "mantle", since: 0, ...way, exit: d.multiplyScalar(THREE.MathUtils.clamp(this.speed, WALK, SLIDE)), low: true }; this.buffered = 0; this.onEvent("mantle", rise / 2); return true;
     } return false;
   }
