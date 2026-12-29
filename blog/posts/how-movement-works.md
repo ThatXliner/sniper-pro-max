@@ -29,7 +29,40 @@ The catch was that my promo videos had already sold the old feel. Core had to re
 
 Default keys are WASD, Space to jump, Shift to sprint, C to slide and X to dive. Your own keys work the same way.
 
-<!-- FIGURE: Core rules → moves flowchart (the "flow" chart on the comparison page, PF chain lines in gold) -->
+<figure class="rf" id="rules-moves" aria-labelledby="rf-cap">
+<div class="rf-chart">
+<svg class="rf-lines" aria-hidden="true"></svg>
+<div class="rf-col rf-rules" role="group" aria-label="The 13 rules">
+<button type="button" data-rule="1"><b>1</b><span>Run toward your keys, up to run pace</span></button>
+<button type="button" data-rule="2"><b>2</b><span>Ground friction, coasting only along your keys</span></button>
+<button type="button" data-rule="3"><b>3</b><span>Each stance grips</span></button>
+<button type="button" data-rule="4"><b>4</b><span>Slide starts toward your keys</span></button>
+<button type="button" data-rule="5"><b>5</b><span>Slide friction</span></button>
+<button type="button" data-rule="6"><b>6</b><span>Slide steers + skids</span></button>
+<button type="button" data-rule="7"><b>7</b><span>Shift or jump stands you up</span></button>
+<button type="button" data-rule="8"><b>8</b><span>Air: keys add a little</span></button>
+<button type="button" data-rule="9"><b>9</b><span>C in the air: slide now</span></button>
+<button type="button" data-rule="10"><b>10</b><span>Landing in a slide boosts</span></button>
+<button type="button" data-rule="11"><b>11</b><span>Dive in the air throws</span></button>
+<button type="button" data-rule="12"><b>12</b><span>Wall run keeps speed</span></button>
+<button type="button" data-rule="13"><b>13</b><span>Wall kick goes where you look</span></button>
+</div>
+<div class="rf-col rf-moves" role="group" aria-label="Moves">
+<button type="button" data-rules="1 2 5 7 9 10" data-how="C straight after the jump puts you at slide speed in the air, and landing in the slide adds a little more. Shift or jump as you land stands you up before slide friction eats that speed, and you coast on it while you hold forward, running into the next jump.">PF chain</button>
+<button type="button" data-rules="5 9 10" data-how="Tap C in the air and you're at slide speed at once, still heading the way you were, so you land already sliding. The landing turns part of the fall into speed, and slide friction takes it back the longer you stay down.">Air slide</button>
+<button type="button" data-rules="3 11" data-how="A dive in the air throws you upward again from wherever you are, so pressed at the top of a jump it starts a second climb from up there. You land flat, and lying flat grips so hard that you stop.">Super jump</button>
+<button type="button" data-rules="3 4 5 7 11" data-how="A slide starts you faster than a sprint, and Shift or jump stands you up with that speed before slide friction wears it down. Jump straight away, dive at the top, and you go up and a long way forward before you land flat.">Slide super jump</button>
+<button type="button" data-rules="3 11" data-how="The dive also swings your speed the way your keys point, so holding S as you press it throws you up and backwards. You still land flat, and stop.">Backwards super jump</button>
+<button type="button" data-rules="2 8" data-how="In the air your keys only add speed while your speed along them is small, so sweeping the mouse with a strafe key held keeps them just off your path and speed keeps going in. Land holding the way you're going and you coast on it into the next hop.">Carve</button>
+<button type="button" data-rules="13" data-how="A kick off a wall sends you where you look. Look across at the far wall and each kick carries you over to it, and since you're then looking into it, the next kick bounces you straight back, a little higher each time.">Wall-to-wall</button>
+<button type="button" data-rules="8 13" data-how="A kick sends you where you look, so looking at the wall bounces you off it, and holding forward in the air eases you back for the next kick. Each kick off the same wall costs stamina, so the bar decides how high you get.">Wall climb</button>
+<button type="button" data-rules="2 3" data-how="The ground only lets you coast while your keys point the way you're going. Let go, or press back, and your stance grips you to a stop almost at once.">Stopping</button>
+<button type="button" data-rules="4 5 6" data-how="A slide starts toward your keys, so holding A as you tap C throws you sideways out of cover at slide speed. It keeps steering toward A as you look round the corner, until slide friction runs it down.">Sideways slide peek</button>
+<button type="button" data-rules="9 10 12" data-how="A wall run keeps the speed you came in with, and tapping C lets go of the wall already tucked at slide speed. You land sliding, and the landing turns part of the fall into a little more speed.">Wall run into a tuck</button>
+</div>
+</div>
+<figcaption id="rf-cap" aria-live="polite">Gold lines feed the PF chain, the game's main speed technique. Every other move draws on the same rules. Point at or tap a move or a rule to trace its lines.</figcaption>
+</figure>
 
 ### On the ground
 
@@ -328,3 +361,76 @@ Sources, other games
 - Phantom Forces: https://roblox-phantom-forces.fandom.com/wiki/Mechanics
 - Ultrakill: https://ultrakill.wiki.gg/wiki/Stamina
 -->
+
+<style>
+.rf { margin: 8px 0 32px; }
+.rf-chart { position: relative; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(36px, .55fr) minmax(0, 1fr); }
+.rf-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.rf-lines path { fill: none; stroke: var(--bone); stroke-opacity: .2; stroke-width: 1.3; transition: stroke-opacity .18s, stroke .18s; }
+.rf-lines path.lit { stroke: var(--gold); stroke-opacity: .95; stroke-width: 2.2; }
+.rf.rf-dim .rf-lines path:not(.lit) { stroke-opacity: .06; }
+.rf-col { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.rf-moves { grid-column: 3; justify-content: space-around; }
+.rf button { font: inherit; color: var(--bone); text-align: left; cursor: pointer; background: var(--well); border: 1px solid var(--rule); transition: opacity .18s, background-color .18s, border-color .18s, color .18s; -webkit-tap-highlight-color: transparent; }
+.rf-rules button { display: flex; gap: 8px; align-items: baseline; font-size: 14px; line-height: 1.3; padding: 5px 10px 5px 8px; border-radius: 6px; }
+.rf-rules b { flex: none; min-width: 1.4em; text-align: right; color: var(--dim); font-weight: 750; font-variant-numeric: tabular-nums; }
+.rf-moves button { font-size: 14.5px; font-weight: 700; line-height: 1.25; padding: 7px 11px; border-radius: 7px; background: #f6eee014; }
+.rf button:hover { border-color: #f6eee066; }
+.rf button.lit { border-color: var(--gold); background: #ffcf5c1c; }
+.rf-rules button.lit b { color: var(--gold); }
+.rf-moves button.lit, .rf button.sel { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+.rf button.sel b { color: var(--ink); }
+.rf.rf-dim button:not(.lit):not(.sel) { opacity: .4; }
+.rf figcaption { margin-top: 16px; min-height: 4.6em; color: var(--dim); font-size: 16px; line-height: 1.5; text-wrap: pretty; }
+.rf figcaption strong { color: var(--bone); }
+@media (max-width: 560px) {
+  .rf-chart { grid-template-columns: minmax(0, 1.4fr) 30px minmax(0, 1fr); }
+  .rf-col { gap: 4px; }
+  .rf-rules button { font-size: 12.5px; gap: 5px; padding: 4px 6px 4px 4px; }
+  .rf-moves button { font-size: 12.5px; padding: 5px 7px; border-radius: 6px; }
+  .rf figcaption { font-size: 15px; min-height: 6em; }
+}
+@media (prefers-reduced-motion: reduce) { .rf *, .rf-lines path { transition: none !important; } }
+</style>
+<script>
+(() => {
+  const fig = document.getElementById("rules-moves"); if (!fig) return;
+  const chart = fig.querySelector(".rf-chart"), svg = fig.querySelector(".rf-lines"), cap = fig.querySelector("figcaption"), intro = cap.textContent;
+  const rules = [...fig.querySelectorAll("[data-rule]")], moves = [...fig.querySelectorAll("[data-rules]")];
+  const ruleOf = (n) => rules[n - 1], name = (r) => r.querySelector("span").textContent;
+  const links = moves.flatMap((m) => m.dataset.rules.split(" ").map((n) => ({ r: ruleOf(+n), m, path: document.createElementNS("http://www.w3.org/2000/svg", "path") })));
+  for (const l of links) svg.append(l.path);
+  const draw = () => {
+    const box = chart.getBoundingClientRect(); svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+    for (const { r, m, path } of links) {
+      const a = r.getBoundingClientRect(), b = m.getBoundingClientRect(), x1 = a.right - box.left, y1 = a.top + a.height / 2 - box.top, x2 = b.left - box.left, y2 = b.top + b.height / 2 - box.top, cx = (x1 + x2) / 2;
+      path.setAttribute("d", `M${x1} ${y1}C${cx} ${y1} ${cx} ${y2} ${x2} ${y2}`);
+    }
+  };
+  let pinned = null;
+  const show = (el) => {
+    const on = el ? links.filter((l) => l.r === el || l.m === el) : links.filter((l) => l.m === moves[0]);
+    fig.classList.toggle("rf-dim", !!el);
+    for (const b of [...rules, ...moves]) { b.classList.remove("lit", "sel"); b.setAttribute("aria-pressed", String(b === pinned)); }
+    for (const l of links) l.path.classList.remove("lit");
+    for (const l of on) { l.path.classList.add("lit"); svg.append(l.path); l.r.classList.add("lit"); l.m.classList.add("lit"); }
+    if (el) el.classList.add("sel");
+    if (!el) { cap.textContent = intro; return; }
+    const head = document.createElement("strong");
+    if (el.dataset.how) { head.textContent = `${el.textContent}. `; cap.replaceChildren(head, el.dataset.how); return; }
+    const used = on.map((l) => l.m.textContent);
+    head.textContent = `Rule ${el.dataset.rule}, ${name(el)}`;
+    cap.replaceChildren(head, used.length > 1 ? `, feeds ${used.length} moves: ${used.join(", ")}.` : `, feeds one move: ${used[0]}.`);
+  };
+  for (const b of [...rules, ...moves]) {
+    b.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") show(b); });
+    b.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") show(pinned); });
+    b.addEventListener("focus", () => show(b));
+    b.addEventListener("blur", () => show(pinned));
+    b.addEventListener("click", () => { pinned = pinned === b ? null : b; show(pinned ?? (b.matches(":focus-visible") ? b : null)); });
+  }
+  document.addEventListener("click", (e) => { if (pinned && !fig.contains(e.target)) { pinned = null; show(null); } });
+  fig.addEventListener("keydown", (e) => { if (e.key === "Escape" && pinned) { pinned = null; show(document.activeElement && fig.contains(document.activeElement) ? document.activeElement : null); } });
+  new ResizeObserver(draw).observe(chart); document.fonts?.ready.then(draw); show(null);
+})();
+</script>
