@@ -33,7 +33,7 @@ export class Movers {
   /** Moves all of piece `i`, however it's posed, for something that's let down while it swings. */
   lift(i: number, m: THREE.Matrix4 | null) { this.keep(this.lifts, i, m); }
   private keep(all: Map<number, THREE.Matrix4>, i: number, to: THREE.Matrix4 | null) {
-    const was = all.get(i); if (!to && !was) return; if (!to) all.delete(i); else if (was) was.copy(to); else all.set(i, to.clone());
+    const was = all.get(i); if (to ? was?.equals(to) : !was) return; if (!to) all.delete(i); else if (was) was.copy(to); else all.set(i, to.clone());
     const own = this.own.get(i), lift = this.lifts.get(i), m = own && lift ? this.both.multiplyMatrices(lift, own) : (own ?? lift);
     for (const { pos, nor, at } of this.skins) {
       const [from, to] = at[i]!; if (from === to) continue;

@@ -1,13 +1,18 @@
 /** What people work with in the rooms off the corridor. Each stands round 0, 0 with its front to +z, and is only looked at: the plain shape that stops you is in `annex.ts`. */
-import type { Kit } from "../../kit";
+import type { Kit, LooseKind } from "../../kit";
 import { blend, lathe, luck, near, type Luck } from "../../parts/hand";
 import type { V2, V3 } from "../../parts/mesh";
-import { button, machine, runs } from "../../parts/machine";
-import { mug } from "../../parts/odds";
+import { bottled, LOOSE, loose } from "../../parts/loose";
+import { button, hullOf, machine, runs } from "../../parts/machine";
+import { mug as mugOf } from "../../parts/odds";
 import { shade, textWidth } from "../../steelwork";
 import { arrow, box, CREAM, dotAt, INK, line, picture, placed, plate, print, say, STEEL, SUN, TEAL, type Rect } from "./bits";
 
 const GREY = 0x6e7679, DARK = 0x24292c, IVORY = 0xcfc9b4;
+/** A mug goes to bits of its own colour, tools clatter down whole, and a clock comes off the wall and doesn't survive it. */
+const MUG: LooseKind = { ...LOOSE.crockery, bits: [{ n: 8, size: 0.035 }, { n: 10, size: 0.016 }] }, TOOL: LooseKind = { ...LOOSE.brass, off: ["hit_metal", 0.45, 1.3], land: ["hit_metal", 0.4, 1.15] };
+const CLOCK: LooseKind = { does: "drops", bits: [{ n: 6, size: 0.05, hex: 0xe8f2f4, glass: true }, { n: 5, size: 0.06, hex: 0xeee8d4 }, { n: 6, size: 0.045, hex: 0x2a3032 }], off: ["hit_metal", 0.5, 1.15], land: ["bottle_break", 0.7, 1.1] };
+const mug = (g: Kit, p: V3, l: Luck) => loose(g, MUG, (q) => mugOf(q, p, l));
 /** A bar pull standing off a door on two feet. */
 const pull = (g: Kit, x: number, y: number, z: number, long: number, up = false, tint = STEEL) => { box(g, "paint", x, y, z + 0.022, up ? 0.014 : long, up ? long : 0.014, 0.012, tint); for (const e of [0.12, 0.88]) box(g, "paint", up ? x : x + (e - 0.5) * long, up ? y + e * long : y, z + 0.008, 0.012, 0.012, 0.02, tint); };
 
@@ -23,10 +28,10 @@ export function desk(g: Kit, p: V3, yaw: number, salt = 0) {
     for (const e of [-1, 1]) { box(g, "paint", e * 0.75, 0.07, -0.01, 0.42, 0.668, 0.8, tint, 0.006); box(g, "paint", e * 0.75, 0, -0.01, 0.38, 0.07, 0.72, DARK); drawers(g, e * 0.75, 0.42, 0.09, 0.64, 0.39, tint, l, e > 0 ? 3 : 2); }
     box(g, "paint", 0, 0.22, -0.38, 1.1, 0.52, 0.02, shade(tint, 0.85));
     screen(g, [l(-0.12, 0.12), 0.782, -0.16], l(-0.25, 0.25), l);
-    const kx = l(-0.12, 0.08), kz = 0.17, kw = l(-0.12, 0.12); placed(g, [kx, 0.782, kz], kw, () => { box(g, "paint", 0, 0, 0, 0.44, 0.022, 0.15, 0xbdb8a4); for (let r = 0; r < 4; r++) plate3(g, -0.2, 0.2 - (r % 2) * 0.03, 0.0225, -0.058 + r * 0.032, 0.022, 0x5c5a50); });
+    const kx = l(-0.12, 0.08), kz = 0.17, kw = l(-0.12, 0.12); loose(g, "card", (g) => placed(g, [kx, 0.782, kz], kw, () => { box(g, "paint", 0, 0, 0, 0.44, 0.022, 0.15, 0xbdb8a4); for (let r = 0; r < 4; r++) plate3(g, -0.2, 0.2 - (r % 2) * 0.03, 0.0225, -0.058 + r * 0.032, 0.022, 0x5c5a50); }));
     box(g, "paint", kx + 0.34, 0.782, kz + 0.02, 0.06, 0.026, 0.1, 0xbdb8a4, 0.008);
     paper(g, [-0.62, 0.784, l(-0.1, 0.12)], l(-0.4, 0.4), l); if (l.one(2)) paper(g, [-0.55, 0.787, l(0, 0.2)], l(-0.4, 0.4), l);
-    for (let i = 0, y = 0.782; i < 3; i++) { const h = l(0.02, 0.045); placed(g, [0.7, y, -0.2], l(-0.2, 0.2), () => { box(g, "paint", 0, 0, 0, 0.23, h, 0.31, l.pick([0x3f6f8a, 0xa8432f, 0x4a6a4a, 0xc8a24a, 0x4a4a52])); plate(g, [-0.06, 0.06, h * 0.25, h * 0.75], 0.156, 0xe8e2cc); }); y += h; }
+    loose(g, "card", (g) => { for (let i = 0, y = 0.782; i < 3; i++) { const h = l(0.02, 0.045); placed(g, [0.7, y, -0.2], l(-0.2, 0.2), () => { box(g, "paint", 0, 0, 0, 0.23, h, 0.31, l.pick([0x3f6f8a, 0xa8432f, 0x4a6a4a, 0xc8a24a, 0x4a4a52])); plate(g, [-0.06, 0.06, h * 0.25, h * 0.75], 0.156, 0xe8e2cc); }); y += h; } });
     mug(g, [l(0.42, 0.56), 0.782, l(0.05, 0.25)], l);
   });
 }
@@ -127,12 +132,12 @@ export function kitchen(g: Kit, p: V3, yaw: number, back: number) {
     tap(g, [sx + 0.13 + Math.sin(0.35) * 0.18, 1.225, -0.27 + Math.cos(0.35) * 0.18], 0.175, () => { lathe(g, "paint", [sx + 0.13, 1.045, -0.27], [[0.026, 0], [0.018, 0.03], [0.013, 0.24], [0, 0.25]], { seg: 6, tint: 0xc8d0d2 }); placed(g, [sx + 0.13, 1.265, -0.27], 0.35, () => { box(g, "paint", 0, 0, 0.09, 0.02, 0.02, 0.2, 0xc8d0d2); box(g, "paint", 0, -0.04, 0.18, 0.018, 0.045, 0.018, 0xc8d0d2); }); for (const e of [-1, 1]) box(g, "paint", sx + 0.13 + e * 0.08, 1.045, -0.27, 0.03, 0.05, 0.03, e > 0 ? 0x3a6ab0 : 0xb04038); });
     for (const [x, z] of [[sx - 0.38, 0.02], [sx - 0.26, 0.1], [sx - 0.3, -0.08]] as const) mug(g, [x, 1.047, z], l);
     // kettle, microwave
-    lathe(g, "paint", [-1.2, 1.045, -0.1], [[0.085, 0], [0.09, 0.03], [0.075, 0.17], [0.05, 0.2], [0.012, 0.205], [0.012, 0.225], [0, 0.225]], { seg: 10, tint: (_, j) => (j < 2 ? [0.02, 0.02, 0.025] : [0.5, 0.52, 0.53]) }); placed(g, [-1.2, 1.045, -0.1], 0.7, () => { box(g, "paint", 0.115, 0.05, 0, 0.018, 0.14, 0.025, DARK); box(g, "paint", 0.09, 0.18, 0, 0.06, 0.018, 0.025, DARK); box(g, "paint", -0.09, 0.13, 0, 0.05, 0.03, 0.03, 0x9aa2a5); });
+    loose(g, "brass", (g) => { lathe(g, "paint", [-1.2, 1.045, -0.1], [[0.085, 0], [0.09, 0.03], [0.075, 0.17], [0.05, 0.2], [0.012, 0.205], [0.012, 0.225], [0, 0.225]], { seg: 10, tint: (_, j) => (j < 2 ? [0.02, 0.02, 0.025] : [0.5, 0.52, 0.53]) }); placed(g, [-1.2, 1.045, -0.1], 0.7, () => { box(g, "paint", 0.115, 0.05, 0, 0.018, 0.14, 0.025, DARK); box(g, "paint", 0.09, 0.18, 0, 0.06, 0.018, 0.025, DARK); box(g, "paint", -0.09, 0.13, 0, 0.05, 0.03, 0.03, 0x9aa2a5); }); });
     placed(g, [1.2, 1.045, -0.2], -0.06, () => { box(g, "paint", 0, 0.015, 0, 0.5, 0.28, 0.36, 0xc4beaa, 0.008); plate(g, [-0.23, 0.11, 0.035, 0.275], 0.181, 0x1c2224); plate(g, [-0.19, 0.07, 0.07, 0.24], 0.182, 0x39423e, 1.2); pull(g, 0.125, 0.06, 0.181, 0.19, true, 0x5a5a54); say(g, "03.17", 0.147, 0.235, 0.182, 0.022, 0x60ff90, { lit: 2.4 }); for (let i = 0; i < 6; i++) plate(g, [0.15 + (i % 2) * 0.036, 0.178 + (i % 2) * 0.036, 0.17 - Math.floor(i / 2) * 0.035, 0.192 - Math.floor(i / 2) * 0.035], 0.182, 0x7c7868); });
     // two cupboards and an open shelf between them
     placed(g, [0, 1.72, -back + 0.17], 0, () => {
       for (const e of [-1, 1]) { box(g, "paint", e * 1.08, 0, 0, 1.06, 0.66, 0.32, shade(tint, 0.62)); for (const q of [-1, 1]) { box(g, "paint", e * 1.08 + q * 0.264, 0.012, 0.166, 0.512, 0.636, 0.02, near(l, tint, 0.05), 0.005); pull(g, e * 1.08 + q * 0.05, 0.08, 0.176, 0.13, true); } }
-      for (const y of [0.02, 0.36]) { box(g, "paint", 0, y, 0, 1.1, 0.03, 0.28, 0x8a6a48); let x = -0.46; while (x < 0.42) { const w = l(0.08, 0.13); if (l() < 0.45) mug(g, [x, y + 0.03, l(-0.02, 0.06)], l); else if (l.one(2)) { box(g, "paint", x, y + 0.03, 0, w * 0.8, l(0.15, 0.25), 0.1, l.pick([0xc83a2c, 0xe0b040, 0x3f6f8a, 0x4a7a4a, 0xd8d0bc])); plate(g, [x - w * 0.25, x + w * 0.25, y + 0.08, y + 0.13], 0.0505, 0xf0ead8); } else lathe(g, "paint", [x, y + 0.03, 0], [[0.045, 0], [0.045, 0.13], [0.03, 0.15], [0.036, 0.155], [0.036, 0.18], [0, 0.18]], { seg: 7, tint: l.pick([0xa8c0b8, 0x8a5a30, 0xc8b898]) }); x += w + 0.04; } }
+      for (const y of [0.02, 0.36]) { box(g, "paint", 0, y, 0, 1.1, 0.03, 0.28, 0x8a6a48); let x = -0.46; while (x < 0.42) { const w = l(0.08, 0.13); if (l() < 0.45) mug(g, [x, y + 0.03, l(-0.02, 0.06)], l); else if (l.one(2)) loose(g, "card", (g) => { box(g, "paint", x, y + 0.03, 0, w * 0.8, l(0.15, 0.25), 0.1, l.pick([0xc83a2c, 0xe0b040, 0x3f6f8a, 0x4a7a4a, 0xd8d0bc])); plate(g, [x - w * 0.25, x + w * 0.25, y + 0.08, y + 0.13], 0.0505, 0xf0ead8); }); else { const tint = l.pick([0xa8c0b8, 0x8a5a30, 0xc8b898]); loose(g, bottled(tint), (g) => lathe(g, "paint", [x, y + 0.03, 0], [[0.045, 0], [0.045, 0.13], [0.03, 0.15], [0.036, 0.155], [0.036, 0.18], [0, 0.18]], { seg: 7, tint })); } x += w + 0.04; } }
     });
     note(g, [-0.2, 1.42, -back + 0.028], l, "YOUR MUG", "YOUR JOB");
   });
@@ -149,9 +154,9 @@ export function stock(g: Kit, p: V3, yaw: number) {
     for (const y of SHELF) {
       let x = -0.48; const kind = l(); while (x < 0.36) {
         const w = kind < 0.35 ? 0.22 : l(0.16, 0.36), h = kind < 0.35 ? 0.17 : l(0.14, 0.34), d = l(0.26, 0.38), c = x + w / 2; if (x + w > 0.5) break;
-        if (kind < 0.35) { const t = l.pick([0x3f6f8a, 0xb8492c, 0xd0a23a]); box(g, "paint", c, y, 0.02, w - 0.02, 0.08, 0.36, t); box(g, "paint", c, y + 0.08, -0.04, w - 0.02, 0.09, 0.24, shade(t, 0.85)); plate(g, [c - 0.05, c + 0.05, y + 0.02, y + 0.06], 0.2005, 0xe8e2cc); }
+        loose(g, "card", (g) => { if (kind < 0.35) { const t = l.pick([0x3f6f8a, 0xb8492c, 0xd0a23a]); box(g, "paint", c, y, 0.02, w - 0.02, 0.08, 0.36, t); box(g, "paint", c, y + 0.08, -0.04, w - 0.02, 0.09, 0.24, shade(t, 0.85)); plate(g, [c - 0.05, c + 0.05, y + 0.02, y + 0.06], 0.2005, 0xe8e2cc); }
         else if (l.one(5)) lathe(g, "paint", [c, y + 0.09, 0.02], [[0.03, -0.12], [0.09, -0.12], [0.09, 0.12], [0.03, 0.12]], { seg: 9, pitch: Math.PI / 2, tint: l.pick([0xd0a23a, 0x2a2e30, 0xd8d4c4]) });
-        else { const t = l.pick([0xa8875c, 0x9c7a50, 0xb39468, 0x8f7450]); box(g, "paint", c, y, l(-0.04, 0.04), w - 0.015, h, d, t); const z = 0.045 + d / 2; plate(g, [c - 0.022, c + 0.022, y, y + h], z, blend(t, 0xd8c890, 0.6)); if (l.one(2)) { plate(g, [c + 0.02, Math.min(c + 0.1, c + w / 2 - 0.02), y + h * 0.4, y + h * 0.75], z + 0.001, 0xeae5d2); plate(g, [c + 0.028, c + 0.06, y + h * 0.52, y + h * 0.58], z + 0.002, INK); } }
+        else { const t = l.pick([0xa8875c, 0x9c7a50, 0xb39468, 0x8f7450]); box(g, "paint", c, y, l(-0.04, 0.04), w - 0.015, h, d, t); const z = 0.045 + d / 2; plate(g, [c - 0.022, c + 0.022, y, y + h], z, blend(t, 0xd8c890, 0.6)); if (l.one(2)) { plate(g, [c + 0.02, Math.min(c + 0.1, c + w / 2 - 0.02), y + h * 0.4, y + h * 0.75], z + 0.001, 0xeae5d2); plate(g, [c + 0.028, c + 0.06, y + h * 0.52, y + h * 0.58], z + 0.002, INK); } } });
         x += w + l(0, 0.07); if (l.one(6)) x += 0.18;
       }
     }
@@ -175,11 +180,11 @@ export function bench(g: Kit, p: V3, yaw: number, back: number) {
     // the board of tools
     placed(g, [0, 1.25, -back + 0.02], 0, () => {
       box(g, "paint", 0, 0, 0, 3.3, 1.15, 0.03, 0xb49a6c); for (const [x, y, w, h] of [[0, -0.02, 3.36, 0.04], [0, 1.13, 3.36, 0.04], [-1.66, 0, 0.04, 1.15], [1.66, 0, 0.04, 1.15]] as const) box(g, "paint", x, y, 0.01, w, h, 0.045, C); for (let r = 0; r < 5; r++) for (let c = 0; c < 16; c++) dotAt(g, -1.56 + c * 0.208, 0.12 + r * 0.23, 0.0155, 0.009, 0x3a2c1c, 1, 4);
-      const z = 0.032, bar = (x: number, y: number, w: number, h: number, t: number, d = 0.025) => box(g, "paint", x, y, z, w, h, d, t); /** where a tool hangs when somebody hasn't walked off with it */ const ghost = (r: Rect) => plate(g, r, 0.016, 0xe8dcb8);
-      for (let i = 0; i < 6; i++) { const x = -1.5 + i * 0.1, h = 0.18 + i * 0.045; if (i === 3) { ghost([x - 0.014, x + 0.014, 0.95 - h, 0.95]); ghost([x - 0.03, x + 0.03, 0.93, 0.98]); continue; } bar(x, 0.95 - h, 0.022, h, 0xa4acb0, 0.014); dotAt(g, x, 0.96, z + 0.008, 0.032, 0xa4acb0, 1, 7); dotAt(g, x, 0.965, z + 0.009, 0.014, 0x7a6a4a, 1, 6); }
-      for (let i = 0; i < 5; i++) { const x = -0.72 + i * 0.09, c = [0xc83a2c, 0xc83a2c, 0xe0b040, 0xe0b040, 0x3f6f8a][i]!; bar(x, 0.84, 0.032, 0.12, c); bar(x, 0.62 - i * 0.015, 0.011, 0.22 + i * 0.015, 0xb4bcc0, 0.01); }
-      bar(0.05, 0.45, 0.035, 0.42, 0x8a5a30); bar(0.05, 0.86, 0.17, 0.055, 0x4a5256, 0.05); bar(0.28, 0.5, 0.03, 0.36, 0x2a2e30); bar(0.28, 0.85, 0.13, 0.05, 0x9aa2a5, 0.04);
-      print(g, [[0.52, 0.71, z], [1.02, 0.62, z], [1.02, 0.78, z], [0.52, 0.765, z]], 0x7c868a, 1, "metal"); for (let i = 0; i < 16; i++) { const x = 0.52 + i * 0.031, y = 0.71 - i * 0.0056; print(g, [[x, y, z], [x + 0.016, y - 0.013, z], [x + 0.031, y - 0.0056, z]], 0x7c868a, 1, "metal"); } bar(1.09, 0.62, 0.14, 0.16, 0x8a5a30); lathe(g, "rubber", [1.4, 0.72, z], [[0.12, -0.02], [0.17, -0.02], [0.17, 0.03], [0.12, 0.03]], { seg: 10, pitch: Math.PI / 2, tint: 0xd08030 }); for (let i = 0; i < 7; i++) { const x = -1.5 + i * 0.16; bar(x, 0.1, 0.13, 0.1, i % 3 ? 0x3f6f8a : 0xb8492c, 0.09); plate(g, [x - 0.03, x + 0.03, 0.12, 0.15], z + 0.0465, 0xe8e2cc); } say(g, "PUT IT BACK", 0.5, 0.2, 0.017, 0.1, 0x8a2f22);
+      const z = 0.032, bar = (g: Kit, x: number, y: number, w: number, h: number, t: number, d = 0.025) => box(g, "paint", x, y, z, w, h, d, t); /** where a tool hangs when somebody hasn't walked off with it */ const ghost = (r: Rect) => plate(g, r, 0.016, 0xe8dcb8);
+      for (let i = 0; i < 6; i++) { const x = -1.5 + i * 0.1, h = 0.18 + i * 0.045; if (i === 3) { ghost([x - 0.014, x + 0.014, 0.95 - h, 0.95]); ghost([x - 0.03, x + 0.03, 0.93, 0.98]); continue; } loose(g, TOOL, (g) => { bar(g, x, 0.95 - h, 0.022, h, 0xa4acb0, 0.014); dotAt(g, x, 0.96, z + 0.008, 0.032, 0xa4acb0, 1, 7); dotAt(g, x, 0.965, z + 0.009, 0.014, 0x7a6a4a, 1, 6); }); }
+      for (let i = 0; i < 5; i++) { const x = -0.72 + i * 0.09, c = [0xc83a2c, 0xc83a2c, 0xe0b040, 0xe0b040, 0x3f6f8a][i]!; loose(g, TOOL, (g) => { bar(g, x, 0.84, 0.032, 0.12, c); bar(g, x, 0.62 - i * 0.015, 0.011, 0.22 + i * 0.015, 0xb4bcc0, 0.01); }); }
+      loose(g, TOOL, (g) => { bar(g, 0.05, 0.45, 0.035, 0.42, 0x8a5a30); bar(g, 0.05, 0.86, 0.17, 0.055, 0x4a5256, 0.05); }); loose(g, TOOL, (g) => { bar(g, 0.28, 0.5, 0.03, 0.36, 0x2a2e30); bar(g, 0.28, 0.85, 0.13, 0.05, 0x9aa2a5, 0.04); });
+      print(g, [[0.52, 0.71, z], [1.02, 0.62, z], [1.02, 0.78, z], [0.52, 0.765, z]], 0x7c868a, 1, "metal"); for (let i = 0; i < 16; i++) { const x = 0.52 + i * 0.031, y = 0.71 - i * 0.0056; print(g, [[x, y, z], [x + 0.016, y - 0.013, z], [x + 0.031, y - 0.0056, z]], 0x7c868a, 1, "metal"); } bar(g, 1.09, 0.62, 0.14, 0.16, 0x8a5a30); lathe(g, "rubber", [1.4, 0.72, z], [[0.12, -0.02], [0.17, -0.02], [0.17, 0.03], [0.12, 0.03]], { seg: 10, pitch: Math.PI / 2, tint: 0xd08030 }); for (let i = 0; i < 7; i++) { const x = -1.5 + i * 0.16; bar(g, x, 0.1, 0.13, 0.1, i % 3 ? 0x3f6f8a : 0xb8492c, 0.09); plate(g, [x - 0.03, x + 0.03, 0.12, 0.15], z + 0.0465, 0xe8e2cc); } say(g, "PUT IT BACK", 0.5, 0.2, 0.017, 0.1, 0x8a2f22);
     });
   });
 }
@@ -190,7 +195,7 @@ export function bench(g: Kit, p: V3, yaw: number, back: number) {
 export function basins(g: Kit, p: V3) {
   const l = luck(p); placed(g, p, Math.PI / 2, () => {
     for (let i = -1; i < 2; i++) { const x = i * 1.08; lathe(g, "paint", [x, 0, 0], [[0.15, 0], [0.235, 0.12], [0.25, 0.135], [0.232, 0.135], [0.13, 0.03], [0, 0.02]], { seg: 22, tint: (_, j) => (j < 4 ? [1.15, 1.2, 1.25] : [0.8, 0.85, 0.88]) }); dotAt3(g, x, 0.0235, 0, 0.028, 0x3a4044); tap(g, [x + 0.14, 0.2, 0], 0.17, () => { lathe(g, "paint", [x + 0.32, 0, 0], [[0.03, 0], [0.02, 0.02], [0.015, 0.25], [0, 0.262]], { seg: 6, tint: 0xe2e8ea }); box(g, "paint", x + 0.23, 0.235, 0, 0.2, 0.02, 0.024, 0xe2e8ea); box(g, "paint", x + 0.14, 0.2, 0, 0.02, 0.04, 0.02, 0xe2e8ea); box(g, "paint", x + 0.32, 0.262, 0, 0.018, 0.014, 0.09, 0xe2e8ea); }); }
-    for (const x of [-0.53, 0.55]) { const t = l.pick([0xe07a5a, 0x5aa08a, 0xe0c060]); lathe(g, "paint", [x, 0, 0.16], [[0.035, 0], [0.035, 0.12], [0.012, 0.145], [0.012, 0.17], [0, 0.17]], { seg: 7, tint: t }); box(g, "paint", x + 0.015, 0.17, 0.16, 0.05, 0.012, 0.016, 0xe8e4d8); } placed(g, [-0.5, 0, -0.2], 0.4, () => { box(g, "cloth", 0, 0, 0, 0.24, 0.05, 0.16, 0xd8d4c4, 0.015); box(g, "cloth", 0.01, 0.05, 0, 0.23, 0.045, 0.15, 0x7ab0a8, 0.015); });
+    for (const x of [-0.53, 0.55]) { const t = l.pick([0xe07a5a, 0x5aa08a, 0xe0c060]); loose(g, bottled(t), (g) => { lathe(g, "paint", [x, 0, 0.16], [[0.035, 0], [0.035, 0.12], [0.012, 0.145], [0.012, 0.17], [0, 0.17]], { seg: 7, tint: t }); box(g, "paint", x + 0.015, 0.17, 0.16, 0.05, 0.012, 0.016, 0xe8e4d8); }); } placed(g, [-0.5, 0, -0.2], 0.4, () => { box(g, "cloth", 0, 0, 0, 0.24, 0.05, 0.16, 0xd8d4c4, 0.015); box(g, "cloth", 0.01, 0.05, 0, 0.23, 0.045, 0.15, 0x7ab0a8, 0.015); });
   });
 }
 const dotAt3 = (g: Kit, x: number, y: number, z: number, r: number, tint: number) => print(g, Array.from({ length: 8 }, (_, i): V3 => { const a = (-i / 8) * Math.PI * 2; return [x + Math.cos(a) * r, y, z + Math.sin(a) * r]; }), tint);
@@ -225,8 +230,8 @@ export function leaf(g: Kit, s: 1 | -1, tint: number, lock = false) {
 }
 /** Lit sign over a door, its middle at 0, 0. */
 export function doorSign(g: Kit, text: string) { const w = text.length * 0.115 + 0.22; box(g, "paint", 0, -0.13, 0.03, w, 0.26, 0.06, 0x23282b, 0.006); plate(g, [-w / 2 + 0.02, w / 2 - 0.02, -0.11, 0.11], 0.067, 0x0f3c40, [1.5, 1.5, 2, 2]); say(g, text, 0, -0.06, 0.073, 0.12, 0xd0fff4, { lit: 2.6, mid: true }); }
-/** Fire extinguisher on its hook, with its sign. */
-export function extinguisher(g: Kit) { lathe(g, "paint", [0, 0.32, 0.1], [[0.05, 0], [0.072, 0.02], [0.072, 0.4], [0.03, 0.47], [0.024, 0.5], [0, 0.5]], { seg: 9, tint: (_, j) => (j < 3 ? [0.45, 0.035, 0.02] : [0.05, 0.05, 0.05]) }); box(g, "paint", 0, 0.6, 0.015, 0.05, 0.2, 0.03, GREY); box(g, "paint", 0.03, 0.82, 0.1, 0.12, 0.015, 0.025, DARK); placed(g, [0.075, 0.58, 0.12], 0, () => box(g, "rubber", 0, 0, 0, 0.02, 0.22, 0.02, 0x333333), { roll: 0.12 }); plate(g, [-0.045, 0.045, 0.46, 0.6], 0.173, 0xeae4d0); plate(g, [-0.035, 0.035, 0.55, 0.575], 0.174, 0xb03a28); plate(g, [-0.11, 0.11, 1.28, 1.58], 0.012, 0xb63a28); print(g, [[-0.05, 1.33, 0.013], [0.05, 1.33, 0.013], [0.045, 1.46, 0.013], [0, 1.54, 0.013], [-0.045, 1.44, 0.013]], 0xf4ecd8); }
+/** Fire extinguisher on its hook, with its sign. One with a hole in it lets everything out at once. */
+export function extinguisher(g: Kit) { machine(g, 5, [], { cue: "steam_hiss", steam: true, hull: hullOf([-0.1, 0.3, 0.01], [0.1, 0.84, 0.19]) }); lathe(g, "paint", [0, 0.32, 0.1], [[0.05, 0], [0.072, 0.02], [0.072, 0.4], [0.03, 0.47], [0.024, 0.5], [0, 0.5]], { seg: 9, tint: (_, j) => (j < 3 ? [0.45, 0.035, 0.02] : [0.05, 0.05, 0.05]) }); box(g, "paint", 0, 0.6, 0.015, 0.05, 0.2, 0.03, GREY); box(g, "paint", 0.03, 0.82, 0.1, 0.12, 0.015, 0.025, DARK); placed(g, [0.075, 0.58, 0.12], 0, () => box(g, "rubber", 0, 0, 0, 0.02, 0.22, 0.02, 0x333333), { roll: 0.12 }); plate(g, [-0.045, 0.045, 0.46, 0.6], 0.173, 0xeae4d0); plate(g, [-0.035, 0.035, 0.55, 0.575], 0.174, 0xb03a28); plate(g, [-0.11, 0.11, 1.28, 1.58], 0.012, 0xb63a28); print(g, [[-0.05, 1.33, 0.013], [0.05, 1.33, 0.013], [0.045, 1.46, 0.013], [0, 1.54, 0.013], [-0.045, 1.44, 0.013]], 0xf4ecd8); }
 /** Cork board with a rota, a lost duck and whatever else was going. 1.5 by 0.9. */
 export function noticeboard(g: Kit, l: Luck) {
   box(g, "paint", 0, 0, 0.012, 1.5, 0.9, 0.025, 0x9a7448); for (const [x, y, w, h] of [[0, -0.02, 1.56, 0.04], [0, 0.88, 1.56, 0.04], [-0.76, 0, 0.04, 0.9], [0.76, 0, 0.04, 0.9]] as const) box(g, "paint", x, y, 0.02, w, h, 0.04, 0x6a4c30);
@@ -238,6 +243,8 @@ export function noticeboard(g: Kit, l: Luck) {
 }
 /** Plain electric clock, 0.3 across, at seventeen minutes past three. */
 export function clock(g: Kit, r = 0.17) { lathe(g, "paint", [0, 0, 0], [[r, 0], [r, 0.04], [r * 0.93, 0.05]], { seg: 18, pitch: Math.PI / 2, tint: 0x2a3032 }); dotAt(g, 0, 0, 0.044, r * 0.94, 0xeee8d4, 1.2, 18); for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); line(g, [c * r * 0.74, s * r * 0.74], [c * r * 0.87, s * r * 0.87], 0.045, i % 3 ? r * 0.035 : r * 0.07, INK); } const hand = (turn: number, long: number, w: number, z: number) => line(g, [-Math.sin(turn) * long * 0.15, -Math.cos(turn) * long * 0.15], [Math.sin(turn) * long, Math.cos(turn) * long], z, w, INK); hand((3.28 / 12) * Math.PI * 2, r * 0.5, r * 0.08, 0.046); hand((17 / 60) * Math.PI * 2, r * 0.76, r * 0.05, 0.047); }
+/** One on a wall, for somebody to shoot off it. */
+export const wallClock = (g: Kit, r?: number) => loose(g, CLOCK, (q) => clock(q, r));
 /** Light switches with a bit of pipe going up to the ceiling. */
 export function switches(g: Kit, up: number) { box(g, "paint", 0, 0, 0.015, 0.15, 0.09, 0.03, IVORY, 0.004); for (const e of [-1, 1]) box(g, "paint", e * 0.035, 0.028, 0.032, 0.03, 0.035, 0.014, 0xe8e4d4); g.cyl("paint", 0.0, 0.09, 0.018, 0.011, 0.011, up, 5, { solid: false, caps: false, tint: 0x8a9092 }); }
 /** Way to somewhere, on an enamel plate 1.7 wide. */
