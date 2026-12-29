@@ -1,8 +1,10 @@
 /** What the two crews left about in their base, their tents and the caves of Box Canyon. All of it is only looked at: sheets a few millimetres off a wall, and small things on tables. */
-import type { Kit } from "../../kit";
+import type { Kit, LooseKind } from "../../kit";
 import { lathe, luck } from "../../parts/hand";
+import { bottled, LOOSE, loose } from "../../parts/loose";
 import { hash, mix, noise, placed, skin, type V2, type V3 } from "../../parts/mesh";
 import { bit, board, DARK, GOLD, helmet, lead, ORANGE, TEAL, tin, WHITE } from "./props";
+import { bottle } from "../../parts/odds";
 
 type Board = ReturnType<typeof board>;
 const PAPER = [0xf4f0e4, 0xece6d4, 0xe4ecea, 0xf2e8c8], INK = 0x2c3034, TAU = Math.PI * 2;
@@ -32,27 +34,29 @@ function backdrop(g: Kit, b: Board, moon: boolean) {
   // the bit nobody got round to, the timber it's nailed to, and the pot
   b.poly([[W - 0.7, -H], [W, -H], [W, -0.35], [W - 0.2, -0.5], [W - 0.45, -0.85]], 0xe8e0cc, 0.054); b.text("SKY 2/3", W - 0.36, -H + 0.14, 0.11, INK, { out: 0.058 }); for (const v of [-H, H]) b.line([-W - 0.05, v], [W + 0.05, v], 0.07, 0x8a6444, 0.056);
 }
-/** Words on a card. The first line is the big one. */
-function card(b: Board, w: number, h: number, lines: string[], tint: number, ink: number, big: number) { b.rect(-w / 2, -h / 2, w / 2, h / 2, tint, 0.006); b.frame(-w / 2 + 0.04, -h / 2 + 0.04, w / 2 - 0.04, h / 2 - 0.04, 0.02, ink, 0.01); lines.forEach((t, i) => b.text(t, 0, (lines.length / 2 - i - 0.5) * big * 1.5, i ? big * 0.72 : big, ink, { out: 0.012, thick: big * 0.15 })); }
+/** Nothing here is real, so all of it goes to crumbs. */
+const china = (hex: number): LooseKind => ({ ...LOOSE.crockery, bits: LOOSE.crockery.bits.map((b) => ({ ...b, hex })) });
+/** Words on a card. The first line is the big one. It comes off the wall when it's shot. */
+function card(k: Kit, side: keyof typeof FACES, at: V3, w: number, h: number, lines: string[], tint: number, ink: number, big: number) { loose(k, "card", (g) => { const b = wall(g, side, at), [r, , q] = FACES[side], n: V3 = [q, 0, -r], back: V2[] = [[-w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2], [w / 2, -h / 2]]; g.poly("paint", back.map(([u, v]) => b.P(u, v, 0.002)), n, back, 0xb89a70, false, false); b.rect(-w / 2, -h / 2, w / 2, h / 2, tint, 0.006); b.frame(-w / 2 + 0.04, -h / 2 + 0.04, w / 2 - 0.04, h / 2 - 0.04, 0.02, ink, 0.01); lines.forEach((t, i) => b.text(t, 0, (lines.length / 2 - i - 0.5) * big * 1.5, i ? big * 0.72 : big, ink, { out: 0.012, thick: big * 0.15 })); }); }
 const clock = (b: Board, u: number, v: number, name: string, h: number, m: number) => { b.disc(u, v, 0.21, DARK, 0.02, 16); b.disc(u, v, 0.18, 0xf4f0e6, 0.024, 16); for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU; b.line([u + Math.cos(a) * 0.14, v + Math.sin(a) * 0.14], [u + Math.cos(a) * 0.17, v + Math.sin(a) * 0.17], 0.016, INK, 0.028); } for (const [a, r, w] of [[h, 0.09, 0.022], [m, 0.14, 0.014]] as const) b.line([u, v], [u + Math.sin(a) * r, v + Math.cos(a) * r], w, INK, 0.03); b.text(name, u, v - 0.31, 0.09, INK, { out: 0.008 }); };
-export function mug(g: Kit, p: V3, tint: number) { lathe(g, "paint", p, [[0.036, 0], [0.04, 0.09], [0.034, 0.09], [0.032, 0.07], [0, 0.07]], { seg: 8, tint: (_, j) => (j < 3 ? [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255] : [0.1, 0.05, 0.03]) }); }
+export function mug(k: Kit, p: V3, tint: number) { loose(k, china(tint), (g) => lathe(g, "paint", p, [[0.036, 0], [0.04, 0.09], [0.034, 0.09], [0.032, 0.07], [0, 0.07]], { seg: 8, tint: (_, j) => (j < 3 ? [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255] : [0.1, 0.05, 0.03]) })); }
 
 /** The hall and the tower, on their floors at `y` and `y2`. */
 export function base(g: Kit, y: number, y2: number) {
   const moon = g.mirrored, main = moon ? TEAL : ORANGE, f = y + 0.012;
   // the room with the beds
   storyboard(g, wall(g, "z-", [11.8, y + 2.2, 94.655]), moon);
-  card(wall(g, "z-", [5.85, y + 1.95, 94.655]), 1.5, 0.95, ["QUIET PLEASE", "SPACE IS SILENT"], WHITE, main, 0.13);
-  card(wall(g, "x-", [13.525, y + 2.85, 89.4]), 1.7, 0.5, ["SMALL STEPS ONLY"], main, WHITE, 0.12);
+  card(g, "z-", [5.85, y + 1.95, 94.655], 1.5, 0.95, ["QUIET PLEASE", "SPACE IS SILENT"], WHITE, main, 0.13);
+  card(g, "x-", [13.525, y + 2.85, 89.4], 1.7, 0.5, ["SMALL STEPS ONLY"], main, WHITE, 0.12);
   // the other one: a sky, and the pot it came out of
-  backdrop(g, wall(g, "x+", [13.675, y + 1.75, 87.4]), moon); tin(g, [14.1, f, 84.4], moon ? 0x2c5c9c : 0xb8603c); card(wall(g, "x-", [23.655, y + 1.8, 87.6]), 0.95, 0.7, ["LUNCH 1 PM", "SOUP - AGAIN"], 0xf0d488, INK, 0.1);
+  backdrop(g, wall(g, "x+", [13.675, y + 1.75, 87.4]), moon); tin(g, [14.1, f, 84.4], moon ? 0x2c5c9c : 0xb8603c); card(g, "x-", [23.655, y + 1.8, 87.6], 0.95, 0.7, ["LUNCH 1 PM", "SOUP - AGAIN"], 0xf0d488, INK, 0.1);
   // where the wall between them runs into the middle of a window
   bit(g, "paint", 13.6, y + 0.95, 83.24, 0.3, 1.4, 0.06, 0x3a4044);
   for (const x of [7.5, 19.5]) { const b = flat(g, [x, f, 84.05]); b.rect(-0.62, -0.36, 0.62, 0.36, 0x4a3a30, 0.004); b.frame(-0.62, -0.36, 0.62, 0.36, 0.05, 0x2c2420, 0.007); b.text(moon ? "NO DUST" : "NO SAND", 0, 0, 0.17, 0xd8b890, { out: 0.009, thick: 0.03 }); }
   // tape on the floor for where to stand, which has been moved
   for (const [x, z, n] of [[6.4, 87.6, "1"], [10.4, 86.6, "2"], [16.2, 90.6, "3"], [21.4, 86.8, "4"]] as const) { const b = flat(g, [x, f, z], hash(x, z)); b.line([-0.2, -0.2], [0.2, 0.2], 0.05, main, 0.005); b.line([-0.2, 0.2], [0.2, -0.2], 0.05, main, 0.007); b.text(n, 0.34, 0, 0.2, WHITE, { out: 0.006, thick: 0.03 }); }
   // the tower: a store, and an office on top
-  card(wall(g, "x+", [16.345, y + 1.85, 97]), 1.7, 0.8, ["NO REAL", "ASTRONAUTS"], 0xf0c848, INK, 0.2);
+  card(g, "x+", [16.345, y + 1.85, 97], 1.7, 0.8, ["NO REAL", "ASTRONAUTS"], 0xf0c848, INK, 0.2);
   { const b = wall(g, "x+", [16.345, y2 + 2.3, 96.8]); clock(b, -0.62, 0, "HERE", 0.4, 2.1); clock(b, 0, 0, moon ? "MOON" : "MARS", 3.6, 5.2); clock(b, 0.62, 0, "LUNCH", 0.52, 0); }
   { // a chart of somewhere nobody here has been, with string
     const b = wall(g, "x+", [16.345, y2 + 1.75, 101.8]), l = luck([16, y2, 101], 7), P: V2[] = [[-0.7, -0.35], [-0.2, 0.2], [0.35, -0.1], [0.75, 0.4]]; b.rect(-1.05, -0.7, 1.05, 0.7, moon ? 0xc8ccd0 : 0xe0a078, 0.006); b.frame(-1.05, -0.7, 1.05, 0.7, 0.03, 0x6a4a34, 0.012); for (let i = 0; i < 9; i++) { const u = l(-0.9, 0.9), v = l(-0.45, 0.55), r = l(0.04, 0.15); b.disc(u, v, r, moon ? 0xa4a8b0 : 0xc47c54, 0.009, 9); b.disc(u + r * 0.15, v - r * 0.15, r * 0.7, moon ? 0xb8bcc4 : 0xd48c64, 0.011, 7); }
@@ -62,8 +66,8 @@ export function base(g: Kit, y: number, y2: number) {
 
 /** Something to sit down to: a script, mugs, and what's left on the plates. `yaw` is the table's. */
 export function lunch(g: Kit, p: V3, yaw: number, seed: number) { placed(g, p, yaw + Math.PI / 2, () => {
-  const b = flat(g, [0, 0, 0]), l = luck([0, seed, 0], 5); mug(g, [-0.5, 0, 0.2], l.pick([ORANGE, TEAL, WHITE])); mug(g, [0.58, 0, -0.18], l.pick([GOLD, WHITE, 0x7a3a2a])); for (const [x, z] of [[-0.28, -0.2], [0.3, 0.22]] as const) { lathe(g, "paint", [x, 0, z], [[0.07, 0.002], [0.125, 0.016], [0.08, 0.008], [0, 0.008]], { seg: 10, tint: 0xf0ece4 }); b.disc(x + 0.02, -z, 0.045, l.pick([0xc89048, 0x7a9a44, 0xb04028]), 0.013, 6); }
-  const at = sheet(b, 0.72, -0.2, 0.21, 0.29, PAPER[seed % 4]!, 0.4, 0.004); for (let i = 0; i < 4; i++) b.line(at(-0.07, 0.07 - i * 0.04), at(0.07 - 0.05 * hash(i, seed), 0.07 - i * 0.04), 0.008, 0x6a6a6a, 0.006); lathe(g, "paint", [0.05, 0, 0.26], [[0.03, 0], [0.03, 0.12], [0.011, 0.16], [0.011, 0.19], [0, 0.19]], { seg: 7, tint: seed % 2 ? 0xb82a20 : 0xe0b030 });
+  const b = flat(g, [0, 0, 0]), l = luck([0, seed, 0], 5); mug(g, [-0.5, 0, 0.2], l.pick([ORANGE, TEAL, WHITE])); mug(g, [0.58, 0, -0.18], l.pick([GOLD, WHITE, 0x7a3a2a])); for (const [x, z] of [[-0.28, -0.2], [0.3, 0.22]] as const) loose(g, china(0xf0ece4), (g) => { const b = flat(g, [0, 0, 0]); lathe(g, "paint", [x, 0, z], [[0.07, 0.002], [0.125, 0.016], [0.08, 0.008], [0, 0.008]], { seg: 10, tint: 0xf0ece4 }); b.disc(x + 0.02, -z, 0.045, l.pick([0xc89048, 0x7a9a44, 0xb04028]), 0.013, 6); });
+  const at = sheet(b, 0.72, -0.2, 0.21, 0.29, PAPER[seed % 4]!, 0.4, 0.004); for (let i = 0; i < 4; i++) b.line(at(-0.07, 0.07 - i * 0.04), at(0.07 - 0.05 * hash(i, seed), 0.07 - i * 0.04), 0.008, 0x6a6a6a, 0.006); for (const [x, z, hex] of [[0.05, 0.26, 0x5a9a68], [-0.12, 0.22, 0xb87838], [0.16, -0.1, 0xc8e0d4]] as const) loose(g, bottled(hex), (g) => bottle(g, [x, 0, z], l, false, hex));
 }); }
 /** The table in the big cave, and a line down the middle of the floor so that nobody has to share. */
 export function truce(g: Kit, y: number, table: V3) {
