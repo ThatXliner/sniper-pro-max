@@ -106,3 +106,7 @@ test("a knock goes along a slow string one lamp at a time, slowly enough to watc
     expect(b.moving).toBe(false); for (let i = 1; i < 6; i++) { expect(when[i]! - when[i - 1]!).toBeGreaterThan(0.1); expect(when[i]! - when[i - 1]!).toBeLessThan(0.7); } expect(dip > 0.02).toBe(dips);
   }
 });
+test("a clip that starts with a knock halfway along a string sees it go on to the end", () => {
+  const k = line(row([0, 4, 0], [10, 4, 0], 6)), b = new Bells(k.hung), clip = new Bells(k.hung); b.strike(0, V(0, 3.2, 0), V(0, 0, 0.1)); for (let i = 0; i < 48; i++) b.update(1 / 60);
+  expect(lean(b, 5)).toBe(0); clip.load(b.save()); let far = 0; for (let i = 0; i < 90; i++) { b.update(1 / 60); clip.update(1 / 60); far = Math.max(far, lean(clip, 5)); expect(lean(clip, 5)).toBeCloseTo(lean(b, 5), 1); } expect(far).toBeGreaterThan(0.1);
+});
