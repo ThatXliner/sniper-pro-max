@@ -10,6 +10,7 @@ import type { MapDef } from "../src/world/kit";
 import { pick } from "./pick";
 
 const DIR = process.env.OUT ?? "src/world/links", WAYS = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(Math.sin((i * Math.PI) / 4), 0, -Math.cos((i * Math.PI) / 4))), DOWN = new THREE.Vector3(0, -1, 0);
+const r2 = (n: number) => Math.round(n * 100) / 100;
 /** Two links this close at both ends are the same one. */
 const APART = 1.4;
 /** Plenty for any map, and it keeps the file small enough to load with the game. */
@@ -42,7 +43,7 @@ export function find(def: MapDef, physics: readonly Physics[] = ["current", "cor
   }
   // the most useful first, and only one of any two that do the same job. A plain jump beats a clever one
   const plain = (k: LinkKind) => (k === "super" || k === "double" ? 0.5 : k === "leap" ? 0.8 : 1); found.sort((a, b) => b.saves * plain(b.kind) - a.saves * plain(a.kind)); const kept: Link[] = [];
-  for (const l of found) { if (kept.length >= MOST) break; if (kept.some((k) => k.from.distanceTo(l.from) < APART && k.to.distanceTo(l.to) < APART)) continue; let secs = 0; if (!physics.every((ph) => TRIALS.every((t) => { const r = attempt(world, l, { ...t, flow: l.kind === "double" || t.flow, physics: ph }); runs++; secs = Math.max(secs, r.secs); return r.ok; }))) continue; kept.push({ ...l, secs }); }
+  for (const l of found) { if (kept.length >= MOST) break; /* tried as they're written down: half a centimetre is the difference at some edges */ for (const v of [l.from, l.to]) v.set(r2(v.x), r2(v.y), r2(v.z)); l.at = r2(l.at); if (kept.some((k) => k.from.distanceTo(l.from) < APART && k.to.distanceTo(l.to) < APART)) continue; let secs = 0; if (!physics.every((ph) => TRIALS.every((t) => { const r = attempt(world, l, { ...t, flow: l.kind === "double" || t.flow, physics: ph }); runs++; secs = Math.max(secs, r.secs); return r.ok; }))) continue; kept.push({ ...l, secs }); }
   // nothing that only leads somewhere you can't get out of
   const { from } = leaps(nav, kept), used = new Set([...from.values()].flat().map((e) => e.link)), links = kept.filter((l) => used.has(l)); return { links, nav, runs, found: found.length };
 }
@@ -52,7 +53,6 @@ function land(world: Collision, l: Link, physics: Physics): { at: THREE.Vector3;
   const mid = l.from.clone().lerp(r.at, 0.5).setY(Math.max(l.from.y, r.at.y) + 1.75), low = l.kind === "vault" && !world.clear(mid.clone().setY(mid.y - 0.5), mid.clone().setY(mid.y + 1.2)); return { at: r.at, secs: r.secs, low };
 }
 if (import.meta.main) {
-  const r2 = (n: number) => Math.round(n * 100) / 100;
   const [only, under = "both"] = process.argv.slice(2), physics: Physics[] = under === "both" ? ["current", "core"] : under === "current" || under === "core" ? [under] : []; if (!physics.length) throw new Error(`physics is current, core or both, not ${under}`);
   for (const def of await pick(only)) {
     const cpu = process.cpuUsage().user, { links, nav, runs, found } = find(def, physics), n = (k: LinkKind) => links.filter((l) => l.kind === k).length, rows = links.map((l) => [KINDS.indexOf(l.kind), ...l.from.toArray(), ...l.to.toArray(), l.at, l.secs].map(r2) as Row);

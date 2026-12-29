@@ -9,6 +9,7 @@ import { column, gateway, lowWall as wallOf } from "../parts/masonry";
 import { instead, luck, near, seen } from "../parts/hand";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
+import { tub } from "../parts/pool";
 import { bridge, catwalk, landing, rail, stairs, takeoff, wallLamp } from "../parts/ways";
 import { barrels, bench, campfire, crate, crates, pallet, stall, tent } from "../parts/yard";
 import { books, dorm, guests, kitchen, order, prayerHall, refectory, sandRoom } from "./staredown/rooms";
@@ -193,7 +194,7 @@ function needle(k: Kit, cap: Paint) {
 // ---------------------------------------------------------------- odds and ends
 function yard(k: Kit, cap: Paint) {
   // the spring, the wood, the washing, the vegetables
-  unseen(k, () => k.cyl("blocks", -8, 0, 77.4, 1.5, 1.4, 0.6, 16, { tint: 0xccd6e4 })); k.box("blocks", -8, 0, 79, 1.2, 1.86, 0.6, { tint: 0xccd6e4, bevel: 0 }); spring(k, -8, 77.4, cap.tint);
+  unseen(k, () => tub(k, "blocks", [-8, 0, 77.4], [[1.52, 0], [1.52, 0.66], [1.24, 0.66], [1.2, 0.26], [0, 0.26]], 16, 0xccd6e4)); k.box("blocks", -8, 0, 79, 1.2, 1.86, 0.6, { tint: 0xccd6e4, bevel: 0 }); spring(k, -8, 77.4, cap.tint);
   unseen(k, () => { for (let i = 0; i < 12; i++) pole(k, paint("bark", 0xc8a890), [6 + (i % 4) * 0.36, 0.16 + Math.floor(i / 4) * 0.3, 78.4], [6 + (i % 4) * 0.36, 0.16 + Math.floor(i / 4) * 0.3, 80.2], 0.17, true, 8); }); logs(k, 6, 78.4, 80.2, 4); crates(k, [22, 0, 72.6], 0.4, 5); item(k, "hay", 27.4, 0, 70.4, -Math.PI / 2); bench(k, [3, 0, 72], 0); barrels(k, [-13.4, 0, 72.2], 3, true); campfire(k, [15.6, 0, 78]); for (const [x, y] of [[13.8, 0.9], [17, -1.2]] as const) bench(k, [x, 0, 79.4], y);
   // rugs out to air, a tent for whoever walked up here, and the cart that brings the rice
   for (const [x, z, yaw, ts] of [[-20.4, 74.6, 0.2, [0xb83a30, 0xe8b83c, 0xb83a30]], [-16.6, 77.4, -0.3, [0x2f6f8f, 0xf2e8d4, 0x2f6f8f]], [9.6, 74.4, 0.15, [0x8c3a30, 0xf0dcb8, 0x3f7a4a]]] as const) { const c = Math.cos(yaw), n = Math.sin(yaw), at = (u: number, y: number, v = 0): V3 => [x + c * u + n * v, y, z - n * u + c * v]; for (const e of [-1.3, 1.3]) for (const g of [-0.5, 0.5]) beam(k, paint("wood", 0xb08868), at(e, 0, g), at(e, 1.75, 0), 0.08, 0.08); pole(k, paint("wood", 0xb08868), at(-1.5, 1.72), at(1.5, 1.72), 0.05); seen(k, (d) => { for (const g of [-1, 1]) { const a = at(-g * 1.1, 1.785, g * 0.055), b = at(g * 1.1, 1.785, g * 0.055), foot = at(-g * 1.1, 0.5, g * 0.4); rug(d, a, b, [foot[0] - a[0], foot[1] - a[1], foot[2] - a[2]], [ts[0], ts[1], ts[2] === ts[0] ? 0x2f4f5a : ts[2]], g > 0 ? 0 : 1); } }); }

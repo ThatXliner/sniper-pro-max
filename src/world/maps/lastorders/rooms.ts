@@ -2,6 +2,7 @@
 import type { Kit } from "../../kit";
 import { spot, yawOf, type Dir, type V2, type V3 } from "../../parts/forms";
 import { blend, lathe, luck, near, type Luck } from "../../parts/hand";
+import { loose } from "../../parts/loose";
 import { mix, rgb } from "../../parts/mesh";
 import { ashtray, bottleAt, drink, nuts } from "./bar";
 import { chalk } from "./neon";
@@ -60,13 +61,13 @@ function calendar(g: Kit, side: Dir, plane: number, u: number, y: number) {
   const s = wall(g, side, plane, u, y, 0.03), l = luck([plane, y, u], 64); card(g, s, [-0.15, 0.15, 0, 0.46, 0.002], PAPER); card(g, s, [-0.14, 0.14, 0.23, 0.45, 0.003], [0x2c5a78, 0x2c5a78, 0xe88a50, 0xe88a50]); face(g, [[-0.14, 0.23, 0.0036], [0.14, 0.23, 0.0036], [0.06, 0.34, 0.0036], [0, 0.28, 0.0036], [-0.07, 0.38, 0.0036]].map((q) => s.put(q as V3)), s.way([0, 0, 1]), 0x1c3040);
   for (let i = 0; i < 31; i++) { const c = i % 7, r = Math.floor(i / 7), x = -0.114 + c * 0.038, v = 0.176 - r * 0.036; card(g, s, [x - 0.011, x + 0.011, v - 0.01, v + 0.01, 0.003], c > 4 ? 0xb8443a : 0x8c867c); if (i < 19 && i > 2) { const a = l(-0.004, 0.004); face(g, [[x - 0.015, v - 0.013 + a, 0.0036], [x - 0.011, v - 0.015 + a, 0.0036], [x + 0.015, v + 0.013, 0.0036], [x + 0.011, v + 0.015, 0.0036]].map((q) => s.put(q as V3)), s.way([0, 0, 1]), 0x2a50a0); } } hose(g, "metal", [[-0.03, 0.46, 0.003], [0, 0.49, 0.006], [0.03, 0.46, 0.003]].map((q) => s.put(q as V3)), 0.002, 4, 0x8a8a88); block(g, s, 0, 0.45, 0.002, 0.3, 0.016, 0.01, 0xa03a30, { part: "metal", skip: "z-" });
 }
-/** Pictures in frames, none of them level. */
+/** Pictures in frames, none of them level. They come down off their nails. */
 function frames(g: Kit, side: Dir, plane: number, u: number, y: number, n: number) {
   const l = luck([plane, y, u], 65); for (let i = 0; i < n; i++) {
-    const w = l(0.26, 0.4), h = l(0.28, 0.44), s = wall(g, side, plane, u + (i - (n - 1) / 2) * 0.5, y + l(-0.08, 0.08), l(-0.07, 0.07)), W = w / 2, wood = l.pick([0x8a6030, 0x2a2220, 0xb89048]), n0 = s.way([0, 0, 1]); for (const [x, v, a, b] of [[0, 0, w, 0.03], [0, h - 0.03, w, 0.03], [-W + 0.015, 0.03, 0.03, h - 0.06], [W - 0.015, 0.03, 0.03, h - 0.06]] as const) block(g, s, x, v, 0.012, a, b, 0.024, wood, { part: "gloss", skip: "z-" }); card(g, s, [-W + 0.03, W - 0.03, 0.03, h - 0.03, 0.004], PAPER);
+    const w = l(0.26, 0.4), h = l(0.28, 0.44), s = wall(g, side, plane, u + (i - (n - 1) / 2) * 0.5, y + l(-0.08, 0.08), l(-0.07, 0.07)), W = w / 2, wood = l.pick([0x8a6030, 0x2a2220, 0xb89048]), n0 = s.way([0, 0, 1]); loose(g, "card", (g) => { for (const [x, v, a, b] of [[0, 0, w, 0.03], [0, h - 0.03, w, 0.03], [-W + 0.015, 0.03, 0.03, h - 0.06], [W - 0.015, 0.03, 0.03, h - 0.06]] as const) block(g, s, x, v, 0.012, a, b, 0.024, wood, { part: "gloss", skip: "z-" }); card(g, s, [-W + 0.03, W - 0.03, 0.03, h - 0.03, 0.004], PAPER);
     const [a, b] = l.pick([[0xf0b070, 0x4a6a80], [0xa8c8d0, 0x4a6a48], [0xe8a0a0, 0x6a4a6a]] as const), m = 0.055, up = h * 0.45; card(g, s, [-W + m, W - m, up, h - m, 0.005], [blend(a, 0xffffff, 0.4), blend(a, 0xffffff, 0.4), a, a]); face(g, [[-W + m, m, 0.005], [W - m, m, 0.005], [W - m, up + 0.02, 0.0055], [W * 0.3, up + 0.05, 0.0055], [-W * 0.2, up + 0.01, 0.0055], [-W + m, up + 0.04, 0.0055]].map((q) => s.put(q as V3)), n0, [blend(b, 0, 0.4), blend(b, 0, 0.4), b, b, b, b]);
     if (l.one(2)) { const oval = (cx: number, cy: number, a: number, b: number, z: number, t: number, to = 6.283) => face(g, Array.from({ length: 10 }, (_, i): V3 => { const v = (to * i) / (to > 4 ? 10 : 9); return s.put([cx + Math.cos(v) * a, cy + Math.sin(v) * b, z]); }), n0, t); oval(0.008, m, 0.075, up - m + 0.02, 0.0062, INK, Math.PI); oval(0.008, up + 0.045, 0.026, 0.033, 0.0068, 0xd8a888); oval(0.008, up + 0.055, 0.03, 0.032, 0.0074, l.pick([0x2a1c18, 0x8a8078, 0x9a4a28]), Math.PI); } else card(g, s, [W * 0.2, W * 0.45, up, up + 0.09, 0.006], 0xe8dcc0);
-  }
+  }); }
 }
 /** A dartboard, what's round it, and three darts from somebody who was aiming at the treble. */
 function darts(g: Kit, side: Dir, plane: number, u: number, y: number) {

@@ -10,6 +10,7 @@ import { curtainWall, lowWall as parapet, roundTower } from "../parts/masonry";
 import { lit } from "../parts/moods";
 import { Plan, type Spot } from "../parts/plan";
 import { tractor } from "../parts/vehicles";
+import { dug, pool } from "../parts/pool";
 import { bridge, landing, mouth, rail, stairs as flight, takeoff, tunnel } from "../parts/ways";
 import { unseen } from "../shapes";
 import { instead, luck, pare, seen } from "../parts/hand";
@@ -80,6 +81,7 @@ function vineyards(k: Kit) {
 }
 
 // ---------------------------------------------------------------- the hill
+const POOL: Rect = [25.4, 34.6, 50.4, 56.6], /** what goes from the ground for it, which lies on a grid of 2 m */ PIT: Rect = [24, 36, 50, 58];
 const GONE: Rect[] = [[-42, -28, 44, 60], [TUNNEL - 3, TUNNEL + 3, T1, T1 + 2]], corners = ([a, b, c, d]: Rect, e = 0.06): V2[] => [[a + e, c + e], [b - e, c + e], [b - e, d - e], [a + e, d - e]];
 /** Where there's a floor, or water, and the ground would show through it: villa, pool, barn, house, dairy, chapel, both towers. */
 const INDOORS: V2[][] = [...GONE.map((r) => corners(r, 0)), ...([[-14, 14, 48, 60], [25.5, 34.5, 50.5, 56.5], [-31, -17, -58, -44], [-13, 6, -70, -60], [11, 24, -66, -56], [-25.6, -16.4, -25, -10], [-15.8, -11, -13.8, -9]] as Rect[]).map((r) => corners(r)), Array.from({ length: 14 }, (_, i): V2 => [28.6 + Math.cos(i * 0.4488) * 2.7, -48 + Math.sin(i * 0.4488) * 2.7])];
@@ -165,7 +167,8 @@ function yard(k: Kit) {
   // a cart waiting to go down
   cart(k, [-20.6, y, 52.4], 0.5); lowWall(k, [-25, 63], [-17, 63], y, 0.95, paint("limewash", STONE)); lowWall(k, [18, 62.6], [25, 62.6], y, 0.95, paint("limewash", STONE)); k.prop("covered_car", 30, y, 60, 0.4);
   // the pool nobody has time for
-  instead(k, () => { k.slab("limewash", 25.4, 34.6, y - 0.02, y + 0.12, 50.4, 56.6, { tint: STONE }); k.slab("water", 25.9, 34.1, y + 0.12, y + 0.135, 50.9, 56.1, { solid: false, bevel: 0 }); }, (g) => see.pool(g, 25.4, 34.6, 50.4, 56.6, y + 0.13, 0.5)); k.prop("rubber_duck_toy", 29, y + 0.08, 53.6, 1);
+  unseen(k, () => { for (const [a, b, c, d] of around(PIT, [dug(POOL)])) k.slab("meadow", a, b, y - 0.5, y, c, d, { bevel: 0, tint: 0xf0e2c0 }); }); const tiles = (tint: number) => paint("whiteTile", tint);
+  pool(k, { at: POOL, top: y + 0.13, water: y + 0.08, seat: y - 0.28, floor: y - 0.69, rim: 0.5, side: tiles(0xa8d4dc), bed: tiles(0x7cc0d0), line: tiles(0x5a9ab0) }); seen(k, (g) => see.poolside(g, ...POOL, y + 0.13, 0.5)); k.prop("rubber_duck_toy", 29, y + 0.06, 53.6, 1);
   for (let x = -46; x <= 46; x += 5.6) cypress(k, land.at(x + noise(x, 1) * 1.5, 78.6), { h: 9 + noise(x, 4) * 3 }); for (const [x, z] of [[-12, 68], [12, 67], [26, 69], [-27, 69]] as const) broadleaf(k, land.at(x, z), { h: 7.5, tint: 0xe8a040 });
   stoneWall(k, land, [[-48, 64], [-48, 46]], { h: 1.3 }); for (const [x, z] of [[-6, 70], [6, 73], [19, 73], [-20, 74]] as const) { instead(k, () => k.cyl("limewash", x, y, z, 0.7, 0.8, 0.55, 14, { tint: STONE }), (g) => see.tub(g, x, y, z)); bush(k, [x, y + 0.5, z], { r: 0.6, tint: 0xe0a060 }); }
 }
@@ -306,7 +309,7 @@ const harvest: MapPlan = {
   posts: plan.posts, menu: { pos: [27, 11, 37], look: [-10, 3, -14] },
   ambience: [{ cue: "wind", at: [-4, 10, -10], radius: 50, gain: 0.4 }, { cue: "fountain", at: [10, 0.4, -5], radius: 16, gain: 0.35 }, { cue: "creak", at: [TUNNEL, 2, 48], radius: 14, gain: 0.5 }],
   build: (kit) => plan.build(kit, (k) => {
-    land.build(k); dig(k, GONE); cutOut(k, INDOORS); terraces(k); const h = hill(k), f = farm(k), nave = chapel(k); aqueduct(k); vineyards(k); between(k); beyond(k); fights(h, f, nave); refit(k); settle(k, TWICE); repaint(k, "rubble", "rubbleWall"); specks(k, ["blocks", "limewash", "parquet", "woodLight", "concrete", "sandstone", "slab"]);
+    land.build(k); dig(k, [...GONE, PIT]); cutOut(k, INDOORS); terraces(k); const h = hill(k), f = farm(k), nave = chapel(k); aqueduct(k); vineyards(k); between(k); beyond(k); fights(h, f, nave); refit(k); settle(k, TWICE); repaint(k, "rubble", "rubbleWall"); specks(k, ["blocks", "limewash", "parquet", "woodLight", "concrete", "sandstone", "slab"]);
   }),
 };
 export default harvest;
