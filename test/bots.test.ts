@@ -33,6 +33,14 @@ describe("what they remember of your spot", () => {
   test("being noticed somewhere else ends it; killing from somewhere else moves it there, streak and all", () => { const a = farm(9), b = farm(9), there = v(0, 0, SPOT + 5); a.sign(ME, v(SPOT + 1, 0, 0)); expect(a.heat(ME)).toBe(0); b.killed(ME, there, victim); expect(b.of(ME)!.at.distanceTo(there)).toBe(0); expect(b.of(ME)!.kills).toBe(1); expect(b.heat(ME)).toBe(farm(10).heat(ME)); });
   test("a shot heard from far off, a few metres out, is still you on the spot", () => { const h = farm(6), was = h.heat(ME); h.sign(ME, v(SPOT + 4, 0, 0), 6); expect(h.heat(ME)).toBe(was); });
   test("dying ends your streak, but they remember the spot in case you come back to it", () => { const h = new Haunts(4); for (let i = 0; i < 3; i++) h.killed(ME, nest, victim); for (let i = 0; i < 6; i++) h.killed(ME, v(200, 0, 0), victim); h.died(ME); expect(h.of(ME)!.kills).toBe(6); const back = new Haunts(4); for (let i = 0; i < 6; i++) back.killed(ME, nest, victim); back.died(ME); expect(back.heat(ME)).toBe(farm(6).heat(ME)); });
+  test("every shot more heard from the spot makes them surer of it, and surer where", () => {
+    // guesses scattered round you, as a far ear makes them
+    const h = new Haunts(2), off = (k: number) => v(Math.cos(k * 2.399) * 5, 0, Math.sin(k * 2.399) * 5), heats: number[] = [], miss: number[] = [];
+    for (let k = 0; k < 12; k++) { h.heard(ME, nest.clone().add(off(k)), victim.clone().sub(nest), 8); heats.push(h.heat(ME)); miss.push(h.of(ME)!.at.distanceTo(nest)); }
+    for (let k = 1; k < 12; k++) expect(heats[k]!).toBeGreaterThanOrEqual(heats[k - 1]!); expect(heats[11]!).toBeGreaterThan(0); expect(miss[0]).toBeCloseTo(5, 5); expect(miss[11]!).toBeLessThan(1.5);
+    // a magazine sprayed from one spot is one burst of noise, not a camper
+    const spray = new Haunts(2); for (let k = 0; k < 30; k++) spray.heard(ME, nest, victim.clone().sub(nest), 8, 0.1); expect(spray.heat(ME)).toBe(0);
+  });
   test("it knows which way you've been shooting, and one person's spot isn't another's", () => { const h = farm(5); expect(h.of(ME)!.watch.z).toBeCloseTo(-1, 5); expect(h.heat(2)).toBe(0); });
 });
 
@@ -333,22 +341,26 @@ describe("a lobby", () => {
   });
 });
 
-/** The quickest a bot facing you down a clear line `metres` long gets a round off, over a few tries, you standing still. */
-const firstShot = (d: Difficulty, metres: number, tries = 6) => {
+/** The quickest a bot facing you down a clear line `metres` long gets a round off, over a few tries, you standing still. Looking `aside` radians off you instead, it's the median from when it picks you out. */
+const firstShot = (d: Difficulty, metres: number, tries = 6, aside = 0) => {
   const def = MAPS.find((x) => x.id === "dunes")!, { world, nav } = worlds.get(def.id)!, at = (i: number) => v(nav.x[i]!, nav.y[i]!, nav.z[i]!), took: number[] = [];
   for (let i = 0, n = 0; i < nav.x.length && n < tries; i += 13) {
     const a = at(i), ang = (i * 2.399) % 6.283, j = nav.nearest(a.clone().add(v(Math.cos(ang) * metres, 0, Math.sin(ang) * metres)), 0.5); if (j < 0) continue; const b = at(j);
     if (Math.abs(a.y - b.y) > 3 || Math.abs(a.distanceTo(b) - metres) > metres * 0.15 || ![0.5, 1.2, 1.6].every((h) => world.clear(a.clone().setY(a.y + 1.6), b.clone().setY(b.y + h)))) continue; n++;
-    const m = match(d, b, def, [0, 0]), o = m.squad.put(1, a, Math.atan2(-(b.x - a.x), -(b.z - a.z))); o.wear({ id: "ak47", parts: {}, paint: 0 });
-    // its eyes are on a spot just behind you, so it isn't expecting you where you are
-    o.mind = { at: b.clone().add(b.clone().sub(a).setY(0).normalize().multiplyScalar(7)), until: 99 };
+    const m = match(d, b, def, [0, 0]), yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)) + (n % 2 ? aside : -aside), o = m.squad.put(1, a, yaw); o.wear({ id: "ak47", parts: {}, paint: 0 });
+    // its eyes are on a spot just behind you, so it isn't expecting you where you are, or off to one side
+    o.mind = { at: aside ? a.clone().add(v(-Math.sin(yaw) * 40, 0, -Math.cos(yaw) * 40)) : b.clone().add(b.clone().sub(a).setY(0).normalize().multiplyScalar(7)), until: 99 };
     // it has been looking about for a while before you show
-    m.there.seen = false; m.run(1.5); m.there.seen = true; const from = m.clock.t; took.push(until(m, 8, () => m.shots.length > 0) ? m.clock.t - from : 9);
+    m.there.seen = false; m.run(1.5); m.there.seen = true; let from = m.clock.t; if (aside && !until(m, 8, () => o.target === m.me)) continue; from = aside ? m.clock.t : from; took.push(until(m, 8, () => m.shots.length > 0) ? m.clock.t - from : 9);
   } return took.sort((x, y) => x - y)[Math.floor(took.length / 2)]!;
 };
 describe("when they shoot", () => {
   test("one staring at you starts shooting about as soon as a person would, near or far", () => {
     expect(firstShot("normal", 10)).toBeLessThan(1.6); expect(firstShot("normal", 25)).toBeLessThan(2); expect(firstShot("normal", 45)).toBeLessThan(3);
+  });
+  test("one that has to turn to you fires soon after it picks you out, and far off it doesn't wait for a perfect picture", () => {
+    expect(firstShot("normal", 70)).toBeLessThan(1.9);
+    for (const [metres, most] of [[25, 1.3], [45, 1.4], [70, 1.6]] as const) expect(firstShot("normal", metres, 8, 0.7)).toBeLessThan(most);
   });
   test("a better level shoots sooner", () => { const at = (d: Difficulty) => firstShot(d, 30); expect(at("sweaty")).toBeLessThan(at("normal")); expect(at("normal")).toBeLessThan(at("chill")); });
 });
@@ -435,6 +447,14 @@ describe("a shot close by", () => {
     } expect(n).toBeGreaterThan(16); return { did: did / n, moved: moved / n };
   };
   for (const d of LEVELS.filter((l) => DIFFICULTY[l].shoots)) test(`${d}: always gets a reaction it acts on, as quick as it looks round`, () => { const s = startled(d); expect(s.did).toBeGreaterThan(0.85); if (!DIFFICULTY[d].fight) expect(s.moved).toBe(0); });
+  test("a shot from out of its view a street off turns it to look, at any level that shoots, unless it's running flat out", () => {
+    for (const d of ["braindead", "normal"] as const) { let n = 0, looked = 0; const off = (b: Bot, p: THREE.Vector3) => { const a = Math.atan2(-(p.x - b.pos.x), -(p.z - b.pos.z)) - b.yaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
+      for (let i = 0; i < 16; i++) {
+        const m = match(d, away); m.there.seen = false; m.run(6); const b = m.squad.enemies.find((x) => x.alive && !x.target && !x.mind && !x.flick && x.feet?.heading == null); if (!b) continue; n++;
+        const ang = b.yaw + (i % 2 ? 2.6 : -2.6), from = b.pos.clone().add(v(-Math.sin(ang) * 22, 1.5, -Math.cos(ang) * 22)); m.squad.heard(m.me, from, from.clone().sub(b.pos).setY(0).normalize(), 40, 0.95);
+        if (until(m, 1 + 2 * DIFFICULTY[d].flick, () => off(b, from) < 0.5)) looked++;
+      } expect(n).toBeGreaterThan(10); expect(looked / n).toBeGreaterThan(0.85); }
+  });
   test("the braver ones get moving more often than Normal ones do", () => { expect(startled("sweaty").moved).toBeGreaterThan(startled("normal").moved); });
 });
 
@@ -453,17 +473,17 @@ describe("looking round", () => {
   test("a sweat snaps round to a shot behind it; a Normal one looks round slower and swings further past", () => { const sweaty = round("sweaty"), normal = round("normal"); expect(normal.took).toBeGreaterThan(sweaty.took + 0.3); expect(normal.past).toBeGreaterThan(sweaty.past * 2); expect(normal.past).toBeGreaterThan(0.15); });
 });
 describe("rounds going past", () => {
-  /** Of bots that hadn't seen anybody, the share that looked toward a far-off shooter, or got moving because of it, in the 1.5 s after `n` rounds went past them, 0.8 m off. */
+  /** Of bots that hadn't seen anybody and weren't running flat out, the share that looked toward a far-off shooter, or got moving because of it, in the 1.5 s after `n` rounds went past them, 0.8 m off. */
   const turned = (d: Difficulty, n: number) => {
     let tried = 0, looked = 0; const off = (b: Bot, p: THREE.Vector3) => { const a = Math.atan2(-(p.x - b.pos.x), -(p.z - b.pos.z)) - b.yaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
     for (let i = 0; i < 24; i++) {
-      const m = match(d, away); m.there.seen = false; m.run(6); const b = m.squad.enemies.find((x) => x.alive && !x.target && !x.mind); if (!b) continue; tried++;
+      const m = match(d, away); m.there.seen = false; m.run(6); const b = m.squad.enemies.find((x) => x.alive && !x.target && !x.mind && x.feet?.heading == null); if (!b) continue; tried++;
       const ang = i * 2.399, dir = v(Math.cos(ang), 0, Math.sin(ang)), from = b.chest(v(0, 0, 0)).addScaledVector(dir, -60).add(v(-dir.z * 0.8, 0, dir.x * 0.8));
       const was = b.brain; for (let k = 0; k < n; k++) { m.squad.heard(m.me, from, b.chest(v(0, 0, 0)).add(v(-dir.z * 0.8, 0, dir.x * 0.8)).sub(from).normalize(), 40, 0.95); m.run(0.3); }
       const was0 = off(b, from); let saw = false; m.run(1.5, () => { saw ||= off(b, from) < Math.max(0.8, was0 - 1); }); const br = b.brain; if (saw || (br !== was && br.do === "travel" && (!!br.bolt || !!br.hunt)) || b.chase) looked++;
     } expect(tried).toBeGreaterThan(16); return looked / tried;
   };
-  test("one stray from far off often goes unnoticed, and three in a row never do", () => { expect(turned("normal", 1)).toBeLessThan(0.8); expect(turned("normal", 3)).toBeGreaterThan(0.85); expect(turned("chill", 3)).toBeGreaterThan(0.85); });
+  test("a round cracking past its head from far off turns it to look, at any level that shoots, unless it's running flat out", () => { for (const d of ["braindead", "chill", "normal"] as const) expect(turned(d, 1)).toBeGreaterThan(0.85); expect(turned("normal", 3)).toBeGreaterThan(0.85); });
 });
 
 describe("running past one", () => {
@@ -484,5 +504,17 @@ describe("running past one", () => {
   // seeded, and past enough bots that any seed clears these
   test("sprint along behind one's back and a sweat turns and fires at once, a Normal one only after a lazy look round", () => { const sweaty = pass("sweaty", "back", 7), normal = pass("normal", "back", 7); expect(sweaty.fought).toBeGreaterThan(0.8); expect(normal.fought).toBeGreaterThan(0.4); expect(normal.after).toBeGreaterThan(sweaty.after + 0.8); });
   test("walk along behind one's back and it never knows you were there", () => { expect(pass("normal", "back", 4.5).missed).toBeGreaterThan(0.8); });
+  test("stop in front of one that was leaving you be, or fire, and it isn't any more", () => {
+    const def = MAPS[0]!, { world, nav } = worlds.get(def.id)!, at = (i: number) => v(nav.x[i]!, nav.y[i]!, nav.z[i]!); let n = 0;
+    for (let i = 0; i < nav.x.length && n < 12; i += 13) {
+      const a = at(i), ang = (i * 2.399) % 6.283, j = nav.nearest(a.clone().add(v(Math.cos(ang) * 6, 0, Math.sin(ang) * 6)), 0.5); if (j < 0) continue; const p = at(j);
+      if (Math.abs(a.y - p.y) > 1 || ![0.5, 1.2, 1.6].every((h) => world.clear(a.clone().setY(a.y + 1.6), p.clone().setY(p.y + h)))) continue; const fire = n++ % 2 === 1;
+      const m = match("normal", away, def, [0, 0]), b = m.squad.put(1, a, Math.atan2(-(p.x - a.x), -(p.z - a.z))); b.wear({ id: "ak47", parts: {}, paint: 0 });
+      // it has already made up its mind to leave you be as you ran past, and now you've stopped, or you keep going and fire
+      m.there.seen = false; m.run(1); m.me.pos.copy(p); m.me.vel.set(fire ? 7 : 0, 0, 0); b.shrug = { who: m.me, until: 99 }; b.nerved = m.me; m.there.seen = true;
+      if (fire) { m.run(0.3); m.squad.heard(m.me, m.me.eye(v(0, 0, 0)), v(0, 1, 0), 40, 0.95); }
+      expect(until(m, 1.5, () => b.target === m.me)).toBe(true);
+    } expect(n).toBeGreaterThan(8);
+  });
   test("run head on past one and below the sweats some panic and run for it or leave you be, a sweat never does either", () => { const chill = pass("chill", "at", 7), sweaty = pass("sweaty", "at", 7); expect(chill.fled).toBeGreaterThan(0.1); expect(chill.fled + chill.kept).toBeGreaterThan(0.3); expect(sweaty.fled + sweaty.kept).toBe(0); });
 });
