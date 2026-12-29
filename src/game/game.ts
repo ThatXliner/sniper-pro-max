@@ -83,6 +83,8 @@ const BELLS: Record<NadeId, number> = { frag: 0.45, impact: 0.35, stun: 0.15, sm
 const SHAKES = 0.35;
 /** How loud each is when it's hit as hard as can be, and how fast that's lost with distance. Everything else loses 1.1. */
 const CARRY: Record<Toll, { gain: number; lost: number }> = { church: { gain: 1.5, lost: 0.025 }, chapel: { gain: 1.3, lost: 0.04 }, temple: { gain: 1.5, lost: 0.025 }, cracked: { gain: 1.3, lost: 0.15 }, lantern: { gain: 1.25, lost: 0.08 }, duck: { gain: 1.4, lost: 0.025 }, tram: { gain: 1.4, lost: 0.05 }, crystal: { gain: 1.4, lost: 0.08 }, chair: { gain: 0.9, lost: 0.2 } };
+/** What a loud thing's gain is multiplied by, `d` metres off, so that it only loses `lost` of the way it would. The panner stops taking any off at 200 m, so nothing is given back past that. */
+const carries = (d: number, lost: number) => { const far = Math.max(0, d - 5); return (5 + 1.1 * Math.min(far, 195)) / (5 + lost * far); };
 /** Metres off that somebody else's hands are still heard working. */
 const HANDS_HEARD = 30;
 /** The harness venting: its gain with no throw, and what a full throw adds. Even the gentlest release is a bang you hear over your legs, and only 6 dB under the hardest; somebody else's is a little quieter than yours, before the distance takes its share. */
@@ -238,7 +240,7 @@ export class Game {
     this.nav = w.nav;
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.tolled = []; this.bells = new Bells(w.belfry.list, (b, i, loud) => { this.peal(b, i, loud); if (loud > SHAKES) this.tolled.push(i); }, ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.08 }); }); this.panes = new Panes(w.glazing.list, w.collision, this.fx, (cue, at, gain) => { if (cue === "pane_break" || at.distanceTo(this.ear) < 30) this.audio.play(cue, { at, gain: cue === "pane_break" ? 1.6 * gain : gain, vary: 0.05 }); }); this.loose = new LooseThings(w.looseDrawn.list, w.collision, this.fx, ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.12 }); }, (p) => this.fixtures.where(p), w.looseDrawn.books?.shelf, (at, reach, hard) => this.stirs.blast(at, reach, hard)); this.fx.loose = (p) => this.bells.on(p) || this.panes.on(p) || this.loose.on(p);
-    this.fixtures = new Fixtures(w.fittings.board, this.fx, (cue, at, gain) => { if (at.distanceTo(this.ear) < 40) this.audio.play(cue, { at, gain, vary: 0.06 }); }); this.fixtures.eye = this.cam.position; this.bells.stowed = (i) => this.fixtures.stowed(this.hangs(i));
+    this.fixtures = new Fixtures(w.fittings.board, this.fx, (cue, at, gain, dull) => { const d = at.distanceTo(this.ear); if (dull !== undefined) this.audio.play(cue, { at, gain: gain * carries(d, 0.06), vary: 0, muffle: Math.min(0.9, dull + d / 600) }); else if (d < 40) this.audio.play(cue, { at, gain, vary: 0.06 }); }); this.fixtures.eye = this.cam.position; this.bells.stowed = (i) => this.fixtures.stowed(this.hangs(i));
     this.cracks = new Cracks(w.cracksDrawn.sheets, this.fx, (at, loud) => { if (at.distanceTo(this.ear) < 45) this.audio.play("ice_crack", { at, gain: 1.3 * loud, vary: 0.1 }); });
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
     for (let i = 0; i < 17; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); }
@@ -281,10 +283,10 @@ export class Game {
   /** Everybody moves the cloth and the plants they run past. */
   private stir(dt: number) { this.stirs.update(dt); const { self, stirs } = this; stirs.follow(self.id, self.pos, self.vel, self.alive); for (const b of this.squad.bots) stirs.follow(b.id, b.pos, b.vel, b.alive); }
   private glass(i: number, point: THREE.Vector3, push: THREE.Vector3, mine: boolean) { const live = this.live, b = this.panes.state[i]!.broken; /* the round that broke it, a moment after the news of it */ if (live && !mine && b && b.age < 0.5 && b.p.distanceTo(point) < 0.05) return; if (!live || b) this.panes.strike(i, point, push); else if (mine) this.panes.strike(i, ...live.pane(i, point, push)); }
-  /** A bell rings. It has to be heard from one end of the map to the other, so it loses hardly anything on the way, but it does get duller. The panner stops taking any off at 200 m, so nothing is given back past that. */
+  /** A bell rings. It has to be heard from one end of the map to the other, so it loses hardly anything on the way, but it does get duller. */
   private peal(b: Bell, i: number, loud: number) {
-    const eye = this.cam.position, at = this.bells.face(i, eye), d = at.distanceTo(eye), far = Math.max(0, d - 5);
-    this.audio.play(`bell_${b.toll}`, { at, gain: CARRY[b.toll].gain * loud * ((5 + 1.1 * Math.min(far, 195)) / (5 + CARRY[b.toll].lost * (/* a toy duck is only heard in the next room */ b.squash ? b.pitch ** 4 : 1) * far)), rate: b.pitch, vary: 0, muffle: Math.min(0.4, d / 600 + 0.25 * (1 - loud)), over: `bell${i}` });
+    const eye = this.cam.position, at = this.bells.face(i, eye), d = at.distanceTo(eye);
+    this.audio.play(`bell_${b.toll}`, { at, gain: CARRY[b.toll].gain * loud * carries(d, CARRY[b.toll].lost * (/* a toy duck is only heard in the next room */ b.squash ? b.pitch ** 4 : 1)), rate: b.pitch, vary: 0, muffle: Math.min(0.4, d / 600 + 0.25 * (1 - loud)), over: `bell${i}` });
   }
   /** Bells that rang hard enough to shake a wall since the last frame. They're seen to on their own, so that a clip hears of it too. */
   private tolled: number[] = [];
