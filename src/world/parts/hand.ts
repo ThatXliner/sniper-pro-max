@@ -27,7 +27,7 @@ export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.dr
 /** Draws something that glows from heat: a flame, coals, hot iron. A bullet doesn't put it out, the way it does a lamp. */
 export function aglow(k: Kit, draw: () => void) { const was = sizes(k); draw(); for (const [s, b] of k.batches) if (surfaceOf(s).emissive !== undefined) b.col.fill(-1, (was.get(s)?.[0] ?? 0) * 3); }
 /** Keeps `was` for feet, bullets, the bake and the dice, and shows `now` in its place. */
-export function instead(k: Kit, was: () => void, now: (g: Kit) => void) { const drawn = k.batches; k.batches = new Map(); try { was(); } finally { k.batches = drawn; } seen(k, now); }
+export function instead(k: Kit, was: () => void, now: (g: Kit) => void) { const { batches: drawn, still } = k; k.batches = new Map(); k.still = true; try { was(); } finally { k.batches = drawn; k.still = still; } seen(k, now); }
 /** How much every batch holds so far, in corners and in triangle ends, to tell later what was added. */
 export const sizes = (k: Kit) => { const was = new Map<SurfaceId, readonly [number, number]>(); for (const [s, b] of k.batches) was.set(s, [b.pos.length / 3, b.idx.length]); return was; };
 /** Closes the gaps where faces went: drops the corners from `v0` on that no triangle from `i0` on still uses. */

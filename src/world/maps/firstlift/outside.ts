@@ -1,9 +1,10 @@
 import type { Kit } from "../../kit";
 import { on, paint, pole, type Dir, type Face, type V3 } from "../../parts/forms";
 import { blend, lathe, luck, lump, near, seen } from "../../parts/hand";
-import { batch, rgb } from "../../parts/mesh";
+import { batch, clamp, noise, rgb, smooth } from "../../parts/mesh";
 import { letters, textWidth, write } from "../../steelwork";
 import type { SurfaceId } from "../../surfaces";
+import { clod } from "../thinice/snow";
 import { stave, bit, candle, face, helmet, mug, OAK, SKIS } from "./rooms";
 
 /** What finishes the outsides off. All of it is only looked at. */
@@ -21,6 +22,16 @@ export function eaves(k: Kit, r: { x0: number; x1: number; z0: number; z1: numbe
   const X = ridge === "x", [a0, a1, c0, c1] = X ? [r.x0, r.x1, r.z0, r.z1] : [r.z0, r.z1, r.x0, r.x1], half = (c1 - c0) / 2, mid = (c0 + c1) / 2, END = Math.min(over, 0.55), L = Math.hypot(1, pitch), P = (a: number, c: number, d = 0.014): V3 => { const h = y + (half - Math.abs(c)) * pitch - d; return X ? [a, h, mid + c] : [mid + c, h, a]; };
   seen(k, (g) => { for (const e of [-1, 1] as const) { const n: V3 = X ? [0, -1 / L, (-e * pitch) / L] : [(-e * pitch) / L, -1 / L, 0]; for (let q = 0; q < 3; q++) { const [u, v] = [q, q + 1].map((j) => half + (over * j) / 3) as [number, number]; face(g, "woodLight", [P(a0 - END, e * u), P(a1 + END, e * u), P(a1 + END, e * v), P(a0 - END, e * v)], n, blend(tint, 0x6a5040, q * 0.08)); } for (const [p, q] of [[a0 - END, a0], [a1, a1 + END]] as const) face(g, "woodLight", [P(p, 0), P(q, 0), P(q, e * half), P(p, e * half)], n, tint);
     if (o.struts !== false) { const m = paint("wood", tint), N = Math.max(1, Math.round((a1 - a0 - 0.6) / 1.9)); for (let i = 0; i <= N; i++) { const a = a0 + 0.3 + ((a1 - a0 - 0.6) * i) / N; if (o.skip?.(a, e)) continue; const w = P(a, e * (half + 0.05)), t = P(a, e * (half + over - 0.22), 0.06); stave(g, m, [w[0], y - 0.72, w[2]], [t[0], t[1], t[2]], 0.1, 0.12); bit(g, "wood", w[0], y - 0.95, w[2], 0.11, 0.42, 0.11, tint, 0, true); } } } });
+}
+/** Snow along the edge of a snowy roof that slides off in lumps when it's shot and leaves the boards bare. The numbers are the ones for `eaves`. */
+export function overhang(k: Kit, r: { x0: number; x1: number; z0: number; z1: number }, y: number, ridge: "x" | "z", pitch: number, over: number, skip: (a: number, side: 1 | -1) => boolean = () => false) {
+  const X = ridge === "x", [a0, a1, c0, c1] = X ? [r.x0, r.x1, r.z0, r.z1] : [r.z0, r.z1, r.x0, r.x1], half = (c1 - c0) / 2, mid = (c0 + c1) / 2, L = Math.hypot(1, pitch), edge = half + over + 0.05, n = Math.round((a1 - a0 + 0.6) / 1.35), wide = (a1 - a0 + 0.6) / n;
+  const P = (a: number, c: number): V3 => { const h = y + 0.16 + (half - Math.abs(c)) * pitch; return X ? [a, h, mid + c] : [mid + c, h, a]; };
+  for (const e of [-1, 1] as const) for (let i = 0; i < n; i++) {
+    const a = a0 - 0.3 + i * wide; if (skip(a + wide / 2, e)) continue; const long = (q: number) => 1.15 + 0.5 * noise(q * 0.9 + mid, e * 3 + 8), at = (u: number, v: number) => { const q = a + u * wide; return P(q, e * (edge - (1 - v) * long(q))); };
+    clod(k, at, (p, v) => 0.025 + (0.1 + 0.07 * noise(p[0] * 1.3, p[2] * 1.3 + 5)) * smooth(0, 0.55, v) * (v > 0.99 ? 0.8 : 1), (long(a + wide / 2) / 2 + 0.15) * L, [2, 3]);
+    seen(k, (g) => { const q = (u: number, v: number): V3 => { const p = at(u, clamp(v, 0.04, 0.95)); return [p[0], p[1] + 0.012, p[2]]; }; face(g, "siding", [q(0.02, 0), q(0.98, 0), q(0.98, 1), q(0.02, 1)], X ? [0, 1 / L, (e * pitch) / L] : [(e * pitch) / L, 1 / L, 0], 0x8a7460); });
+  }
 }
 /** The run board: every run with its colour, and whether it's open. `n` is the way it faces. */
 export function runs(k: Kit, x: number, y: number, z: number, n: 1 | -1) {
