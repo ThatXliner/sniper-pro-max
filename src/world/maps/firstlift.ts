@@ -12,7 +12,7 @@ import { bridge, landing, rail, stairs, takeoff, wallLamp } from "../parts/ways"
 import { bench, lampPost, umbrella } from "../parts/yard";
 import { unseen } from "../shapes";
 import { belfry, dormer, leanTo, oriel } from "./firstlift/houses";
-import { clock, crowd, eaves, finish, icePillar, kickerBox, logs, runs, slit, startGate, beyond } from "./firstlift/outside";
+import { clock, crowd, eaves, finish, icePillar, kickerBox, logs, overhang, runs, slit, startGate, beyond } from "./firstlift/outside";
 import { bar, bit, bootRack, bunks, coats, firstAid, hireStand, homely, kicker, longTable, mapBench, picture, planTable, sledge, trophy, wallMap } from "./firstlift/rooms";
 import { berm, bullwheel, chair, engine, gate, groomer, icicles, lookout, mast, rope, sheaves, skis, snowFence, snowGun, snowman } from "./firstlift/things";
 
@@ -79,7 +79,7 @@ function lodge(k: Kit, st: Style, accent: number) {
   // the terrace in front
   for (const s of [-1, 1]) { k.slab("blocks", s > 0 ? 5.4 : -16, s > 0 ? 16 : -5.4, LODGE - 0.6, LODGE + 0.04, 83.4, 92, { bevel: 0, tint: 0xd4dae0, draw: { max: [0, -0.018, 0] } }); for (const [x, z] of [[8.4, 86], [12.8, 87.4]] as const) { k.prop("wooden_picnic_table", s * x, LODGE + 0.04, z, 0.2 * s); if (x > 9) umbrella(k, [s * (x + 0.1), LODGE + 0.04, z - 1.9], { tints: [accent, 0xf4eee0] }); } skis(k, [s * 13.2, LODGE + 0.04, 91.2], Math.PI); }
   for (const s of [-1, 1]) berm(k, land, [[s * 16.6, 91], [s * 17, 84], [s * 9, 82.4]], 1, 1.1);
-  signboard({ k, side: "z-", at: 92 }, plan.by("RED LODGE", "FAR LODGE"), 10, DECK - 0.42, 0.42, { board: paint("wood", 0x3a2c24) }); eaves(k, { x0: -15.5, x1: 15.5, z0: 92, z1: 106 }, LODGE + UP * 2, "x", 0.42, 1.1, plan.by(0xe0b080, 0xc8b8a0));
+  signboard({ k, side: "z-", at: 92 }, plan.by("RED LODGE", "FAR LODGE"), 10, DECK - 0.42, 0.42, { board: paint("wood", 0x3a2c24) }); eaves(k, { x0: -15.5, x1: 15.5, z0: 92, z1: 106 }, LODGE + UP * 2, "x", 0.42, 1.1, plan.by(0xe0b080, 0xc8b8a0)); overhang(k, { x0: -15.5, x1: 15.5, z0: 92, z1: 106 }, LODGE + UP * 2, "x", 0.42, 1.1, (x, e) => plan.side < 0 && e > 0 && x > 13.4);
   for (const x of [-12.8, 12.6]) wallLamp({ k, side: "z-", at: 92 }, x, LODGE + 2.7); wallLamp({ k, side: "z+", at: 106 }, 3, LODGE + 2.7);
   // the two lodges were built by different families: one has rooms in the roof, the other a round tower
   if (plan.by(true, false)) for (const x of [-7.5, 7.5]) dormer(k, "z-", x, 93.8, LODGE + UP * 2 + 0.6, { wall: st.upper!, roof: st.roof.m, w: 2.6, h: 1.3, deep: 4 });
@@ -104,9 +104,11 @@ function lift(k: Kit, accent: number) {
   mast(k, 0, land.y(0, MAST), MAST, MASTY, MASTY + 3.5, accent, 2);
   for (const s of [-1, 1]) for (const e of [-1, 1]) takeoff(k, [s * LINE - 0.65, MAST + e * 1.95], [s * LINE + 0.65, MAST + e * 1.95], MASTY);
   k.lamp([0, LODGE + 2.2, 84], 0xffc890, 20, 11); seen(k, (g) => { lathe(g, "enamel", [0, LODGE + 2.7, 84], [[0.3, 0], [0.27, 0.05], [0.1, 0.18], [0.06, 0.3], [0, 0.3]], { seg: 14, tint: 0x3f6a68 }); lathe(g, "lampWarm", [0, LODGE + 2.68, 84], [[0, 0], [0.09, 0.04], [0.09, 0.1], [0.05, 0.16]], { seg: 9, tint: 0xffffff }); g.box("rubber", 0, LODGE + 3, 84, 0.02, 0.2, 0.02, { solid: false, bevel: 0 }); });
+  // the rope first: a point every two metres, and still where it's on the wheels. A knock runs down it from chair to chair
+  /* it runs straight from the last chair at either end down onto the wheel */ const last = 74.5, first = 10, y = (z: number): number => (z >= 78 ? DECK + 2.68 : z <= 6 ? HUTTOP + 3.25 : z > MAST - 2 && z < MAST + 2 ? MASTY + 3.62 : z > last ? y(78) + ((y(last) - y(78)) * (78 - z)) / (78 - last) : z < first ? y(6) + ((y(first) - y(6)) * (z - 6)) / (first - 6) : seat(z) + 3.4), stops = [0, 6, 35.6, 37, 39, 40.4, 78, 85.4], zs = stops.flatMap((a, i) => { const b = stops[i + 1]; if (b === undefined) return [a]; const n = b - a > 8 ? Math.round((b - a) / 2) : 1; return Array.from({ length: n }, (_, j) => a + ((b - a) * j) / n); });
+  const [left, right] = [-1, 1].map((s) => rope(k, zs.map((z): V3 => [s * LINE, y(z), z]), (z) => z <= 6 || z >= 78 || (z > 35 && z < 41))) as [ReturnType<typeof rope>, ReturnType<typeof rope>];
   // seven benches down to the tower, five more to the hut. Each is long enough to land on off a slide
-  for (const [n, a, b] of [[7, MAST + 2, 78], [5, 6.1, MAST - 2]] as const) { const long = 3.2, gap = (b - a - n * long) / (n + 1); for (let i = 0; i < n; i++) { const z = a + gap + long / 2 + i * (long + gap), y = seat(z); for (const s of [-1, 1] as const) chair(k, s * LINE, y, z, s, y + 3.4, plan.by(0xd8402c, 0x2f7fa8), long, (n === 7 ? 1 : 8) + i + (s > 0 ? 0 : 12)); } }
-  const y = (z: number) => (z >= 78 ? DECK + 2.68 : z <= 6 ? HUTTOP + 3.25 : z > MAST - 2 && z < MAST + 2 ? MASTY + 3.62 : seat(z) + 3.4); for (const s of [-1, 1]) rope(k, [0, 6, 14, 22, 30, 35.6, 37, 39, 40.4, 47, 56, 65, 73, 78, 85.4].map((z): V3 => [s * LINE, y(z), z]));
+  for (const [n, a, b] of [[7, MAST + 2, 78], [5, 6.1, MAST - 2]] as const) { const long = 3.2, gap = (b - a - n * long) / (n + 1); for (let i = 0; i < n; i++) { const z = a + gap + long / 2 + i * (long + gap), h = seat(z); for (const s of [-1, 1] as const) chair(k, s * LINE, h, z, s, h + 3.4, plan.by(0xd8402c, 0x2f7fa8), long, (n === 7 ? 1 : 8) + i + (s > 0 ? 0 : 12), (s < 0 ? left : right)([s * LINE, h + 3.4, z])); } }
 }
 
 // ---------------------------------------------------------------- the hamlet: an inn, a ski shop and a chapel, their roofs in a row downhill
@@ -125,6 +127,7 @@ function hamlet(k: Kit, st: Style) {
     // boards along the ridge, for whoever clears the snow. It's also the run-up
     const top = h.y + 5.8 + 5 * 0.42 + 0.16; k.slab("wood", mx - 0.75, mx + 0.75, top - 0.3, top + 0.12, h.z0 - 0.5, h.z1 + 0.5, { bevel: 0, tint: 0xc8a478 }); for (let z = h.z0 - 0.2; z < h.z1 + 0.5; z += 1.1) k.box("wood", mx, top + 0.115, z, 1.5, 0.03, 0.09, { solid: false, bevel: 0, tint: 0x9a7650 }); takeoff(k, [mx - 0.7, h.z0 - 0.45], [mx + 0.7, h.z0 - 0.45], top + 0.12);
     if (i !== 1) eaves(k, h, h.y + 5.8, "z", 0.42, i ? 0.5 : 1.1, plan.by(0xe0b080, 0xc8b8a0), { struts: !i });
+    if (i !== 1) overhang(k, h, h.y + 5.8, "z", 0.42, i ? 0.5 : 1.1);
     const e = h.y + 5.8 - 0.42; if (i === 0) for (const g of [-1, 1]) icicles(k, [mx + g * 6.05, e, h.z0], [mx + g * 6.05, e, h.z1], 9);
     if (i < 1) item(k, "barrels", mx + 3.6, h.y, h.z0 - 0.05, Math.PI);
   }
@@ -163,7 +166,7 @@ function slope(k: Kit, accent: number) {
 
 // ---------------------------------------------------------------- the woods up the west side
 function woods(k: Kit, st: Style) {
-  const p = PATROL, b = building(k, { ...p, floors: 1, style: { ...st, storey: 3, wall: paint("wood", plan.by(0xd87858, 0x88a8a8)), upper: undefined }, ridge: "z", doors: [["z-", -60.5], ["x+", 54.5]], windows: [["x+", 50.6]], dress: ["office"], chimneys: [[-62, 55]] }); eaves(k, p, p.y + 3, "z", 0.42, 1.1, plan.by(0xe0b080, 0xc8b8a0), { skip: (u, e) => e > 0 && u > 51 && u < 56 }); plan.guard(b.windows[0]!); plan.guard(b.doors[0]!.slice(0, 1));
+  const p = PATROL, b = building(k, { ...p, floors: 1, style: { ...st, storey: 3, wall: paint("wood", plan.by(0xd87858, 0x88a8a8)), upper: undefined }, ridge: "z", doors: [["z-", -60.5], ["x+", 54.5]], windows: [["x+", 50.6]], dress: ["office"], chimneys: [[-62, 55]] }); eaves(k, p, p.y + 3, "z", 0.42, 1.1, plan.by(0xe0b080, 0xc8b8a0), { skip: (u, e) => e > 0 && u > 51 && u < 56 }); overhang(k, p, p.y + 3, "z", 0.42, 1.1); plan.guard(b.windows[0]!); plan.guard(b.doors[0]!.slice(0, 1));
   signboard({ k, side: "x+", at: p.x1 }, "PATROL", 52.7, p.y + 2.72, 0.3, { board: paint("paint", 0xc8362c) });
   lookout(k, -66, land.sit(-66, 26, 1.6), 26, -1, 3.6); snowFence(k, land, [-68, 38], [-57, 37], 1); snowFence(k, land, [-47, 74], [-56, 77], 1); snowFence(k, land, [-73, 66], [-65, 70], 1);
   berm(k, land, [[-55, 30], [-49, 28.6]], 1.1, 1.3); berm(k, land, [[-64, 12], [-57, 11]], 1.1, 1.3); boulder(k, at(-70, 14), 1.8, 2.4, { snow: true }); boulder(k, at(-54.6, 41), 1.2, 1.5, { snow: true }); boulder(k, at(-70, 78), 1.6, 2, { snow: true });
@@ -181,7 +184,7 @@ function gully(k: Kit) {
   for (const [z, s] of [[70, 1], [52, -1], [31, 1], [16, -1]] as const) { const u = stream(z) + s * 2.1; boulder(k, at(u, z), 1.05, 1.25, { snow: true }); }
   bridge(k, [stream(42) - 6.6, land.y(stream(42) - 6.6, 42) + 0.05, 42], [stream(42) + 6.6, land.y(stream(42) + 6.6, 42) + 0.05, 42], { kind: "plank", w: 2.2, bed: land.y(stream(42), 42) - 0.2 });
   // a fisherman's hut on the far bank, and the trees behind it
-  const hx = 66, y = land.sit(hx, 62, 2.4); mass(k, { x0: hx - 2.6, x1: hx + 2.6, z0: 59, z1: 65, y: y - 0.2, floors: 1, style: { ...STYLES.chalet, crown: undefined, storey: 2.7, wall: paint("wood", 0xc88858), base: undefined, roof: { kind: "gable", m: paint("snow", 0xf4f7fc), pitch: 0.5, over: 0.6 } }, faces: ["x-", "z-", "z+"], doors: [["x-", 62]] }); eaves(k, { x0: hx - 2.6, x1: hx + 2.6, z0: 59, z1: 65 }, y + 2.5, "z", 0.5, 0.6, 0xe0b080, { struts: false });
+  const hx = 66, y = land.sit(hx, 62, 2.4); mass(k, { x0: hx - 2.6, x1: hx + 2.6, z0: 59, z1: 65, y: y - 0.2, floors: 1, style: { ...STYLES.chalet, crown: undefined, storey: 2.7, wall: paint("wood", 0xc88858), base: undefined, roof: { kind: "gable", m: paint("snow", 0xf4f7fc), pitch: 0.5, over: 0.6 } }, faces: ["x-", "z-", "z+"], doors: [["x-", 62]] }); eaves(k, { x0: hx - 2.6, x1: hx + 2.6, z0: 59, z1: 65 }, y + 2.5, "z", 0.5, 0.6, 0xe0b080, { struts: false }); overhang(k, { x0: hx - 2.6, x1: hx + 2.6, z0: 59, z1: 65 }, y + 2.5, "z", 0.5, 0.6);
   snowFence(k, land, [63, 26], [71, 24], 1); berm(k, land, [[62, 48], [68, 46.6]], 1.1, 1.3); berm(k, land, [[62, 78], [69, 79]], 1.1, 1.3); berm(k, land, [[45, 24], [45.6, 30]], 1, 1.2); lookout(k, 68, land.sit(68, 12, 1.6), 12, -1, 3.4);
   scatter(k, land, [62, 75], [22, 118], 44, 4.6, (q) => pine(k, q, { h: k.rand(6, 12), snow: true }), (px, z) => Math.abs(z - 62) > 6 && Math.abs(z - 25) > 3); scatter(k, land, [36, 50], [54, 112], 30, 4.6, (q) => pine(k, q, { h: k.rand(6, 11), snow: true }), (px, z) => stream(z) - px > 5.6 && px > 39.5);
 }
