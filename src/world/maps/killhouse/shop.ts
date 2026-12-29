@@ -4,6 +4,7 @@ import { linear, vertex } from "../../kit";
 import type { Dir, V2, V3 } from "../../parts/forms";
 import { blend, lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
 import { batch, noise, stick } from "../../parts/mesh";
+import { falls, machine } from "../../parts/machine";
 import { cup, mug } from "../../parts/odds";
 import { block, box, disc, endOn, front, jacket, line, rect, ring, say, shape, slabOn, top, wall, type Flat } from "./draw";
 import { carton, stand } from "./home";
@@ -91,7 +92,8 @@ export function tyres(k: Kit, x: number, y: number, z: number, n: number, paintT
 /** What gets shot at: a paper face on ply, hung by two clips. Nothing with a head you'd mistake for somebody's. About 230 triangles. */
 export function target(k: Kit, x: number, y: number, z: number, i: number) {
   const W = 0.31, H = 0.8;
-  seen(k, (g) => {
+  // it's hinged where it hangs: a round slaps it flat, and it swings back down for the next
+  machine(k, 2.6, [falls([x, y + H + 0.02, z], [1, 0, 0], 0.25, () => seen(k, (g) => {
     const l = luck([x, y, z], 41), hue = i % 2 ? RED : BLUE; box(g, "woodLight", [x - W, x + W, y, y + H, z - 0.009, z + 0.009], 0xe0b880, "XxYy");
     for (const s of ["z+", "z-"] as const) {
       const f = wall(s, z + (s === "z+" ? 0.01 : -0.01), x, y + 0.42), front = s === "z+"; rect(g, f, "woodLight", -W, -0.42, W, H - 0.42, 0, 0xe8c48c); shape(g, f, "paint", [[-0.285, -0.395], [0.24, -0.395], [0.285, -0.35], [0.285, 0.355], [-0.285, 0.355]], 0.0015, PAPER); shape(g, f, "paint", [[0.24, -0.395], [0.285, -0.35], [0.245, -0.34]], 0.003, 0xcfc4a8);
@@ -101,6 +103,8 @@ export function target(k: Kit, x: number, y: number, z: number, i: number) {
       const n = 5 + (i % 3) * 2; for (let j = 0; j < n; j++) { const a = l(0, 6.28), q = l(0.03, 0.26); hole(g, f, Math.cos(a) * q, Math.sin(a) * q, 0.006, l, 0.009); } if (i === 1 && front) { say(g, f, "GOOD ONE", 0.12, 0.31, 0.03, RED, 0.004, l); }
       for (const a of [-0.24, 0.24]) { slabOn(g, f, "paint", a - 0.025, 0.33, a + 0.025, 0.4, 0, 0.014, DARK, "lrb"); }
     }
+  }))], { cue: "hit_wood" });
+  seen(k, (g) => {
     for (const e of [-0.24, 0.24]) { ring(g, wall("z+", z, x + e, y + H + 0.02), 0, 0, 0.012, 0.02, 0, CHROME, 8); lathe(g, "paint", [x + e, y + H + 0.03, z], [[0.005, 0], [0.005, 5.2 - y - H - 0.03]], { seg: 4, tint: 0x6a7276 }); lathe(g, "paint", [x + e, 5.09, z], [[0.03, 0], [0.034, 0.05], [0.02, 0.1], [0, 0.11]], { seg: 8, tint: 0x3a4246 }); }
   });
 }

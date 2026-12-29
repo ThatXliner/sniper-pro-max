@@ -118,7 +118,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [cloth](https://freesound.org/s/389681/) by Shamewap, CC0 (the same recording as the footsteps' rustle): the hand rummaging at a hip for the next bottle
 - [Sacred Bell at Byodo-In Temple 2](https://freesound.org/s/516052/) by Filmscore, please credit Imperial Pictures, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to one stroke, levelled and faded: the bronze bells
 - [Herz-Jesu Church Single Low Bell Close](https://freesound.org/s/693718/) and [Single Small Bell Close 02](https://freesound.org/s/693771/) by JakobGille, both CC0: the big and small church bells
-- [wooden spoon hitting 12in cast iron pan.wav](https://freesound.org/s/554175/) by itinerantmonk108, CC0: the cracked bell
+- [wooden spoon hitting 12in cast iron pan.wav](https://freesound.org/s/554175/) by itinerantmonk108, CC0: the cracked bell, and Big Ear's dish and its echo
 - [Window break](https://freesound.org/s/648134/) by 5plus5equalspatata, [IMPACT_GLASS_BIG_WINDOW_PANE_SMASH_HAMMER](https://freesound.org/s/155620/) by samueljustice00 and [window breaking](https://freesound.org/s/613879/) by RangoAnimations, all CC0: the glass of a vending machine going
 - [soda_can_full](https://freesound.org/s/829239/) by j1987, CC0: its cans rocking and hitting the ground
 - [Fluorescent Light Clicks](https://freesound.org/s/875944/) by loganzsound, CC0: its light flickering

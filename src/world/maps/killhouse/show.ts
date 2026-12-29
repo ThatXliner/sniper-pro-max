@@ -5,6 +5,8 @@ import type { Dir, V2, V3 } from "../../parts/forms";
 import { prism, paint } from "../../parts/forms";
 import { blend, lathe, luck, near, seen } from "../../parts/hand";
 import { batch, noise, stick } from "../../parts/mesh";
+import { hung } from "../../parts/hung";
+import { loose } from "../../parts/loose";
 import { cup, duck as toy, posy, priceCard } from "../../parts/odds";
 import { block, box, disc, front, jacket, hole, line, pale, rect, ring, say, shape, slabOn, top, wall, type Flat } from "./draw";
 import { frame, INK, note, PAPER, sheet, STUD, view } from "./ply";
@@ -27,7 +29,7 @@ function sawn(g: Kit, Y: number, pts: V2[], w: number, tint: number, trim = 0.04
 export function duck(k: Kit, tower: number) {
   const Y = tower + 0.28, body: V2[] = [[-2, 0.9], [-1.5, 0.3], [-0.7, 0], [0.9, 0], [1.6, 0.35], [1.95, 1], [1.8, 1.6], [1.3, 1.95], [-1.4, 1.95], [-1.9, 1.6]], tail: V2[] = [[-1.5, 0.9], [-1.4, 1.9], [-2.5, 2.35], [-2.35, 1.6]], neck: V2[] = [[0.5, 1.5], [1.7, 1.3], [1.75, 2.6], [0.75, 2.6]], ringed = (n: number, a = 0.78, b = 0.72): V2[] => Array.from({ length: n }, (_, i) => [1.25 + Math.cos((i / n) * 6.2832) * a, 2.95 + Math.sin((i / n) * 6.2832) * b]), beak: V2[] = [[1.85, 3.12], [1.9, 2.62], [2.6, 2.7], [2.65, 2.88]];
   const was = k.batches; k.batches = new Map(); for (const [p, w] of [[body, 0.42], [tail, 0.3], [neck, 0.3], [ringed(16), 0.36], [beak, 0.2]] as [V2[], number][]) prism(k, paint("woodLight", 0xfce0a0), "z", -w, w, p.map(([x, y]) => [x, Y + y])); k.slab("wood", -1.4, 1.3, tower, Y + 0.02, -0.4, 0.4, { tint: STUD }); k.batches = was;
-  seen(k, (g) => {
+  hung(k, [0, Y, 0], () => seen(k, (g) => {
     const belly: V2[] = [[-1.95, 1.05], [-1.55, 0.36], [-0.75, 0.0], [0.0, 0.0], [0.9, 0.0], [1.6, 0.35], [1.95, 1], [1.8, 1.6], [1.2, 1.93], [0.1, 1.86], [-1.2, 1.95], [-1.85, 1.6]];
     sawn(g, Y, swell(belly, 3), 0.421, YELLOW); sawn(g, Y, swell([[-1.45, 0.95], [-1.2, 1.5], [-1.5, 1.95], [-2.1, 2.12], [-2.52, 2.36], [-2.42, 1.75], [-2.0, 1.2]], 3), 0.301, 0xeab424); sawn(g, Y, swell([[0.45, 1.55], [1.72, 1.3], [1.72, 2.0], [1.75, 2.6], [0.72, 2.6], [0.72, 2.0]], 2), 0.301, 0xeab424); sawn(g, Y, ringed(26), 0.361, YELLOW); sawn(g, Y, swell([[1.86, 2.62], [2.3, 2.63], [2.66, 2.74], [2.62, 2.92], [2.25, 3.0], [1.86, 3.14]], 2), 0.201, 0xe8641c, 0.03);
     for (const s of ["z+", "z-"] as const) {
@@ -43,6 +45,8 @@ export function duck(k: Kit, tower: number) {
       for (let i = 0; i < 9; i++) { const a = l(0, 6.28), q = l(0.05, 0.5); hole(g, B, -0.2 + Math.cos(a) * q, 1 + Math.sin(a) * q, off + 0.006, l, 0.02); } for (let i = 0; i < 6; i++) hole(g, B, l(0.8, 1.6), l(0.4, 1.4), 0.004, l, 0.02); for (let i = 0; i < 4; i++) hole(g, H, l(0.85, 1.25), l(2.75, 3.4), 0.004, l, 0.02); note(g, W(0.422), 1.22, 0.86, 0.3, 0.2, l, ["SORRY", "DUCK"]);
       for (const x of [-1, 0.9]) { stick(g, "woodLight", [x, tower + 0.9, n * 0.44], [x, tower + 0.06, n * 1.06], 0.07, 0.07, STUD); box(g, "woodLight", [x - 0.05, x + 0.05, tower, tower + 0.06, Math.min(n * 0.42, n * 1.2), Math.max(n * 0.42, n * 1.2)], STUD, "XxYyZz"); lathe(g, "cloth", [x, tower + 0.05, n * 1.05], [[0.17, 0], [0.19, 0.06], [0.1, 0.13], [0, 0.14]], { seg: 9, tint: 0xc8b48c }); }
     }
+  }), { toll: "duck", pitch: 1.35, solid: true, yoke: [0, 1], rocks: true, weight: 1.6, most: 0.055, beat: 6 });
+  seen(k, (g) => {
     box(g, "woodLight", [-1.4, 1.3, tower, Y + 0.02, -0.4, 0.4], STUD, "XxYZz"); for (const s of ["z+", "z-"] as const) say(g, wall(s, s === "z+" ? 0.4 : -0.4, 0, tower + 0.15), "DO NOT FEED", 0, 0, 0.13, INK, 0.003);
   });
 }
@@ -94,7 +98,7 @@ export function giftStall(k: Kit, x0: number, x1: number, high: number, deep: nu
   seen(k, (g) => {
     const z = deep / 2, l = luck([x0, 0, 7], 99); box(g, "woodLight", [x0 + 0.05, x1 - 0.05, 0.06, high - 0.05, -z + 0.05, z - 0.05], 0xf0d0a0, "XxZz"); box(g, "paint", [x0 + 0.08, x1 - 0.08, 0, 0.06, -z + 0.09, z - 0.09], DARK, "XxZz"); box(g, "woodLight", [x0 - 0.03, x1 + 0.03, high - 0.05, high, -z - 0.03, z + 0.03], 0xf8dcb0, "XxYyZz");
     for (const s of ["z+", "z-"] as const) { const f = wall(s, s === "z+" ? z - 0.05 : 0.05 - z, (x0 + x1) / 2), W = x1 - x0 - 0.1; for (let i = 0; i < 10; i++) if (i % 2) rect(g, f, "paint", -W / 2 + (i * W) / 10, 0.06, -W / 2 + ((i + 1) * W) / 10, high - 0.05, 0.002, s === "z+" ? 0xe8782c : 0x3478b4); slabOn(g, f, "paint", -0.72, 0.42, 0.72, 0.74, 0.002, 0.02, YELLOW, "lrtb"); say(g, f, s === "z+" ? "DUCKS 5 EACH" : "NO REFUNDS", 0, 0.58, 0.13, INK, 0.024, l); }
-    const tints = [0xf2c422, 0xf2c422, 0xe87830, 0x4a90c0, 0xf2c422, 0xf0ece0, 0xf2c422]; for (let i = 0; i < 7; i++) toy(g, [x0 + 0.75 + (i % 4) * 0.21 + (i > 3 ? 0.1 : 0), high, i > 3 ? 0.12 : -0.14], l(-0.5, 0.5) + (i > 3 ? 0 : Math.PI), l(1.3, 1.9), tints[i]); priceCard(g, [x0 + 0.42, high, 0.2], 0.2, l, 0.12); cup(g, [x1 - 0.2, high, -0.2], l);
+    const tints = [0xf2c422, 0xf2c422, 0xe87830, 0x4a90c0, 0xf2c422, 0xf0ece0, 0xf2c422]; for (let i = 0; i < 7; i++) { const yaw = l(-0.5, 0.5) + (i > 3 ? 0 : Math.PI), big = l(1.3, 1.9); loose(g, "duck", (q) => toy(q, [x0 + 0.75 + (i % 4) * 0.21 + (i > 3 ? 0.1 : 0), high, i > 3 ? 0.12 : -0.14], yaw, big, tints[i])); } priceCard(g, [x0 + 0.42, high, 0.2], 0.2, l, 0.12); cup(g, [x1 - 0.2, high, -0.2], l);
     // a till, cut out and painted
     const T = x1 - 0.45, F = front(0.1, T, high); box(g, "paint", [T - 0.17, T + 0.17, high, high + 0.12, -0.16, 0.14], 0x6a8a90, "XxYZz"); box(g, "paint", [T - 0.15, T + 0.15, high + 0.12, high + 0.32, -0.12, 0.02], 0x7a9aa0, "XxYZz"); for (let i = 0; i < 9; i++) disc(g, top(high + 0.121, T, 0.085), -0.1 + (i % 5) * 0.05, i > 4 ? 0.025 : -0.02, 0.016, 0, i === 8 ? RED : PAPER, 6); say(g, { ...F, P: (a, b, o = 0) => [T + a, high + b, 0.02 + o] }, "0-00", 0, 0.23, 0.07, 0x2a3a3a, 0.003);
   });

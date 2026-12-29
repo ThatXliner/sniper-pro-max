@@ -4,8 +4,9 @@ import type { Light } from "../world/lights";
 import type { SurfaceId } from "../world/surfaces";
 import { Faces, type Skin, type Touch } from "./faces";
 import type { Fx } from "./fx";
-import { posed } from "../engine/fittings";
+import { posed, POPS } from "../engine/fittings";
 import { ECHOES } from "../world/parts/machine";
+import { splinters } from "./splinters";
 
 type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
@@ -73,7 +74,7 @@ export class Fixtures {
   /** Something hits light or machine `i`. `out` is which way that side of it faces. A light that's out stays out, and a machine that's running runs on. Says whether it hides what's behind it, as a window does. */
   strike(i: number, point: THREE.Vector3, out: THREE.Vector3): boolean {
     const { lights, works } = this.board, pane = lights[i]?.pane ?? false; if (i >= this.hits.length) return pane; const work = works[i - lights.length]; if (work?.echo) { this.resound(i, point, out); return pane; } if (this.out(i)) return pane; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
-    if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.sparks) this.spark(point, out, 26, true); return pane; }
+    if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.sparks) this.spark(point, out, 26, true); if (work.cue === "hit_wood" && this.fx && !this.mute) splinters(this.fx, point, out, 1); return pane; }
     this.fail(i, point); const now = this.fresh; if (now <= SPARKS) { this.spark(point, out, pane ? 4 : 14); if (pane) this.shards(point, out); } if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, pane ? 0.9 : 0.45); } return pane;
   }
   /** Something with an echo is hit. It rings every time, but one that hasn't been played back yet is played back first, or fast fire would never hear any. Whatever `hears` it starts over with it. */
@@ -131,6 +132,7 @@ export class Fixtures {
       if (work.hum && h.age < work.secs - HUM / 2 && Math.ceil(h.age / HUM) > Math.ceil(was / HUM)) this.say(work.hum, h.point, 0.9);
       if (work.echo) this.playBack(i, work, h, was, h.age); if (work.sparks && h.out.lengthSq()) for (const at of SPITS) if (was < at && h.age >= at) this.spark(h.point, h.out, 9, true);
       if (work.steam) this.hiss(h, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
+      if (work.parts[0]?.move === "fall" && was < work.secs - POPS && h.age >= work.secs - POPS) this.say("slate_clap", h.point, 0.35);
       if (work.spills) this.spill(work.spills, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
       if (work.spread) this.open(work, h, was); if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
     }
