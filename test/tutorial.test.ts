@@ -4,9 +4,9 @@ import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import { Nav } from "../src/game/nav";
 import { Player } from "../src/game/player";
-import { loadSettings } from "../src/game/config";
+import { loadSettings, PHYSICS } from "../src/game/config";
 import { outfit } from "../src/game/outfit";
-import { Cadence, CHEER, DIPS, lend, GROUPS, LESSONS, runOf, Tutorial, type Cue, type Light, type Meter, type Seen } from "../src/game/tutorial";
+import { Cadence, CHEER, DIPS, lend, GROUPS, LESSONS, runOf, Tutorial, under, type Cue, type Light, type Meter, type Seen } from "../src/game/tutorial";
 import { readFileSync, statSync } from "node:fs";
 import { buildKit } from "../src/world/build";
 import { cardOf, CATALOGUE } from "../src/world/catalogue";
@@ -398,9 +398,9 @@ describe("a hard move is taught a part at a time, with what's hard shown as you 
     expect(rise.some((m) => m.pressed && m.good && m.at <= m.best)).toBe(true);
   });
   test("every lesson with a recording of the move has it, and its keys are ones the lesson uses", () => {
-    for (const l of LESSONS.filter((l) => l.demo)) {
-      const keys = JSON.parse(readFileSync(`public/lessons/${l.id}.demo.json`, "utf8")) as { a: string; from: number; to: number }[], uses = new Set([...(l.beats ?? []), ...(l.drills ?? []).flatMap((d) => d.beats ?? [])].flatMap((b) => b.keys));
-      expect(statSync(`public/lessons/${l.id}.demo.webm`).size).toBeGreaterThan(5000);
+    for (const l of PHYSICS.flatMap((physics) => LESSONS.map((l) => under(l, physics))).filter((l) => l.demo)) {
+      const keys = JSON.parse(readFileSync(`public/lessons/${l.demo}.demo.json`, "utf8")) as { a: string; from: number; to: number }[], uses = new Set([...(l.beats ?? []), ...(l.drills ?? []).flatMap((d) => d.beats ?? [])].flatMap((b) => b.keys));
+      expect(statSync(`public/lessons/${l.demo}.demo.webm`).size).toBeGreaterThan(5000);
       expect([l.id, keys.filter((k) => !uses.has(k.a as Action) && !["forward", "sprint", "look-left", "look-right"].includes(k.a)).map((k) => k.a)]).toEqual([l.id, []]);
       expect(keys.some((k) => uses.has(k.a as Action))).toBe(true);
     }

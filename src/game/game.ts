@@ -1175,7 +1175,7 @@ export class Game {
     // every movement lesson shows your speed, and one about speed marks what to beat
     const lesson = this.tutorial?.over ? null : this.tutorial?.lesson, goal = this.tutorial?.goal;
     this.hud.pace(this.sandbox && (this.sandbox.set.speed || lesson?.group === "Movement") ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last, goal: goal ? { at: goal.at(p), say: goal.say } : null } : null);
-    this.hud.coach(this.coaching); this.hud.gauge(this.tutorial?.meter ?? null); this.hud.demo(lesson?.demo && this.tutorial!.idle ? { id: lesson.id, key: (a) => this.key(a) } : null); const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
+    this.hud.coach(this.coaching); this.hud.gauge(this.tutorial?.meter ?? null); this.hud.demo(lesson?.demo && this.tutorial!.idle ? { id: lesson.demo, key: (a) => this.key(a) } : null); const board = !this.sandbox && this.input.down.has("scores"); this.hud.scoreboard(board, board ? this.table() : "");
   }
   /** seconds left when last looked */ private leftWas = 0;
   /** Their level beside a name, for people only. */
