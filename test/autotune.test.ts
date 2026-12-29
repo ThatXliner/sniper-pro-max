@@ -1,5 +1,5 @@
 import { describe as group, expect, test } from "bun:test";
-import { around, Autotune, describe, DOWNS, higher, lower, report, STEPS, timeOf, tunedFor, tunedFrom, tunerFor, UPS, type Choice, type Dots, type Tuned } from "../src/engine/autotune";
+import { around, Autotune, describe, DOWNS, SLOW, higher, lower, report, STEPS, timeOf, tunedFor, tunedFrom, tunerFor, UPS, type Choice, type Dots, type Tuned } from "../src/engine/autotune";
 import { CONTROL_IDS, CONTROLS, PRESETS, type Graphics, type Pins } from "../src/engine/graphics";
 
 const HIGH = PRESETS.high, LOW = PRESETS.low;
@@ -22,7 +22,7 @@ class Player {
 /** Held up by its card, which takes `ms` at High, on a screen that shows a frame at each turn or waits for the next. */
 const shares = new WeakMap<Graphics, number>(), share = (g: Graphics) => { let t = shares.get(g); if (t === undefined) shares.set(g, (t = timeOf(g))); return t; };
 const slowCard = (ms: number, hz = 0, timed = true): Computer => { const card = (g: Graphics) => (ms / 1000) * share(g); return { gap: (g) => (hz ? Math.ceil(card(g) * hz - 1e-6) / hz : card(g)), ...(timed ? { card } : {}) }; };
-const fine = (p: Player) => expect(p.on.gap(p.tune.graphics)).toBeLessThanOrEqual(0.02);
+const fine = (p: Player) => expect(p.on.gap(p.tune.graphics)).toBeLessThanOrEqual(SLOW);
 
 group("staying put", () => {
   test("a fast computer stays on High, and that's what is saved", () => { for (const c of [slowCard(6), slowCard(12, 60), slowCard(12, 60, false)]) { const p = new Player(c).matches(2); expect(p.made).toEqual([]); expect(p.saved).toMatchObject({ graphics: HIGH, done: true }); } });
@@ -49,7 +49,7 @@ group("turning things down", () => {
   test("Low never turns anything up", () => { const from = { ...HIGH, smoothing: 0, corners: 0 }, g = lower(from, 0.6)!.graphics; for (const id of CONTROL_IDS) expect(g[id]).toBeLessThanOrEqual(from[id]); });
   test("single settings that didn't help go back, and others are tried", () => {
     // only the number of dots matters here, whatever was measured elsewhere
-    const card = (g: Graphics) => 0.0205 * timeOf({ ...HIGH, sharpness: g.sharpness }), p = new Player({ gap: card }); p.play(30); const first = p.tune.next!.graphics; expect(first.fog).toBeLessThan(HIGH.fog); p.calm("death").play(30);
+    const card = (g: Graphics) => 0.0186 * timeOf({ ...HIGH, sharpness: g.sharpness }), p = new Player({ gap: card }); p.play(30); const first = p.tune.next!.graphics; expect(first.fog).toBeLessThan(HIGH.fog); p.calm("death").play(30);
     const second = p.tune.next!; expect(second.up).toBe(false); for (const id of CONTROL_IDS) if (first[id] < HIGH[id]) expect(second.graphics[id]).toBe(HIGH[id]); p.matches(2); expect(p.tune.graphics).toEqual({ ...HIGH, sharpness: 1 }); fine(p);
   });
   test("fewer dots save nothing on a screen with more than the game draws", () => { const capped: Dots = (s) => Math.min(1, s * s * 1.4); expect(timeOf({ ...HIGH, sharpness: 1 }, capped)).toBe(1); expect(timeOf({ ...HIGH, sharpness: 0 }, capped)).toBeLessThan(1); expect(lower(HIGH, 0.3, capped)!.graphics).toEqual(LOW); });
@@ -75,7 +75,7 @@ group("the best look that's still smooth", () => {
   });
   test("whatever the computer, it settles in a few changes, stays there, and is smooth if Low would be", () => {
     for (const hz of [0, 60, 144]) for (const timed of [true, false]) for (let ms = 8; ms < 70; ms += 3) {
-      const p = new Player(slowCard(ms, hz, timed)).matches(8); expect(p.made.length).toBeLessThanOrEqual(DOWNS + UPS * 2 + 1); expect(p.saved!.done).toBe(true); if (p.on.gap(LOW) <= 0.0195) fine(p);
+      const p = new Player(slowCard(ms, hz, timed)).matches(8); expect(p.made.length).toBeLessThanOrEqual(DOWNS + UPS * 2 + 1); expect(p.saved!.done).toBe(true); if (p.on.gap(LOW) <= SLOW * 0.97) fine(p);
       const n = p.made.length, g = p.tune.graphics; p.visit(); p.matches(4); expect(p.made.length).toBe(n); expect(p.tune.graphics).toEqual(g);
     }
   });
@@ -95,12 +95,12 @@ group("round what the player picked", () => {
   const holds = (p: Player, pins: Pins) => { for (const m of p.made) expect(m.g).toMatchObject(pins); expect(p.tune.graphics).toMatchObject(pins); };
   test("whatever they pick and however slow it is, that never moves, and it still settles", () => {
     for (const pins of [{ sharpness: 2 }, { sharpness: 0 }, { fog: 2, floors: 1 }, { smoothing: 0, rays: 0 }, { ...HIGH }, { ...LOW }] as Pins[]) for (const timed of [true, false]) for (let ms = 8; ms < 70; ms += 6) {
-      const p = new Player(slowCard(ms, 0, timed), around(NONE, pins)).matches(8); holds(p, pins); expect(p.saved!.done).toBe(true); if (p.on.gap({ ...LOW, ...pins }) <= 0.0195) fine(p);
+      const p = new Player(slowCard(ms, 0, timed), around(NONE, pins)).matches(8); holds(p, pins); expect(p.saved!.done).toBe(true); if (p.on.gap({ ...LOW, ...pins }) <= SLOW * 0.97) fine(p);
       const n = p.made.length; p.visit(); p.matches(3); expect(p.made.length).toBe(n);
     }
   });
   test("something it had turned down, put back up, is made up for elsewhere", () => {
-    const p = new Player(slowCard(29)).matches(3), pins = { sharpness: HIGH.sharpness }; expect(p.tune.graphics.sharpness).toBeLessThan(HIGH.sharpness); p.made.length = 0; p.visit(around(p.saved!, pins)); p.matches(4);
+    const p = new Player(slowCard(26)).matches(3), pins = { sharpness: HIGH.sharpness }; expect(p.tune.graphics.sharpness).toBeLessThan(HIGH.sharpness); p.made.length = 0; p.visit(around(p.saved!, pins)); p.matches(4);
     holds(p, pins); expect(p.made.length).toBeGreaterThan(0); fine(p);
   });
   test("something heavy turned down makes room for the rest to come back", () => {

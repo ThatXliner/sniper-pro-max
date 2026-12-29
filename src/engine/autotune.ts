@@ -13,14 +13,14 @@ export const STEPS: readonly (readonly [ControlId, level: number])[] = [
 /** The ones worth taking alone: each saves time and you'd have to look for it. Together they save nearly two fifths of a frame. If that isn't enough, it's far too slow for them and Low goes in. They save more than Medium does and look better, so Medium is never the answer. */
 const SINGLES = STEPS.slice(0, 8);
 
-/** Seconds a frame may take, about 50 a second, and what to aim for when it takes longer. Where the card is timed it has to fit in one turn of a screen of 60, with some to spare. */
-export const SLOW = 1 / 50; const AIM = 1 / 57, CARD_AIM = 0.0155;
+/** Seconds a frame may take, a little under a screen of 60 so the jitter of a synced screen doesn't count, and what to aim for when it takes longer. Where the card is timed it has to fit in one turn of a screen of 60, with some to spare. */
+export const SLOW = 1 / 55; const AIM = 1 / 66, CARD_AIM = 0.0155;
 /** The same for the time on the graphics card alone. A card done sooner than this isn't what's holding the game up. */
 export const CARD = 0.013;
 /** What turning things back up aims for, on the card or on a fast screen. */
 const ROOM = 0.014;
 /** Seconds of play each look goes by, and how many in a row have to agree. */
-export const LOOK = 5; const AGREE = 2;
+export const LOOK = 5; const AGREE = 3;
 /** Seconds left out after a map comes in, and after anything else that wasn't play. */
 export const FRESH = 5, BACK = 1.5;
 /** How often it may turn things down in one visit, and how often it may try turning some back up. */
