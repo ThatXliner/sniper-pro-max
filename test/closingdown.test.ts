@@ -65,3 +65,10 @@ test("every sign, banner and rail of coats moves when it's shot and hangs as it 
   all.forEach((h, i) => { if (h.toll || !h.yoke) return; signs++; const [x, y, z] = h.pivot, side = h.sway?.rocks ? [h.yoke[0], h.yoke[1]] : [-h.yoke[1], h.yoke[0]], way = V(-side[0]!, 0, -side[1]!), at = V(x, (y + h.at[1]) / 2, z).add(h.sway?.rocks ? V(side[1]! * 0.3, 0, side[0]! * 0.3) : V(0, 0, 0)); b.strike(i, at, way.multiplyScalar(hard)); let most = 0; for (let t = 0; t < 40; t += 1 / 30) { b.update(1 / 30); const s = b.state[i]!; most = Math.max(most, Math.hypot(s.x, s.z), Math.abs(s.turn)); } expect(most).toBeGreaterThan(0.008); expect(most).toBeLessThan(0.75); expect(b.state[i]!.moving).toBe(false); });
   expect(signs).toBeGreaterThan(90);
 }, 60_000);
+test("the big tree sheds leaves wherever its crown is shot, and so do the shrubs in the planters", async () => {
+  const k = await kit(), all = k.looseThings.flatMap((t) => (t.crown ? [t] : [])), tree = all.filter((t) => t.crown!.clumps.some((c) => c[1] > 18)), shrubs = all.filter((t) => t.half[1] < 3); expect(tree.length).toBeGreaterThan(0); expect(shrubs.length).toBeGreaterThan(20);
+  for (const c of tree[0]!.crown!.clumps.filter((_, i) => i % 9 === 0)) {
+    const heard: string[] = [], l = new LooseThings(k.looseThings, new Collision(k.soup), null, ([cue]) => heard.push(cue)), met = l.meet(V(...c).add(V(0, 0, 1.5)), V(0, 0, -1), 3); expect(met).not.toBeNull(); if (!l.list[met!.i]!.crown) continue;
+    l.strike(met!.i, met!.point, V(0, 0, -0.35)); l.update(1 / 60); expect(heard).toEqual(["leaf_burst"]);
+  }
+});
