@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
-import { CONTROL_IDS, CONTROLS, graphicsFrom, PRESETS, presetOf, qualityOf, type ControlId } from "../src/engine/graphics";
+import { MeshStandardMaterial, Texture, type WebGLRenderer } from "three";
+import { flourished, setLooks, unfit } from "../src/engine/looks";
+import { setSlant, slanted } from "../src/engine/slant";
+import { CONTROL_IDS, CONTROLS, graphicsFrom, GROUPS, PRESETS, presetOf, qualityOf, type ControlId } from "../src/engine/graphics";
 import { COSTS, costliest, costOf, type Costs, sizeOf } from "../src/engine/cost";
 
 test("a preset is what its picks add up to, and one change makes it custom", () => {
@@ -35,3 +38,13 @@ test("the word beside a control follows from the number, and so does the order",
   }
 });
 test("what a control looks like is told without a word about its cost, which is only ever measured", () => { for (const id of CONTROL_IDS) expect(CONTROLS[id].note).not.toMatch(/cost|memory|fast|slow|speed/i); });
+test("every control is in the menu once, under one heading", () => { for (const id of CONTROL_IDS) expect(GROUPS).toContain(CONTROLS[id].group); for (const g of GROUPS) expect(CONTROL_IDS.filter((id) => CONTROLS[id].group === g).length).toBeGreaterThan(1); });
+test("a surface is only built again when dirt and wear is really changed, and either way round", () => {
+  const m = new MeshStandardMaterial(); setLooks(1, 1, 1); flourished(m); const { version } = m; setLooks(1, 1, 1); expect(m.version).toBe(version); expect(unfit(1, 1, 1).has(m)).toBe(false);
+  expect(unfit(1, 1, 0).get(m)!.SPM_WEAR).toBe("0.0"); setLooks(1, 1, 0); expect(m.version).toBe(version + 1); expect(m.defines!.SPM_WEAR).toBe("0.0");
+  expect(unfit(1, 1, 1).get(m)!.SPM_WEAR).toBe("1.0"); setLooks(1, 1, 1); expect(m.defines!.SPM_WEAR).toBe("1.0");
+});
+test("blurry floors leave a picture's own limit alone", () => {
+  const t = slanted(new Texture(), 8), few = slanted(new Texture(), 4), r = { getContext: () => ({}), extensions: { get: () => ({}) }, properties: { get: () => ({}) } } as unknown as WebGLRenderer;
+  setSlant(r, 1); expect([t.anisotropy, few.anisotropy, slanted(new Texture(), 8).anisotropy]).toEqual([1, 1, 1]); setSlant(r, 8); expect([t.anisotropy, few.anisotropy]).toEqual([8, 4]);
+});

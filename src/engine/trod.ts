@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { slanted } from "./slant";
 import type { SurfaceId } from "../world/surfaces";
 
 interface Trod {
@@ -32,7 +33,7 @@ export function marks() {
   for (let i = 0; i < 7; i++) { const x = rand(0, N), y = rand(0, N), r = rand(6, 8); for (let j = -10; j <= 10; j++) for (let c = -10; c <= 10; c++) { const v = Math.max(0, 1 - Math.abs(Math.hypot(c, j) - r) / 1.1) * (0.5 + 0.35 * Math.sin(Math.atan2(j, c) + i)); const q = ((Math.floor(y) + j + N) % N) * N + ((Math.floor(x) + c + N) % N); stains[q] = Math.max(stains[q]!, v); } }
   const [a, b, c, d, e] = [noise(5), noise(11), noise(29), noise(96), noise(300)] as const;
   for (let y = 0, q = 0; y < N; y++) for (let x = 0; x < N; x++, q++) { const fine = d(x, y) * 0.5 + e(x, y) * 0.5; out[q * 4] = 255 * (a(x, y) * 0.45 + b(x, y) * 0.35 + c(x, y) * 0.2); out[q * 4 + 1] = 255 * Math.min(1, scuffs[q]!); out[q * 4 + 2] = 255 * Math.min(1, stains[q]!); out[q * 4 + 3] = 255 * fine; }
-  sheet = new THREE.DataTexture(out, N, N, THREE.RGBAFormat); sheet.wrapS = sheet.wrapT = THREE.RepeatWrapping; sheet.magFilter = THREE.LinearFilter; sheet.minFilter = THREE.LinearMipmapLinearFilter; sheet.generateMipmaps = true; sheet.anisotropy = 4; sheet.needsUpdate = true;
+  sheet = new THREE.DataTexture(out, N, N, THREE.RGBAFormat); sheet.wrapS = sheet.wrapT = THREE.RepeatWrapping; sheet.magFilter = THREE.LinearFilter; sheet.minFilter = THREE.LinearMipmapLinearFilter; sheet.generateMipmaps = true; slanted(sheet, 4); sheet.needsUpdate = true;
   return sheet;
 }
 
@@ -44,7 +45,7 @@ export function trod(m: THREE.MeshStandardMaterial, id: SurfaceId, mean: number)
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\nuniform sampler2D uMarks; /* how much of it, what feet do to the shine, its grain, and how light the scan is */ uniform vec4 uTrod;${Array.isArray(f.tiles) ? " uniform vec4 uTiles;" : ""}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        vec2 tdX = dFdx( vSpmPos.xz ) * ${n(1 / METRES)}, tdY = dFdy( vSpmPos.xz ) * ${n(1 / METRES)}; float tdRough = 0.0; vec2 tdTilt = vec2( 0.0 ); float tdOn = uTrod.x * rmIn * smoothstep( 0.7, 0.9, spmGeoN.y );
+        vec2 tdX = dFdx( vSpmPos.xz ) * ${n(1 / METRES)}, tdY = dFdy( vSpmPos.xz ) * ${n(1 / METRES)}; float tdRough = 0.0; vec2 tdTilt = vec2( 0.0 ); float tdOn = SPM_WEAR * uTrod.x * rmIn * smoothstep( 0.7, 0.9, spmGeoN.y );
         if ( tdOn > 0.0 ) {
           vec2 q = vSpmPos.xz * ${n(1 / METRES)}; vec4 near_ = textureGrad( uMarks, q, tdX, tdY ), wide = textureLod( uMarks, spmSpin( vec2( 0.231, 0.139 ), q ) + 0.31, max( 0.0, log2( max( length( tdX ), length( tdY ) ) * 276.0 ) - 1.0 ) );
           float edge = 1.0 - clamp( rmHere.x / 0.34, 0.0, 1.0 ), path = smoothstep( 0.44, 0.6, wide.r * 0.75 + near_.r * 0.25 ) * ( 1.0 - edge ), dirt = clamp( edge * edge * ( 0.55 + near_.a ) + ( smoothstep( 0.52, 0.3, wide.r ) * near_.r ) * 0.8, 0.0, 1.0 );

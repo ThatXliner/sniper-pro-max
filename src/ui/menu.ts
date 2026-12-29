@@ -1,6 +1,6 @@
 import { at as file } from "../engine/files";
 import { report } from "../engine/autotune";
-import { CONTROLS, PRESETS, presetOf, type Graphics } from "../engine/graphics";
+import { CONTROLS, GROUPS, PRESETS, presetOf, type Graphics } from "../engine/graphics";
 import { costliest, measuredOn, presetSaves } from "../engine/cost";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
@@ -260,7 +260,7 @@ export class Menu {
     }
     const more = button("link", this.advanced ? "Hide advanced" : "Advanced", () => { this.advanced = !this.advanced; this.click(); this.render(); }); more.setAttribute("aria-expanded", String(this.advanced)); d.append(more); if (!this.advanced) return d;
     const first = h("p", "measured", "Costliest first"); first.append(info(measuredOn(), "the costs"));
-    d.append(first, ...costliest().map(({ id, size, says }) => { const { label, note, levels } = CONTROLS[id], f = this.choice(`${label} <small${size === "Big cost" ? ' class="big"' : ""}>${size}</small>`, levels.map(([name], i) => ({ v: String(i), label: name })), String(s.graphics[id]), (v) => set({ ...s.graphics, [id]: +v }), `${note}\n${says}`); f.classList.add("dial"); return f; }));
+    const costs = costliest(); d.append(first, ...GROUPS.flatMap((name) => [h("h3", "", name), ...costs.filter(({ id }) => CONTROLS[id].group === name).map(({ id, size, says }) => { const { label, note, levels } = CONTROLS[id], f = this.choice(`${label} <small${size === "Big cost" ? ' class="big"' : ""}>${size}</small>`, levels.map(([name], i) => ({ v: String(i), label: name })), String(s.graphics[id]), (v) => set({ ...s.graphics, [id]: +v }), `${note}\n${says}`); f.classList.add("dial"); return f; })]));
     return d;
   }
   private sounds() {

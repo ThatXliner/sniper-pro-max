@@ -50,7 +50,7 @@ group("turning things down", () => {
   test("single settings that didn't help go back, and others are tried", () => {
     // only the number of dots matters here, whatever was measured elsewhere
     const card = (g: Graphics) => 0.0205 * timeOf({ ...HIGH, sharpness: g.sharpness }), p = new Player({ gap: card }); p.play(30); const first = p.tune.next!.graphics; expect(first.fog).toBeLessThan(HIGH.fog); p.calm("death").play(30);
-    const second = p.tune.next!; expect(second.up).toBe(false); expect(second.graphics.fog).toBe(HIGH.fog); expect(second.graphics.sharpness).toBeLessThan(HIGH.sharpness); p.matches(2); fine(p);
+    const second = p.tune.next!; expect(second.up).toBe(false); for (const id of CONTROL_IDS) if (first[id] < HIGH[id]) expect(second.graphics[id]).toBe(HIGH[id]); p.matches(2); expect(p.tune.graphics).toEqual({ ...HIGH, sharpness: 1 }); fine(p);
   });
   test("fewer dots save nothing on a screen with more than the game draws", () => { const capped: Dots = (s) => Math.min(1, s * s * 1.4); expect(timeOf({ ...HIGH, sharpness: 1 }, capped)).toBe(1); expect(timeOf({ ...HIGH, sharpness: 0 }, capped)).toBeLessThan(1); expect(lower(HIGH, 0.3, capped)!.graphics).toEqual(LOW); });
 });

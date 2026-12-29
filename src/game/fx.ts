@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { FIRE_GLSL, fire } from "../engine/fire";
+import { bits, FIRE_GLSL, fire } from "../engine/fire";
 import { LAYER, everywhere, lit, shared, GI_GLSL } from "../engine/lighting";
 import type { Collision, RayHit } from "../engine/world";
 import { surfaceOf, type Impact } from "../world/surfaces";
@@ -126,8 +126,8 @@ export class Fx {
     const [a, b] = DUST[kind];
     for (let i = 0; i < 7 * power; i++) this.emit({ pos: p, vel: this.rv(0.9).addScaledVector(n, 1 + Math.random() * 3.4 * power), color: Math.random() < 0.6 ? a : b, life: 0.5 + Math.random() * 0.8, size: 0.12, grow: 1.1, alpha: 0.55, drag: 4, grav: 0.6 });
     const sparks = kind === "metal" ? 14 : kind === "stone" || kind === "tile" ? 4 : 0;
-    for (let i = 0; i < sparks; i++) this.emit({ pos: p, vel: this.rv(3).addScaledVector(n, 3 + Math.random() * 6), color: 0xffb45e, life: 0.16 + Math.random() * 0.25, size: 0.014, glow: 9, drag: 1.5, grav: 12, stretch: 0.028 });
-    if (kind !== "cloth" && kind !== "metal" && kind !== "ice") for (let i = 0; i < 3 * power; i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5, 0, a);
+    for (let i = 0; i < bits.of(sparks); i++) this.emit({ pos: p, vel: this.rv(3).addScaledVector(n, 3 + Math.random() * 6), color: 0xffb45e, life: 0.16 + Math.random() * 0.25, size: 0.014, glow: 9, drag: 1.5, grav: 12, stretch: 0.028 });
+    if (kind !== "cloth" && kind !== "metal" && kind !== "ice") for (let i = 0; i < bits.of(3 * power); i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5, 0, a);
     // the biggest rounds knock pieces out of it
     if (power > 1.5) { const h = this.world.cast(S1.copy(p).addScaledVector(n, 0.06), S2.copy(n).negate(), 0.2); if (h) { NEAR.length = 0; NEAR.push(h); chunksOff(NEAR, 0.32, this.chunks, this.dye, dice(1, 0, p)); } }
   }
@@ -164,13 +164,13 @@ export class Fx {
 
   /** A bottle going to pieces on somebody: slivers of glass thrown the way the blow went, a spray of what was left in it, and a glitter. */
   shatter(p: THREE.Vector3, d: THREE.Vector3) {
-    for (let i = 0; i < 40; i++) this.bit(4, p, this.rv(2.6).addScaledVector(d, 1 + Math.random() * 4).add(new THREE.Vector3(0, 1.6, 0)), new THREE.Vector3(0.02 + Math.random() * 0.045, 0.008 + Math.random() * 0.016, 0.016 + Math.random() * 0.03), 2.8);
-    for (let i = 0; i < 18; i++) this.emit({ pos: p, vel: this.rv(2.2).addScaledVector(d, 1.5 + 4 * Math.random()), color: 0xfff1c4, life: 0.25 + Math.random() * 0.4, size: 0.02, glow: 6, drag: 2, grav: 7, stretch: 0.012 });
+    for (let i = 0; i < bits.of(40); i++) this.bit(4, p, this.rv(2.6).addScaledVector(d, 1 + Math.random() * 4).add(new THREE.Vector3(0, 1.6, 0)), new THREE.Vector3(0.02 + Math.random() * 0.045, 0.008 + Math.random() * 0.016, 0.016 + Math.random() * 0.03), 2.8);
+    for (let i = 0; i < bits.of(18); i++) this.emit({ pos: p, vel: this.rv(2.2).addScaledVector(d, 1.5 + 4 * Math.random()), color: 0xfff1c4, life: 0.25 + Math.random() * 0.4, size: 0.02, glow: 6, drag: 2, grav: 7, stretch: 0.012 });
     for (let i = 0; i < 8; i++) this.emit({ pos: p, vel: this.rv(1).addScaledVector(d, 1 + Math.random() * 2.4), color: 0xc9902f, life: 0.3 + Math.random() * 0.3, size: 0.07, grow: 0.8, alpha: 0.4, drag: 4, grav: 2 });
   }
   headshot(p: THREE.Vector3, d: THREE.Vector3, hex: number) {
-    for (let i = 0; i < 26; i++) this.bit(1, p, this.rv(3.2).addScaledVector(d, 2 + Math.random() * 6).add(new THREE.Vector3(0, 2.4, 0)), new THREE.Vector3(0.02 + Math.random() * 0.03, 0.03, 0.008), 3, POP);
-    for (let i = 0; i < 26; i++) this.emit({ pos: p, vel: this.rv(4).addScaledVector(d, 4 * Math.random()), color: hex, life: 0.2 + Math.random() * 0.4, size: 0.03, glow: 7, drag: 3, grav: 5, stretch: 0.02, hang: POP });
+    for (let i = 0; i < bits.of(26); i++) this.bit(1, p, this.rv(3.2).addScaledVector(d, 2 + Math.random() * 6).add(new THREE.Vector3(0, 2.4, 0)), new THREE.Vector3(0.02 + Math.random() * 0.03, 0.03, 0.008), 3, POP);
+    for (let i = 0; i < bits.of(26); i++) this.emit({ pos: p, vel: this.rv(4).addScaledVector(d, 4 * Math.random()), color: hex, life: 0.2 + Math.random() * 0.4, size: 0.03, glow: 7, drag: 3, grav: 5, stretch: 0.02, hang: POP });
     for (let i = 0; i < 9; i++) this.emit({ pos: p, vel: this.rv(0.8).addScaledVector(d, 1 + Math.random() * 3.4), color: 0x4a2a30, life: 0.5 + Math.random() * 0.5, size: 0.16, grow: 1.3, alpha: 0.5, drag: 5 });
     this.emit({ pos: p, color: hex, life: 0.11, size: 0.9, glow: 4, grow: 6 });
   }

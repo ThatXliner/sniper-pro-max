@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { slanted } from "./slant";
 import { front, FARTHEST, MANY, type Cracks } from "../game/cracks";
 import { dice } from "../game/panes";
 import type { Ice } from "../world/kit";
@@ -29,7 +30,7 @@ function pattern() {
     for (const r of [0.09, 0.2, 0.36]) ways.forEach((w, i) => { if (roll() < 0.5) return; const next = ways[(i + 1) % arms]! + (i === arms - 1 ? Math.PI * 2 : 0), q = r * roll(0.85, 1.15); jag(Math.cos(w) * r, Math.sin(w) * r, r * 1.5, Math.cos(next) * q, Math.sin(next) * q, r * 1.7, roll(0.2, 1)); });
     for (let j = 0; j < half; j++) for (let i = 0; i < half; i++) { const o = j * half + i, n = ((j + oz) * DOTS + i + ox) * 4; a[n] = (off[o]! / NEAR) * 255; a[n + 1] = Math.min(1, far[o]! / LONG) * 255; a[n + 2] = Math.max(0, face[o]!) * 255; a[n + 3] = face[o]! < 0 ? 255 : 0; }
   }
-  const t = new THREE.DataTexture(a, DOTS, DOTS); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(a, DOTS, DOTS); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; slanted(t, 8); t.needsUpdate = true; return t;
 }
 let picture: THREE.DataTexture | null = null;
 

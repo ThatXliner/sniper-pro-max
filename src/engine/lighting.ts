@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { liftPeople } from "./room";
-import { flourished, looks } from "./looks";
+import { flourished, looks, WEAR_GLSL } from "./looks";
 import { RIM, sun } from "./rays";
 import { RICH, air } from "./rich";
 import { GIVE, stirring } from "./stir";
@@ -173,16 +173,16 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         ${TURN_GLSL}
         ${SHADOW_GLSL}
         ${GI_GLSL}
-        ${NOISE_GLSL}${body ? `${BAND_GLSL} uniform vec2 uFlare;` : ""}
+        ${WEAR_GLSL}${NOISE_GLSL}${body ? `${BAND_GLSL} uniform vec2 uFlare;` : ""}
         ${kind === "viewmodel" ? "uniform vec4 uVmGone; uniform vec4 uVmInk;" : ""}`)
       .replace("#include <map_fragment>", `#include <map_fragment>
         vec3 spmGeoN = normalize( vSpmN )${o.leaf ? "" : " * ( gl_FrontFacing ? 1.0 : -1.0 )"};
         ${kind === "world" && !o.cloth ? `
-        float spmBig = spmNoise( vSpmPos * 0.37 ) * 0.65 + spmNoise( vSpmPos * 1.3 ) * 0.35;
+        float spmBig = 0.5; if ( SPM_WEAR > 0.0 ) spmBig = spmNoise( vSpmPos * 0.37 ) * 0.65 + spmNoise( vSpmPos * 1.3 ) * 0.35;
         diffuseColor.rgb *= mix( 0.8, 1.14, spmBig );` : ""}
         ${o.grime ? `
         float spmUp = 1.0 - abs( spmGeoN.y );
-        if ( spmUp > 0.0 ) {
+        if ( SPM_WEAR > 0.0 && spmUp > 0.0 ) {
           /* The noise only raises this height, so it cannot add dirt above the cutoff. */
           if ( vSpmPos.y - 0.25 < 1.1 ) {
             float spmLow = smoothstep( 1.1, 0.0, vSpmPos.y + spmNoise( vSpmPos * 2.1 ) * 0.7 - 0.25 ) * spmUp;

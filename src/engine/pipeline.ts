@@ -5,7 +5,8 @@ import { GI_GLSL, NOISE_GLSL, SHADOW_GLSL, SunShadows, shared } from "./lighting
 import type { Look } from "../world/kit";
 import type { Veil } from "../game/passage";
 import { PRESETS, qualityOf, type Graphics, type Quality } from "./graphics";
-import { fire } from "./fire";
+import { bits, fire } from "./fire";
+import { setSlant } from "./slant";
 import { CardClock } from "./cardclock";
 import { setLooks, unfit } from "./looks";
 import { hang, ready, rehearse, warm, type Part } from "./rehearse";
@@ -434,7 +435,7 @@ export class Pipeline {
   /** Only rebuilds what changed. It takes effect on the next frame, unless it needs other shaders: the game goes on with the ones it has until those are built. If `may` says no by then nothing changes, and it can be asked again without the wait. Says whether it was done. */
   async setGraphics(g: Graphics, may = () => true): Promise<boolean> {
     const n = ++this.asked, q = qualityOf(g); if (!this.last) { this.apply(q); return true; }
-    const v = this.volume.material as THREE.ShaderMaterial, march = this.march(q), other = unfit(q.rays, q.rich); if (march.STEPS !== v.defines.STEPS || "BEAMS" in march !== "BEAMS" in v.defines) other.set(v, march);
+    const v = this.volume.material as THREE.ShaderMaterial, march = this.march(q), other = unfit(q.rays, q.rich, q.wear); if (march.STEPS !== v.defines.STEPS || "BEAMS" in march !== "BEAMS" in v.defines) other.set(v, march);
     const [scene, cam] = this.last; if (!other.size) { const { smoothing } = this.quality; this.apply(q); /* the card sets itself up afresh for these */ if (smoothing !== q.smoothing) void this.warm(scene, cam, []); return true; }
     const parts = rehearse(this.renderer, this.offstage(scene, cam), [scene]).filter((p) => other.has(p.material));
     await ready(this.renderer, parts.map((p) => ({ ...p, material: Object.create(p.material, { defines: { value: other.get(p.material) } }) as THREE.Material })));
@@ -443,7 +444,7 @@ export class Pipeline {
   /** What the shader for the air is built with. Beams stay in it once they've been on. */
   private march(q: Quality): Record<string, string | number> { return { STEPS: q.fog, ...(q.rays > 0 || "BEAMS" in (this.volume.material as THREE.ShaderMaterial).defines ? { BEAMS: "" } : {}) }; }
   private apply(q: Quality) {
-    const was = this.quality as Quality | undefined; this.quality = q; shared.uRelief.value = q.cracks; fire.uBlast.value = q.blasts; setRoomDetail(q.rooms); lookIn(q.rooms > 0); setLooks(q.rays, q.rich); this.glow.visible = q.rays > 0; setSunRich(this.sunlight, q.rich);
+    const was = this.quality as Quality | undefined; this.quality = q; shared.uRelief.value = q.cracks; bits.share = q.bits; setSlant(this.renderer, q.floors); fire.uBlast.value = q.blasts; setRoomDetail(q.rooms); lookIn(q.rooms > 0); setLooks(q.rays, q.rich, q.wear); this.glow.visible = q.rays > 0; setSunRich(this.sunlight, q.rich);
     if (was?.shadows !== q.shadows) this.shadows = new SunShadows(this.renderer, q.shadows, this.shadows);
     const v = this.volume.material as THREE.ShaderMaterial, march = this.march(q);
     if (was?.fog !== q.fog || "BEAMS" in march !== "BEAMS" in v.defines) { v.defines = march; v.needsUpdate = true; }

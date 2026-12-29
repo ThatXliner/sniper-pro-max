@@ -1,6 +1,6 @@
 /**
  * Times every graphics setting and writes src/engine/graphics-cost.json, which the menu's words come from: `bun run build && bun tools/graphics-cost.ts [rounds, 6] [map ...]`.
- * It needs Chrome and an otherwise quiet graphics card. Naming maps redoes only those, DRY=1 writes nothing, ONLY=blasts times that one control and keeps what's there for the rest, and a map that comes out too noisy isn't kept. DIST names a build somewhere else.
+ * It needs Chrome and an otherwise quiet graphics card. Naming maps redoes only those, DRY=1 writes nothing, ONLY=blasts,wear times only those controls and keeps what's there for the rest, and a map that comes out too noisy isn't kept. DIST names a build somewhere else.
  *
  * Each level is timed against all-High right before or after it, with everything else at High, so whatever else the machine is doing falls on both. Frames are asked for BATCH at a time and are done when a pixel of the last can be read back: one at a time, a fifth of it would be the card getting going, which a game that's running never waits for.
  * A flourish that's off when the page loads isn't in the shaders at all (see looks.ts), so a level is timed in a page that loaded without the ones it leaves out, which is how a player has it from the next visit on.
@@ -20,7 +20,7 @@ const VIEWS: Record<string, readonly (readonly [Place, from: V3, at: V3])[]> = {
 const PICTURE = [2560, 1440] as const, /** what Soft comes to on a 1512 by 945 window with two dots to a point, where Full is over the limit in Pipeline.resize */ RETINA_SOFT = { w: 1966, h: 1228 };
 const BATCH = 10, TIMES = 3, /** drawn first and not timed, since the card sets itself up in them */ WARM = 4;
 
-const args = process.argv.slice(2), rounds = Number(args.find((a) => /^\d+$/.test(a)) ?? 6), asked = args.filter((a) => a in VIEWS), maps = asked.length ? asked : Object.keys(VIEWS), dist = process.env.DIST ?? "dist", only = process.env.ONLY;
+const args = process.argv.slice(2), rounds = Number(args.find((a) => /^\d+$/.test(a)) ?? 6), asked = args.filter((a) => a in VIEWS), maps = asked.length ? asked : Object.keys(VIEWS), dist = process.env.DIST ?? "dist", only = process.env.ONLY?.split(",");
 const med = (a: number[]) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2; };
 /** Half the range the middle half of them is in. */
 const spread = (a: number[]) => { const s = [...a].sort((x, y) => x - y); return (s[Math.floor(s.length * 0.75)]! - s[Math.floor(s.length * 0.25)]!) / 2; };
@@ -29,8 +29,8 @@ interface Setup { name: string; g: Graphics; fixed?: typeof RETINA_SOFT; /** in 
 const SETUPS: Setup[] = [
   ...CONTROL_IDS.flatMap((id) => CONTROLS[id].levels.slice(0, PRESETS.high[id]).map(([level], i): Setup => ({ name: `${id}/${level}`, g: { ...PRESETS.high, [id]: i } }))),
   { name: "preset/medium", g: PRESETS.medium }, { name: "preset/low", g: PRESETS.low }, { name: "retina soft", g: PRESETS.high, fixed: RETINA_SOFT }, { name: "nothing", g: PRESETS.high, twin: true },
-].filter((s) => !only || s.name === "nothing" || s.name.startsWith(`${only}/`));
-const birthOf = ({ g, twin }: Setup) => `${g.rays ? 1 : 0}${g.rich ? 1 : 0}${twin ? "t" : ""}`;
+].filter((s) => !only || s.name === "nothing" || only.includes(s.name.split("/")[0]!));
+const birthOf = ({ g, twin }: Setup) => `${g.rays ? 1 : 0}${g.rich ? 1 : 0}${g.wear}${twin ? "t" : ""}`;
 
 // the clock is only finer than a tenth of a millisecond in a page that shares nothing with others
 const server = Bun.serve({ port: 0, async fetch(r) { const p = new URL(r.url).pathname, f = Bun.file(dist + (p === "/" ? "/index.html" : p)); return new Response((await f.exists()) ? f : null, { status: (await f.exists()) ? 200 : 404, headers: { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" } }); } });

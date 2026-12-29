@@ -1,6 +1,6 @@
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
-import { fire } from "../src/engine/fire";
+import { bits, fire } from "../src/engine/fire";
 import { Collision } from "../src/engine/world";
 import { CHUNKS } from "../src/game/blast";
 import { Fx } from "../src/game/fx";
@@ -60,4 +60,10 @@ test("a blast throws the cans that are out, and leaves those behind whole glass"
   let was = where(); p.fling(V(0, 0.05, 1.6), 1); steps(1); where().forEach((c, i) => expect(c.distanceTo(was[i]!)).toBe(0));
   for (const y of [1.24, 1.46, 1]) { p.strike(0, V(0.05, y, 0.793), V(0, 0, -0.3)); steps(4); } const out = p.state[0]!.goods.flatMap((g, i) => (g.at === "down" ? [i] : [])); expect(out.length).toBeGreaterThan(0);
   was = where(); const on = was[out[0]!]!; p.fling(V(on.x, 0.05, on.z - 0.6), 1); steps(3); expect(where()[out[0]!]!.distanceTo(on)).toBeGreaterThan(0.5);
+});
+test("Few sparks and chips leaves every bit of dust and every spark out of a gun, and always shows a hit", () => {
+  const thrown = (share: number, what: (fx: Fx) => void) => { bits.share = share; const fx = new Fx(souk); what(fx); run(fx, 0.02, 60); bits.share = 1; const { col, misc } = inside(fx).a, n = { dust: 0, sparks: 0, chips: 0 }; for (let i = 0; i < misc.length / 2; i++) if (col[i * 4 + 3]! > 0.001) { if (misc[i * 2] === 0) n.dust++; else if (misc[i * 2]! > 0) n.sparks++; } n.chips = inside(fx).bitMeshes.reduce((s, m) => s + m.count, 0); return n; };
+  const up = V(0, 1, 0), hit = (fx: Fx) => fx.impact(at, up, "stone", 1), few = thrown(0.25, hit), full = thrown(1, hit);
+  expect(full.dust).toBeGreaterThan(0); expect(few.dust).toBe(full.dust); expect(few.sparks).toBeLessThan(full.sparks); expect(few.sparks).toBeGreaterThan(0); expect(few.chips).toBeLessThan(full.chips); expect(few.chips).toBeGreaterThan(0);
+  const shot = (fx: Fx) => fx.muzzle(at, up, 1); expect(thrown(0.25, shot)).toEqual(thrown(1, shot));
 });

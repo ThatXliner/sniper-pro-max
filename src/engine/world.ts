@@ -1,4 +1,5 @@
 import { setSkyTurn } from "./turn";
+import { slanted } from "./slant";
 import { at as file, stream, streaming } from "./files";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -52,7 +53,7 @@ export function surfaceMap(name: string, kind: "diff" | "nor" | "arm") {
     let done!: () => void;
     texWait.push(new Promise<void>((r) => (done = r)));
     t = texLoader.load(file(`/tex/${key}.webp`), () => done(), undefined, () => done());
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; slanted(t, 8);
     if (kind === "diff") t.colorSpace = THREE.SRGBColorSpace;
     texCache.set(key, t);
   }

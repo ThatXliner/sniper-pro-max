@@ -11,10 +11,12 @@ export function worn(m: THREE.MeshStandardMaterial, much: number) {
     s.fragmentShader = s.fragmentShader
       .replace("#include <color_fragment>", `#include <color_fragment>
         float wnUp = spmGeoN.y, wnSide = 1.0 - abs( wnUp ), wnNear = smoothstep( 32.0, 9.0, length( vViewPosition ) );
-        float wnFade = spmNoise( vSpmPos * 1.15 + 11.0 ) * 0.6 + spmNoise( vSpmPos * 4.3 + 3.0 ) * 0.4;
-        float wnRun = smoothstep( 0.6, 0.92, spmNoise( vec3( vSpmPos.x * 6.0, vSpmPos.y * 0.45, vSpmPos.z * 6.0 ) ) ) * wnSide;
-        float wnDust = smoothstep( 0.55, 0.95, wnUp ) * smoothstep( 0.25, 0.75, wnFade ), wnGrain = 0.5, wnScuff = 0.0;
-        if ( wnNear > 0.0 ) {
+        float wnFade = 0.5, wnRun = 0.0; if ( SPM_WEAR > 0.0 ) {
+          wnFade = spmNoise( vSpmPos * 1.15 + 11.0 ) * 0.6 + spmNoise( vSpmPos * 4.3 + 3.0 ) * 0.4;
+          wnRun = smoothstep( 0.6, 0.92, spmNoise( vec3( vSpmPos.x * 6.0, vSpmPos.y * 0.45, vSpmPos.z * 6.0 ) ) ) * wnSide;
+        }
+        float wnDust = SPM_WEAR * smoothstep( 0.55, 0.95, wnUp ) * smoothstep( 0.25, 0.75, wnFade ), wnGrain = 0.5, wnScuff = 0.0;
+        if ( SPM_WEAR > 0.0 && wnNear > 0.0 ) {
           wnGrain = mix( 0.5, spmNoise( vSpmPos * 58.0 ), wnNear );
           wnScuff = smoothstep( 0.58, 0.8, spmNoise( vSpmPos * vec3( 3.1, 11.0, 3.1 ) + 5.0 ) * 0.68 + wnGrain * 0.32 ) * wnNear * smoothstep( 0.35, 0.6, wnFade );
         }
@@ -40,8 +42,10 @@ export function handled(m: THREE.MeshStandardMaterial, scan: THREE.Texture, mark
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform sampler2D uScan; uniform sampler2D uHands; uniform float uGrey;")
       .replace("#include <color_fragment>", `#include <color_fragment>
-        vec3 hnN = abs( spmGeoN ); vec4 hnMark = texture2D( uHands, ( hnN.y > 0.7 ? vSpmPos.xz : vec2( hnN.x > hnN.z ? vSpmPos.z : vSpmPos.x, vSpmPos.y ) ) * 0.41 );
-        float hnScan = dot( texture2D( uScan, vNormalMapUv ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uGrey;
+        vec4 hnMark = vec4( 0.5, 0.0, 0.0, 0.5 ); float hnScan = 1.0; if ( SPM_WEAR > 0.0 ) {
+          vec3 hnN = abs( spmGeoN ); hnMark = texture2D( uHands, ( hnN.y > 0.7 ? vSpmPos.xz : vec2( hnN.x > hnN.z ? vSpmPos.z : vSpmPos.x, vSpmPos.y ) ) * 0.41 );
+        hnScan = dot( texture2D( uScan, vNormalMapUv ).rgb, vec3( 0.2126, 0.7152, 0.0722 ) ) / uGrey;
+        }
         diffuseColor.rgb *= mix( 1.0, clamp( hnScan, 0.4, 1.6 ), ${(much * 0.5).toFixed(3)} ) * ( 1.0 + ${(much * 0.3).toFixed(3)} * ( hnMark.r - 0.5 ) ) * ( 1.0 - ${(much * 0.3).toFixed(3)} * hnMark.g );`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         /* the dips hold dirt, and dirt has no shine. Over its own average, so it's as light as it was */ diffuseColor.rgb *= mix( 1.0, texelRoughness.r / max( textureLod( roughnessMap, vRoughnessMapUv, 12.0 ).r, 0.2 ), ${(much * 0.7).toFixed(3)} );

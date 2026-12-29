@@ -6,12 +6,12 @@ import { CONTROL_IDS, CONTROLS, graphicsFrom, PRESETS, presetOf, qualityOf, type
  * Turning things down goes through it from the top, and turning them back up from the bottom.
  */
 export const STEPS: readonly (readonly [ControlId, level: number])[] = [
-  ["fog", 1], ["fog", 0], ["smoothing", 1], ["cracks", 1], ["cracks", 0], ["corners", 0], ["sharpness", 1],
-  ["shadows", 1], ["blasts", 1], ["reflections", 1], ["rays", 1], ["rich", 1], ["shadows", 0], ["blasts", 0], ["rays", 0], ["rich", 0], ["reflections", 0],
+  ["fog", 1], ["fog", 0], ["smoothing", 1], ["floors", 0], ["cracks", 1], ["cracks", 0], ["corners", 0], ["sharpness", 1],
+  ["shadows", 1], ["blasts", 1], ["reflections", 1], ["rays", 1], ["rich", 1], ["bits", 0], ["shadows", 0], ["blasts", 0], ["rays", 0], ["rich", 0], ["reflections", 0], ["wear", 0],
   ["rooms", 0], ["smoothing", 0], ["sharpness", 0],
 ];
 /** The ones worth taking alone: each saves time and you'd have to look for it. Together they save nearly two fifths of a frame. If that isn't enough, it's far too slow for them and Low goes in. They save more than Medium does and look better, so Medium is never the answer. */
-const SINGLES = STEPS.slice(0, 7);
+const SINGLES = STEPS.slice(0, 8);
 
 /** Seconds a frame may take, about 50 a second, and what to aim for when it takes longer. Where the card is timed it has to fit in one turn of a screen of 60, with some to spare. */
 export const SLOW = 1 / 50; const AIM = 1 / 57, CARD_AIM = 0.0155;
@@ -121,7 +121,7 @@ export class Autotune {
     let from = this.graphics, was = took, wasCard = card;
     if (trial) {
       const helped = 1 - (card !== null && trial.card !== null ? card / trial.card : took / trial.took) >= trial.plan.saves / 2;
-      if (!helped) { ({ from, took: was, card: wasCard } = trial); for (const s of trial.plan.steps) this.barred.add(s); if (trial.plan.preset) return this.stop(from); }
+      if (!helped) { ({ from, took: was, card: wasCard } = trial); /* nor would less of the same */ for (const s of trial.plan.steps) { const [id, n] = s.split(","); for (const [c, m] of STEPS) if (c === id && m >= +n!) this.barred.add(`${c},${m}`); } if (trial.plan.preset) return this.stop(from); }
     }
     const plan = this.downs > 0 ? lower(from, 1 - ((wasCard !== null ? CARD_AIM / wasCard : AIM / was)), this.dots, this.barred) : null;
     if (!plan) return this.stop(from);

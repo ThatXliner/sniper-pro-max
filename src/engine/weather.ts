@@ -28,20 +28,22 @@ export function weathered(m: THREE.MeshStandardMaterial, rust: number) {
       .replace("#include <color_fragment>", `#include <color_fragment>
         float wtUp = spmGeoN.y, wtSide = 1.0 - abs( wtUp );
         /* On an upright face the runs are all that counts, so the round blotches wait until there's rust to colour. */
-        bool wtSheer = wtSide > 0.98; float wtB = wtSheer ? 0.0 : spmNoise( vSpmPos * 5.3 ), wtRun = wtSide > 0.0 ? spmNoise( vec3( vSpmPos.x * 5.1, vSpmPos.y * 0.55, vSpmPos.z * 5.1 ) ) : 0.0;
-        float wtRust = spmNoise( vSpmPos * 0.7 ) * 0.4 + ( wtSheer ? wtRun : mix( wtB, wtRun, wtSide ) ) * 0.32 + ${rust.toFixed(3)};
+        bool wtSheer = wtSide > 0.98; float wtB = 0.5, wtRun = 0.0, wtRust = 0.0; if ( SPM_WEAR > 0.0 ) {
+        wtB = wtSheer ? 0.0 : spmNoise( vSpmPos * 5.3 ); wtRun = wtSide > 0.0 ? spmNoise( vec3( vSpmPos.x * 5.1, vSpmPos.y * 0.55, vSpmPos.z * 5.1 ) ) : 0.0;
+        wtRust = spmNoise( vSpmPos * 0.7 ) * 0.4 + ( wtSheer ? wtRun : mix( wtB, wtRun, wtSide ) ) * 0.32 + ${rust.toFixed(3)};
         /* The two finest noises can only add 0.17 and 0.11, so where that can't reach any rust they aren't asked. They lie askew to the world, or the edge of the rust would follow their squares up and across. */
         if ( wtRust > 0.35 ) {
           if ( wtSheer ) wtB = spmNoise( vSpmPos * 5.3 );
           wtRust += spmNoise( WT_ASKEW * ( vSpmPos * vec3( 17.0, mix( 17.0, 4.0, wtSide ), 17.0 ) ) ) * 0.17; if ( wtRust > 0.52 ) wtRust += spmNoise( WT_ASKEW * vSpmPos * 47.0 + wtB * 3.0 ) * 0.11;
         }
         wtRust = smoothstep( 0.64, 0.715, wtRust );
+        }
         /* orange where it's young, along the edge */ diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.13, 0.048, 0.018 ), vec3( 0.062, 0.028, 0.015 ), wtRust ) * ( 0.45 + wtB * 1.1 ), wtRust * 0.88 );
         float wtOut = 0.0, wtPool = 0.0;
         if ( uRain > 0.0 ) {
-          vec2 wtAt = vSpmPos.xz + spmGeoN.xz * 0.3 + ( vec2( wtB, spmNoise( vSpmPos * 4.1 + 9.0 ) ) - 0.5 ) * 0.34 * step( 0.7, wtUp );
+          vec2 wtAt = vSpmPos.xz + spmGeoN.xz * 0.3; if ( SPM_WEAR > 0.0 ) wtAt += ( vec2( wtB, spmNoise( vSpmPos * 4.1 + 9.0 ) ) - 0.5 ) * 0.34 * step( 0.7, wtUp );
           wtOut = uRain * smoothstep( -0.32, -0.1, vSpmPos.y - coverAt( wtAt ) ) * step( -0.5, wtUp );
-          wtPool = wtOut * smoothstep( 0.92, 0.99, wtUp ) * smoothstep( 0.5, 0.6, spmNoise( vec3( vSpmPos.xz * 0.42, 4.0 ) ) * 0.68 + spmNoise( vec3( vSpmPos.xz * 1.9, 1.0 ) ) * 0.32 );
+          if ( SPM_WEAR > 0.0 ) wtPool = wtOut * smoothstep( 0.92, 0.99, wtUp ) * smoothstep( 0.5, 0.6, spmNoise( vec3( vSpmPos.xz * 0.42, 4.0 ) ) * 0.68 + spmNoise( vec3( vSpmPos.xz * 1.9, 1.0 ) ) * 0.32 );
           diffuseColor.rgb *= mix( 1.0, 0.7, wtOut ) * mix( 1.0, 0.62, wtPool );
         }`)
       .replace("#include <metalnessmap_fragment>", `#include <metalnessmap_fragment>
@@ -51,7 +53,7 @@ export function weathered(m: THREE.MeshStandardMaterial, rust: number) {
         metalnessFactor *= ( 1.0 - wtRust ) * ( 1.0 - wtPool );`)
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         float wtNear = smoothstep( 24.0, 7.0, length( vViewPosition ) );
-        if ( wtOut * wtNear * wtUp > 0.05 ) {
+        if ( SPM_WEAR > 0.0 && wtOut * wtNear * wtUp > 0.05 ) {
           vec2 wtR = ( dropRing( vSpmPos.xz * 3.7, uTime * 1.7 ) + dropRing( vSpmPos.xz * 5.9 + 7.3, uTime * 2.1 ) ) * wtNear * ( 0.05 + 0.13 * wtPool );
           normal = normalize( mix( normal, normalize( spmToEye( spmGeoN ) ), wtPool * 0.94 ) + spmToEye( vec3( wtR.x, 0.0, wtR.y ) ) );
         }`)

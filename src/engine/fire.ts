@@ -8,6 +8,8 @@ function noise() {
 }
 /** `uBlast` is how finely explosions are drawn, from 0 to 1. It changes how a cloud's edge and folds look, never how much of it there is, so nobody sees past one any sooner on Low. */
 export const fire = { uPuff: { value: noise() }, uBlast: { value: 1 } };
+/** The share of sparks, chips and slivers that fly off things, from the graphics settings. Never dust or smoke, which can hide somebody, nor what flies out of a gun, which shows where they are, nor what tells you that you hit. */
+export const bits = { share: 1, /** out of `n`, and always one to show that something was hit */ of: (n: number) => (bits.share < 1 ? Math.ceil(n * bits.share) : n) };
 
 /** The part of a particle's shader that draws a ball of fire turning to smoke. `heat` is in thousands of kelvin. */
 export const FIRE_GLSL = /* glsl */ `
