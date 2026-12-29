@@ -475,7 +475,8 @@ export const LESSONS: Lesson[] = [
     whole: "Together",
     say: (k) => `Sprint, tap ${k("slide")}, and jump out of the slide with ${k("jump")}. Near the top of that jump, press ${k("dive")}. You go up and a long way forward, and land flat. ${k("sprint")} gets you up.`, watch: (fail) => lofted(true, fail), goal: PAST_SPRINT, beats: [BEAT.slide, BEAT.hopOut, BEAT.dive(true)],
   },
-  { id: "wallrun", group: "Movement", flow: true, name: "Wall run", blurb: "Run along a wall.", at: "alley", say: (k) => `Run at a wall at a slant, jump, and keep holding ${k("forward")} to run along it.`, watch: () => hold(0.5, ({ p }) => p.move.at === "wall") },
+  { id: "wallrun", group: "Movement", flow: true, name: "Wall run", blurb: "Run along a wall.", at: "alley", say: (k) => `Run at a wall at a slant, jump, and keep holding ${k("forward")} to run along it.`, watch: () => hold(0.5, ({ p }) => p.move.at === "wall"),
+    core: { say: (k) => `Run at a wall at a slant, jump, and keep holding ${k("forward")} to run along it. ${k("slide")} drops you off it into a slide.` } },
   { id: "walljump", group: "Movement", flow: true, name: "Off the wall", blurb: "Kick off a wall you're running on.", at: "alley", say: (k) => `Run along a wall, then press ${k("jump")} to jump off it.`, watch: () => once("walljump"), beats: [BEAT.start, BEAT.kick] },
   { id: "double", group: "Movement", flow: true, name: "Double jump", blurb: "A second jump in the air.", at: "alley", say: (k) => `Jump, then press ${k("jump")} again in the air to jump a second time.`, watch: () => once("double"), beats: [BEAT.start, { name: "Again", keys: ["jump"], here: ({ p }) => p.move.at === "air", open: ({ p }) => p.could("double"), soon: ({ p }) => p.could("double"), does: "double" }] },
   {

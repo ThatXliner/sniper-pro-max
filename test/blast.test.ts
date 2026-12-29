@@ -13,7 +13,7 @@ setDefaultTimeout(60_000);
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), souk = new Collision(buildKit(await loadMap("souk")).soup), floor = (x: number, z: number) => souk.cast(V(x, 1.5, z), V(0, -1, 0), 9)!.point.add(V(0, 0.05, 0));
 const lane = (await loadMap("souk")).lanes[0]!, [x, , z] = lane[Math.floor(lane.length / 2)]!, at = floor(x!, z!);
 afterAll(() => { fire.uBlast.value = 1; });
-type Inside = { chunks: { resting: THREE.Vector3[]; moving: boolean }; a: { pos: Float32Array; col: Float32Array; misc: Float32Array } };
+type Inside = { chunks: { resting: THREE.Vector3[]; moving: boolean }; a: { pos: Float32Array; col: Float32Array; misc: Float32Array }; bitMeshes: THREE.InstancedMesh[] };
 const inside = (fx: Fx) => fx as unknown as Inside, run = (fx: Fx, secs: number, fps: number) => { for (let i = 0; i < Math.round(secs * fps); i++) fx.update(1 / fps); };
 /** Where every ball of fire is and how thick. */
 const balls = (fx: Fx) => { const { pos, col, misc } = inside(fx).a, out: number[][] = []; for (let i = 0; i < misc.length / 2; i++) if (misc[i * 2] === -1 && col[i * 4 + 3]! > 0.001) out.push([...pos.slice(i * 4, i * 4 + 4), col[i * 4 + 3]!]); return out; };
@@ -34,6 +34,27 @@ test("pieces land on the ground, stay there and are gone in the end", () => {
   run(fx, 0.5, 60); inside(fx).chunks.resting.forEach((p) => expect(all.some((q) => q.distanceTo(p) < 0.02)).toBe(true)); run(fx, 4, 60); expect(inside(fx).chunks.moving).toBe(false);
 });
 test("twenty blasts at once take no more room than there is", () => { const fx = new Fx(souk); for (let i = 0; i < 20; i++) fx.explode(at, 1); run(fx, 0.5, 60); expect(inside(fx).chunks.resting.length).toBeLessThanOrEqual(CHUNKS); });
+
+test("debris draws only live pieces, retaining their own colors as slots expire", () => {
+  const fx = new Fx(souk), p = at.clone().add(V(0, 3, 0)), size = V(0.1, 0.1, 0.1);
+  const meshes = inside(fx).bitMeshes, chip = meshes[2]!, glass = meshes[4]!;
+  const color = (mesh: THREE.InstancedMesh, i: number) => {
+    const a = mesh.geometry.attributes.color!;
+    return new THREE.Color().fromArray(a.array, i * 3).getHex();
+  };
+  expect(meshes.map((mesh) => mesh.count)).toEqual([0, 0, 0, 0, 0]);
+  fx.bit(2, p, V(0, 0, 0), size, 0.04, 0, 0xcc3344);
+  fx.bit(4, p, V(0, 0, 0), size, 0.3, 0, 0xee9900);
+  fx.bit(2, p, V(0, 0, 0), size, 0.3, 0, 0x1188cc);
+  fx.update(1 / 60);
+  expect(meshes.map((mesh) => mesh.count)).toEqual([0, 0, 2, 0, 1]);
+  expect([color(chip, 0), color(chip, 1), color(glass, 0)]).toEqual([0xcc3344, 0x1188cc, 0xee9900]);
+  fx.update(0.05);
+  expect(meshes.map((mesh) => mesh.count)).toEqual([0, 0, 1, 0, 1]);
+  expect([color(chip, 0), color(glass, 0)]).toEqual([0x1188cc, 0xee9900]);
+  fx.update(0.3);
+  expect(meshes.map((mesh) => mesh.count)).toEqual([0, 0, 0, 0, 0]);
+});
 test("a blast throws the cans that are out, and leaves those behind whole glass", () => {
   const k = new Kit(); k.slab("concrete", -6, 6, -0.2, 0, -6, 6); vending({ k, side: "z+", at: 0 }, 0, 0, 0xc83a34); const p = new Panes(k.panes, new Collision(k.soup)), steps = (n: number) => { for (let i = 0; i < n * 60; i++) p.update(1 / 60); }, where = () => p.state[0]!.goods.map((g) => g.c.clone());
   let was = where(); p.fling(V(0, 0.05, 1.6), 1); steps(1); where().forEach((c, i) => expect(c.distanceTo(was[i]!)).toBe(0));

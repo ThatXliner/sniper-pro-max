@@ -38,6 +38,7 @@ uniform vec4 uShStaticM[4];
 uniform vec4 uShDynM[4];
 uniform vec2 uShTexel;
 vec3 spmFrom(vec4 m[4], vec3 p) { return (m[0] * p.x + m[1] * p.y + m[2] * p.z + m[3]).xyz; }
+vec3 spmAlong(vec4 m[4], vec3 d) { return (m[0] * d.x + m[1] * d.y + m[2] * d.z).xyz; }
 float spmTap(highp sampler2DShadow m, vec3 c) { return texture(m, c); }
 /* 5x5 tent from nine bilinear taps */
 float spmTent(highp sampler2DShadow m, vec3 c, float texel) {
@@ -63,14 +64,13 @@ float spmSun(vec3 p, vec3 n) {
   }
   return lit;
 }
-float spmSunHard(vec3 p) {
+float spmSunAt(vec3 a, vec3 b) {
   float lit = 1.0;
-  vec3 a = spmFrom(uShStaticM, p);
   if (spmInside(a)) lit = texture(uShStatic, a);
-  vec3 b = spmFrom(uShDynM, p);
-  if (spmInside(b)) lit = min(lit, texture(uShDyn, b));
+  if (lit > 0.0 && spmInside(b)) lit = min(lit, texture(uShDyn, b));
   return lit;
-}`;
+}
+float spmSunHard(vec3 p) { return spmSunAt(spmFrom(uShStaticM, p), spmFrom(uShDynM, p)); }`;
 
 export const GI_GLSL = /* glsl */ `
 uniform highp sampler3D uGiR;

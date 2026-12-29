@@ -5,7 +5,7 @@ import { Kit } from "../src/world/kit";
 import { SLIDE_START, SLIDE_TURN } from "../src/game/core";
 import { SPRINT } from "../src/game/player";
 import { chain } from "../tools/hop";
-import { airSlide, bump, carveHop, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, spend, stop, superJump } from "../tools/core";
+import { airSlide, bump, carveHop, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, spend, stop, superJump, wallChain, wallOff } from "../tools/core";
 
 describe("Core physics", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -121,6 +121,21 @@ describe("Core physics", () => {
     const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); tap("jump"); step(); while (p.vel.y > 0.5) step(); tap("dive"); step();
     expect(p.vel.y).toBeGreaterThan(10); const before = p.speed; while (p.airborne) step();
     expect(p.prone).toBe(true); expect(p.move.at).toBe("ground"); expect(p.speed).toBeLessThanOrEqual(before); step(30); expect(p.speed).toBe(0);
+  });
+  test("a slide pressed on a wall run drops you off it in a tuck, along the wall, and you land sliding at slide speed", () => {
+    const off = wallOff("core", "slide")!, held = wallOff("core", "let go")!;
+    expect(off.left).toBe(true); expect(off.at).toBe("slide"); expect(off.landed).toBeGreaterThan(SLIDE_START); expect(off.second2).toBeGreaterThan(held.second2);
+  });
+  test("with no stamina a slide on a wall run still drops you off it into a slide, with no speed added", () => {
+    const off = wallOff("core", "slide", { stamina: "empty" })!;
+    expect(off.left).toBe(true); expect(off.slid).toBe(true); expect(off.landed).toBeLessThanOrEqual(off.press + 0.01);
+  });
+  test("a dive on a wall run is an air dive: it leaves the wall no faster, and you land flat", () => {
+    const off = wallOff("core", "dive")!;
+    expect(off.left).toBe(true); expect(off.flat).toBe(true); expect(off.landed).toBeLessThanOrEqual(off.press + 0.01);
+  });
+  test("wall run, slide off and jump back on, over and over, is no faster than the same hops with no wall", () => {
+    expect(wallChain("core", 0.2, 24).mps).toBeLessThan(wallChain("core", 0.2, 24, false).mps);
   });
   test("lying flat, jump or sprint stands you up, and a jump pressed before a flat landing is no hop", () => {
     for (const key of ["jump", "sprint"] as const) {
