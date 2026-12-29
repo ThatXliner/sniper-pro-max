@@ -46,11 +46,14 @@ test("what comes back out of a file is what went in", async () => {
       reel.tape.note("fx.impact", new V(), new V(0, 1, 0), "stone", 1);
       reel.tape.note("gadgets.wall", new V(1, 0, 2), 0.5, "7:1", 0, 0);
       audio.ear!({ pick: "shot_awp", gain: 1.5, rate: 1, delay: 0, muffle: 0, ui: false, at: new V(4, 5, 6) });
+      audio.ear!({ pick: "cable_twang1", gain: 1, rate: 1, delay: 0.1, muffle: 0, ui: false, over: "wire0", at: new V(1, 2, 3), legs: [[0, 1, 2, 3], [0.5, 1, 9.25, 30]] });
     }
   });
   reel.keep();
   const roll = reel.takes[0]!.roll, a = read(roll), b = read(await unpack(await pack(roll))); expect(b.me).toEqual(a.me); expect(b.events).toEqual(a.events); expect([...b.bodies]).toEqual([...a.bodies]); expect([...b.falls]).toEqual([...a.falls]); expect(b.roll.who).toBe("Ana");
-  expect([...soundNames(b.roll)]).toEqual(["shot_awp"]);
+  expect([...soundNames(b.roll)]).toEqual(["shot_awp", "cable_twang1"]);
+  // one that moves keeps its way
+  expect(JSON.parse(b.events.find((e) => e.op === "run")!.args[9] as string)).toEqual([[0, 1, 2, 3], [0.5, 1, 9.25, 30]]);
   expect(between(b.me, 2.5).x).toBeCloseTo(Math.sin(2.5) * 9, 2); expect(between(b.me, 2.5).y).toBeCloseTo(2.5, 2); const heard = b.events.find((e) => e.op === "sound")!; expect(heard.t).toBeCloseTo(2, 1); expect(heard.args[0]).toBe("shot_awp"); expect((heard.args[8] as THREE.Vector3).toArray()).toEqual([4, 5, 6]);
   const seen = b.bodies.get(0)!, died = seen.find((r) => !r.state)!; expect(died.t).toBeCloseTo(3, 1); expect(seen[0]!.x).toBeCloseTo(10, 1); expect(DOING[seen[0]!.act]).toBe("reload"); expect(seen[0]!.at).toBeCloseTo(0.25, 2); expect(b.falls.get(0)![0]!.j[4]!.x).toBeCloseTo(4, 2); expect(b.arms.get(0)!.at(-1)!.w).toContain("awp");
 });

@@ -47,7 +47,7 @@ export function roped(k: Kit, make: (k: Kit) => void) { instead(k, () => make(k)
 /** Lanterns on a wire from `a` to `b`, one every `gap` metres. `light` is what the middle one throws. Shoot one, and the rest swing one after another. */
 export function string(k: Kit, a: V3, b: V3, glow: Glow = "warm", o: { gap?: number; sag?: number; r?: number; light?: number } = {}) {
   const n = Math.max(2, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / (o.gap ?? 1.5))); let at!: (t: number) => V3, on!: (p: V3) => Strung;
-  instead(k, () => { at = k.cable(a, b, o.sag ?? 0.5, 0.01); }, (g) => { on = cable(g, Array.from({ length: n + 1 }, (_, i) => at(i / n)), (_, i) => !i || i === n, (p, q) => cord(g, p, q, 0.01), WAVE); });
+  instead(k, () => { at = k.cable(a, b, o.sag ?? 0.5, 0.01); }, (g) => { on = cable(g, Array.from({ length: n + 1 }, (_, i) => at(i / n)), (_, i) => !i || i === n, (p, q) => cord(g, p, q, 0.01), { fast: WAVE }); });
   for (let i = 1; i < n; i++) { const p = at(i / n); lantern(k, p, (o.r ?? 0.21) * k.rand(0.9, 1.15), glow, i === Math.round(n / 2) ? o.light ?? 0 : 0, on(p)); }
 }
 /** A stone lantern as old as the street. */

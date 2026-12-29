@@ -31,7 +31,12 @@ export interface Bell {
 /** A big wheel on an axle, which a hit shoves round and which then runs down by itself. It looks the same `alike` times in one turn, and always comes to rest in one of those, so it ends up drawn just as it was built. */
 export interface Wheel { axis: V3; alike: number; /** what it sounds like as its weight goes over, and as it rocks to a stop */ creaks: Cry }
 /** A rope or a cable that passes a knock along to whatever hangs from it. `holds` is where it can't give, in metres from its start: its ends, and the wheels of a tower. `fast` is how many metres a second a knock goes along it, where a steel rope does 24. */
-export interface Wire { holds: number[]; fast?: number }
+export interface Wire { holds: number[]; fast?: number; taut?: Taut }
+/** A wire pulled so tight that it doesn't dip, but quivers across itself. A knock runs along it, comes back from where it's held, and its sound goes with it. */
+export interface Taut {
+  /** metres a second a knock goes along it */ fast: number; /** as far as it gives, in metres */ most: number; /** radians a second it quivers at */ beat: number; /** seconds until a spot is nearly still again, once a knock has gone by */ rings: number; /** metres in which a knock dies down to a third */ far: number;
+  /** what's heard, from the hit on */ cry?: Cry; /** where on another wire its far end is tied. Knocks go on along that one, and what runs along that one makes this one quiver */ on?: Strung;
+}
 /** Where on a wire something is, in metres from its start. For what hangs from it `from` and `to` are the same, and a stretch of the wire itself goes `way` from its pivot. */
 export interface Strung { wire: Wire; from: number; to: number; way: V3 }
 /** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */

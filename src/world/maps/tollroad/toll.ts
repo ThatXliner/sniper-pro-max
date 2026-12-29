@@ -2,6 +2,7 @@
 import type { Kit } from "../../kit";
 import { lathe, luck, near, own, pare, seen, under } from "../../parts/hand";
 import type { V2, V3 } from "../../parts/forms";
+import { hung } from "../../parts/hung";
 import { limb, placed } from "../../parts/mesh";
 import { cat, mug, write } from "../../parts/odds";
 import { mark, strip } from "../../parts/wear";
@@ -47,12 +48,15 @@ const pane2 = (g: Kit, x0: number, x1: number, y0: number, y1: number, z: number
 export function arm(k: Kit, p: V3, s: number, up: number) {
   seen(k, (g) => {
     const l = luck(p, 33), [x, y, z] = p; own(g, l, () => pare(g, () => { bit(g, "paint", x, y, z, 0.3, 0.06, 0.36, 0x4a4a46); bit(g, "paint", x, y + 0.06, z, 0.24, 0.86, 0.3, 0xe8c040, { bevel: 0.015 }); bit(g, "paint", x, y + 0.92, z, 0.29, 0.08, 0.35, 0xc8a030, { bevel: 0.015 }); }, under)); for (const e of [-1, 1]) for (let i = 0; i < 3; i++) { const q = z + e * 0.153, a = y + 0.16 + i * 0.17, c: V3[] = [[x - 0.12, a, q], [x + 0.12, a + 0.1, q], [x + 0.12, a + 0.18, q], [x - 0.12, a + 0.08, q]]; flat(g, "paint", e > 0 ? c : c.reverse(), 0x26251f, false); }
-    const L = up ? 4.35 : 3.3, a = up, n = 7, hub: V3 = [x + s * 0.02, y + 0.86, z + 0.2], P = (t: number, v: number, o: number): V3 => [hub[0] + s * (Math.cos(a) * t - Math.sin(a) * v), hub[1] + Math.sin(a) * t + Math.cos(a) * v, hub[2] + o], h = (t: number) => 0.075 - 0.035 * (t / L);
+  });
+  // hit anywhere, it bounces on its pin
+  const hub: V3 = [p[0] + s * 0.02, p[1] + 0.86, p[2] + 0.2]; hung(k, hub, () => seen(k, (g) => {
+    const z = p[2], L = up ? 4.35 : 3.3, a = up, n = 7, P = (t: number, v: number, o: number): V3 => [hub[0] + s * (Math.cos(a) * t - Math.sin(a) * v), hub[1] + Math.sin(a) * t + Math.cos(a) * v, hub[2] + o], h = (t: number) => 0.075 - 0.035 * (t / L);
     for (let i = 0; i < n; i++) { const t0 = i ? (L * i) / n : 0.0, t1 = (L * (i + 1)) / n, c = i % 2 ? 0xc8402f : 0xf0ece0, H0 = h(t0), H1 = h(t1), d = 0.028; for (const [v0, o0, v1, o1] of [[-1, 1, 1, 1], [1, -1, -1, -1], [1, 1, 1, -1], [-1, -1, -1, 1]] as const) { const q = [P(t0, v0 * H0, o0 * d), P(t1, v0 * H1, o0 * d), P(t1, v1 * H1, o1 * d), P(t0, v1 * H0, o1 * d)]; flat(g, "paint", s > 0 ? q : q.reverse(), c, false); } } const tip = [P(L, -h(L), 0.028), P(L, -h(L), -0.028), P(L, h(L), -0.028), P(L, h(L), 0.028)]; flat(g, "paint", s > 0 ? tip : tip.reverse(), 0xc8402f, false);
     // what balances it, and the pin it turns on
     const w = P(-0.34, 0, 0); bit(g, "enamel", w[0], w[1] - 0.13, w[2], 0.34, 0.26, 0.09, 0x4a4844, { roll: s * a }); bit(g, "enamel", P(-0.12, 0, 0)[0], P(-0.12, 0, 0)[1] - 0.04, w[2], 0.3, 0.08, 0.05, 0x6a6862, { roll: s * a }); lathe(g, "enamel", [hub[0], hub[1], z + 0.14], [[0.1, 0], [0.1, 0.11], [0.05, 0.12], [0.05, 0.16], [0, 0.16]], { seg: 8, pitch: Math.PI / 2, tint: 0x8a8880 });
     const m = P(L * 0.52, 0, 0); for (const e of [-1, 1]) { lathe(g, "paint", [m[0], m[1], m[2] + e * 0.03], [[0.25, 0.012], [0, 0.012]], { seg: 16, pitch: (e * Math.PI) / 2, tint: 0xf0ece0 }); lathe(g, "paint", [m[0], m[1], m[2] + e * 0.043], [[0.22, 0], [0, 0.001]], { seg: 16, pitch: (e * Math.PI) / 2, tint: 0xc8402f }); write(g, "STOP", [m[0], m[1], m[2] + e * 0.05], [e, 0, 0], UP, 0.13, 0xf4f0e4, { middle: true }); }
-  });
+  }), { rocks: true, yoke: [0, 1], most: 0.16, weight: 0.3, beat: 9, dies: 0.14, cry: ["can_clank", 0.7, 0.7] });
 }
 /** Under the roof: shallow beams from side to side, the pipe the lamps are fed through, and the number of each lane. */
 export function soffit(k: Kit, z: number, y: number, tint: number) {

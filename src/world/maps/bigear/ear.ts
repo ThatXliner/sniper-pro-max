@@ -153,7 +153,7 @@ function ball(g: Kit) {
 }
 
 /** One of the great cables. It hums when it's hit, and the knock runs along it. */
-function wire(g: Kit, a: V3, b: V3, r: number, tint: number) { const n = 12, pts = Array.from({ length: n + 1 }, (_, i) => a.map((v, j) => v + ((b[j]! - v) * i) / n) as V3); cable(g, pts, (_, i) => i === 0 || i === n, (p, q) => taper(g, "shipPaint", p, q, r, r, tint, 8, false), undefined, { cry: ["bell_temple", 0.4] }); }
+function wire(g: Kit, a: V3, b: V3, r: number, tint: number) { const n = 12, pts = Array.from({ length: n + 1 }, (_, i) => a.map((v, j) => v + ((b[j]! - v) * i) / n) as V3); cable(g, pts, (_, i) => i === 0 || i === n, (p, q) => taper(g, "shipPaint", p, q, r, r, tint, 8, false), { cry: ["bell_temple", 0.4] }); }
 /** One tower, drawn with the platform away along -x: the concrete, the stair up the back of it, the footbridge out, and the cables both ways. */
 export function tower(k: Kit, anchor?: number) {
   const c = paint("concrete", 0xe0dccc); k.box("concrete", 0, -1, 0, 9, 1.5, 9, { tint: 0xd0ccbc, bevel: 0.06 }); for (const [a, b, q0, q1] of [[-1, 15, 4.2, 3.8], [15, 31, 3.6, 3.2], [31, TOP, 3, 2.6]] as const) { k.cyl(c.surf, 0, a, 0, (q0 / 2) * 1.41, (q1 / 2) * 1.41, b - a, 4, { yaw: Math.PI / 4, tint: c.tint }); k.box("concrete", 0, b - 0.2, 0, q1 + 0.5, 0.4, q1 + 0.5, { tint: 0xc8c4b4, bevel: 0.04 }); } k.box("shipPaint", 0, TOP + 0.2, 0, 2.2, 0.7, 2.8, { tint: 0xd8583a, bevel: 0.06 }); k.cyl("shipPaint", 0, TOP + 0.9, 0, 1.9, 0.05, 2.6, 4, { yaw: Math.PI / 4, tint: 0xd8583a });

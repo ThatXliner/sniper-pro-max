@@ -124,7 +124,7 @@ test("Goat Path's mill turns when it's shot, and all of the herd's bells hang", 
 /** Six paper lamps two metres apart. */
 const line = (on: (p: [number, number, number]) => ReturnType<ReturnType<typeof row>>) => { const k = new Kit(); for (let i = 0; i < 6; i++) hung(k, [i * 2, 4, 0], () => k.box("cloth", i * 2, 3, 0, 0.4, 0.4, 0.4, { solid: false }), { light: true, weight: 0.1, most: 0.9, strung: on([i * 2, 4, 0]) }); return k; };
 test("a knock goes along a slow string one lamp at a time, slowly enough to watch, and a row under a beam hands it on without dipping", () => {
-  const pts = Array.from({ length: 7 }, (_, i) => [i * 2 - 1, 4, 0] as [number, number, number]), rope = cable(new Kit(), pts, (_, i) => !i || i === 6, () => {}, 6), stiff = row([0, 4, 0], [10, 4, 0], 6);
+  const pts = Array.from({ length: 7 }, (_, i) => [i * 2 - 1, 4, 0] as [number, number, number]), rope = cable(new Kit(), pts, (_, i) => !i || i === 6, () => {}, { fast: 6 }), stiff = row([0, 4, 0], [10, 4, 0], 6);
   for (const [on, dips] of [[rope, true], [stiff, false]] as const) {
     const k = line(on), b = new Bells(k.hung), when = k.hung.map(() => -1); let dip = 0; b.strike(0, V(0, 3.2, 0), V(0, 0, 0.1));
     for (let t = 0; t < 30 && b.moving; t += 1 / 60) { b.update(1 / 60); k.hung.forEach((h, i) => { if (when[i]! < 0 && lean(b, i) > 0.05) when[i] = t; dip = Math.max(dip, Math.abs(b.heave(h.strung!.wire, h.strung!.from))); }); }
