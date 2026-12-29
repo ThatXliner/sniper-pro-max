@@ -32,7 +32,7 @@ vec3 spmStir( float px, float py, float pz, float lag, float over, bool plant ) 
     float ox = px - a.x - lx * t, oy = py - a.y - ly * t, oz = pz - a.z - lz * t; if ( c.w < 0.5 ) oy -= clamp( oy, 0.0, ${TALL} + over );
     float d = sqrt( ox * ox + oy * oy + oz * oz ), w = mix( c.y, c.z, t ) * ( 1.0 - smoothstep( c.x * 0.1, c.x, d ) ), age = mix( a.w, b.w, t ), f, s, go = 0.0, out1 = 0.0; if ( w < 0.002 ) continue;
     if ( c.w < 0.5 ) { go = 0.6; out1 = plant ? 0.5 : 0.75; s = max( 0.0, age - ( plant ? 0.45 : 0.08 ) ); f = plant ? exp( -3.8 * s ) * cos( 4.2 * s ) : exp( -2.3 * s ) * cos( 5.2 * s - lag * min( 1.0, s * 3.0 ) ); ly = 0.0; oy = plant ? 0.0 : d + 0.3; }
-    else if ( c.w < 1.5 ) { go = 0.8; f = exp( -4.5 * age ) * sin( 15.0 * age ) * 1.6; }
+    else if ( c.w < 1.5 ) { go = plant ? 0.45 : 0.8; f = exp( -4.5 * age ) * sin( 15.0 * age ) * 1.6; }
     else { out1 = 1.2; s = max( 0.0, age - d * 0.03 ); f = exp( -2.6 * s ) * sin( 7.0 * s ) * 1.7; }
     go /= max( sqrt( ll ), 0.001 ); out1 /= d + 0.3; w *= exp( -1.1 * age ); s = w * w; f *= w * s; all += s;
     sx += ( lx * go + ox * out1 ) * f; sy += ( ly * go + oy * out1 ) * f; sz += ( lz * go + oz * out1 ) * f;

@@ -113,9 +113,10 @@ export class Bullets {
       this.fx.impact(h.point, h.normal, "ice", b.shell ? 0.3 : 0.6, false); if (!b.shell || !b.shell.cracked) { if (b.shell) b.shell.cracked = true; this.hooks.onImpact(h.point, "ice", b.from.human); }
     }
   }
+  /** where the round being moved along was before this frame */ private left = new THREE.Vector3();
   private advance(b: Bullet, dt: number): boolean {
     // not out of the very muzzle, or the grass would point at whoever is lying in it
-    const from = b.stirs ? b.p.clone().addScaledVector(b.d, Math.max(0, 3 - b.travelled)) : null, on = this.step(b, dt); if (from && b.travelled > 3) this.hooks.onFly?.(from, b.p); if (b.trace) { b.trace.path.push(b.p.clone()); if (!on) b.trace.done(); } return on;
+    const from = b.stirs ? this.left.copy(b.p).addScaledVector(b.d, Math.max(0, 3 - b.travelled)) : null, on = this.step(b, dt); if (from && b.travelled > 3) this.hooks.onFly?.(from, b.p); if (b.trace) { b.trace.path.push(b.p.clone()); if (!on) b.trace.done(); } return on;
   }
   private step(b: Bullet, dt: number): boolean {
     const t = b.gun.throws, late = t?.what === "firework" && b.age + dt >= t.fuse; if (late) dt = t.fuse - b.age;

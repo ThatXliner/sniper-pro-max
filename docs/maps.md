@@ -113,6 +113,12 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - The case needs something plain behind it for bullets: `unseen(k, () => k.box(...))`.
 - The art comes from `bun tools/books.ts`.
 
+**Cloth and plants that move.** They sway in the wind, swing as somebody runs past and flick as a round goes through. Everything in `leaves` does it, and so does any `k.drape(...)`, which works out for itself where it's held.
+- Cloth you build yourself goes inside `hung(g, () => skin(g, "cloth", ...))`, and hangs from its highest point. `free` says otherwise: `hung(g, make, (p) => p[0] - pole)` for a flag.
+- The last argument of `drape` is "wall" for a curtain with a wall close behind, so that it never swings through, and "stiff" for cloth on a frame.
+- A plant made of several cards bends as one inside `hung(g, make, (p) => p[1] - ground, "leaves")`. Only what's more than 1.25 m up leans, so it goes on hiding whoever is in it.
+- Anything drawn on the cloth on another surface, such as letters, stays where it is. Keep such cloth in plain `skin`.
+
 **drinks.ts.** Cans, bottles and the machine that sells them. All the brands are made up.
 - `vending(face, u, y, tint)` puts a whole machine on a new map: 1 m wide, 1.85 high, 0.79 deep, solid, with the light it throws. On a map that's already baked, keep the old thing for feet and light and draw `machine` over it: `instead(k, () => was(k), (g) => machine({ ...f, k: g }, u, y, tint))`.
 - What's sold out, dented, stuck or broken comes from where it stands. A machine is about 2,700 triangles, and 3,300 at most.

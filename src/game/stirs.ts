@@ -40,7 +40,7 @@ export class Stirs {
   /** A round has flown on from `from` to `to`. One flight is one stir, however many frames it took. */
   round(from: THREE.Vector3, to: THREE.Vector3) {
     for (const s of this.all) if (s.live && s.kind === KIND.round && s.b.distanceToSquared(from) < 1e-3) { const px = s.b.x - s.a.x, py = s.b.y - s.a.y, pz = s.b.z - s.a.z, qx = to.x - from.x, qy = to.y - from.y, qz = to.z - from.z; if (px * qx + py * qy + pz * qz > 0.9998 * Math.hypot(px, py, pz) * Math.hypot(qx, qy, qz)) { s.b.copy(to); s.bt = this.now; return; } }
-    this.add(KIND.round, -9, ROUND, from, 0.45, to, 0.45);
+    this.add(KIND.round, -9, ROUND, from, 0.8, to, 0.8);
   }
   /** Something went off, and moves the air for `radius` metres round it. */
   blast(at: THREE.Vector3, radius: number, hard: number) { if (hard) this.add(KIND.blast, -9, radius, at, hard, at, hard); }
