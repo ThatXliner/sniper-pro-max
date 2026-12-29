@@ -4,7 +4,7 @@ import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import type { Physics } from "../src/game/config";
 import { AIR, AIR_CAP } from "../src/game/core";
-import { BODY_RADIUS, Player } from "../src/game/player";
+import { BODY_RADIUS, Player, SPRINT } from "../src/game/player";
 import { Kit } from "../src/world/kit";
 import { chain } from "./hop";
 import { measureClimb } from "./kick";
@@ -222,6 +222,22 @@ function getGoing(physics: Physics, from: Start) {
   if (from === "chain") { tap("jump"); step(); for (let f = 1; p.airborne && f < HZ * 3; f++) { if (f === 4) tap("slide"); if (f === 21) down.delete("sprint"); step(); } down.add("sprint"); tap("sprint"); step(6); }
   down.clear(); return r;
 }
+/** Get going, then keep holding the same keys and turn the view at `rate` radians/s for 3 s. The fastest you hold over the last 2 s, as a share of going straight. */
+export function circle(physics: Physics, from: Start, rate: number) {
+  const run = (turn: number) => {
+    const { p, down, tap, step } = rig(physics); step(10); if (from === "crouch") { tap("slide"); step(); } down.add("forward"); if (from === "sprint") down.add("sprint"); step(HZ); let top = 0;
+    for (let n = 0; n < 3 * HZ; n++) { p.yaw -= turn * DT; step(); if (n >= HZ) top = Math.max(top, p.speed); }
+    return top;
+  };
+  return run(rate) / run(0);
+}
+/** From standing, hold forward and sprint: seconds to 95% of sprint. Then hold back instead: seconds until you're going back at 95% of what back settles at. */
+export function snap(physics: Physics) {
+  const { p, down, step } = rig(physics); down.add("forward").add("sprint"); let up = 0; step(); while (up < 3 && p.speed < 0.95 * SPRINT) { step(); up += DT; }
+  step(HZ); down.delete("forward"); down.add("back"); const backAt = (() => { const r = rig(physics); r.down.add("back").add("sprint"); r.step(2 * HZ); return r.p.vel.z; })();
+  let back = 0; while (back < 3 && p.vel.z < 0.95 * backAt) { step(); back += DT; }
+  return { up, back };
+}
 /** Get going, then let go of everything or press back: seconds and metres until you stand still, or until you stop going forward when pressing back. */
 export function stop(physics: Physics, from: Start, then: "let go" | "back") {
   const { p, down, step } = getGoing(physics, from), was = p.speed, z = p.pos.z; if (then === "back") down.add("back");
@@ -302,6 +318,9 @@ if (import.meta.main) {
   for (const ph of both) console.log(`${ph.padEnd(7)} ${[null, 0, 0.1].map((t) => { const j = superJump(ph, t); return `${t === null ? "no press" : `${t * 1000} ms`} ${f(j.second - j.landed)} m at ${f(j.speed)}`; }).join("  ")}   backwards: ${f(superJump(ph, 0, { back: true }).landed)} m along the run by touchdown`);
   console.log("\nSlide down a slope, sprint let go: speed at the start and 2 s on");
   for (const deg of [5, 10, 20]) for (const ph of both) { const d = downhill(ph, deg); console.log(`${String(deg).padStart(2)}° ${ph.padEnd(7)} run ${f(d.run)}, slide ${f(d.start)} → ${f(d.end)} (${d.at})`); }
+  console.log("\nOn the ground, turning the view while holding forward: the fastest you hold, as a share of going straight, by turn rate (rad/s)");
+  for (const from of ["walk", "sprint", "crouch"] as const) for (const ph of both) console.log(`${from.padEnd(6)} ${ph.padEnd(7)} ${[2, 4, 6, 8, 10].map((r) => `${r} ${circle(ph, from, r).toFixed(3)}`).join("  ")}`);
+  for (const ph of both) { const s = snap(ph); console.log(`${ph.padEnd(7)} standing to 95% sprint ${s.up.toFixed(3)} s, sprint to 95% going back ${s.back.toFixed(3)} s`); }
   console.log("\nStopping: speed you start from, then seconds and metres to a stop letting go of everything | pressing back; speed left 0.3 s into a hard turn to a strafe key");
   for (const from of ["walk", "crouch", "sprint", "chain"] as Start[]) for (const ph of both) {
     const g = stop(ph, from, "let go"), b = stop(ph, from, "back"), t = turn(ph, from);

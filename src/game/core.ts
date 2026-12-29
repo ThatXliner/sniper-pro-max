@@ -1,6 +1,6 @@
 /**
  * Core physics: one small set of rules for the ground, a slide and the air, so the moves come out of how they meet instead of a rule each.
- * - The ground grips at running speed and lets faster movement coast while you hold the way you're going. Let go or push back and it grips you to a stop. Sliding trades grip for momentum, and slopes can carry a slide as fast as normal slide speed.
+ * - The ground grips at running speed and lets faster movement coast while you hold the way you're going. Your legs only push you up to running speed, so turning as you run never gains. Let go or push back and it grips you to a stop. Sliding trades grip for momentum, and slopes can carry a slide as fast as normal slide speed.
  * - The air only adds speed along your input and up to a cap, so turning through a strafe builds speed.
  * - A slide starts you at slide speed wherever you press it, the air included, so the sooner in a jump the further it carries. Pressed in the air it also tucks you for a low landing, which redirects some of the fall along the ground, with less room to gain as you approach the cap.
  * - A slide turns toward the way you're holding at a fixed rate and skids while it lags behind, so snapping round costs more speed than sweeping round.

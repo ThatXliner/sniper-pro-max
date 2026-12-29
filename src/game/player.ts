@@ -370,7 +370,7 @@ export class Player {
       // each stance has a pace and a grip: flat on the floor you don't go anywhere, and the floor holds you hard
       const run = (this.flat ? 0 : this.crouched || this.squeezed ? CROUCH : sprint ? SPRINT : THREE.MathUtils.lerp(WALK, AIM, aiming)) * mob;
       rub(vel, wish, this.flat ? 0 : SPRINT * mob, dt, this.flat ? PRONE_GRIP : 1);
-      accelerate(vel, wish, run, ACCEL * this.agile * run, top, dt); this.pace = this.speed; this.hug(dt);
+      accelerate(vel, wish, run, ACCEL * this.agile * run, run, dt); this.pace = this.speed; this.hug(dt);
       if (this.buffered > 0 && !climbs()) this.jump();
       return this.move.at === "mantle";
     }

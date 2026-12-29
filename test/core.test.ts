@@ -5,7 +5,7 @@ import { Kit } from "../src/world/kit";
 import { SLIDE_START, SLIDE_TURN } from "../src/game/core";
 import { SPRINT } from "../src/game/player";
 import { chain } from "../tools/hop";
-import { airSlide, bump, carveHop, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, spend, stop, superJump, wallChain, wallOff } from "../tools/core";
+import { airSlide, bump, carveHop, circle, downhill, hops, pfChain, rig, slide, slideFrom, slideLook, slideTurn, spend, stop, superJump, wallChain, wallOff } from "../tools/core";
 
 describe("Core physics", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -18,6 +18,9 @@ describe("Core physics", () => {
   test("turning into a strafe key in the air builds speed, and pays far more than hopping sloppily", () => {
     const skilled = hops("core", "skilled"), straight = hops("core", "forward only"), sloppy = hops("core", "sloppy");
     expect(skilled.top).toBeGreaterThan(straight.top + 3); expect(skilled.mean).toBeGreaterThan(straight.mean + 2); expect(straight.mean).toBeGreaterThan(sloppy.mean + 2);
+  });
+  test("on the ground, turning while you run never takes you past running straight, walking, sprinting or crouched", () => {
+    for (const from of ["walk", "sprint", "crouch"] as const) for (let rate = 1; rate <= 10; rate++) expect({ from, rate, over: circle("core", from, rate) < 1.01 }).toEqual({ from, rate, over: true });
   });
   test("carving adds speed across human turn rates", () => {
     const straight = carveHop("core", 0);

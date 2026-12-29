@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
-import type { Action } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import type { Bot, Squad } from "../src/game/bots";
 import { DIFFICULTY, LEVELS, type Difficulty, type Legs, type Physics, type Trick } from "../src/game/config";
@@ -9,7 +8,7 @@ import { Nav } from "../src/game/nav";
 import { Pad, facing } from "../src/game/pad";
 import { Player, SPRINT, WALK } from "../src/game/player";
 import { buildKit } from "../src/world/build";
-import { Kit, type MapDef } from "../src/world/kit";
+import type { MapDef } from "../src/world/kit";
 import { MAPS } from "./originals";
 import { play } from "../tools/bots";
 import { pick } from "../tools/pick";
@@ -76,25 +75,13 @@ describe("what they do with them", () => {
     for (const k of [1, 2, 3]) { seeded(k, () => watch(SOUK, 60, (b, dt) => { const sp = Math.hypot(b.vel.x, b.vel.z) / b.gun.move, on = b.move === "ground" && b.flinch === 0 ? (down.get(b) ?? 0) + dt : 0; down.set(b, on); top = Math.max(top, sp); if (on > 1) ground = Math.max(ground, sp); if (b.feet!.heading !== null) ran++; }, "classic", "chill", "current")); }
     expect(yours).toBeCloseTo(SPRINT, 1); expect(ran).toBeGreaterThan(100); expect(ground).toBeGreaterThan(WALK); expect(ground).toBeLessThan(yours * 1.01); expect(top).toBeLessThan(yours * 1.2);
   });
-  test("under Core, a Chill bot is never quicker than you would be turning the way it does with the keys it presses", () => {
+  test("under Core, a Chill bot is never quicker than you would be with its gun and the keys it presses", () => {
     // you, on the same street, holding sprint and forward
     const { world } = worlds.get("souk")!, you = new Player(world, "core"), pad = new Pad(); let yours = 0; you.place(new THREE.Vector3(...SOUK.spawns[0][0]!), 0, 0); pad.hold("forward", "sprint"); for (let i = 0; i < 90; i++) { you.update(1 / 60, pad.input, 0, 1); yours = Math.max(yours, you.speed); }
-    // Under Core, turning while you run adds speed along the way the keys point, so a bot that bends its run gets about a fifth over sprint, and so does a player who turns the same way. How much depends on how hard it turns, so the limit is measured: the 1.5 s up to the bot's fastest moment is played again on a player on flat ground, with the same keys, taps and facing, and that's what you'd have reached
-    const flat = new Collision((() => { const k = new Kit(); k.slab("cobble", -300, 300, -1, 0, -300, 300); return k.soup; })()), TAPS = ["jump", "slide", "dive", "sprint"] as const;
-    type Frame = { held: Action[]; tapped: Action[]; yaw: number; vx: number; vz: number; move: number };
-    const again = (frames: Frame[]) => { const p = new Player(flat, "core"), keys = new Pad(), first = frames[0]!; p.tireless = true; p.place(new THREE.Vector3(0, 0, 250), first.yaw, 0); p.vel.set(first.vx, 0, first.vz); let top = 0; for (const f of frames) { keys.clear(); keys.hold(...f.held); keys.tap(...f.tapped); p.yaw = f.yaw; p.update(1 / 60, keys.input, 0, f.move); top = Math.max(top, Math.hypot(p.vel.x, p.vel.z)); } return top; };
-    let ran = 0, over = 0, gain = 0;
-    // seeded, since the fastest of them all is what's measured and which bot gets a lucky bend is a roll of the dice
-    for (const k of [1, 2, 3]) {
-      let top = 0, best: Frame[] = []; const recent = new Map<Bot, Frame[]>();
-      seeded(k, () => watch(SOUK, 60, (b) => {
-        const f = b.feet!, keys = (f as unknown as { pad: Pad }).pad, mine = recent.get(b) ?? [], sp = Math.hypot(b.vel.x, b.vel.z); recent.set(b, mine); if (f.heading !== null) ran++;
-        mine.push({ held: [...keys.down], tapped: TAPS.filter((a) => keys.tapped(a)), yaw: b.yaw, vx: b.vel.x, vz: b.vel.z, move: b.gun.move }); if (mine.length > 90) mine.shift(); if (sp > top) { top = sp; best = mine.slice(); }
-      }, "classic", "chill", "core"));
-      over = Math.max(over, top / again(best)); gain = Math.max(gain, top / best.at(-1)!.move / yours);
-    }
-    // it's a player's legs under the bot, so a bot that comes out ahead of the replay has something else adding to it
-    expect(yours).toBeCloseTo(SPRINT, 1); expect(ran).toBeGreaterThan(100); expect(over).toBeLessThan(1.05); expect(gain).toBeGreaterThan(1.1); expect(gain).toBeLessThan(1.3);
+    // turning as you run gains nothing, so a second on the ground is sprint at most; a bend in the air picks up a little, as yours does
+    const down = new Map<Bot, number>(); let ground = 0, top = 0, ran = 0;
+    for (const k of [1, 2, 3]) { seeded(k, () => watch(SOUK, 60, (b, dt) => { const sp = Math.hypot(b.vel.x, b.vel.z) / b.gun.move, on = b.move === "ground" && b.flinch === 0 ? (down.get(b) ?? 0) + dt : 0; down.set(b, on); top = Math.max(top, sp); if (on > 1) ground = Math.max(ground, sp); if (b.feet!.heading !== null) ran++; }, "classic", "chill", "core")); }
+    expect(yours).toBeCloseTo(SPRINT, 1); expect(ran).toBeGreaterThan(100); expect(ground).toBeGreaterThan(WALK); expect(ground).toBeLessThan(yours * 1.01); expect(top).toBeLessThan(yours * 1.2);
   });
   for (const d of ["normal", "sharp"] as const) test(`${d}: they sprint, climb and slide, hop if they've learnt it, and do nothing they haven't`, () => {
     let fast = 0; const unknown = new Set<string>(); const s = watch(SOUK, 90, (b) => { if (b.feet?.heading != null) fast = Math.max(fast, Math.hypot(b.vel.x, b.vel.z)); const k = b.feet?.trick; if (k && !b.skill.moves.includes(k)) unknown.add(k); }, "flow", d), t = s.tally, knows = [...new Set(s.bots.flatMap((b) => b.skill.moves))], all = knows.filter((k) => s.bots.every((b) => b.skill.moves.includes(k))); expect(fast).toBeGreaterThan(6); expect([...unknown]).toEqual([]);
