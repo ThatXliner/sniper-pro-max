@@ -2,6 +2,7 @@ import { buildKit, stamp } from "../world/build";
 import type { Bell, Hung, LooseThing, MapDef, MapPlan, Pane, PropPlacement, Work } from "../world/kit";
 import { lightsOf, type Light } from "../world/lights";
 import type { SurfaceId } from "../world/surfaces";
+import { booksIn, type Shelved } from "../game/shelves";
 import { survey, type Survey } from "./shore";
 import { isRough } from "./water";
 
@@ -12,20 +13,21 @@ type Numbers = ArrayLike<number>;
 export interface Drawn { pos: Numbers; nor: Numbers; uv: Numbers; col: Numbers; idx: Numbers; fade?: Numbers; free?: Numbers }
 /** A map as the game shows it and walks on it. */
 export interface Raised {
-  batches: Map<SurfaceId, Drawn>; soup: { pos: Numbers; surface: Numbers; solid: Numbers }; props: PropPlacement[]; bells: Bell[]; hung: Hung[]; works: Work[]; lights: Light[]; panes: Pane[]; looseThings: LooseThing[];
+  batches: Map<SurfaceId, Drawn>; soup: { pos: Numbers; surface: Numbers; solid: Numbers }; props: PropPlacement[]; bells: Bell[]; hung: Hung[]; works: Work[]; lights: Light[]; panes: Pane[]; looseThings: LooseThing[]; /** the books on its shelves, if it has any */ shelved: Shelved | null;
   /** what a plan only has right once it has been built */ filled: Pick<MapPlan, (typeof FILLED)[number]>; shore: Survey | null; /** what the shape of it comes to, as `stamp` says it */ stamp: number;
 }
 
 /** Builds a map and everything that's worked out from its walls right away. */
 export function raised(def: MapPlan): Raised {
-  const kit = buildKit(def), { batches, soup, props, bells, hung, works, panes, looseThings } = kit;
-  return { batches, soup, props, bells, hung, works, lights: lightsOf(batches, hung.map((h) => h.drawn.body)), panes, looseThings, filled: { posts: def.posts, lanes: def.lanes, spawns: def.spawns }, shore: isRough(def) ? null : survey(kit, def.bounds), stamp: stamp(kit) };
+  const kit = buildKit(def), bound = kit.batches.get("books"), { batches, soup, props, bells, hung, works, panes, looseThings } = kit;
+  return { batches, soup, props, bells, hung, works, lights: lightsOf(batches, hung.map((h) => h.drawn.body)), panes, looseThings, shelved: bound ? booksIn(bound) : null, filled: { posts: def.posts, lanes: def.lanes, spawns: def.spawns }, shore: isRough(def) ? null : survey(kit, def.bounds), stamp: stamp(kit) };
 }
 /** The same with every long list as a block of memory, which another thread can hand over without anybody copying it. The numbers are the ones the graphics card would have been given. */
 export function packed(r: Raised): { made: Raised; owned: ArrayBuffer[] } {
   const owned: ArrayBuffer[] = [], own = <T extends { buffer: ArrayBuffer }>(a: T) => { owned.push(a.buffer); return a; }, F = (a: Numbers) => own(Float32Array.from(a));
   const batches = new Map([...r.batches].map(([id, b]) => [id, { pos: F(b.pos), nor: F(b.nor), uv: F(b.uv), col: F(b.col), idx: own(Uint32Array.from(b.idx)), ...(b.fade && { fade: F(b.fade) }), ...(b.free && { free: F(b.free) }) }] as const));
   const { pos, surface, solid } = r.soup; if (r.shore) owned.push(r.shore.picture.buffer, ...Object.values(r.shore.still).map((a) => a.buffer));
+  if (r.shelved) owned.push(r.shelved.of.buffer, r.shelved.ends.buffer);
   return { made: { ...r, batches, soup: { pos: own(Float64Array.from(pos)), surface: own(Uint8Array.from(surface)), solid: own(Uint8Array.from(solid)) } }, owned };
 }
 

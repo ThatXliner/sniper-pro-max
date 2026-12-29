@@ -27,6 +27,7 @@ export const LOOSE = {
   spice: { does: "spills", dust: { n: 24, hex: 0xd98e1f }, off: ["hit_sand", 1] },
   basket: { does: "drops", leaves: "whole", flies: 2, off: ["hit_wood", 0.35, 1.4], land: ["hit_wood", 0.3, 1.5] },
   brass: { does: "drops", leaves: "whole", flies: 1.8, off: ["can_clank", 0.9, 0.8], land: ["can_drop", 0.9, 0.75] },
+  /** one off a shelf, see src/game/shelves.ts. No map has to ask for it */ book: { does: "slides", leaves: "whole", flies: 1.9, dust: { n: 3, hex: 0xb8a890 }, off: ["page_burst", 0.9], land: ["book_drop", 0.9] },
   shield: { does: "drops", leaves: "whole", off: ["hit_metal", 0.6], land: ["hit_metal", 1.1, 0.8] },
   laden: { does: "sheds", dust: { n: 26, hex: 0xf2f6ff }, bits: [{ n: 9, size: 0.09, hex: 0xf4f8ff }], off: ["snow_drop", 0.5, 1.15], land: ["snow_drop", 1] },
   balloon: { does: "bursts", bits: [{ n: 7, size: 0.05, hex: 0xd8303a }], off: ["balloon_pop", 1] },
