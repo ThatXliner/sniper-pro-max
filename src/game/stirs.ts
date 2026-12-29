@@ -7,7 +7,7 @@ interface Stir { kind: number; who: number; a: THREE.Vector3; at: number; b: THR
 
 /** Seconds until nothing can be seen of one: cloth rings down slower than plants stand up. */
 const LIFE = 1.9, /** how far off it still shows, and where that starts to fade, in metres */ FAR = 60, NEAR = 45;
-const REACH = 1.7, ROUND = 0.6, /** a body's push runs this many seconds ahead of it */ AHEAD = 0.1, /** the longest one piece of a path gets, in seconds and in metres */ PIECE = 0.8, LONG = 5, /** and a new piece has its full say once it's this long, so that a sharp turn swings things round instead of snapping them */ GROWN = 0.8;
+const REACH = 1.7, ROUND = 1, /** a body's push runs this many seconds ahead of it */ AHEAD = 0.1, /** the longest one piece of a path gets, in seconds and in metres */ PIECE = 0.8, LONG = 5, /** and a new piece has its full say once it's this long, so that a sharp turn swings things round instead of snapping them */ GROWN = 0.8;
 /** Slower than this moves nothing, and a run moves the most. Crouching and creeping stay under it, so nothing gives away somebody who's being careful. */
 const QUIET = WALK * 0.62, RUN = WALK * 1.15;
 /** How strongly somebody going this fast over the ground moves what they pass. */
