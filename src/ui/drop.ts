@@ -17,6 +17,12 @@ const wander = (r: Rifle) => (r.flint ? Math.tan((r.flint.wander * Math.PI) / 18
 const band = (r: Rifle, at = 0) => { const up: string[] = [], down: string[] = []; for (let i = 0; i <= 160; i++) { const m = (i / 160) * FAR, c = Y(EYE + rise(r, m, at)), w = wander(r) * m * TALL, x = X(m).toFixed(1); if (c - w >= GROUND) break; up.push(`${x} ${(c - w).toFixed(1)}`); down.unshift(`${x} ${Math.min(c + w, GROUND).toFixed(1)}`); } return `M${[...up, ...down].join("L")}Z`; };
 const path = (r: Rifle, at = 0) => { let p = ""; for (let i = 0; i <= 160; i++) { const m = (i / 160) * FAR, y = Y(EYE + rise(r, m, at)); p += `${p ? "L" : "M"}${X(m).toFixed(1)} ${Math.min(y, GROUND).toFixed(1)}`; if (y >= GROUND) break; } return p; };
 
+/** How to put this gun's bullet on a head at `m`, in terms you can find in the scope. */
+const hold = (r: Rifle, m: number) => {
+  const d = low(r, m), people = Math.round((d / 1.8) * 2) / 2, tall = d < 1.3 ? "" : `, about ${people === 1 ? "one person" : `${people} people`} tall`;
+  return `At ${m} m, ${r.scope === "ladder" ? `put the scope's ${m} m mark on their head` : `aim ${cm(d)} over their head${tall}`}${r.flint ? `. The ball still strays up to ${cm(wander(r) * m)}` : ""}`;
+};
+
 /** Where a bullet goes when you put the crosshair on somebody's head. Heights are to scale. The dashed path is the gun you have now. */
 export function bulletDrop(r: Rifle, was: Rifle) {
   const flat = !r.drop, other = was.drop !== r.drop || (r.drop && was.velocity !== r.velocity), rest = flat ? "None. It goes where you point it" : `Aim at the head at 100 m and it hits ${lands(low(r, 100))}`;
@@ -25,9 +31,9 @@ export function bulletDrop(r: Rifle, was: Rifle) {
     ${other ? `<path class="was" d="${path(was)}"/>` : ""}${r.flint ? `<path class="band" d="${band(r)}"/><path class="band aim"/>` : ""}<path class="shot" d="${path(r)}"/><path class="head"/>
     ${/* the path only ever comes down, so on the near side of somebody it's above the label, unless it's about to land */ MEN.map((m) => { const d = low(r, m), hit = d < EYE, near = d < 1.15; return `${hit ? `<circle class="hit" cx="${X(m)}" cy="${Y(EYE - d).toFixed(1)}" r="3.5"/>` : ""}<text x="${X(m) + (near ? -11 : 11)}" y="${GROUND - 7}" class="cm ${hit ? "" : "miss"}" text-anchor="${near ? "end" : "start"}">${flat ? "" : cm(d)}</text><text class="dim" x="${X(m)}" y="${H - 4}" text-anchor="middle">${m} m</text>`; }).join("")}
     <circle class="at" r="3.5"/></svg>`), svg = f.querySelector("svg")!, dot = f.querySelector<SVGCircleElement>(".at")!;
-  const men = f.querySelectorAll(".man"), labels = f.querySelectorAll(".cm"), head = f.querySelector<SVGPathElement>(".head")!, spread = f.querySelector<SVGPathElement>(".band.aim");
+  const men = f.querySelectorAll(".man"), labels = f.querySelectorAll(".cm"), head = f.querySelector<SVGPathElement>(".head")!, spread = f.querySelector<SVGPathElement>(".band.aim"), caption = f.querySelector("figcaption span")!;
   /** Hovering somebody shows the shot that lands on their head: the label already says how far over to aim. */
-  const pick = (i: number) => { men.forEach((g, j) => g.classList.toggle("on", j === i)); labels.forEach((t, j) => t.classList.toggle("on", j === i)); f.classList.toggle("aiming", i >= 0); if (i >= 0) { head.setAttribute("d", path(r, MEN[i])); spread?.setAttribute("d", band(r, MEN[i])); } };
+  const pick = (i: number) => { men.forEach((g, j) => g.classList.toggle("on", j === i)); labels.forEach((t, j) => t.classList.toggle("on", j === i)); f.classList.toggle("aiming", i >= 0); caption.textContent = i < 0 ? rest : hold(r, MEN[i]!); if (i >= 0) { head.setAttribute("d", path(r, MEN[i])); spread?.setAttribute("d", band(r, MEN[i])); } };
   svg.onpointermove = (e) => {
     const b = svg.getBoundingClientRect(), x = ((e.clientX - b.left) / b.width) * W, m = Math.min(FAR, Math.max(1, (x - L) / (W - L - R) * FAR)), i = flat ? -1 : MEN.findIndex((n) => Math.abs(X(n) - x) < 14), at = i < 0 ? 0 : MEN[i];
     pick(i); dot.style.opacity = "1"; dot.setAttribute("cx", `${X(m)}`); dot.setAttribute("cy", `${Math.min(GROUND, Y(EYE + rise(r, m, at)))}`);
