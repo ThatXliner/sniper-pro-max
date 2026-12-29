@@ -134,6 +134,9 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [room tone large office +subway train passing heard through the wall or ceiling Queens NY MS.wav](https://freesound.org/s/451063/) by kyles, CC0: the train that goes by behind the wall there
 - [Two Barges Rubbing Against One-Another In Choppy Water](https://freesound.org/s/555134/) by ericnorcross81, CC0, cut to three short creaks: the ski lift's chairs
 - [Laser_1.wav](https://freesound.org/s/367011/) and [laser_2.wav](https://freesound.org/s/367012/) by caleb7777, both CC0: a steel cable strung between telephone poles, hit with a wrench, four strikes laid over each other so each comes back fainter: Toll Road's cables
+- [Metal Water Tank Hits](https://freesound.org/s/870788/) by CHallSmith, CC0: a round into an empty container
+- [Metal thud](https://freesound.org/s/445775/) by DDT197, CC0: a round into a full one
+- [Metallic Groan](https://freesound.org/s/496836/) by hinchinbrook and [Long Metal creaking](https://freesound.org/s/878048/) by AyaDrevis, both CC0: a container groaning as it sways under a crane
 
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):

@@ -118,6 +118,10 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
   - `const main = cable(k, points, (_p, i) => !i || i === last, tube, { taut: { fast: 60, most: 0.1, beat: 23, rings: 0.28, far: 50, cry: ["cable_twang", 1.6] } });`
   - `cable(k, ropePoints, (_p, i) => !i || i === end, strand, { taut: { fast: 45, most: 0.13, beat: 20, rings: 0.3, far: 40, on: main(top) } });`
 - `afloat(k, [x, water, z], yaw, most, draw, deck)` rocks a moored boat as a bell's rings reach it, or as it's shot. `most` is in radians. Keep it under 0.05, since what stops feet and bullets stays put. With `deck` (how high it is over the water, half its width, half its length) it also dips as somebody jumps aboard. Draw heavy cargo outside it, because every corner of a boat is worked out again while it rocks.
+- `slung(k, top, { load, beam, up, down, rope })` hangs a heavy load from a crane, along z. A round into any part of it sways it on its ropes, and it groans at the end of each swing. The load itself gives 1.8 cm at most, so people can stand in it. The beam and the ropes make the swing, so give it a `beam` where nobody stands. It gives back the numbers of all its pieces, for a machine's `bells`.
+  - `const all = slung(k, [x, 12, z], { load: () => drawBox(k), beam: { y: 9, draw: () => drawBeam(k) }, down: slings, up: ropes, rope: (a, b) => rod(k, a, b, 0.025, 0x2a2e30) });`
+  - `machine(k, 3, [sheds([x, y, z], [0, 0, 1], 1.4)], { bells: all, cue: null, spread: { speed: 30, dust: 0xa8623c } });` lets rust fall from under it.
+- `k.hollows.push({ at, half, full })` makes a big steel box boom when a heavy round hits it, or thud if it's `full`. It says nothing under anyone's feet. Night Crane's containers all do.
 
 **Water that answers.** `bell(k, { ..., ripples: 56 })` sends rings that many metres out over all the still water round a bell each time it rings. They need nothing else from the map, and flat water costs what it did.
 - `floating(k, () => { ... })` round leaves lying on the water, drawn in `cloth`, lets them slide aside as somebody wades past: `floating(k, () => k.poly("cloth", [a, b, c, d], [0, 1, 0], uvs, 0x8a9a3a));`

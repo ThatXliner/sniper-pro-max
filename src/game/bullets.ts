@@ -56,7 +56,7 @@ export function fan(dir: THREE.Vector3, { count, cone }: NonNullable<Rifle["pell
 
 export interface BulletHooks {
   onHit(b: { from: Actor; tags: ShotTags; gun: Gun }, victim: Actor, zone: "head" | "torso" | "limb", point: THREE.Vector3, killed: boolean, distance: number): void;
-  onImpact(p: THREE.Vector3, kind: string, own: boolean): void;
+  /** @param hard how hard it hit, as `kick` has it. Left out for what only taps */ onImpact(p: THREE.Vector3, kind: string, own: boolean, hard?: number): void;
   onNearMiss(p: THREE.Vector3, d: THREE.Vector3, speed: number): void;
   smokeOnLine(a: THREE.Vector3, b: THREE.Vector3): boolean;
   /** a round met something that isn't the map, with this much left in it at that distance */ onBlock?(b: Block, damage: number, from: Actor): void;
@@ -170,11 +170,11 @@ export class Bullets {
       if (wall.block) this.hooks.onBlock?.(wall.block, this.bite(b, wall.point), b.from);
       if (b.gun.bead) { const kept = this.bounce(b, wall, b.gun.bead.bounces); left = (left - reach) * kept; b.travelled += reach; alive = kept > 0; continue; }
       if (t) { b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); return false; }
-      const s = surfaceOf(wall.surface), thin = !!this.hooks.cracks?.on(wall.point), what = thin ? "ice" : s.impact; if (thin) this.hooks.cracks!.strike(wall.point, kick(b.gun, fade(b.gun, b.start.distanceTo(wall.point)) * through(b.spent, b.gun.power)));
+      const s = surfaceOf(wall.surface), thin = !!this.hooks.cracks?.on(wall.point), what = thin ? "ice" : s.impact, hard = kick(b.gun, fade(b.gun, b.start.distanceTo(wall.point)) * through(b.spent, b.gun.power)); if (thin) this.hooks.cracks!.strike(wall.point, hard);
       const debris = b.gun.power >= HEAVY && s.impact === "stone";
       this.fx.impact(wall.point, wall.normal, what, b.shell ? 0.3 : b.rifle ? Math.min(1.7, 0.6 + b.power * 0.25) : 0.5, debris);
       // a mark for every pellet, but three knocks are as many as an ear picks out
-      if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(wall.point, what, b.from.human);
+      if (!b.shell || b.shell.knocks++ < 3) this.hooks.onImpact(wall.point, what, b.from.human, hard);
       b.thrown?.stick(wall.point, b.d, { n: wall.normal, who: null }); const back = !b.thrown ? punch(this.world, wall, b.d) : null;
       if (!back || back.cost > b.power) { b.p.copy(wall.point); alive = false; break; }
       b.power -= back.cost; b.indoors = false; b.spent += back.cost; b.tags = { ...b.tags, walls: b.tags.walls + 1 };

@@ -478,6 +478,11 @@ for i, takes in enumerate((((367012, 13.945, .95), (367012, 5.39, .8), (367011, 
 # a windmill's sails shoved round, and creaking as they turn, one real windmill (S30-12 Windmill turning and creaking) by craigsmith, CC0 and at the speed it was made
 out("mill_jerk", LOOSE(675532, 2524442, 9.5, 1.4, 60), -17, 80, i=.004, o=.4)
 for i, (a, d) in enumerate(((7.42, .95), (8.72, .68), (12.5, .75), (11.05, .9)), 1): out(f"mill_creak{i}", LOOSE(675532, 2524442, a, d, 60), -20, 80, i=.02, o=.2)
+# shipping containers that are shot, and one that hangs groaning as it swings, all CC0 and at the speed they were made. Empty ones are a real steel water tank struck (Metal Water Tank Hits) by CHallSmith, and full ones a dead thud on metal (Metal thud) by DDT197.
+# The groans are heavy steel giving (Metallic Groan) by hinchinbrook and (Long Metal creaking) by AyaDrevis
+for i, (a, d) in enumerate(((36.14, 2.2), (42.3, 2.2), (19.28, 2.2)), 1): out(f"box_empty{i}", LOOSE(870788, 18412227, a, d, 45), -13, 96, i=.001, o=1.1)
+for i, a in enumerate((.68, 2.62, 4.52), 1): out(f"box_full{i}", LOOSE(445775, 8292592, a, .7, 40), -14, 88, i=.001, o=.35)
+for i, (n, user, a, d) in enumerate(((496836, 9847211, 1.55, 2.0), (878048, 14225658, 2.35, 2.3), (878048, 14225658, 7.6, 2.5)), 1): out(f"load_groan{i}", LOOSE(n, user, a, d, 60), -21, 80, i=.25, o=.9)
 # a neon sign that has been shot, buzzing until its last letter goes: a real sign (neon sign buzz hum frizzy mono3) by kyles, CC0, at the speed it was recorded
 out("neon_buzz", flt(S(freesound(637729, 637, 612689, "lastorders"), 8, 4.4), 90), -25, 72, i=.004, o=2.4)
 

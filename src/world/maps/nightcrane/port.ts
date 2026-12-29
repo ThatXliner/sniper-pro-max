@@ -5,7 +5,10 @@ import { place } from "../../parts/plan";
 import { landing, rail, stairs } from "../../parts/ways";
 import { Pen, brick, chance, floor, hue, paintOn, wall } from "./draw";
 import { STEEL, beacon, bogie, bolts, cabin, cabinet, leg, tractor, winch } from "./gear";
-import { CAN_H, rod } from "../../steelwork";
+import { machine, sheds } from "../../parts/machine";
+import { slung } from "../../parts/hung";
+import { CAN_H, FT40, rod } from "../../steelwork";
+import { drawBox, openTop, type Box } from "./box";
 
 /** What stands in a container port: boxes, cranes, lorries and the lamps over them. */
 export type S = 1 | -1;
@@ -72,9 +75,24 @@ export function crane(k: Kit, s: S, look: CraneLook) {
   for (const e of [-1, 1]) { k.slab("paint", h0, h1, boom + 2.55, boom + 2.95, zc + e * wide - 0.03, zc + e * wide + 0.03, { ...show, tint: look.main }); } block(k, h0 + 1.7, boom + H + 0.16, zc - s * 1.5, 1.7, 0.95, 1.1, 0xb8bcb8); block(k, h1 - 1.9, boom + H + 0.16, zc + s * 1.4, 1.5, 0.95, 1.2, 0xb8bcb8); unseen(k, () => k.cyl("paint", h0 + 2.2, boom + 0.75, zc + s * 1.55, 0.55, 0.55, 1.9, 18, { roll: -Math.PI / 2, tint: look.dark })); winch(k, h0 + 2.95, boom, zc + s * 1.55, 2.5, 1.36, 1.1, "x", look.dark); block(k, h1 - 1.4, boom, zc - s * 1.9, 1.3, 1.9, 0.7, 0x7a8a80, "DANGER"); k.box("lampWarm", (h0 + h1) / 2, boom + 2.9, zc, 1.6, 0.05, 0.16, show); k.lamp([(h0 + h1) / 2, boom + 2.2, zc], 0xffd0a0, 26, 9);
   // A-frame over the legs, its stays, and a ledge at the peak for whoever gets up there
   const top = 27.5, ax = -23.5; for (const [x, , z] of legs) beam(k, m, [x, boom, z], [ax, top, zc + Math.sign(z - zc) * 1.9], 0.5); k.slab("paint", ax - 0.9, ax + 0.9, top - 0.1, top + 0.3, zc - 2.6, zc + 2.6, { ...t, bevel: 0.04 }); for (const e of [-1, 1]) { rod(k, [ax, top, zc + e * 1.6], [tip + 3, boom + 0.1, zc + e * 1.6], 0.07, 0x59636a); rod(k, [ax, top, zc + e * 1.6], [-37, boom + 0.1, zc + e * 1.6], 0.07, 0x59636a); rod(k, [ax, top, zc + e * 1.6], [tail - 1, boom + 0.1, zc + e * 1.6], 0.07, 0x59636a); beacon(k, ax, top + 0.3, zc + e * 2.4, "neonRose", 0.12); } beacon(k, tip + 0.15, boom + 1.02, zc, "neonRose", 0.1);
-  // trolley, driver's cab, and what it was holding when the whistle went
+  // trolley and driver's cab. What hangs from it is `lifted`
   const { x: bx, y: by, z: bz } = CRANE.box; k.box("paint", bx, boom - 1.35, zc, 3.4, 0.3, 3, { ...show, ...dark }); unseen(k, () => k.box("paint", bx - 3.2, boom - 3.6, zc, 1.9, 2.2, 1.9, { tint: 0xe8e4d8, bevel: 0 })); cabin(k, bx - 3.2, boom - 3.6, zc, 1.9, 2.2, 1.9, 0xe8e4d8);
-  const sy = by + CAN_H + 0.35; k.box("paint", bx, sy - 0.28, s * bz, 1.6, 0.42, 12, { ...show, tint: 0xe0b030 }); for (const e of [-1, 1]) for (const f of [-1, 1]) { rod(k, [bx + e * 1.0, boom - 1.3, zc + f * 1.1], [bx + e * 0.6, sy, s * bz + f * 2], 0.025, 0x2a2e30); }
+  const sy = by + CAN_H + 0.35; unseen(k, () => { k.box("paint", bx, sy - 0.28, s * bz, 1.6, 0.42, 12, { ...show, tint: 0xe0b030 }); for (const e of [-1, 1]) for (const f of [-1, 1]) rod(k, [bx + e * 1.0, boom - 1.3, zc + f * 1.1], [bx + e * 0.6, sy, s * bz + f * 2], 0.025, 0x2a2e30); });
+}
+const ROPE = (k: Kit) => (a: V3, b: V3, sling: boolean) => rod(k, a, b, sling ? 0.02 : 0.025, sling ? 0x8a8f90 : 0x2a2e30), FOUR = [[-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
+/** Flakes of rust, let go all along both bottom edges of a box as it's knocked. */
+const rusts = (k: Kit, x: number, y: number, z: number, bells: number[]) => machine(k, 3, [-1, 1].flatMap((e) => [-4.5, -1.5, 1.5, 4.5].map((d) => sheds([x + e * 1.1, y - 0.05, z + d], [0, 0, 1], 1.4))), { bells, cue: null, spread: { speed: 30, dust: 0xa8623c } });
+/** The box that crane was holding when the whistle went, locked to its beam, on four long ropes. Only drawn: `crane` has its shape. */
+export function lifted(k: Kit, s: S, b: Box) {
+  const { box: { x, y, z }, boom, z: Z } = CRANE, top = boom - 1.3, sy = y + CAN_H + 0.35;
+  rusts(k, x, y, s * z, slung(k, [x, top, s * z], { load: () => { drawBox(k, b); k.box("paint", x, sy - 0.28, s * z, 1.6, 0.42, 12, { ...show, tint: 0xe0b030 }); }, up: FOUR.map(([e, f]) => [[x + e, top, s * Z + f * 1.1], [x + e * 0.6, sy, s * z + f * 2]]), rope: ROPE(k) }));
+}
+/** The open box in the middle, that people run through: it hangs in slings from a beam with its lights on, and the beam from the yard crane at `top`. */
+export function lastLift(k: Kit, x: number, y: number, z: number, top: number) {
+  const rim = y + CAN_H + 0.12; rusts(k, x, y - 0.1, z, slung(k, [x, top, z], {
+    load: () => openTop(k, x, y, z, FT40, 0xd8dcd4, "LAST LIFT"), beam: { y: rim + 1.2, draw: () => { k.box("paint", x, rim + 1, z, 1.6, 0.4, 11.6, { ...show, tint: 0xe0b030 }); k.box("lampWarm", x, rim + 0.95, z, 0.3, 0.05, 6, show); } },
+    down: FOUR.map(([e, f]) => [[x + e * 0.7, rim + 1.1, z + f * 5.6], [x + e * 1.15, rim - 0.15, z + f * 6]]), up: FOUR.map(([e, f]) => [[x + e * 0.9, top, z + f * 1.2], [x + e * 0.6, rim + 1.3, z + f * 2]]), rope: ROPE(k),
+  }));
 }
 /** Bollard for a hawser. */
 export function bollard(k: Kit, x: number, z: number) {
