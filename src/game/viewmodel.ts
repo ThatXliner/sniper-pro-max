@@ -301,7 +301,7 @@ export class ViewModel {
     rot.x += aimed * (bare ? 0 : level(g)); rot.add(v(0.05, 0.14, 0).multiplyScalar((1 - aimed) * (1 - s))); target.add(v(0.02, 0, 0).multiplyScalar(1 - aimed));
     const S = this.stand, on = act.kind === "reload" && act.t < COCKED, k = 1 - Math.exp(-13 * dt); if (on) { const to = stance(act.t); if (S.w.v < 0.02) S.at = to; else S.at = S.at.map((v, i) => v + (to[i]! - v) * k); } S.w.step(dt, +on);
     const [x, y, z, a, b, c] = S.at as [number, number, number, number, number, number]; target.lerp(v(x, y, z), S.w.v); rot.lerp(v(a, b, c), S.w.v);
-    if (act.kind === "lunge") { const back = seg(act.t, 0, open + 0.02) * (1 - seg(act.t, open + 0.02, open + 0.16)), out = seg(act.t, open, open + 0.16) * (1 - seg(act.t, close, 0.95)); target.add(v(0, 0.02, 0.12).multiplyScalar(back)).add(v(-0.1, 0.06, -0.3).multiplyScalar(out)); rot.add(v(0.02, 0.05, 0.1).multiplyScalar(back)).add(v(-0.03, 0.02, -0.12).multiplyScalar(out)); }
+    if (act.kind === "lunge") { const back = Math.min(1, open / 0.17) * seg(act.t, 0, open + 0.02) * (1 - seg(act.t, open + 0.02, open + 0.16)), out = seg(act.t, open, open + 0.16) * (1 - seg(act.t, close, 0.95)); target.add(v(0, 0.02, 0.12).multiplyScalar(back)).add(v(-0.1, 0.06, -0.3).multiplyScalar(out)); rot.add(v(0.02, 0.05, 0.1).multiplyScalar(back)).add(v(-0.03, 0.02, -0.12).multiplyScalar(out)); }
   }
   private works({ hammer, frizzen, ramrod }: NonNullable<GunModel["flint"]>, cock: number, open: number, [along, lift, side, turn]: number[]) {
     hammer.rotation.x = -(1 - cock) * 0.84; frizzen.rotation.x = -open * 1.22; ramrod.rotation.y = turn!; ramrod.position.set(side! - Math.sin(turn!) * HALF, 0.05 + lift!, -along! - Math.cos(turn!) * HALF);
@@ -337,7 +337,7 @@ export class ViewModel {
       pos.y += -0.62 * down + 0.1 * lift + 0.04 * toss - 0.03 * kick + 0.012 * rummage; pos.x += 0.14 * down - 0.1 * lift; pos.z += 0.08 * down + 0.02 * lift; rot.x += 0.45 * lift + 1.0 * tip + 0.12 * kick - 0.5 * down; rot.z += -0.3 * lift * (1 - tip);
     }
     if (act.kind === "swing" && this.style !== "blade") {
-      const S = SWUNG[this.style], [open, close] = this.cut, wind = seg(act.t, 0, open + 0.02, OUT) * (1 - seg(act.t, open + 0.02, close - 0.12, IN)), cut = seg(act.t, open, close - 0.08, IN) * (1 - seg(act.t, close, 1));
+      const S = SWUNG[this.style], [open, close] = this.cut, wind = Math.min(1, open / 0.17) * seg(act.t, 0, open + 0.02, OUT) * (1 - seg(act.t, open + 0.02, close - 0.12, IN)), cut = seg(act.t, open, close - 0.08, IN) * (1 - seg(act.t, close, 1));
       pos.add(S.windPos.clone().multiplyScalar(wind)).add(S.cutPos.clone().multiplyScalar(cut)); rot.add(S.windRot.clone().multiplyScalar(wind)).add(S.cutRot.clone().multiplyScalar(cut));
     } else if (act.kind === "swing") {
       const [open, close] = this.cut, wind = Math.min(1, open / 0.17) * seg(act.t, 0, open + 0.01, OUT) * (1 - seg(act.t, open + 0.01, open + 0.19, IN)), cut = seg(act.t, open, open + 0.23, IN) * (1 - seg(act.t, close, 1)), side = act.n % 2 ? -1 : 1;
