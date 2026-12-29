@@ -8,14 +8,17 @@ import { lit } from "./lighting";
 const ROOM = 164;
 /** What isn't lit from inside once the light has gone: past 1 is light of its own, see `bound`. */
 const dark = (fade: number, level: number) => (fade <= 1 ? fade : THREE.MathUtils.lerp(0.13 + (fade - 1) * 0.07, fade, level));
+/** Two changes with this many still corners between them are sent one by one. */
+const APART = 1500;
 /** Some of a mesh's numbers, as they were built and as they are now. */
 export class Track {
   private low = Infinity; private high = -1; readonly rest: Float32Array;
   constructor(readonly attr: THREE.BufferAttribute) { attr.setUsage(THREE.DynamicDrawUsage); this.rest = (attr.array as Float32Array).slice(); }
   get now() { return this.attr.array as Float32Array; }
-  touch(from: number, to: number) { this.low = Math.min(this.low, from); this.high = Math.max(this.high, to); }
+  touch(from: number, to: number) { if (this.high >= 0 && (from > this.high + APART || to < this.low - APART)) this.range(); this.low = Math.min(this.low, from); this.high = Math.max(this.high, to); }
   /** Sends only what changed. The renderer forgets the ranges once it has sent them, so any left from before are still to go. */
-  send() { if (this.high < 0) return; const n = this.attr.itemSize; this.attr.addUpdateRange(this.low * n, (this.high - this.low) * n); this.attr.needsUpdate = true; this.low = Infinity; this.high = -1; }
+  send() { if (this.high < 0) return; this.range(); this.attr.needsUpdate = true; }
+  private range() { const n = this.attr.itemSize; this.attr.addUpdateRange(this.low * n, (this.high - this.low) * n); this.low = Infinity; this.high = -1; }
 }
 interface Skin { pos: Track; nor: Track; fade: Track; /** where each pane's corners are */ at: [from: number, to: number][]; /** the far side of each pane's things, which only a broken one draws */ far: number[][]; geo: THREE.BufferGeometry; near: number }
 

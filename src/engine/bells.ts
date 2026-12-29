@@ -45,6 +45,6 @@ export class Belfry {
   /** Turns something about `pivot`, so what hangs under it goes the way of `x,z`, and carries the pivot to `to`. What's squashed gets lower, and wider to make up for it. */
   private pose(pivot: readonly number[], to: readonly number[], x: number, z: number, turn: number, squash = 0) {
     const lean = Math.hypot(x, z); this.q.setFromAxisAngle(lean > 1e-9 ? this.axis.set(-z / lean, 0, x / lean) : this.axis.set(1, 0, 0), lean).multiply(this.spin.setFromAxisAngle(UP, turn));
-    return this.at.makeTranslation(to[0]!, to[1]!, to[2]!).multiply(this.turn.makeRotationFromQuaternion(this.q)).scale(this.size.set(1 + squash / 2, 1 - squash, 1 + squash / 2)).multiply(this.back.makeTranslation(-pivot[0]!, -pivot[1]!, -pivot[2]!));
+    const m = this.at.makeRotationFromQuaternion(this.q); if (squash) m.scale(this.size.set(1 + squash / 2, 1 - squash, 1 + squash / 2)); const e = m.elements, [a, b, c] = pivot as [number, number, number]; return m.setPosition(to[0]! - e[0]! * a - e[4]! * b - e[8]! * c, to[1]! - e[1]! * a - e[5]! * b - e[9]! * c, to[2]! - e[2]! * a - e[6]! * b - e[10]! * c);
   }
 }
