@@ -5,12 +5,14 @@ import type { Fall, LooseThings } from "../game/loose";
 
 interface Skin { pos: THREE.BufferAttribute; nor: THREE.BufferAttribute; /** both as they were built */ rest: { pos: Float32Array; nor: Float32Array }; /** where each thing's corners are */ at: [from: number, to: number][] }
 
-const casts = (t: LooseThing) => t.kind.does !== "slides";
+const casts = (t: LooseThing) => t.kind.does !== "slides" && t.kind.does !== "sheds";
+/** What a snowy branch is multiplied by once its snow has gone. */
+const BARE = [0.2, 0.27, 0.19] as const;
 
 /** Every loose thing on a map: one mesh for each surface they're made of, however many there are. While they stay put it's a wall like any other, and nothing is worked out or sent. */
 export class LooseDrawn {
   private skins: Skin[] = []; private held = new Map<number, { all: THREE.InstancedMesh; j: number; rest: THREE.Matrix4 }[]>(); private who: LooseThings | null = null; private turn = -1; /** the sun shadows still have something in them that has moved */ private stale = false; /** what isn't where it was built, and the fall it was last drawn for once that was over */ private moved = new Map<number, Fall | null>();
-  constructor(readonly list: readonly LooseThing[], group: THREE.Group, /** `casts` says whether it's in everybody's sun shadow */ mesh: (id: SurfaceId, b: Batch, casts: boolean) => THREE.Mesh, /** draws the sun shadows of whatever stands still again */ private recast: () => void) {
+  constructor(readonly list: readonly LooseThing[], group: THREE.Group, /** `casts` says whether it's in everybody's sun shadow */ mesh: (id: SurfaceId, b: Batch, casts: boolean) => THREE.Mesh, /** draws the sun shadows of whatever stands still again */ private recast: () => void, /** what the map's own leaves are drawn with */ private leaves: () => THREE.BufferGeometry | null = () => null) {
     for (const id of new Set(list.flatMap((t) => [...t.drawn.keys()]))) {
       const all: Batch = { pos: [], nor: [], uv: [], col: [], idx: [] }, at: Skin["at"] = [];
       for (const t of list) { const b = t.drawn.get(id), from = all.pos.length / 3; if (b) { for (const k of ["pos", "nor", "uv", "col"] as const) for (const v of b[k]) all[k].push(v); for (const v of b.idx) all.idx.push(v + from); } at.push([from, all.pos.length / 3]); }
@@ -29,8 +31,16 @@ export class LooseDrawn {
     if (this.stale && !who.moving) { this.stale = false; this.recast(); }
   }
   private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private n = new THREE.Vector3(); private m = new THREE.Matrix4(); private back = new THREE.Matrix4(); private s = new THREE.Vector3();
+  /** The colours of the trees that have shed, as they were built. */
+  private snowy = new Map<number, Float32Array>();
+  /** A tree's branches go green from the top down, as far as its snow has come. */
+  private strip(i: number, who: LooseThings | null) {
+    const [from, to] = this.list[i]!.leaves!, geo = this.leaves(); if (!geo) return; const col = geo.getAttribute("color") as THREE.BufferAttribute, pos = geo.getAttribute("position"), C = col.array as Float32Array; let was = this.snowy.get(i); if (!was) this.snowy.set(i, (was = C.slice(from * 3, to * 3)));
+    if (!who) { C.set(was, from * 3); this.snowy.delete(i); } else { const s = who.shedding(i); for (let v = from; v < to; v++) { const under = s.from - pos.getY(v), k = Math.min(1, Math.max(0, under / 1.1)) * Math.min(1, Math.max(0, (s.down - under) / 1.6 + 0.3)); for (let c = 0; c < 3; c++) C[v * 3 + c] = was[(v - from) * 3 + c]! * (1 + (BARE[c]! - 1) * k); } }
+    col.addUpdateRange(from * 3, (to - from) * 3); col.needsUpdate = true;
+  }
   private put(i: number, who: LooseThings | null) {
-    const t = this.list[i]!; this.stale ||= casts(t); const { p, q, v, n } = this, { size, lump, heap } = who?.pose(i, p, q) ?? { size: 1, lump: 0, heap: 0 }, [ax, ay, az] = t.at, thin = t.half.indexOf(Math.min(...t.half)), up = t.axes[thin]!, [one, two] = [(thin + 1) % 3, (thin + 2) % 3], a = t.axes[one]!, b = t.axes[two]!, ha = t.half[one]!, hb = t.half[two]!, high = t.half[thin]!;
+    const t = this.list[i]!; if (t.leaves) return this.strip(i, who); this.stale ||= casts(t); const { p, q, v, n } = this, { size, lump, heap } = who?.pose(i, p, q) ?? { size: 1, lump: 0, heap: 0 }, [ax, ay, az] = t.at, thin = t.half.indexOf(Math.min(...t.half)), up = t.axes[thin]!, [one, two] = [(thin + 1) % 3, (thin + 2) % 3], a = t.axes[one]!, b = t.axes[two]!, ha = t.half[one]!, hb = t.half[two]!, high = t.half[thin]!;
     for (const { pos, nor, rest, at } of this.skins) {
       const [from, to] = at[i]!; if (from === to) continue; const P = pos.array as Float32Array, N = nor.array as Float32Array;
       if (!who) { P.set(rest.pos.subarray(from * 3, to * 3), from * 3); N.set(rest.nor.subarray(from * 3, to * 3), from * 3); } else for (let o = from * 3; o < to * 3; o += 3) {

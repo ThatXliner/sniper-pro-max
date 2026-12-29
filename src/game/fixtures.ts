@@ -9,7 +9,7 @@ type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
 export interface Board { lights: readonly Light[]; works: readonly Work[]; /** what the lights that stand still are drawn with, and what each that hangs is */ batches: ReadonlyMap<SurfaceId, Drawn>; hung: readonly ReadonlyMap<SurfaceId, Batch>[] }
 /** What it sounds like, how loud, and where. */
-export type Noise = (cue: "tube_click" | "bottle_break" | "can_clank", at: THREE.Vector3, gain: number) => void;
+export type Noise = (cue: "tube_click" | "bottle_break" | "can_clank" | "hairspray", at: THREE.Vector3, gain: number) => void;
 /** A hit on something: where, which way that side faces, and how long ago. */
 export interface Hit { point: THREE.Vector3; out: THREE.Vector3; age: number }
 
@@ -20,6 +20,8 @@ const GOING = [[0, -0.4], [0.07, 0.94], [0.3, 0.25], [0.44, 0.97], [0.62, 0.5], 
 const SPARKS = 5, NOISES = 2;
 /** Metres from a light within which a knock on whatever it hangs in puts it out too: nobody has to thread a bullet up a lampshade. */
 const JOLT = 0.3;
+/** When something that blows coughs, and then gets going: from how many seconds after it was hit, and for how long. */
+const COUGHS = [[0.3, 0.14], [0.85, 0.14], [1.5, 1.3]] as const, /** puffs a second */ PUFFS = 45;
 /** Clips keep how things stand as numbers, and this is a light that went long ago. */
 const LONG = 99;
 
@@ -63,10 +65,14 @@ export class Fixtures {
     if (!this.live.size) return; const { lights, works } = this.board; this.turn++;
     for (const i of this.live) {
       const h = this.hits[i]!, was = h.age, work = works[i - lights.length]; h.age += dt; if (!work) { if (was < LAST && h.age >= LAST && this.live.size <= SPARKS) this.spark(h.point, h.out, 6); if (h.age > DYING * 1.2) this.live.delete(i); continue; }
-      if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
+      if (work.blows) this.cough(work.blows, was, h.age); if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
     }
   }
   private say(cue: Parameters<Noise>[0], at: THREE.Vector3, gain: number) { if (!this.mute) this.noise(cue, at.clone(), gain); }
+  private cough({ at, way, hex }: NonNullable<Work["blows"]>, was: number, now: number) {
+    if (this.mute) return; const from = new THREE.Vector3(...at), dir = new THREE.Vector3(...way), r = () => Math.random() - 0.5;
+    for (const [t, secs] of COUGHS) { if (was < t && now >= t) this.say("hairspray", from, 0.8); const n = Math.floor(Math.min(now - t, secs) * PUFFS) - Math.floor(Math.max(0, was - t) * PUFFS); for (let i = 0; i < (secs < 0.2 ? 2 : 1) * n; i++) this.fx?.emit({ pos: from, vel: new THREE.Vector3(r(), r(), r()).multiplyScalar(2).addScaledVector(dir, 7 + Math.random() * 5), color: hex, life: 0.6 + Math.random() * 0.5, size: 0.14, grow: 0.8, alpha: 0.35, drag: 2.6, grav: 1.1 }); }
+  }
   private spark(at: THREE.Vector3, out: THREE.Vector3, n: number) {
     if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02);
     for (let i = 0; i < n; i++) this.fx.emit({ pos, vel: new THREE.Vector3(r() * 2.4, r() * 1.6, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.6), color: i % 3 ? 0xffb45a : 0xfff0d0, life: 0.35 + Math.random() * 0.5, size: 0.007, glow: 9, drag: 0.8, grav: 9, stretch: 0.014 });

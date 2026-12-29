@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Batch, Bell, Hung, PropPlacement } from "../world/kit";
 import type { SurfaceId } from "../world/surfaces";
-import type { Bells } from "../game/bells";
+import { loosely, type Bells } from "../game/bells";
 import { LAYER } from "./lighting";
 import type { Movers } from "./movers";
 
@@ -19,7 +19,7 @@ export class Belfry {
   /** Takes charge of the ones among a model's copies that hang and swing. Their shadows stay where they were, they're too small to redraw everybody's for. */
   hold(list: readonly PropPlacement[], all: THREE.InstancedMesh) { for (const h of this.hung) { const i = h.bell.prop ? list.indexOf(h.bell.prop) : -1; if (i < 0) continue; const rest = new THREE.Matrix4(); all.getMatrixAt(i, rest); h.props.push({ all, i, rest }); } }
   /** Puts them where they hang now. A match and a clip of it each have their own bells, and whoever is about to draw shows theirs. */
-  show({ state: all, moving }: Bells) {
+  show(bells: Bells) { const { state: all, moving } = bells;
     if (!moving && !this.awake) return; this.awake = moving; let changed = false;
     this.hung.forEach((h, i) => {
       const s = all[i]!; if (!s.moving && !h.moved) return;
@@ -28,10 +28,14 @@ export class Belfry {
       if (bell.clapper) { const p = bell.clapper.pivot, tongue = this.pose(p, this.inner.set(...p).applyMatrix4(h.body[0]!.matrix).toArray(), s.cx, s.cz, s.turn); for (const m of h.clapper) m.matrixWorld.copy(m.matrix.copy(tongue)); }
     });
     for (let i = this.hung.length, n = 0; i < this.list.length; i++, n++) {
-      const s = all[i]!; if (!s.moving) { this.movers.pose(n, null); continue; } const { pivot, at } = this.list[i]!, down = pivot[1] > at[1] ? 1 : -1; this.movers.pose(n, this.pose(pivot, pivot, s.x * down, s.z * down, s.turn));
+      const s = all[i]!, { pivot, at, strung } = this.list[i] as Hung, up = strung ? bells.heave(strung.wire, strung.from) : 0;
+      if (strung && strung.to > strung.from) { const end = bells.heave(strung.wire, strung.to); this.movers.pose(n, up || end ? this.dip(pivot, strung.way, up, end) : null); continue; } if (!s.moving && !up) { this.movers.pose(n, null); continue; }
+      const k = loosely(s), down = pivot[1] > at[1] ? k : -k; this.movers.pose(n, this.pose(pivot, up ? this.inner.set(pivot[0], pivot[1] + up * k, pivot[2]).toArray() : pivot, s.x * down, s.z * down, s.turn * k));
     }
     this.movers.send(); if (changed) this.recast();
   }
+  /** Moves a stretch of wire that starts at `p` and goes `way`: one end `a` metres up, the other `b`. */
+  private dip(p: readonly number[], way: readonly number[], a: number, b: number) { const [x, y, z] = way as [number, number, number], k = (b - a) / (x * x + y * y + z * z); return this.at.set(1, 0, 0, 0, x * k, 1 + y * k, z * k, a - (x * p[0]! + y * p[1]! + z * p[2]!) * k, 0, 0, 1, 0, 0, 0, 0, 1); }
   /** Turns something about `pivot`, so what hangs under it goes the way of `x,z`, and carries the pivot to `to`. */
   private pose(pivot: readonly number[], to: readonly number[], x: number, z: number, turn: number) {
     const lean = Math.hypot(x, z); this.q.setFromAxisAngle(lean > 1e-9 ? this.axis.set(-z / lean, 0, x / lean) : this.axis.set(1, 0, 0), lean).multiply(this.spin.setFromAxisAngle(UP, turn));

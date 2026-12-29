@@ -3,7 +3,7 @@
  * It's only the picture that goes. Something people can stand on or hide behind keeps its solid, so save this for what's too small for that.
  */
 import type { Kit, LooseKind, LooseThing, PropPlacement } from "../kit";
-import { seen } from "./hand";
+import { seen, sizes } from "./hand";
 import { cross, unit, type V3 } from "./mesh";
 
 /** The common sorts. Change one for a single map by spreading it: `{ ...LOOSE.pot, bits: [...] }`. */
@@ -19,6 +19,7 @@ export const LOOSE = {
   plaster: { does: "drops", bits: [{ n: 8, size: 0.045, hex: 0xe8e0d0 }], dust: { n: 8, hex: 0xe8e0d0 }, off: ["hit_stone", 0.4], land: ["hit_stone", 0.7] },
   sand: { does: "trickles", dust: { n: 3, hex: 0xd8b880 }, off: ["hit_sand", 0.7] },
   shield: { does: "drops", leaves: "whole", off: ["hit_metal", 0.6], land: ["hit_metal", 1.1, 0.8] },
+  laden: { does: "sheds", dust: { n: 26, hex: 0xf2f6ff }, bits: [{ n: 9, size: 0.09, hex: 0xf4f8ff }], off: ["snow_drop", 0.5, 1.15], land: ["snow_drop", 1] },
   balloon: { does: "bursts", bits: [{ n: 5, size: 0.03, hex: 0xd8303a }], off: ["bottle_pop", 1.2] },
 } as const satisfies Record<string, LooseKind>;
 
@@ -36,4 +37,9 @@ export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Ki
   for (const { pos } of drawn.values()) for (let i = 0; i < pos.length; i += 3) reach(pos[i]!, pos[i + 1]!, pos[i + 2]!); if (prop) for (const e of [-1, 1]) reach(prop.pos[0] + e * r, prop.pos[1] + (e > 0 ? high : 0), prop.pos[2] + e * r); if (lo[0] > hi[0]) return;
   const mid = lo.map((v, i) => (v + hi[i]!) / 2), at = [0, 1, 2].map((j) => axes.reduce((s, a, i) => s + a[j]! * mid[i]!, 0)) as V3;
   k.looseThings.push({ kind: typeof kind === "string" ? LOOSE[kind] : kind, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, drawn });
+}
+/** Draws a tree with snow on it, standing at `p` and `h` high, that lets go of it when a round goes through or something goes off beside it. It's the same tree after, only green from there on down, so it costs nothing until then. `wide` is how far its lowest branches reach. */
+export function laden(k: Kit, p: V3, h: number, wide: number, draw: () => void) {
+  const count = () => sizes(k).get("leaves")?.[0] ?? 0, from = count(); draw(); const to = count(); if (to === from) return; const low = h * 0.1, high = h * 0.85, half: V3 = [wide * 0.6, (high - low) / 2, wide * 0.6];
+  k.looseThings.push({ kind: LOOSE.laden, at: [p[0], p[1] + (low + high) / 2, p[2]], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half, far: 0, drawn: new Map(), leaves: [from, to] });
 }

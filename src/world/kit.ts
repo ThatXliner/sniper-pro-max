@@ -13,7 +13,7 @@ export interface Batch { pos: number[]; nor: number[]; uv: number[]; col: number
 export interface PropPlacement { id: PropId; pos: V3; yaw: number; scale: number }
 
 /** Which recording a bell rings with. A cracked one only clanks. */
-export type Toll = "church" | "chapel" | "temple" | "cracked" | "lantern";
+export type Toll = "church" | "chapel" | "temple" | "cracked" | "lantern" | "chair";
 /** A bell that rings when something hits it. What stops bullets, feet and light is in the soup with the rest of the map and never moves. What's drawn is kept apart from it, so that can swing. */
 export interface Bell {
   toll: Toll; /** the model it's drawn with, when it's one of those and `drawn` is empty */ prop?: PropPlacement; /** how much faster the recording plays for a smaller bell, from 1 up */ pitch: number;
@@ -24,9 +24,14 @@ export interface Bell {
   /** what's drawn, as it hangs still */ drawn: { body: Map<SurfaceId, Batch>; clapper: Map<SurfaceId, Batch> };
 }
 
+/** A rope or a cable that passes a knock along to whatever hangs from it. `holds` is where it can't give, in metres from its start: its ends, and the wheels of a tower. */
+export interface Wire { holds: number[] }
+/** Where on a wire something is, in metres from its start. For what hangs from it `from` and `to` are the same, and a stretch of the wire itself goes `way` from its pivot. */
+export interface Strung { wire: Wire; from: number; to: number; way: V3 }
 /** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */
 export interface Hung extends Omit<Bell, "toll"> {
   toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number };
+  /** the cable it hangs from, or is a part of */ strung: Strung | null; /** where people can stand on it: the middle of the top, and half its size along x and z. While somebody does it hardly moves, since what holds them up never does */ seat: { at: V3; half: V2 } | null;
 }
 
 /**
@@ -35,7 +40,7 @@ export interface Hung extends Omit<Bell, "toll"> {
  */
 export interface Part { move: "turn" | "slide" | "shift" | "press" | "run"; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
 /** Something with a switch: a hit on its switch, or on any of it when it has none, sets it going for a while. */
-export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | null }
+export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | null; /** it coughs twice as it starts and then blows for a while: from where, which way, and what colour */ blows: { at: V3; way: V3; hex: number } | null }
 
 /** Something that stands behind a pane and can be knocked over: a can on a shelf. */
 export interface Good {
@@ -55,7 +60,7 @@ export interface Pane {
 export type Cry = readonly [cue: string, gain: number, rate?: number];
 /** One sort of thing that comes off when it's shot, and stays off until the next round. The common ones are in parts/loose.ts. */
 export interface LooseKind {
-  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, and `trickles` stays put and lets something run out of the hole for a while */ does: "slides" | "drops" | "bursts" | "trickles";
+  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, `trickles` stays put and lets something run out of the hole for a while, and `sheds` is a tree that stays and loses what lies on its branches, from where it was hit on down */ does: "slides" | "drops" | "bursts" | "trickles" | "sheds";
   /** what it breaks into: how many of each, how long one is in metres, and what colour. Glass can be seen through */ bits?: readonly { n: number; size: number; hex: number; glass?: boolean }[];
   /** the puff that goes with it: how much, and what colour */ dust?: { n: number; hex: number };
   /** what stays lying where it lands: a low heap, or the thing itself after a hop or two. Nothing unless told otherwise */ leaves?: "heap" | "whole";
@@ -66,7 +71,7 @@ export interface LooseKind {
 export interface LooseThing {
   kind: LooseKind; /** the middle of the box round it */ at: V3; /** which way the box's sides face: along, up and out, or down the slope for one that slides */ axes: [V3, V3, V3]; /** half its size along each */ half: V3;
   /** how far its middle slides before there's nothing under it. 0 for one that doesn't */ far: number; /** it's as far to the other side, so it goes whichever way it's pushed */ either?: boolean; /** the model it's drawn with, if it's one of those */ prop?: PropPlacement;
-  /** what's drawn, as it was built */ drawn: Map<SurfaceId, Batch>;
+  /** what's drawn, as it was built */ drawn: Map<SurfaceId, Batch>; /** for one that sheds: its corners among the map's own leaves, from the first to just past the last */ leaves?: [from: number, to: number];
 }
 
 /** A spot a bot can fight from: it hides at `cover` and shoots from `peek`. */
@@ -236,8 +241,10 @@ export class Kit {
     const drawn = (all: Iterable<Batch>) => { for (const q of all) { each(q.pos, put); each(q.nor, turn); if (o.flip) for (let i = 0; i < q.idx.length; i += 3) [q.idx[i + 1], q.idx[i + 2]] = [q.idx[i + 2]!, q.idx[i + 1]!]; } };
     for (const b of [...this.bells.slice(from.bells), ...this.hung.slice(from.hung)]) {
       b.at = put(b.at); b.pivot = put(b.pivot); b.outline = b.outline.map(([r, y]) => [r * g, y * g]); if (b.yoke) { const t = turn([b.yoke[0], 0, b.yoke[1]]); b.yoke = [t[0], t[2]]; } if (b.clapper) b.clapper = { pivot: put(b.clapper.pivot), long: b.clapper.long * g };
+      if ("sway" in b) { if (b.strung) b.strung = { ...b.strung, way: turn(b.strung.way) }; if (b.seat) { const [w, , d] = turn([b.seat.half[0] * g, 0, b.seat.half[1] * g]); b.seat = { at: put(b.seat.at), half: [Math.abs(w), Math.abs(d)] }; } }
       drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
     }
+    for (const w of this.works.slice(from.works)) if (w.blows) w.blows = { ...w.blows, at: put(w.blows.at), way: turn(w.blows.way) };
     for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.move !== "turn" && p.move !== "run") p.by *= g; drawn(p.drawn.values()); }
     for (const p of this.panes.slice(from.panes)) {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }

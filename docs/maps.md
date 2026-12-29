@@ -99,6 +99,12 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **bells.ts.** `bell` casts one that rings and swings when something hits it. Give it its mouth, its outline and the height it swings from, and draw the yoke or rod in `hang`. `toll` picks the recording. `most: 0` keeps it still, for one that's fallen. Its solid shape never moves. `lantern` hangs a lantern that clinks and swings.
 
+**hung.ts, chairs on a cable.** `cable(k, points, held, draw)` draws a wire a stretch at a time and hands back `on`. Whatever hangs from it gets `strung: on(top)`, and a knock on one then runs along to the rest. `held` says at which points something holds the wire still. Give it a point every couple of metres. `seat` is what people stand on: with somebody there, it hardly swings.
+
+**Snow in a pine.** `pine(k, p, { snow: true })` lets go of its snow when it's shot, on every map. For another kind of tree, wrap what draws it in `laden(k, p, height, width, draw)`.
+
+**A machine that blows.** `machine(k, 3.2, parts, { blows: { at, way, hex } })` coughs twice when it's hit, then blows for a second.
+
 **panes.ts.** `pane` puts glass in an opening that breaks once, for everybody in the game. It's only a picture, so put something solid behind it if bullets should stop there. `shine` draws the glass while it's whole. `behind` draws what flickers with its light or falls out, on surfaces that fade like `drinks`. Pass anything that can be knocked off through `ware`, drawn all the way round: the far side is only drawn once that pane is broken. A map with any number of panes pays three draw calls for them, and nothing per frame while nothing moves. `vending` uses it.
 
 **steel.ts.** `lattice`, `trussTower` (stairs inside), `pylon` (returns where its wires hang), `gantry`, `towerCrane`, `scaffold` (a ramp to every lift), `pipes`, `tank`, `silo`, `conveyor`, `hoarding`.

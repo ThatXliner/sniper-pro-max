@@ -20,7 +20,7 @@ export const runs = (from: V3, draw: () => void, o?: Timing) => part("run", from
  * Something a hit sets going for `secs`. A `button` among its parts is what has to be hit, and without one it's any of them.
  * It's only drawn. Whatever stops bullets or gives shade is for its caller to build, and never moves.
  */
-export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean; cue?: Work["cue"] } = {}) {
+export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean; cue?: Work["cue"]; blows?: Work["blows"] } = {}) {
   const made = [...parts].sort((a, b) => +(b.move === "press") - +(a.move === "press")).map(({ draw, ...p }): Part => { const drawn = new Map<SurfaceId, Batch>(); k.apart(drawn, draw, true); return { ...p, secs: p.secs ?? secs - p.wait, drawn }; });
-  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue });
+  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue, blows: o.blows ?? null });
 }
