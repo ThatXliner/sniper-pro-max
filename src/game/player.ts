@@ -72,7 +72,7 @@ const LOOK = 0.1;
 
 export type Move =
   | { at: "ground" }
-  | { at: "air"; since: number; dived: boolean; /** jumped out of a slide */ slid?: boolean; /** flung by the hook, so gravity goes easy until landing */ flung?: boolean }
+  | { at: "air"; since: number; dived: boolean; /** flung by the hook, so gravity goes easy until landing */ flung?: boolean }
   | { at: "slide"; since: number }
   | { at: "wall"; since: number; n: THREE.Vector3; side: 1 | -1 }
   | ({ at: "mantle"; since: number; exit: THREE.Vector3; /** tucked up small, to go through a window */ low?: boolean } & Climb)
@@ -144,11 +144,12 @@ export class Player {
     if (inp?.take("jump")) { if (this.floating && this.move.at === "air") { this.floating = false; this.letGo = true; this.move.flung = false; this.onEvent("drop", 1); } else if (this.flat && this.grounded) this.flat = false; else this.buffered = JUMP_BUFFER * this.agile; }
     if (!inp?.down.has("jump")) this.letGo = false;
     if (inp?.take("sprint")) {
-      this.crouched = false; const m = this.move;
-      if (m.at === "slide") this.move = { at: "ground" };
+      this.getUp();
       // you only get up off the floor: once you've dived you stay flat until you land
       if (this.grounded) this.flat = false;
     }
+    // jump in a slide gets you up, as sprint does, and the next press jumps. Sprint with it gets you up first, so the jump goes off your feet at once
+    if (this.buffered > 0 && this.move.at === "slide") { this.buffered = 0; this.getUp(); }
     if (this.tireless) this.stamina = 1; else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
     if (inp?.take("slide")) this.lowTap(wish, mobility);
     if (inp?.take("dive")) this.dive(wish);
@@ -167,8 +168,10 @@ export class Player {
     const { pos } = this, at = new THREE.Vector3(), fits = (y: number) => { at.set(pos.x, y, pos.z); this.world.capsule(at, R, this.height, this.spare); return Math.hypot(at.x - pos.x, at.z - pos.z) < 1e-3; };
     if (fits(floor)) return floor; let lo = floor, hi = pos.y; for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; } return hi;
   }
+  /** Up off your knees: out of a slide or a crouch, onto your feet. Sprint does it, and so does jump in a slide, so a slide is never left straight into the air. */
+  private getUp() { this.crouched = false; if (this.move.at === "slide") this.move = { at: "ground" }; }
   private limit(top: number) { const s = this.speed; if (s > top) { this.vel.x *= top / s; this.vel.z *= top / s; } }
-  private jump(vy = JUMP) { this.vel.y = vy; this.crouched = this.flat = false; this.buffered = 0; this.coyote = 0; this.move = { at: "air", since: 0, dived: false, slid: this.move.at === "slide" }; this.onEvent("jump", 1); }
+  private jump(vy = JUMP) { this.vel.y = vy; this.crouched = this.flat = false; this.buffered = 0; this.coyote = 0; this.move = { at: "air", since: 0, dived: false }; this.onEvent("jump", 1); }
 
   private step(dt: number, wish: THREE.Vector3, fwd: number, side: number, sprint: boolean, aiming: number, mob: number, holdJump: boolean) {
     if (this.move.at !== "air") this.floating = this.gliding = false;
@@ -240,7 +243,8 @@ export class Player {
         if (this.slideNext && this.speed > WALK * mob) this.slide(wish, mob, Math.max(0, -vy));
         else this.move = { at: "ground" };
         this.slideNext = false;
-        if (hop) this.jump();
+        // a jump pressed on the way down into a slide gets you up out of it, as one pressed in it does
+        if (hop && this.move.at === "slide") { this.buffered = 0; this.getUp(); } else if (hop) this.jump();
       }
       vel.y = Math.max(vel.y, -2);
     } else if (this.grounded) { this.coyote = wasGround ? 0.1 * this.agile : 0; vel.y = Math.min(vel.y, 1); this.move = { at: "air", since: 0.05, dived: false }; }
@@ -288,8 +292,7 @@ export class Player {
         this.limit(Math.max(coasting, slideTop));
       }
       steer(vel, wish, SLIDE_TURN * this.agile, SLIDE_SKID, dt); this.hug(dt); this.pace = Math.min(this.speed, SPRINT * mob);
-      if (this.buffered > 0) { if (climbs()) return true; this.jump(); }
-      else if (this.speed < (sprint ? SPRINT : WALK) * mob) this.move = { at: "ground" };
+      if (this.speed < (sprint ? SPRINT : WALK) * mob) this.move = { at: "ground" };
       return false;
     }
     accelerate(vel, wish, AIR_CAP * mob, AIR * this.agile, top, dt);
@@ -447,13 +450,13 @@ export class Player {
     vel.x = (n.x * out + tx * k) * h; vel.z = (n.z * out + tz * k) * h;
   }
   /** Whether pressing that move's key right now does it, by the same checks the move makes, so the tutorial can light the key. It changes nothing. A jump pressed a moment early still counts, as the jump buffer lets it, less a frame, since the buffer has begun to run down by the time it's first checked.
-   *  `hop` is a jump that keeps all your speed: off the floor or a slide at once, or in the air pressed late enough that the buffer carries it to the landing. */
+   *  `hop` is a jump that keeps all your speed: off the floor at once, or in the air pressed late enough that the buffer carries it to the landing. */
   could(m: "slide" | "push" | "carve" | "double" | "kick" | "hop"): boolean {
     const mv = this.move, mob = this.mob, buffer = JUMP_BUFFER * this.agile - 1 / 60;
     if (m === "slide") return mv.at === "ground" && !this.flat && Math.max(this.pace, this.speed) > RUNUP * mob;
     if (m === "carve") return this.speed > WALK * mob;
     // the buffer runs down a step at a time from the press, and is checked as each step lands, so it reaches a landing up to a step short of all of it
-    if (m === "hop") return ((mv.at === "ground" || mv.at === "slide") && !this.flat) || (mv.at === "air" && this.vel.y < 0 && this.landsWithin(JUMP_BUFFER * this.agile - 1 / 120));
+    if (m === "hop") return (mv.at === "ground" && !this.flat) || (mv.at === "air" && !(this.slideNext && this.speed > WALK * mob) && this.vel.y < 0 && this.landsWithin(JUMP_BUFFER * this.agile - 1 / 120));
     if (mv.at === "wall") return (m === "kick" && this.legs === "flow") || (m === "push" && !this.slideNext && !this.flat);
     if (mv.at !== "air") return false;
     if (m === "push") return !this.slideNext && !this.flat;

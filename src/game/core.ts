@@ -4,7 +4,7 @@
  * - The air only adds speed along your input and up to a cap, so turning through a strafe builds speed.
  * - A slide starts you at slide speed wherever you press it, the air included, so the sooner in a jump the further it carries. Pressed in the air it also tucks you for a low landing, which redirects some of the fall along the ground, with less room to gain as you approach the cap.
  * - A slide turns toward the way you're holding at a fixed rate and skids while it lags behind, so snapping round costs more speed than sweeping round.
- * - A slide rubs harder than running coasts, so standing up out of one sooner keeps more speed.
+ * - A slide rubs harder than running coasts, so standing up out of one sooner keeps more speed. Sprint or jump stands you up, so a slide never goes straight into the air: the next press jumps.
  * - Each stance has its own grip. Lying flat grips hardest, so a dive puts you down and stops you, and only a slide turns a fall into speed. A dive in the air turns your speed the way you're holding.
  * Player moves by them. `bun tools/core.ts` measures them.
  */

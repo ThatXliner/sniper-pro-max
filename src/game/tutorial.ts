@@ -111,13 +111,18 @@ const O = new THREE.Vector3(), AWAY = new THREE.Vector3();
 /** Near a wall you can kick off, and not just kicked off one, so each wall is a beat of its own. */
 const kickable = ({ p }: Seen) => p.could("kick") && !(p.move.at === "air" && p.move.since < 0.1);
 const fast = ({ p }: Seen) => p.speed >= PAST_SPRINT.at(p);
+/** On your feet and still faster than a sprint, as you are just after getting up out of a slide. Not landed flat, which stops you. */
+const coasting = (s: Seen) => s.p.move.at === "ground" && !s.p.prone && fast(s);
 const BEAT = {
-  slide: { name: "Slide", keys: ["slide"], here: ground, open: canSlide, early: always, does: "slide", tips: { early: "Get running first." } },
-  /** out of a slide still fast enough to fly faster than a run */
-  hopOut: { name: "Jump", keys: ["jump"], here: sliding, open: fast, soon: fast, does: "jump", tips: { late: "Jump sooner, while the slide's still fast." } },
-  /** a dive on the way up a jump that hasn't had one, from a slide when `slid` */
-  dive: (slid: boolean): Beat => ({
-    name: "Dive", keys: ["dive"], here: ({ p }) => { const m = air(p); return !!m && !m.dived && (!slid || !!m.slid); },
+  /** on your feet: lying flat is no beat, and a key there only gets you up */
+  slide: { name: "Slide", keys: ["slide"], here: (s) => ground(s) && !s.p.prone, open: canSlide, early: always, does: "slide", tips: { early: "Get running first." } },
+  /** up out of a slide while it's still fast: sprint does it, and so does jump, which never jumps out of a slide */
+  up: { name: "Get up", keys: ["sprint", "jump"], here: sliding, open: fast, soon: fast, tips: { late: "Get up sooner, while the slide's still fast." } },
+  /** straight after getting up, still fast enough to fly faster than a run */
+  hopOut: { name: "Jump", keys: ["jump"], here: coasting, open: fast, soon: fast, follows: true, does: "jump", tips: { late: "Jump straight after, while you're still fast." } },
+  /** a dive on the way up a jump that hasn't had one, from one that left faster than a sprint when `quick` */
+  dive: (quick: boolean): Beat => ({
+    name: "Dive", keys: ["dive"], here: (s) => { const m = air(s.p); return !!m && !m.dived && (!quick || fast(s)); },
     open: ({ p }) => rising(p) <= LIFT.opens && rising(p) > LIFT.shuts, best: ({ p }) => rising(p) <= LIFT.best, early: ({ p }) => rising(p) > LIFT.opens,
     // the whole way up, since a jump is over in a blink
     soon: ({ p }) => rising(p) > LIFT.shuts,
@@ -125,22 +130,22 @@ const BEAT = {
   }),
   /** a jump that only gets you started, any time on the ground */ start: { name: "Jump", keys: ["jump"], here: ground, open: always, does: "jump", quiet: true },
   kick: { name: "Kick off", keys: ["jump"], here: kickable, open: always, soon: always, does: "walljump", tips: { early: "Wait until you're nearly at the wall.", late: "Press just before you touch the wall." } },
-} satisfies Record<string, Beat | ((slid: boolean) => Beat)>;
+} satisfies Record<string, Beat | ((quick: boolean) => Beat)>;
 
-/** A super jump: a jump, then a dive while LIFT is open, and up you go. */
+/** A super jump: a jump, then a dive while LIFT is open, and up you go. `fromSlide` wants the jump to leave faster than a sprint, which only getting up out of a slide gets you on the ground. */
 const lofted = (fromSlide: boolean, fail: Fail): Judge => {
   /** `rise` is how fast you were rising last frame, which is how you were when dive was pressed */
   let from: number | null = null, top = 0, slid = false, dived = false, high = false, rise = 1, at = 1;
   return {
     hear: (c, { p }) => {
       if (c.kind !== "move") return false;
-      if (c.e === "jump") { from = top = p.pos.y; slid = !!air(p)?.slid; dived = high = false; }
+      if (c.e === "jump") { from = top = p.pos.y; slid = p.speed >= PAST_SPRINT.at(p); dived = high = false; }
       // every dive in the air lifts you, and only when you press it decides how high
       else if (c.e === "dive") { dived = true; at = rise; high = (air(p)?.since ?? 0) > 0 && rise <= LIFT.opens && rise > LIFT.shuts; }
       else if (c.e === "land" && from !== null) {
         const ok = high && top - from > SUPER && (slid || !fromSlide);
         // a dive out of time has been told already, as too early or too late
-        if (!ok && fromSlide && !slid) fail("Jump out of a slide, not a run."); else if (!ok && !dived) fail("No dive that time.");
+        if (!ok && fromSlide && !slid) fail("Get up out of a slide and jump while you're still fast."); else if (!ok && !dived) fail("No dive that time.");
         from = null; return ok;
       }
       return false;
@@ -150,11 +155,11 @@ const lofted = (fromSlide: boolean, fail: Fail): Judge => {
     meter: () => (from === null || (fromSlide && !slid) ? null : { kind: "rise", at: dived ? at : rise, ...LIFT, pressed: dived, good: high }),
   };
 };
-/** A jump out of a slide that's still fast, so you fly faster than you could run. */
+/** A jump straight after getting up out of a slide that's still fast, so you fly faster than you could run. */
 const hopped = (fail: Fail): Judge => { let off: boolean | null = null, fast = false; return {
   hear: (c, { p }) => {
-    if (c.kind !== "move") return false; if (c.e === "jump") { off = !!air(p)?.slid; fast = false; }
-    else if (c.e === "land" && off !== null) { const was = off; off = null; if (was && fast) return true; fail(was ? "Lost your speed. Jump sooner in the slide." : "That was a jump from a run. Slide first."); }
+    if (c.kind !== "move") return false; if (c.e === "jump") { off = p.speed >= PAST_SPRINT.at(p); fast = false; }
+    else if (c.e === "land" && off !== null) { const was = off; off = null; if (was && fast) return true; fail(was ? "Lost your speed. Get up and jump sooner." : "Too slow to keep. Slide, get up while it's fast, and jump at once."); }
     return false;
   },
   tick: ({ p }) => { if (off && p.move.at === "air" && p.speed >= PAST_SPRINT.at(p)) fast = true; return false; },
@@ -219,8 +224,8 @@ const LANDING = 0.25;
 /** Carving's jump as you land, that carries the turn on into the next jump, timed as the chain's is. Only as the landing comes, so the turn is the beat until then. */
 const LAND_HOP: Beat = {
   name: "Jump", keys: ["jump"], here: ({ p }) => p.move.at === "air" && p.vel.y < 0 && p.landsWithin(LANDING),
-  open: (s) => (s.p.move.at === "slide" ? fast(s) : s.p.could("hop")), early: ({ p }) => p.move.at === "air",
-  soon: (s) => (s.p.move.at === "slide" ? fast(s) : s.p.vel.y < 0 && s.p.landsWithin(LANDING)),
+  open: ({ p }) => p.could("hop"), early: ({ p }) => p.move.at === "air",
+  soon: ({ p }) => p.vel.y < 0 && p.landsWithin(LANDING),
   tips: { early: "Wait until you're nearly down.", late: "You touched down first and lost speed." },
 };
 
@@ -234,9 +239,9 @@ const up = (p: Player) => { const m = air(p); return !!m && !m.dived; };
 const PF_JUMP: Beat = { name: "Jump", keys: ["jump"], here: ground, open: ({ p }) => p.speed > RUNNING, early: always, does: "jump", tips: { early: "Sprint first." } };
 /** Slide in the air, best straight after the jump, almost with it, so time is already slowed for it while the jump is ready. */
 const AIR_SLIDE: Beat = { name: "Straight after", keys: ["slide"], here: ({ p }) => up(p) && !p.sliding, open: always, best: ({ p }) => (air(p)?.since ?? 1) < 0.15, soon: always, follows: true, quiet: true };
-/** Sprint pressed as you hit the ground in a slide, to come up running while it's still fast. */
+/** Sprint pressed as you hit the ground in a slide, to come up running while it's still fast. Jump gets you up out of a slide as well. */
 const LAND_SPRINT: Beat = {
-  name: "As you land", keys: ["sprint"], here: ({ p }) => (up(p) && p.sliding) || p.move.at === "slide",
+  name: "As you land", keys: ["sprint", "jump"], here: ({ p }) => (up(p) && p.sliding) || p.move.at === "slide",
   open: (s) => s.p.move.at === "slide" && fast(s), best: ({ p }) => p.move.at === "slide" && p.move.since < 0.15, early: ({ p }) => p.move.at === "air",
   soon: (s) => (s.p.move.at === "slide" ? fast(s) : s.p.vel.y < 0 && s.p.landsWithin(LANDING)),
   tips: { early: "Wait until you touch down.", late: "Press it sooner, while the slide's still fast." },
@@ -338,7 +343,7 @@ export const LESSONS: Lesson[] = [
   { id: "sprint", group: "Movement", name: "Sprint", blurb: "Run instead of walk.", at: "field", say: (k) => `Hold ${k("forward")} and ${k("sprint")} to run.`, watch: () => hold(1.2, ({ p, held }) => held("sprint") && held("forward") && p.move.at === "ground" && p.speed > RUNNING) },
   { id: "slide", group: "Movement", name: "Slide", blurb: "Drop low and keep your speed.", at: "field", say: (k) => `Sprint, then tap ${k("slide")} to slide.`, watch: () => once("slide") },
   {
-    id: "hop", group: "Movement", name: "Jump out of a slide", blurb: "Take the slide's speed into the air.", at: "field", say: (k) => `Slide, then press ${k("jump")} before it stops. You keep the slide's speed in the air.`, beats: [BEAT.slide, BEAT.hopOut],
+    id: "hop", group: "Movement", name: "Jump out of a slide", blurb: "Take the slide's speed into the air.", at: "field", say: (k) => `Slide, get up with ${k("sprint")} while it's still fast, and jump with ${k("jump")} straight away. You keep the slide's speed in the air. ${k("jump")} in a slide gets you up too, so pressing it twice works.`, beats: [BEAT.slide, BEAT.up, BEAT.hopOut],
     goal: PAST_SPRINT, fresh: "Sprint to start again.", watch: hopped,
   },
   { id: "dive", group: "Movement", name: "Dive", blurb: "Drop flat to the ground.", at: "field", say: (k) => `Sprint and press ${k("dive")} to drop flat. You stop almost at once. ${k("jump")} or ${k("sprint")} gets you up again.`,
@@ -371,13 +376,13 @@ export const LESSONS: Lesson[] = [
   },
   { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", demo: "super", say: (k) => `Sprint, jump, and press ${k("dive")} at the very top, while the marker by the crosshair is in the gold. It throws you up again from there. You land flat, and ${k("sprint")} gets you up.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)] },
   {
-    id: "slidesuper", group: "Movement", name: "Slide super jump", blurb: "The big one: slide, jump, dive, fly.", at: "field", demo: "slidesuper", fresh: "Sprint to start again.",
+    id: "slidesuper", group: "Movement", name: "Slide super jump", blurb: "The big one: slide, get up, jump, dive, fly.", at: "field", demo: "slidesuper", fresh: "Sprint to start again.",
     drills: [
-      { name: "Jump from a slide", say: (k) => `Sprint, tap ${k("slide")}, then jump with ${k("jump")} while the slide is still fast.`, beats: [BEAT.slide, BEAT.hopOut], goal: PAST_SPRINT, watch: hopped },
+      { name: "Jump from a slide", say: (k) => `Sprint, tap ${k("slide")}, get up with ${k("sprint")} while the slide is still fast, and jump with ${k("jump")} straight away.`, beats: [BEAT.slide, BEAT.up, BEAT.hopOut], goal: PAST_SPRINT, watch: hopped },
       { name: "Dive at the top", say: (k) => `Now a plain jump with ${k("jump")}, and press ${k("dive")} near the top, while the marker by the crosshair is in the gold.`, beats: [BEAT.start, BEAT.dive(false)], watch: (fail) => lofted(false, fail) },
     ],
     whole: "Together",
-    say: (k) => `Sprint, tap ${k("slide")}, and jump out of the slide with ${k("jump")}. Near the top of that jump, press ${k("dive")}. You go up and a long way forward, and land flat. ${k("sprint")} gets you up.`, watch: (fail) => lofted(true, fail), goal: PAST_SPRINT, beats: [BEAT.slide, BEAT.hopOut, BEAT.dive(true)],
+    say: (k) => `Sprint, tap ${k("slide")}, get up with ${k("sprint")} and jump at once with ${k("jump")}. Near the top, press ${k("dive")}. You go up and a long way forward, and land flat.`, watch: (fail) => lofted(true, fail), goal: PAST_SPRINT, beats: [BEAT.slide, BEAT.up, BEAT.hopOut, BEAT.dive(true)],
   },
   { id: "wallrun", group: "Movement", flow: true, name: "Wall run", blurb: "Run along a wall.", at: "alley", say: (k) => `Run at a wall at a slant, jump, and keep holding ${k("forward")} to run along it. ${k("slide")} drops you off it into a slide.`, watch: () => hold(0.5, ({ p }) => p.move.at === "wall") },
   { id: "walljump", group: "Movement", flow: true, name: "Off the wall", blurb: "Kick off a wall you're running on.", at: "alley", say: (k) => `Run along a wall, then press ${k("jump")} to jump off it.`, watch: () => once("walljump"), beats: [BEAT.start, BEAT.kick] },
@@ -464,6 +469,8 @@ export class Cadence {
   /** A key went down. Says what it missed, if that's already plain. */
   press(a: Action, s: Seen): Missed | null {
     const i = this.find(s), b = this.beats[i];
+    // lying flat outside any beat, a key only gets you up, and is no early press of what comes next
+    if (!b && s.p.prone && s.p.grounded) return null;
     if (b && !this.pressed[i] && hit(b, a)) { if (b.open(s)) { if (!b.hold) { this.hit(i); this.since[i] = Infinity; } return null; } return b.quiet ? null : { beat: b, miss: b.early?.(s) ? "early" : "late" }; }
     // a beat you just missed, or the next one before you've got to it, unless its moment comes in time
     const late = this.beats.findIndex((c, j) => j !== i && !this.pressed[j] && this.since[j] < LATE && hit(c, a)), next = this.after(i >= 0 ? i : this.at), go = late >= 0 ? late : next >= 0 && hit(this.beats[next]!, a) ? next : -1;

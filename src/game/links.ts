@@ -40,7 +40,8 @@ export function* perform(l: Link, p: Player, pad: Pad, look: (yaw: number) => vo
     const near = !mounts || on > l.at + 1.5 || reach(p, ux, uz);
     // the air doesn't steer enough to jump from anywhere, so a wide jump's push comes from a slide first. A slide goes the way the keys point, so it holds the line's, not the ones still steering back onto it
     if (l.kind === "leap" && !slid && up < 0 && p.move.at === "ground" && on >= l.at - SLIDE_AHEAD && off < 0.35) { slid = true; for (const k of ["forward", "back", "left", "right"] as const) pad.down.delete(k); pad.steer(ux, uz, p.yaw); pad.tap("slide"); }
-    else if (l.kind !== "drop" && up < 0 && !climbed && on >= l.at && near && off < 0.35 && p.grounded) { pad.tap("jump"); up = 0; }
+    // jump in a slide only gets you up, so out of the leap's slide it presses sprint with it: up, and the jump goes off the ground the same instant
+    else if (l.kind !== "drop" && up < 0 && !climbed && on >= l.at && near && off < 0.35 && p.grounded) { pad.tap("jump"); if (p.move.at === "slide") pad.tap("sprint"); up = 0; }
     else if (up >= 0) {
       up += dt();
       if (l.kind === "super" && !slid && up >= SUPER) { slid = true; pad.tap("dive"); } if (l.kind === "double" && !twice && up >= AGAIN) { twice = true; pad.tap("jump"); }

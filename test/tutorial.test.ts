@@ -50,7 +50,11 @@ describe("each movement lesson is done by doing it, and only by doing it", () =>
     expect(attempt("slide", ({ i, t }) => { i.down.add("forward"); if (at(t, 0.8)) i.tap("slide"); })).toBe(false);
   });
   test("jump out of a slide", () => {
-    expect(attempt("hop", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("slide"); if (at(t, 1.05)) i.tap("jump"); if (at(t, 1.1)) i.up("jump"); })).toBe(true);
+    // jump in a slide gets you up, and the next press jumps; sprint gets you up as well
+    expect(attempt("hop", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("slide"); if (at(t, 1.05)) i.tap("jump"); if (at(t, 1.08)) i.up("jump"); if (at(t, 1.1)) i.tap("jump"); if (at(t, 1.15)) i.up("jump"); })).toBe(true);
+    expect(attempt("hop", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("slide"); if (at(t, 1.05)) i.tap("sprint"); if (at(t, 1.1)) i.tap("jump"); if (at(t, 1.15)) i.up("jump"); })).toBe(true);
+    // one press only gets you up, and you never leave the ground
+    expect(attempt("hop", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("slide"); if (at(t, 1.05)) i.tap("jump"); if (at(t, 1.1)) i.up("jump"); })).toBe(false);
     // a jump from a run is only a jump
     expect(attempt("hop", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("jump"); if (at(t, 0.85)) i.up("jump"); })).toBe(false);
   });
@@ -77,7 +81,8 @@ describe("each movement lesson is done by doing it, and only by doing it", () =>
     expect(attempt("super", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("jump"); if (at(t, 0.83)) i.up("jump"); })).toBe(false);
   });
   test("slide super jump", () => {
-    const go = (slide: boolean, wait: number) => ({ i, t }: { i: Pad; t: number }) => { run(i); if (slide && at(t, 0.7)) i.tap("slide"); if (at(t, 0.85)) i.tap("jump"); if (at(t, 0.88)) i.up("jump"); if (wait && at(t, 0.85 + wait)) i.tap("dive"); };
+    // out of the slide, jump gets you up and jump again jumps
+    const go = (slide: boolean, wait: number) => ({ i, t }: { i: Pad; t: number }) => { run(i); if (slide && at(t, 0.7)) i.tap("slide"); if (slide && at(t, 0.82)) i.tap("jump"); if (at(t, 0.84)) i.up("jump"); if (at(t, 0.85)) i.tap("jump"); if (at(t, 0.88)) i.up("jump"); if (wait && at(t, 0.85 + wait)) i.tap("dive"); };
     expect(attempt("slidesuper", go(true, 0.17))).toBe(true);
     // a super jump from a run isn't from a slide, a slide jump with no dive is just a hop, and a dive too soon is a dive
     expect(attempt("slidesuper", go(false, 0.17))).toBe(false);
@@ -149,16 +154,17 @@ describe("a sequence lesson lights each key only when pressing it works", () => 
   test("so does the slide super jump's, after a jump out of a slide", () => {
     let inside = 0;
     for (let w = 0.02; w < 0.42; w += D) {
-      const { done, taps } = timed("slidesuper", ({ i, t }) => { run(i); if (at(t, 0.7)) i.tap("slide"); if (at(t, 0.85)) i.tap("jump"); if (at(t, 0.88)) i.up("jump"); if (at(t, 0.85 + w)) i.tap("dive"); });
+      const { done, taps } = timed("slidesuper", ({ i, t }) => { run(i); if (at(t, 0.7)) i.tap("slide"); if (at(t, 0.82)) i.tap("sprint"); if (at(t, 0.85)) i.tap("jump"); if (at(t, 0.88)) i.up("jump"); if (at(t, 0.85 + w)) i.tap("dive"); });
       expect([w.toFixed(3), lit(diveLight(taps))]).toEqual([w.toFixed(3), done]); if (done) inside++;
     }
     expect(inside).toBeGreaterThan(5);
   });
-  test("the hop out of a slide lights jump while you slide, and not once you're up", () => {
+  test("the hop out of a slide lights getting up while the slide is fast, and the jump straight after, and not once it's slowed", () => {
     let yes = 0, no = 0;
     for (let w = 0.05; w < 1.4; w += 3 * D) {
-      const { done, taps } = timed("hop", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("slide"); if (at(t, 0.8 + w)) i.tap("jump"); if (at(t, 0.85 + w)) i.up("jump"); });
-      expect([w.toFixed(3), lit(taps.find((x) => x.key === "jump")?.light)]).toEqual([w.toFixed(3), done]); if (done) yes++; else no++;
+      const { done, taps } = timed("hop", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("slide"); if (at(t, 0.8 + w)) i.tap("sprint"); if (at(t, 0.8 + w + 2 * D)) i.tap("jump"); if (at(t, 0.85 + w)) i.up("jump"); });
+      const up = taps.find((x) => x.key === "sprint")?.light, jump = taps.find((x) => x.key === "jump")?.light;
+      expect([w.toFixed(3), lit(up) && lit(jump)]).toEqual([w.toFixed(3), done]); if (done) yes++; else no++;
     }
     expect(yes).toBeGreaterThan(3); expect(no).toBeGreaterThan(3);
   });
@@ -193,7 +199,10 @@ function coached(id: string, hands: (q: { p: Player; i: Pad; t: number; log: str
     if (tut.part.name !== part) { part = tut.part.name; was.length = due.length = 0; }
     tut.beats(seen(0))?.forEach((b, j) => { if (lit(b.light) && !lit(was[j]) && !beats()[j]!.quiet) due.push([j, t + REACT]); was[j] = b.light; });
     // a patient person waits out time slowing to a stop, and then a while longer, before pressing
-    const st = tut.stopped; if (o.patient !== undefined && st) { if (!stop) { stop = { at: p.pos.clone(), for: 0, pressed: -1 }; stops.push({ beat: st.name, still: true, back: -1 }); } stop.for += D; if (p.pos.distanceTo(stop.at) > 1e-9 || !lit(tut.beats(seen(0))?.[beats().indexOf(st)]?.light)) stops.at(-1)!.still = false; }
+    const st = tut.stopped; if (o.patient !== undefined && st) {
+      // a beat that follows straight on stops time again before it's back up: the last stop is over when this one starts
+      if (stop && stop.pressed >= 0 && stops.at(-1)!.beat !== st.name) { stops.at(-1)!.back = t - stop.pressed; stop = null; }
+      if (!stop) { stop = { at: p.pos.clone(), for: 0, pressed: -1 }; stops.push({ beat: st.name, still: true, back: -1 }); } stop.for += D; if (p.pos.distanceTo(stop.at) > 1e-9 || !lit(tut.beats(seen(0))?.[beats().indexOf(st)]?.light)) stops.at(-1)!.still = false; }
     const waits = o.patient !== undefined && ((!st && tut.time < DIPS[1] && !stop) || (st && stop!.for < o.patient));
     // and one with a best part of its moment waits for that
     for (const [j, when] of due.splice(0)) if (t < when || waits || (o.patient !== undefined && beats()[j]!.best && tut.beats(seen(0))?.[j]?.light === "open")) due.push([j, when]); else if (lit(tut.beats(seen(0))?.[j]?.light)) { const k = beats()[j]!.keys[0]!; i.tap(k); ups.push([k, t + 0.05]); if (stop && stop.pressed < 0) stop.pressed = t; }
@@ -249,7 +258,7 @@ describe("a sequence lesson, followed by its lights, is done once with slow moti
     // a person who waits a second at each stop before pressing, and otherwise follows the lights as above
     const h = hopper();
     const cases: [string, Parameters<typeof coached>[1], string[]][] = [
-      ["hop", ({ i }) => run(i), ["Jump"]], ["super", ({ i, p }) => { run(i); h(i, p); }, ["Dive"]], ["slidesuper", ({ i, p }) => { run(i); h(i, p); }, ["Jump", "Dive"]],
+      ["hop", ({ i }) => run(i), ["Get up", "Jump"]], ["super", ({ i, p }) => { run(i); h(i, p); }, ["Dive"]], ["slidesuper", ({ i, p, tut }) => { run(i); if (tut.part.name === "Dive at the top" || p.prone) h(i, p); }, ["Get up", "Jump", "Dive"]],
       ["walljump", ({ i, p }) => { run(i); if (p.pos.x > ALLEY.x0 + 1) i.down.add("right"); if (p.move.at === "ground" && p.pos.x > ALLEY.x0 + 3) i.tap("jump"); else if (p.move.at === "ground") i.up("jump"); }, ["Kick off"]], ["double", ({ i, p }) => { i.down.add("forward"); h(i, p); }, ["Again"]], ["climb", across, ["Kick off"]],
     ];
     for (const [id, hands, want] of cases) {
@@ -291,10 +300,10 @@ describe("a press out of time says which way it missed", () => {
   test("a dive in time says nothing but well done", () => { expect(go(0.17).some((n) => n.startsWith("Too"))).toBe(false); expect(go(0.17)).toContain("That's it. Now once more at full speed."); });
   test("a failed try says why", () => {
     const why = (id: string, press: Parameters<typeof attempt>[1], secs = 2.5) => { const l = lessonOf(id), said: string[] = [], judge = l.watch((w) => said.push(w)), p = new Player(world), i = pad(), stand = STANDS[l.at]; p.place(new THREE.Vector3(...stand.at), stand.yaw, 0); p.tireless = true; p.legs = l.flow ? "flow" : "classic"; const seen = (dt: number): Seen => ({ p, held: (a) => i.down.has(a), ads: 0, dt }); p.onEvent = (e, power) => judge.hear?.({ kind: "move", e, power }, seen(0)); for (let t = 0; t < secs; t += D) { press({ p, i, t, log: [] }); p.update(D, i as unknown as Input, 0, 1); judge.tick?.(seen(D)); } return said; };
-    expect(why("hop", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("jump"); if (at(t, 0.85)) i.up("jump"); })[0]).toBe("That was a jump from a run. Slide first.");
+    expect(why("hop", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("jump"); if (at(t, 0.85)) i.up("jump"); })[0]).toBe("Too slow to keep. Slide, get up while it's fast, and jump at once.");
     expect(why("super", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("jump"); if (at(t, 0.85)) i.up("jump"); })[0]).toBe("No dive that time.");
     expect(why("climb", ({ i, p, t }) => { i.up("jump"); i.down.add("forward"); if (at(t, 0.2) || (t > 0.3 && p.could("kick") && !(p.move.at === "air" && p.move.since < 0.1))) i.tap("jump"); })).toEqual(["Let go of the move keys."]);
-    expect(why("slidesuper", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("jump"); if (at(t, 0.83)) i.up("jump"); if (at(t, 0.97)) i.tap("dive"); })[0]).toBe("Jump out of a slide, not a run.");
+    expect(why("slidesuper", ({ i, t }) => { run(i); if (at(t, 0.8)) i.tap("jump"); if (at(t, 0.83)) i.up("jump"); if (at(t, 0.97)) i.tap("dive"); })[0]).toBe("Get up out of a slide and jump while you're still fast.");
   });
   test("wall to wall counts the marks you climb past and ticks its stages off on the card", () => {
     const { t } = play("climb"), p = new Player(world), s: Seen = { p, held: () => false, ads: 0, dt: D }, hear = (e: "walljump" | "land") => t.hear({ kind: "move", e, power: 1 }, s), ticked = () => t.stages?.filter((x) => x.done).map((x) => x.name);
@@ -363,7 +372,9 @@ describe("a hard move is taught a part at a time, with what's hard shown as you 
 /** Slides and hops out of it, and with `dive` dives at the top too; or for the plain super jump part, jumps from a run and dives. */
 const slider = (dive: boolean) => { let t0 = -9; return ({ i, p, t, tut }: { i: Pad; p: Player; t: number; tut: Tutorial }) => {
   run(i); const plain = tut.part.name === "Dive at the top";
-  if (p.move.at === "ground" && t - t0 > 0.5) { t0 = t; if (plain) i.tap("jump"); else i.tap("slide"); }
+  // up out of the slide with jump, and straight on with another, while it's still faster than a sprint
+  if (p.move.at === "ground" && !plain && p.speed > 7.7) i.tap("jump");
+  else if (p.move.at === "ground" && t - t0 > 0.5) { t0 = t; if (plain) i.tap("jump"); else i.tap("slide"); }
   if (p.move.at === "slide" && p.move.since > 0.1) i.tap("jump"); else if (p.move.at !== "ground") i.up("jump");
   if (dive && p.move.at === "air" && !p.move.dived && p.move.since > 0.1 && p.vel.y < 1.4) i.tap("dive");
 }; };

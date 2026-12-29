@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import * as THREE from "three";
 import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
-import { JUMP, Player } from "../src/game/player";
+import { JUMP, Player, SPRINT } from "../src/game/player";
 import { Cadence, CHEER, LESSONS, runOf, Tutorial, type Lesson, type Light, type Meter, type Seen } from "../src/game/tutorial";
 import yard from "../src/world/maps/yard";
 import { ALLEY, LEDGE, STANDS, WINDOW } from "../src/world/maps/yard/layout";
@@ -58,22 +58,25 @@ const waiting = (hands: Hands, keys: (q: Parameters<Hands>[0]) => readonly Actio
   hands(q); const st = q.tut.stopped; if (st) for (const a of st.keys) seen.add(a);
   for (const a of keys(q)) if (!seen.has(a) && q.i.hit.has(a)) { q.i.up(a); q.i.hit.delete(a); }
 }; };
-/** Slides whenever you're running on the ground, and jumps out of it a moment in. */
-const slideJump = (q: { p: Player; i: Pad }) => { const { p, i } = q; run(i); if (p.move.at === "ground" && p.could("slide")) i.tap("slide"); if (p.move.at === "slide" && p.move.since > 0.12) i.tap("jump"); };
+/** Faster than a sprint on your feet: just up out of a slide. */
+const coasting = (p: Player) => p.move.at === "ground" && !p.prone && p.speed > SPRINT + 0.5;
+/** Slides whenever you're running on the ground, gets up a moment in with sprint, and jumps straight after. */
+const slideJump = (q: { p: Player; i: Pad }) => { const { p, i } = q; run(i); if (coasting(p)) i.tap("jump"); else if (p.move.at === "ground" && p.could("slide")) i.tap("slide"); if (p.move.at === "slide" && p.move.since > 0.12) i.tap("sprint"); };
 /** The PF chain in its rhythm, as the card says it: jump, slide a moment after, sprint let go in the air and pressed once you're down in the slide, then run RUN seconds and go again. `skip` leaves a step out. */
 const RUN = 0.6;
 const pf = (skip: "" | "slide" | "letGo" | "sprint" | "jump" = ""): Hands => { let ran = 0; return ({ p, i }) => {
   i.down.add("forward");
   if (p.move.at === "air") { ran = 0; if (skip !== "letGo") i.up("sprint"); if (skip !== "slide" && !p.sliding && !p.move.dived && p.move.since > 0.05) i.tap("slide"); }
-  else if (p.move.at === "slide") { if (skip === "sprint") { if (p.move.since > 0.1) i.tap("jump"); } else if (skip !== "letGo") i.tap("sprint"); }
+  else if (p.move.at === "slide") { if (skip === "sprint") i.tap("jump"); else if (skip !== "letGo") i.tap("sprint"); }
   else { i.down.add("sprint"); ran += D; if (skip === "jump") { i.up("jump"); i.down.add("jump"); } else if (p.speed > 6 && (p.speed < 8 || ran >= RUN)) i.tap("jump"); }
 }; };
 /** Jumps from a run, and dives at the top, where the gauge is gold. Landed flat, it taps sprint to get up. */
 const superJump = (slide: boolean) => ({ p, i, tut }: { p: Player; i: Pad; t: number; tut: Tutorial }) => {
   run(i); const plain = !slide || tut.part.name === "Dive at the top";
   if (p.prone && p.grounded) i.tap("sprint");
-  if (p.move.at === "ground" && (plain ? p.speed > 6 : p.could("slide"))) i.tap(plain ? "jump" : "slide");
-  if (p.move.at === "slide" && p.move.since > 0.12) i.tap("jump");
+  if (!plain && coasting(p)) i.tap("jump");
+  else if (p.move.at === "ground" && (plain ? p.speed > 6 : p.could("slide"))) i.tap(plain ? "jump" : "slide");
+  if (p.move.at === "slide" && p.move.since > 0.12) i.tap("sprint");
   if (p.move.at === "air" && !p.move.dived && p.move.since > 0.1 && Math.abs(p.vel.y) < 0.1 * JUMP) i.tap("dive");
 };
 /** Air strafes the way the card says: a sprint jump, then only the strafe key, the mouse turning that way at `rate`. Back on the ground, it faces the field and runs straight before jumping again, as a jump with the run still swinging off to one side loses speed to the turn. Left in the first drill, then a side a jump, and for the whole move left, circling, a hop as you land to keep going until the speedometer's past the mark. */
@@ -234,7 +237,7 @@ describe("a try that doesn't count says why", () => {
   const pfNotes = (skip: Parameters<typeof pf>[0]) => drive(["chain"], (q) => (skip === "jump" && q.tut.drill === 0 ? pf() : pf(skip))(q), 12).notes;
   test("no slide in the air says to tap it", () => expect(pfNotes("slide")).toContain("Tap slide in the air, so you land in a slide."));
   test("sprint held through the landing says to let go of it", () => expect(pfNotes("letGo")).toContain("Let go of sprint in the air, then press it as you land."));
-  test("jumping straight out of the slide says to come up running first", () => expect(pfNotes("sprint")).toContain("Press sprint as you land, and jump once you're up and running."));
+  test("jump as you land gets you up out of the slide as sprint does, and the chain goes on", () => { const r = drive(["chain"], pf("sprint"), 25); expect([r.done, r.notes.filter((n) => n.startsWith("Too"))]).toEqual([["chain"], []]); });
   test("holding jump says it never hops", () => expect(pfNotes("jump")).toContain("Holding jump never hops. Press it again."));
   /** The carve's first drill, playing `hands` in the air after a sprint jump. `step` is how far a hand turning a radian a second turns you this frame, as the game slows the mouse with time. */
   const carveNotes = (air: (p: Player, i: Pad, step: number) => void) => drive(["carve"], ({ p, i, tut }) => { if (p.move.at === "air") { i.down.delete("sprint"); air(p, i, D * tut.look); return; } i.down.clear(); run(i); if (p.speed > 6.5) i.tap("jump"); }, 3);

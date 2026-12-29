@@ -30,8 +30,8 @@ const MOVEMENT: Group[] = [
     { title: "Climb ledges and windows", text: () => "Run at a ledge and press {jump}. You can also hold {jump} in the air as you reach one. A window you can't stand through, you tuck up small and climb out the other side." },
   ] },
   { title: "Speed", entries: [
-    { title: "Slide", text: () => "Tap {slide} while you sprint. It turns toward the keys you hold, and snapping round costs more speed than sweeping round. Let go of them and it goes straight, so you can look around. Tap {sprint} to stand up, or {slide} to crouch. On a slope it speeds up only while your keys point downhill, so let go and it stops where you are." },
-    { title: "Jump out of a slide", text: () => "Press {jump} mid-slide and you keep the speed through the air." },
+    { title: "Slide", text: () => "Tap {slide} while you sprint. It turns toward the keys you hold, and snapping round costs more speed than sweeping round. Let go of them and it goes straight, so you can look around. Tap {sprint} or {jump} to stand up, or {slide} to crouch. On a slope it speeds up only while your keys point downhill, so let go and it stops where you are." },
+    { title: "Jump out of a slide", text: () => "{jump} mid-slide stands you up, keeping your speed. Press it again, straight away, and you take that speed into the air. {sprint} then {jump} does the same." },
     { title: "Slide-hop chain", text: () => "Sprint, jump, then tap {slide} straight after so you land in a slide. Let go of {sprint} in the air and press it as you touch down to come up running, faster. Run a moment and jump again. Do it over and over to go faster than a plain sprint." },
   ] },
   { title: "In the air", entries: [

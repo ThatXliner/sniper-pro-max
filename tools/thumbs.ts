@@ -54,14 +54,14 @@ const DROP: View = { from: [33, 1.15, 25.5], to: [17.8, 3.9, 14.5], fov: 48, wor
 const SHOTS: Record<string, Shot> = {
   sprint: { go: run, at: "t > 1.25", view: { from: [1.5, 1.15, -3], to: [0, 0.95, 0], fov: 46 } },
   slide: { go: `${run} if (near(t, 0.9)) tap('slide');`, at: "p.move.at === 'slide' && p.move.since > 0.2", view: { from: [1.6, 0.55, -3], to: [0, 0.5, 0], fov: 46 } },
-  hop: { go: `${run} if (near(t, 0.6)) tap('slide'); if (near(t, 0.78)) tap('jump');`, at: "p.move.at === 'air' && p.vel.y < 0.6", view: SIDE },
+  hop: { go: `${run} if (near(t, 0.6)) tap('slide'); if (near(t, 0.76)) tap('sprint'); if (near(t, 0.8)) tap('jump');`, at: "p.move.at === 'air' && p.vel.y < 0.6", view: SIDE },
   dive: { go: `${run} if (near(t, 0.8)) tap('dive');`, at: "p.move.at === 'air' && p.move.dived && p.move.since > 0.28", view: SIDE },
   ledge: { go: `hold('forward'); if (p.pos.z < ${LEDGE.face + 1.1}) i.press('jump'); ${CLIMBED}`, at: "t > s.up + 0.1", view: { from: [3, 1.6, 1.2], to: [0, 1, -0.8], fov: 50 } },
   window: { go: `hold('forward'); if (p.pos.z - ${WINDOW.z} < 1.2) hold('jump'); ${CLIMBED}`, at: "t > s.up + 0.12", view: { from: [-1.7, 1.9, 2.4], to: [0, 1.3, -1], fov: 52 } },
   chain: { go: `${run} if (near(t, 0.8)) tap('jump'); if (near(t, 0.98)) tap('slide');`, at: "p.move.at === 'air' && p.move.since > 0.34", view: SIDE },
-  carve: { go: `${run} if (near(t, 0.6)) tap('slide'); if (near(t, 0.7)) tap('jump'); if (t > 0.8) { i.release('forward'); hold('left'); p.yaw += 1.4 / 60; }`, at: "t > 1.15 && p.move.at === 'air'", view: { from: [-0.6, 3.2, 4.2], to: [0, 0.6, -1.5], fov: 50 } },
+  carve: { go: `${run} if (near(t, 0.6)) tap('slide'); if (near(t, 0.68)) tap('sprint'); if (near(t, 0.7)) tap('jump'); if (t > 0.8) { i.release('forward'); hold('left'); p.yaw += 1.4 / 60; }`, at: "t > 1.15 && p.move.at === 'air'", view: { from: [-0.6, 3.2, 4.2], to: [0, 0.6, -1.5], fov: 50 } },
   super: { go: `${run} if (near(t, 0.8)) tap('jump'); if (near(t, 0.97)) tap('dive');`, at: "t > 1.1 && p.move.at === 'air' && p.vel.y < 0.2", view: { from: [7.5, 0.7, 1], to: [0, 0.4, -1], fov: 50, ground: true } },
-  slidesuper: { go: `${run} if (near(t, 0.7)) tap('slide'); if (near(t, 0.85)) tap('jump'); if (near(t, 1.02)) tap('dive');`, at: "t > 1.2 && p.move.at === 'air' && p.vel.y < 0.2", view: { from: [8.5, 0.7, 2], to: [0, 0.2, -2], fov: 52, ground: true } },
+  slidesuper: { go: `${run} if (near(t, 0.7)) tap('slide'); if (near(t, 0.83)) tap('sprint'); if (near(t, 0.85)) tap('jump'); if (near(t, 1.02)) tap('dive');`, at: "t > 1.2 && p.move.at === 'air' && p.vel.y < 0.2", view: { from: [8.5, 0.7, 2], to: [0, 0.2, -2], fov: 52, ground: true } },
   wallrun: { go: ALLEY_IN, at: "p.move.at === 'wall' && p.move.since > 0.22", view: { from: [-1.4, 1.3, 3.6], to: [0.5, 1.1, -1.5], fov: 55 } },
   walljump: { go: `${ALLEY_IN} if (p.move.at === 'wall' && s.on === undefined) s.on = t; if (s.on !== undefined && t > s.on + 0.3) { i.release('jump'); if (near(t, s.on + 0.32)) tap('jump'); }`, at: "s.on !== undefined && t > s.on + 0.5", view: { from: [-0.4, 1.5, 4.2], to: [0, 1.2, -1.5], fov: 55 } },
   double: { go: `${run} if (near(t, 0.6)) tap('jump'); if (near(t, 0.85)) tap('jump');`, at: "t > 0.98", view: SIDE },
@@ -101,7 +101,8 @@ const DEMOS: Record<string, Shot> = {
     at: "(s.n ?? -1) >= 1 && p.move.at === 'ground' && t > 2", view: "eye",
   },
   super: { go: `${GET_UP} if (near(t, 0.6)) tap('jump'); if (${PEAK}) tap('dive');`, at: UP, view: "eye" },
-  slidesuper: { go: `${GET_UP} if (near(t, 0.5)) tap('slide'); if (p.move.at === 'slide' && p.move.since > 0.12 && !s.hop) { tap('jump'); s.hop = 1; } if (s.hop && ${PEAK}) tap('dive');`, at: UP, view: "eye" },
+  // slide, up with sprint, jump straight after, dive at the top
+  slidesuper: { go: `${GET_UP} if (near(t, 0.5)) tap('slide'); if (p.move.at === 'slide' && p.move.since > 0.12 && !s.up) { tap('sprint'); s.up = 1; } else if (s.up && !s.hop && p.move.at === 'ground') { tap('jump'); s.hop = 1; } if (s.hop && ${PEAK}) tap('dive');`, at: UP, view: "eye" },
   climb: { go: `${ACROSS} ${climbing(1.25)}`, at: "t > 1.5 && p.move.at === 'ground' && p.pos.y > 6", view: "eye" },
 };
 const recordings = new Map(LESSONS.flatMap((l) => (l.demo ? [[l.demo, l.id] as const] : [])));

@@ -39,7 +39,7 @@ describe("movement", () => {
   test("holding jump doesn't hop again on landing; a press just before it does, and keeps every bit of speed", () => {
     const held = rig(); held.down.add("forward").add("sprint").add("jump"); held.step(60); held.tap("jump"); held.step(); let hops = 0; held.p.onEvent = (e) => { if (e === "jump") hops++; }; held.step(60);
     expect(hops).toBe(0); expect(held.p.grounded).toBe(true);
-    const { p, down, tap, step } = rig(); down.add("forward").add("sprint"); step(60); tap("slide"); step(4); tap("jump"); step(); down.clear(); const was = p.speed;
+    const { p, down, tap, step } = rig(); down.add("forward").add("sprint"); step(60); tap("slide"); step(4); tap("jump"); step(); tap("jump"); step(); down.clear(); const was = p.speed;
     let landed = false; p.onEvent = (e) => { if (e === "land") landed = true; };
     for (let n = 0; !landed && n < 120; n++) { if (p.vel.y < 0 && p.pos.y < 0.4) tap("jump"); step(); }
     expect(landed).toBe(true); expect(p.airborne).toBe(true); expect(p.speed).toBeCloseTo(was, 3);
@@ -198,6 +198,28 @@ describe("bumping into things", () => {
   });
   test(`a slide through a doorway that clips the frame still gets through with most of its speed`, () => {
     expect(bump("slide", "door", 2).kept).toBeGreaterThan(0.8);
+  });
+});
+
+describe("jump in a slide gets you up", () => {
+  /** Sprinting, then sliding for `secs`. */
+  const sliding = (secs = 0.1) => { const r = rig(); r.down.add("forward").add("sprint"); r.step(60); r.tap("slide"); r.step(Math.round(secs * 60)); expect(r.p.move.at).toBe("slide"); return r; };
+  test("as sprint does: on your feet with the slide's speed, and the next press jumps", () => {
+    const { p, tap, step } = sliding(), was = p.speed; tap("jump"); step();
+    expect(p.move.at).toBe("ground"); expect(p.airborne).toBe(false); expect(p.speed).toBeGreaterThan(was - 0.2);
+    tap("jump"); step(); expect(p.airborne).toBe(true);
+    // jump, jump goes as far as sprint, jump
+    const a = sliding(), b = sliding(); a.tap("jump"); a.step(); a.tap("jump"); a.step(); b.tap("sprint"); b.step(); b.tap("jump"); b.step(); a.step(30); b.step(30);
+    expect(a.p.pos.distanceTo(b.p.pos)).toBeLessThan(1e-6);
+  });
+  test("a jump pressed on the way down into a slide gets you up too, and doesn't jump", () => {
+    const { p, down, tap, step } = rig(); down.add("forward").add("sprint"); step(60); tap("jump"); step(); step(12); tap("slide");
+    while (!p.landsWithin(0.08)) step(); tap("jump"); let jumps = 0; p.onEvent = (e) => { if (e === "jump") jumps++; }; for (let n = 0; n < 20; n++) step();
+    expect(jumps).toBe(0); expect(p.move.at).toBe("ground"); expect(p.sliding).toBe(false);
+  });
+  test("hopping out of every landing slide is no faster than sprint then jump, and one press a landing doesn't keep you going", () => {
+    const twice = wallChain(0, 24, false, "jump").mps, sprint = wallChain(0, 24, false, "sprint").mps;
+    expect(twice).toBeLessThanOrEqual(sprint + 1e-9); expect(wallChain(0, 24, false, null).mps).toBeLessThan(pfChain(0, { links: 24 }));
   });
 });
 
