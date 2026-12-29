@@ -1,15 +1,16 @@
 import type { Kit } from "../../kit";
 import { on, paint, solid, unseen, type Face, type V2, type V3 } from "../../parts/forms";
-import { clump, fern, ivy } from "../../parts/green";
+import { clump, fern, ivy, VINE } from "../../parts/green";
+import { ware } from "../../parts/loose";
 import { lathe, luck } from "../../parts/hand";
 import { rgb } from "../../parts/mesh";
-import { crock } from "../../parts/odds";
+import { hung } from "../../parts/hung";
 import { place, type Spot } from "../../parts/plan";
 import { weeds } from "../../parts/used";
 import { stairs, takeoff } from "../../parts/ways";
 import { shade } from "../../steelwork";
 import { age, cord, ghost, lying, plank, quad, rock, seen, shed, steps, stone } from "./carve";
-import { basket, cob, mat, metate, mural, offerings, peel, pillar } from "./dress";
+import { basket, cob, jar, mat, metate, mural, offerings, peel, pillar } from "./dress";
 import { altar, fret, parapet, roofing, type Quarry } from "./temple";
 
 /** The long house by the plaza: five doors on the court side, a roof with a wall to duck behind, and a stair up the end. */
@@ -24,7 +25,7 @@ export function house(k: Kit, q: Quarry): { doors: Spot[]; gaps: Spot[] } {
   for (const at of fronts) for (const e of [-1, 1]) on(f, q.trim.surf, at + e * 0.9, 0, 0.06, 0.28, 2.4, 0.16, { tint: q.trim.tint }); steps(k, [0, -1], () => stairs(k, 24.6, -0.3, z1 + 0.3 + (roof + 0.3) * 1.42, "z-", 1.9, roof + 0.3, { m: q.wall }));
   for (const [a, b] of [[17.9, 19.6], [21, 23.2], [24.8, 27.2]] as V2[]) { ghost(k, () => k.slab(q.wall.surf, x0 - 0.1, x0 + 0.4, roof, roof + 0.95, a, b, { tint: q.wall.tint, bevel: 0.04 })); parapet(k, q, [x0 + 0.15, a], [x0 + 0.15, b], roof, 0.95, 0.5); } for (const [a, b] of [[18.4, 20.2], [21.8, 24], [25.2, 27]] as V2[]) { ghost(k, () => k.slab(q.wall.surf, a, b, roof, roof + 0.95, z0 - 0.1, z0 + 0.4, { tint: q.wall.tint, bevel: 0.04 })); parapet(k, q, [a, z0 + 0.15], [b, z0 + 0.15], roof, 0.95, 0.5); }
   gaps.push({ at: [x0, roof, 20.3], out: [-1, 0], kind: "gap" }, { at: [x0, roof, 24], out: [-1, 0], kind: "gap" }, { at: [21, roof, z0], out: [0, -1], kind: "gap" }); ghost(k, () => { k.slab(q.wall.surf, 22, 23.6, roof, roof + 1.7, 21.6, 23.4, { tint: q.wall.tint, bevel: 0.06 }); k.slab(q.dye.surf, 21.95, 23.65, roof + 1.2, roof + 1.45, 21.55, 23.45, { solid: false, tint: q.dye.tint }); }); altar(k, q, 22.8, roof, 22.5, 1.6, 1.7, 1.8); roofing(k, q, x1 + 0.25, roof, z0 - 0.25, x1 - x0 + 0.5, z1 - z0 + 0.5, (x, z) => Math.abs(x - 22.8) < 0.9 && Math.abs(z - 22.5) < 1); inHouse(k, q);
-  k.lamp([20.6, 2.6, 22.5], 0xffc890, 9, 8); k.lamp([24.8, 2.6, 23], 0xffc890, 9, 8); for (const [x, z] of [[19.4, 26], [25.6, 18.9]] as V2[]) { ghost(k, () => k.box(q.trim.surf, x, 0.05, z, 1.1, 0.6, 0.9, { tint: q.trim.tint })); altar(k, q, x, 0.05, z, 1.1, 0.6, 0.9); k.prop("antique_ceramic_vase_01", x, 0.65, z); } k.prop("jug_01", 25.4, 0.06, 26); k.prop("brass_vase_03", 19.3, 0.06, 18.8);
+  k.lamp([20.6, 2.6, 22.5], 0xffc890, 9, 8); k.lamp([24.8, 2.6, 23], 0xffc890, 9, 8); for (const [x, z] of [[19.4, 26], [25.6, 18.9]] as V2[]) { ghost(k, () => k.box(q.trim.surf, x, 0.05, z, 1.1, 0.6, 0.9, { tint: q.trim.tint })); altar(k, q, x, 0.05, z, 1.1, 0.6, 0.9); ware(k, "antique_ceramic_vase_01", x, 0.65, z); } ware(k, "jug_01", 25.4, 0.06, 26); ware(k, "brass_vase_03", 19.3, 0.06, 18.8);
   ivy(k, [x1 + 0.02, 0, z1 - 1], [x1 + 0.02, 0, z0 + 5], 3, { thick: 0.7 }); return { doors, gaps };
 }
 
@@ -81,11 +82,11 @@ function fallen(k: Kit, q: Quarry, x: number, z: number, yaw: number) { seen(k, 
 function inHouse(k: Kit, q: Quarry) {
   const { z0, z1 } = HOUSE, T = 0.7, y = 0.06; mural(k, { k, side: "x-", at: 22.35 }, z0 + T + 0.2, 21.5, 0.75, 2.7, q, 1); mural(k, { k, side: "x+", at: 22.85 }, 23.5, z1 - T - 0.2, 0.75, 2.7, q, 2);
   seen(k, (g) => {
-    const l = luck([22, 0, 22], 34); mat(g, lying([21.3, y + 0.012, 24.2], 0.08), 1.1, 1.9, l); mat(g, lying([23.6, y + 0.012, 19.0], Math.PI / 2 + 0.06), 0.9, 1.7, l); metate(g, [21.75, y, 19.0], 0.3); basket(g, [21.95, y, 19.75], 0.25, 0.3, l); for (let i = 0; i < 4; i++) cob(g, [21.95 + l(-0.1, 0.1), y + 0.17 + i * 0.03, 19.75 + l(-0.1, 0.1)], l(0, 6), l, 1.2);
-    for (const [x, z, r, h, tint] of [[26.0, 26.4, 0.24, 0.56, 0xa8583a], [25.95, 25.85, 0.17, 0.36, 0xc88a58], [23.15, 26.45, 0.2, 0.44, 0x8a4630], [21.0, 26.5, 0.21, 0.5, 0xb87048], [22.05, 26.55, 0.15, 0.3, 0xd0a070], [19.05, 21.05, 0.16, 0.34, 0xa8583a]] as const) crock(g, r > 0.18 ? "jar" : "bowl", [x, y, z], r, h, l, { tint, seg: 10 });
+    const l = luck([22, 0, 22], 34); mat(g, lying([21.3, y + 0.012, 24.2], 0.08), 1.1, 1.9, l); mat(g, lying([23.6, y + 0.012, 19.0], Math.PI / 2 + 0.06), 0.9, 1.7, l); metate(g, [21.75, y, 19.0], 0.3); basket(g, [21.95, y, 19.75], 0.25, 0.3, l, (b) => { for (let i = 0; i < 4; i++) cob(b, [21.95 + l(-0.1, 0.1), y + 0.17 + i * 0.03, 19.75 + l(-0.1, 0.1)], l(0, 6), l, 1.2); });
+    for (const [x, z, r, h, tint] of [[26.0, 26.4, 0.24, 0.56, 0xa8583a], [25.95, 25.85, 0.17, 0.36, 0xc88a58], [23.15, 26.45, 0.2, 0.44, 0x8a4630], [21.0, 26.5, 0.21, 0.5, 0xb87048], [22.05, 26.55, 0.15, 0.3, 0xd0a070], [19.05, 21.05, 0.16, 0.34, 0xa8583a]] as const) jar(g, r > 0.18 ? "jar" : "bowl", [x, y, z], r, h, l, { tint, seg: 10 });
     basket(g, [23.2, y, 26.0], 0.2, 0.22, l); offerings(g, [19.4, 0.66, 25.72], 0, 0.9, l, true); offerings(g, [25.6, 0.66, 19.2], 0, 0.9, l, false);
     // maize on a pole under the roof, hung by the husk
-    for (const [x, a, b] of [[21.85, 17.95, 20.9], [23.35, 23.6, 26.9]] as const) { plank(g, [x, 3.2, a], [x, 3.2, b], 0.05, 0.05, 0x9a7a50, l, { under: true }); for (let z = a + 0.25; z < b - 0.1; z += l(0.2, 0.36)) for (let i = 0; i < 2; i++) cob(g, [x + (i ? 0.045 : -0.045), 3.04 - i * 0.05, z], l(0, 6), l, Math.PI + (i ? 0.25 : -0.25)); }
+    for (const [x, a, b] of [[21.85, 17.95, 20.9], [23.35, 23.6, 26.9]] as const) { plank(g, [x, 3.2, a], [x, 3.2, b], 0.05, 0.05, 0x9a7a50, l, { under: true }); for (let z = a + 0.25; z < b - 0.1; z += l(0.2, 0.36)) hung(g, [x, 3.2, z], () => { for (let i = 0; i < 2; i++) cob(g, [x + (i ? 0.045 : -0.045), 3.04 - i * 0.05, z], l(0, 6), l, Math.PI + (i ? 0.25 : -0.25)); }, { ...VINE, most: 0.9 }); }
   });
 }
 /** The hut: posts with bark on, walls of split cane lashed to two rails, a roof of thatch in four coats on poles, and somebody's hammock. */
@@ -101,6 +102,6 @@ function hutLook(k: Kit, x: number, y: number, z: number, w: number, d: number, 
     rock(g, [x, top - 0.12, z], R * 2 + 0.7, 0.32, 0.5, 0xb89860, { s: "thatch", round: 0.15, rim: 0.12, foot: true, plain: true });
     // a hammock from post to post, a hearth with a pot on it, and the washing-up
     const a: V3 = [x - w + 0.1, y + 1.5, z - d + 0.2], b: V3 = [x - 0.4, y + 1.55, z - d + 0.12]; for (let i = 0; i < 6; i++) { const at = (t: number, s: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(Math.PI * t) * (0.95 - Math.abs(s) * 0.45), a[2] + (b[2] - a[2]) * t + 0.12 * Math.sin(Math.PI * t) + s * 0.42 * (0.12 + Math.sin(Math.PI * t))], t = i / 6, u = (i + 1) / 6; for (const s of [-1, 0]) { const Q = [at(t, s), at(u, s), at(u, s + 1), at(t, s + 1)]; for (const P of [Q, [...Q].reverse()]) quad(g, "thatch", P, () => rgb((i + s) % 2 ? 0xc85a3a : 0xe0c890)); } }
-    for (let i = 0; i < 7; i++) { const t = (i / 7) * Math.PI * 2; rock(g, [x + 1.55 + Math.cos(t) * 0.36, y, z + 1.35 + Math.sin(t) * 0.36], 0.2, l(0.11, 0.17), 0.16, 0x9a948a, { yaw: -t + 1.57, round: 0.05, rim: 0.05, green: 0 }); } crock(g, "jar", [x + 1.55, y + 0.1, z + 1.35], 0.19, 0.34, l, { tint: 0x5a3a2c, seg: 10 }); for (const [p, q, s] of [[2.5, -1.7, 0.2], [2.45, -1.2, 0.13], [-2.5, 1.7, 0.22]] as const) crock(g, "jar", [x + p, y, z + q], s, s * 2.2, l, { tint: l.pick([0xa8583a, 0xc88a58]), seg: 9 }); mat(g, lying([x - 1.3, y + 0.012, z + 0.3], 0.1), 0.95, 1.7, l); basket(g, [x - 2.45, y, z + 1.1], 0.22, 0.26, l); cob(g, [x + 2.1, y + 0.03, z + 1.3], 1, l);
+    for (let i = 0; i < 7; i++) { const t = (i / 7) * Math.PI * 2; rock(g, [x + 1.55 + Math.cos(t) * 0.36, y, z + 1.35 + Math.sin(t) * 0.36], 0.2, l(0.11, 0.17), 0.16, 0x9a948a, { yaw: -t + 1.57, round: 0.05, rim: 0.05, green: 0 }); } jar(g, "jar", [x + 1.55, y + 0.1, z + 1.35], 0.19, 0.34, l, { tint: 0x5a3a2c, seg: 10 }); for (const [p, q, s] of [[2.5, -1.7, 0.2], [2.45, -1.2, 0.13], [-2.5, 1.7, 0.22]] as const) jar(g, "jar", [x + p, y, z + q], s, s * 2.2, l, { tint: l.pick([0xa8583a, 0xc88a58]), seg: 9 }); mat(g, lying([x - 1.3, y + 0.012, z + 0.3], 0.1), 0.95, 1.7, l); basket(g, [x - 2.45, y, z + 1.1], 0.22, 0.26, l); cob(g, [x + 2.1, y + 0.03, z + 1.3], 1, l);
   });
 }

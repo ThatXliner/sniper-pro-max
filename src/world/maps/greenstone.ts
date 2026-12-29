@@ -1,6 +1,7 @@
 import type { Kit, MapPlan, Post } from "../kit";
 import { paint, type V2, type V3 } from "../parts/forms";
 import { bigLeaf, bush, fern, ivy, jungleTree, palm, reeds, tufts } from "../parts/green";
+import { leafy } from "../parts/loose";
 import { boulder, clamp, ground, hemIn, noise, scatter, stones } from "../parts/ground";
 import { ruin } from "../parts/masonry";
 import { lit } from "../parts/moods";
@@ -13,7 +14,7 @@ import { ball, basket, dig, finds, idol, offerings, ropeBridge, tag, theodolite 
 import { SUN } from "./greenstone/pictures";
 import { altar, court, pyramid, rings, stela, stelaShape, tablet, TOP, WAY, type Quarry } from "./greenstone/temple";
 import { hall, house, hut, low as bank, pave, stump } from "./greenstone/town";
-import { ADIT, adit, cenote, DEEP, perch, POOL, RIM, shelf, TURF } from "./greenstone/wilds";
+import { ADIT, adit, BUSH, cenote, DEEP, JUNGLE, perch, POOL, RIM, shelf, TURF } from "./greenstone/wilds";
 
 /*
  * Two cities at either end of one plaza, a pyramid each. Mirrored across the middle, so the pool is on the same side for both; one is green stone gone back to the jungle, the other red paint and a survey camp.
@@ -54,8 +55,8 @@ function city(k: Kit): Lookouts {
   // the back of the city: where you start
   if (lost) { hut(k, 24.6, 72.6, q); hut(k, -25, 73, q); stela(k, -6.4, land.y(-6.4, 72), 72, 0.4, q, 2.2); stela(k, 8.6, land.y(8.6, 70.6), 70.6, -0.3, q, 2.4); campfire(k, land.at(17.4, 74.4)); for (const [x, z] of [[-12, 77.4], [4, 78], [15.6, 78]] as V2[]) boulder(k, land.at(x, z), 1.1, 1.2, { s: "mossRock" }); }
   else { tent(k, land.at(24.6, -72.6).map((v, i) => (i === 2 ? -v : v)) as V3, Math.PI, { kind: "army", tint: 0xc8bc94, tint2: 0x8a7a50 }); tent(k, [-25, -0.3, 73], Math.PI, { kind: "marquee", tint: 0xe8e0c8, tint2: 0x5a7a68 }); crates(k, [16.6, -0.2, 75], 0.4, 4); crates(k, [-12.6, -0.2, 74.6], 1.2, 5); k.prop("wooden_table_02", -6.6, -0.22, 73, 0.2); campfire(k, [18.6, -0.25, 69.6]); stela(k, 8.2, -0.3, 71.4, 0.5, q, 2.2); survey(k); }
-  ivy(k, [15.28, 2.1, 60], [15.28, 2.1, 55], 1.8, { hang: true, thick: lost ? 1 : 0.4 }); if (lost) { for (const [x, z, w] of [[-16.98, 44, 8], [-15.28, 56, 6], [-13.58, 47, 5]] as const) { const y = x < -16 ? 0 : x < -15 ? 2 : 4; ivy(k, [x - 0.05, y, z], [x - 0.05, y, z + w], 1.95, { hang: true, thick: 0.9 }); } for (const [x, y, z] of [[-14.4, 4, 36.6], [14.2, 4, 40], [-11, 8, 60], [12.8, 6, 37.4], [16.1, 2, 62], [-9.4, 10, 43]] as const) { bush(k, [x, y, z], { r: 0.7, cell: "jungle" }); fern(k, [x + 0.3, y, z + 1.1], 0.6); } palm(k, [-16.1, 2, 63], { h: 5, lean: 1.2 });
-    for (const [x, w, y, z] of [[-14, 5, 0, 67], [5, 4, 0, 67], [12, 4.5, 0, 67], [-9, 5, 2, 65.3], [7, 6, 2, 65.3], [-11, 7, 4, 63.6], [3, 6, 4, 63.6], [-6, 8, 6, 61.9]] as const) { ivy(k, [x, y, z + 0.06], [x + w, y, z + 0.06], 1.95, { hang: true, thick: 1 }); if (y) bush(k, [x + w / 2, y, z + 0.9], { r: 0.6, cell: "jungle" }); } }
+  ivy(k, [15.28, 2.1, 60], [15.28, 2.1, 55], 1.8, { hang: true, thick: lost ? 1 : 0.4 }); if (lost) { for (const [x, z, w] of [[-16.98, 44, 8], [-15.28, 56, 6], [-13.58, 47, 5]] as const) { const y = x < -16 ? 0 : x < -15 ? 2 : 4; ivy(k, [x - 0.05, y, z], [x - 0.05, y, z + w], 1.95, { hang: true, thick: 0.9 }); } for (const [x, y, z] of [[-14.4, 4, 36.6], [14.2, 4, 40], [-11, 8, 60], [12.8, 6, 37.4], [16.1, 2, 62], [-9.4, 10, 43]] as const) { leafy(k, () => bush(k, [x, y, z], { r: 0.7, cell: "jungle" }), BUSH); fern(k, [x + 0.3, y, z + 1.1], 0.6); } palm(k, [-16.1, 2, 63], { h: 5, lean: 1.2 });
+    for (const [x, w, y, z] of [[-14, 5, 0, 67], [5, 4, 0, 67], [12, 4.5, 0, 67], [-9, 5, 2, 65.3], [7, 6, 2, 65.3], [-11, 7, 4, 63.6], [3, 6, 4, 63.6], [-6, 8, 6, 61.9]] as const) { ivy(k, [x, y, z + 0.06], [x + w, y, z + 0.06], 1.95, { hang: true, thick: 1 }); if (y) leafy(k, () => bush(k, [x + w / 2, y, z + 0.9], { r: 0.6, cell: "jungle" }), BUSH); } }
   return { temple: t.doors, roof: t.gaps, doors: h.doors, top: h.gaps };
 }
 
@@ -72,8 +73,8 @@ function survey(k: Kit) {
   });
 }
 
-/** Bark and timber come out nearly black under this sun, so they're lifted once everything's drawn. */
-function brighten(k: Kit) { for (const [s, by] of [["bark", 2.1], ["wood", 1.9]] as const) { const c = k.batches.get(s)?.col ?? []; for (let i = 0; i < c.length; i++) c[i]! *= by; } }
+/** Bark and timber come out nearly black under this sun, so they're lifted once everything's drawn, vines and all. */
+function brighten(k: Kit) { for (const drawn of [k.batches, ...k.hung.map((h) => h.drawn.body)]) for (const [s, by] of [["bark", 2.1], ["wood", 1.9]] as const) { const c = drawn.get(s)?.col ?? []; for (let i = 0; i < c.length; i++) c[i]! *= by; } }
 
 /** The middle, which nobody owns. */
 function middle(k: Kit) {
@@ -83,8 +84,8 @@ function middle(k: Kit) {
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.box("mossRock", x + 7.9 - i * 0.7, y - 0.6, z + s * 3, 1.3, 1.6 - i * 0.42, 1.6, { tint: 0xc8ccb0, bevel: 0.1 });
   // the jungle
   const open = (u: number, v: number) => { const a = Math.abs(v); return Math.abs(u) > 31 + (a > 68 ? -8 : 0) && pond(u, v) > 20 && !(u > 26 && u < 40 && a < 6) && Math.hypot(u - A[0], a - A[2]) > 4 && Math.hypot(u - B[0], a - B[2]) > 4 && Math.abs(Math.abs(u) - 41) > 1.6; };
-  for (const s of [-1, 1]) { for (const [a, b, h] of [[-46, 30, 18], [-38, 41, 20], [-47, 52, 19], [-37, 66, 17], [-48, 12, 17], [42, 40, 19], [38, 62, 18], [50, 20, 17]] as const) jungleTree(k, land.at(a, s * (b + (s > 0 ? 0 : 1.4))), { h }); for (const [a, b] of [[40.4, 16], [33, 70], [-34, 74], [12, 78.4], [-18, 78]] as V2[]) palm(k, land.at(a, s * b), { lean: 1.4 }); }
-  scatter(k, land, [-51, 51], [-78, 78], 60, 5, (p, i) => (i % 3 ? bush(k, p, { r: k.rand(0.8, 1.4), cell: "jungle" }) : boulder(k, p, k.rand(0.8, 1.3), k.rand(1, 1.5), { s: "mossRock" })), open); scatter(k, land, [-51, 51], [-79, 79], 260, 1.9, (p, i) => (i % 2 ? bigLeaf(k, p) : fern(k, p)), (u, v) => Math.abs(u) > 30 && pond(u, v) > 19); scatter(k, land, [-30, 30], [-79, 79], 150, 2.2, (p, i) => (i % 3 ? fern(k, p, k.rand(0.5, 0.9)) : bush(k, p, { r: k.rand(0.4, 0.7), cell: "jungle" })), (u, v) => (Math.abs(u) > 17.6 || Math.abs(v) > 69) && pond(u, v) > 19 && !(Math.abs(u) > 17 && Math.abs(u) < 28 && Math.abs(v) < 34) && Math.abs(u - ADIT) > 4.4);
+  for (const s of [-1, 1]) { for (const [a, b, h] of [[-46, 30, 18], [-38, 41, 20], [-47, 52, 19], [-37, 66, 17], [-48, 12, 17], [42, 40, 19], [38, 62, 18], [50, 20, 17]] as const) { const p = land.at(a, s * (b + (s > 0 ? 0 : 1.4))); leafy(k, () => jungleTree(k, p, { h, vines: "swing" }), JUNGLE); } for (const [a, b] of [[40.4, 16], [33, 70], [-34, 74], [12, 78.4], [-18, 78]] as V2[]) palm(k, land.at(a, s * b), { lean: 1.4 }); }
+  scatter(k, land, [-51, 51], [-78, 78], 60, 5, (p, i) => (i % 3 ? leafy(k, () => bush(k, p, { r: k.rand(0.8, 1.4), cell: "jungle" }), BUSH) : boulder(k, p, k.rand(0.8, 1.3), k.rand(1, 1.5), { s: "mossRock" })), open); scatter(k, land, [-51, 51], [-79, 79], 260, 1.9, (p, i) => (i % 2 ? bigLeaf(k, p) : fern(k, p)), (u, v) => Math.abs(u) > 30 && pond(u, v) > 19); scatter(k, land, [-30, 30], [-79, 79], 150, 2.2, (p, i) => (i % 3 ? fern(k, p, k.rand(0.5, 0.9)) : leafy(k, () => bush(k, p, { r: k.rand(0.4, 0.7), cell: "jungle" }), BUSH)), (u, v) => (Math.abs(u) > 17.6 || Math.abs(v) > 69) && pond(u, v) > 19 && !(Math.abs(u) > 17 && Math.abs(u) < 28 && Math.abs(v) < 34) && Math.abs(u - ADIT) > 4.4);
   tufts(k, land, [-51, 51], [-79, 79], 3600, { size: 0.95, ok: (u, v) => (Math.abs(u) > 15.6 || Math.abs(v) > 68) && pond(u, v) > 18.5 }); for (const s of [-1, 1]) { reeds(k, land, [[43.6, s * 8], [45, s * 30], [43, s * 56]], 40, 0.5); for (const [a, b] of [[-15.8, 36], [28.8, 30], [-13, 14.6]] as V2[]) stones(k, land, a, s * b, 1.6, 7, "mossRock"); }
   for (let i = 0; i < 300; i++) { const a = k.rand(0, 6.283), t = k.rand(0, 1) ** 1.5, u = Math.cos(a) * (62 + t * 70), v = Math.sin(a) * (90 + t * 70); jungleTree(k, land.at(u, v), { h: k.rand(14, 21), far: true }); }
   for (let i = 0; i < 620; i++) { const s = i % 2 ? 1 : -1, far = 2 + 16 * k.rand() ** 1.6, p: V2 = i % 3 ? [s * (EDGE + far), k.rand(-96, 96)] : [k.rand(-66, 66), s * (END + far)]; bush(k, land.at(...p), { r: k.rand(1.5, 3), cell: k.rand() < 0.7 ? "jungle" : "broad", far: true, tint: k.pick([0xffffff, 0xd8f0b0, 0xb0d8a0]) }); }

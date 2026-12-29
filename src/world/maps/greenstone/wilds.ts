@@ -1,6 +1,8 @@
 import type { Kit } from "../../kit";
 import { around, paint, prism, type Rect, type V2, type V3 } from "../../parts/forms";
-import { fern, ivy, jungleTree, lilyPads } from "../../parts/green";
+import { fern, ivy, jungleTree, lilyPads, VINE } from "../../parts/green";
+import { hung } from "../../parts/hung";
+import { crumbles, leafy } from "../../parts/loose";
 import { clamp, noise } from "../../parts/ground";
 import { limb, mix, skin } from "../../parts/mesh";
 import { lathe, luck, stain } from "../../parts/hand";
@@ -15,6 +17,8 @@ import type { Quarry } from "./temple";
 import { pave } from "./town";
 
 export const TURF = 0xd4ecb0, DEEP = -5.6, POOL: V3 = [-34, -7, 0], RIM = 10.9, ADIT = -27, HATCH: Rect = [ADIT - 1.1, ADIT + 1.1, 37, 45.1];
+/** What flies out of a giant when it's shot, and out of a bush. */
+export const JUNGLE = { leaf: 0.46, many: 210 }, BUSH = { leaf: 0.24, many: 50, times: 3 };
 /** Height of the shelf round the pool at an angle, 0 toward the plaza: level on that side, then a path up to the brink either way. */
 export const shelf = (a: number) => { const d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return mix(DEEP, -0.02, clamp((d - 1.35) / 1.62)); };
 
@@ -28,7 +32,7 @@ export function cenote(k: Kit) {
   skin(k, "grass", Array.from({ length: N }, (_, i): V3[] => { const a = (i / N) * Math.PI * 2; return [at(a, 12.2, 0.02), at(a, 14.2, 0.07), at(a, 17, 0.05), at(a, 18.8, -0.4)]; }), { closed: true, tint: TURF });
   k.cyl("mossRock", cx, water - 1.4, cz, 8.4, 8.4, 0.95, 24, { tint: 0xa8b090 }); k.cyl("river", cx, water - 0.03, cz, 8.3, 8.3, 0.03, 30, { solid: false }); lilyPads(k, cx - 3, water, cz + 4, 2, 16); lilyPads(k, cx - 3.4, water, cz - 4, 1.8, 14);
   // a stump of rock in the pool, and what hangs down from the brink
-  k.cyl("mossRock", cx, water - 0.6, cz, 1.9, 1.35, 2.6, 9, { tint: 0xc8ccb0 }); for (let i = 0; i < 44; i++) { const a = k.rand(0, 6.283), h = -shelf(a); if (h < 2.2) continue; const L = k.rand(0.35, 0.85) * h, r = RIM - 0.35; limb(k, "bark", [at(a, r + 0.4, 0.05), at(a, r - 0.1, -L * 0.4), at(a + 0.01, r - 0.05, -L)], () => 0.025, 3, { solid: false, soup: false, tint: () => [0.5, 0.6, 0.3] }); }
+  k.cyl("mossRock", cx, water - 0.6, cz, 1.9, 1.35, 2.6, 9, { tint: 0xc8ccb0 }); for (let i = 0; i < 44; i++) { const a = k.rand(0, 6.283), h = -shelf(a); if (h < 2.2) continue; const L = k.rand(0.35, 0.85) * h, r = RIM - 0.35; hung(k, at(a, r + 0.4, 0.05), () => limb(k, "bark", [at(a, r + 0.4, 0.05), at(a, r - 0.1, -L * 0.4), at(a + 0.01, r - 0.05, -L)], () => 0.025, 3, { solid: false, soup: false, tint: () => [0.5, 0.6, 0.3] }), VINE); }
   for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283, h = -shelf(a); if (h < 1.2 || (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) > 0.7 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 1)) continue; const e = 0.13; ivy(k, at(a - e, RIM - 0.25, -Math.min(h, 2.6 + (i % 3))), at(a + e, RIM - 0.25, -Math.min(h, 2.6 + (i % 3))), Math.min(h, 2.6 + (i % 3)), { hang: true, thick: 1.1 }); }
   for (let i = 0; i < 26; i++) { const a = k.rand(0, 6.283); fern(k, at(a, RIM + k.rand(0.5, 2.6), 0.05), k.rand(0.4, 0.8)); }
   for (const a of [-0.35, 0.35, 1.5, -1.5]) k.lamp(at(a, 7.6, shelf(a) + 2.4), 0xe4fff0, 10, 11);
@@ -39,7 +43,7 @@ export function cenote(k: Kit) {
 function passage(k: Kit, q: Quarry, z0: number, z1: number) {
   const m = q.wall, H = 2.4, y = DEEP; k.slab("concrete", ADIT - 1.5, ADIT + 1.5, y - 0.4, y, z0, z1, { bevel: 0, tint: shade(q.paving.tint, 0.85), draw: { min: [0.4, 0, 0], max: [-0.4, 0, 0] } }); k.slab("river", ADIT - 0.28, ADIT + 0.28, y + 0.004, y + 0.016, z0, z1, { solid: false, bevel: 0 }); k.slab(m.surf, ADIT - 1.5, ADIT + 1.5, y + H, y + H + 0.3, z0, z1, { bevel: 0, tint: m.tint });
   for (const e of [-1, 1]) { k.slab(m.surf, ADIT + e * 1.1, ADIT + e * 1.5, y - 0.4, y + H + 0.3, z0, z1, { bevel: 0, tint: m.tint }); k.slab(q.trim.surf, ADIT + e * 0.86, ADIT + e * 1.1, y + H - 0.32, y + H, z0, z1, { solid: false, bevel: 0.02, tint: q.trim.tint }); ghost(k, () => k.slab(q.dye.surf, ADIT + e * 1.07, ADIT + e * 1.1, y + 1.0, y + 1.3, z0, z1, { solid: false, bevel: 0, tint: q.dye.tint })); }
-  underground(k, q, z0, z1);
+  underground(k, q, z0, z1); crumbles(k, [ADIT - 1.1, y + H, z0], [ADIT + 1.1, y + H + 0.3, z1]); for (const e of [-1, 1]) crumbles(k, [ADIT + (e > 0 ? 1.1 : -1.4), y, z0], [ADIT + (e > 0 ? 1.4 : -1.1), y + H, z1]);
   const n = 6; for (let i = 0; i <= n; i++) { const z = z0 + 1 + ((z1 - z0 - 2) * i) / n, e = i % 2 ? 1 : -1; for (const g of [-1, 1]) k.box(q.trim.surf, ADIT + g * 1.02, y, z, 0.2, H - 0.3, 0.5, { solid: false, tint: q.trim.tint, bevel: 0.03 }); k.box(q.trim.surf, ADIT, y + H - 0.24, z, 2.2, 0.26, 0.5, { solid: false, tint: q.trim.tint, bevel: 0.03 }); if (i === n) continue; const l = z + (z1 - z0 - 2) / n / 2; k.box(q.trim.surf, ADIT + e * 0.98, y + 1.36, l, 0.26, 0.1, 0.5, { solid: false, tint: q.trim.tint, bevel: 0.02 }); ghost(k, () => { k.cyl("terracotta", ADIT + e * 0.96, y + 1.46, l, 0.07, 0.12, 0.1, 9, { solid: false }); k.cyl("lampAmber", ADIT + e * 0.96, y + 1.55, l, 0.06, 0.02, 0.15, 7, { solid: false }); }); seen(k, (g) => oilLamp(g, [ADIT + e * 0.96, y + 1.46, l], -e)); k.lamp([ADIT + e * 0.2, y + 1.8, l], 0xffe0bc, 12, 11); }
 }
 
@@ -56,7 +60,7 @@ export function adit(k: Kit, q: Quarry) {
 
 /** A giant with a deck built round it. `gaps` leave the rail off where a bridge comes in: side, middle, along that side. `climb` winds a ramp up to it from the ground, `ground` lower down. */
 export function perch(k: Kit, p: V3, ground: number, h: number, gaps: ["x-" | "x+" | "z-" | "z+", number][], climb = false) {
-  const [x, y, z] = p, R = 2.6; jungleTree(k, [x, ground, z], { h, wide: 1.2, vines: false }); treeDeck(k, () => { for (const [a, b, c, d] of around([-R, R, -R, R], [[-0.95, 0.95, -0.95, 0.95]])) landing(k, x + a, x + b, y, z + c, z + d, { kind: "wood" }); }, x, y, z, R, 0.95);
+  const [x, y, z] = p, R = 2.6; leafy(k, () => jungleTree(k, [x, ground, z], { h, wide: 1.2, vines: false }), JUNGLE); treeDeck(k, () => { for (const [a, b, c, d] of around([-R, R, -R, R], [[-0.95, 0.95, -0.95, 0.95]])) landing(k, x + a, x + b, y, z + c, z + d, { kind: "wood" }); }, x, y, z, R, 0.95);
   const all = climb ? [...gaps, ["x+", 1.45] as const] : gaps; for (const side of ["x-", "x+", "z-", "z+"] as const) { const X = side[0] === "x", s = (side[1] === "+" ? 1 : -1) * (R - 0.05), at = (u: number): V3 => (X ? [x + s, y, z + u] : [x + u, y, z + s]); let from = -R; for (const [, m] of all.filter((g) => g[0] === side).sort((a, b) => a[1] - b[1])) { rail(k, at(from), at(m - 0.95), "wood"); from = m + 0.95; } rail(k, at(from), at(R), "wood"); }
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as V2[]) prism(k, paint("wood", 0xb89878), "x", x + a * 1.7 - 0.09, x + a * 1.7 + 0.09, [[z + b * 0.7, y - 2.4], [z + b * 0.7, y - 2.1], [z + b * 2.5, y - 0.2], [z + b * 2.5, y - 0.45]], false);
   if (!climb) return; const Q = 3.4, up = y - ground; place(k, { x, y: ground, z, yaw: -Math.PI / 2 }, () => { catwalk(k, [[Q, 0, -Q - 1.5], [Q, up * 0.27, Q], [-Q, up * 0.53, Q], [-Q, up * 0.79, -Q], [0.6, up, -Q]], 1.45, { kind: "wood", legs: -0.4 }); landing(k, 0.5, 2.4, up, -Q - 0.72, -R + 0.02, { kind: "wood", rails: ["x1", "z0"] }); });

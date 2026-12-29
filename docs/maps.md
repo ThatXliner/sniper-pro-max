@@ -119,6 +119,11 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `ware(k, "jug_01", x, y, z)` puts down a small model that smashes or gets knocked over. The models are in `WARES`.
 - `wallTile` is a few tiles off a wall. Draw them a few millimetres clear of it with the bare bed behind, as `looseTiles` in deepend/pool.ts does.
 - `pine(k, p, { snow: true })` drops its snow when it's shot, on every map. For another kind of tree, wrap what draws it in `laden(k, p, height, width, draw)`.
+- `leafy(k, draw, { leaf, many, times })` round any tree, bush or hedge makes it burst into leaves where it's shot. They drift down for a few seconds and lie there until the next round. The ones it was drawn with stay, so it hides just as much, and an autumn tree sheds leaves in its own colour: `leafy(k, () => broadleaf(k, p, { tint: 0xd08a3c }), { leaf: 0.2, many: 120 });`
+  - `leaf` is their length in metres. Go for bigger than life, since people see them from 20 m off: 0.46 on Green Stone's giants, 0.24 on its bushes. `many` is how many fly at a hit from a big gun, and `times` how often it can happen in a round. All the leaves on a map are one draw call, and there's none until the first hit.
+  - Wrap each tree by itself, and only those a round can get to.
+- `crumbles(k, lo, hi)` has dust and crumbs pour out of old stone for a couple of seconds wherever it's shot. It draws nothing and keeps the bullet marks: give it the corners of a wall you've built already.
+- `jungleTree(k, p, { vines: "swing" })` hangs its vines so they swing when they're shot or run past. Hang your own with `VINE` from green.ts: `hung(k, [x, top, z], (g) => drawVine(g), VINE);`
 
 **Thin ice.** Say where it is in the map's plan, beside `ambience`. Shots and grenades crack it, the cracks stay until the next round, and it creaks under whoever walks on it, for them alone. It's still as solid as you built it.
 - `ice: [{ x: [-9, 9], z: [-24, 24], y: -2.4, holes: [[-5.8, 5.6, 1.1]] }]` is a sheet of `packIce` with its top at `y`. Each hole is x, z and how far across from its middle. A shot there splashes, and no crack is drawn over it. A map can have 8 holes.

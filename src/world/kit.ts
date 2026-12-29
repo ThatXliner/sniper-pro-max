@@ -66,7 +66,7 @@ export interface Pane {
 export type Cry = readonly [cue: string, gain: number, rate?: number];
 /** One sort of thing that comes off when it's shot, and stays off until the next round. The common ones are in parts/loose.ts. */
 export interface LooseKind {
-  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, `trickles` stays put and lets something run out of the hole for a while, `spills` is a mound that sinks as it runs over the edge of whatever it stands on, into a pile below, `sheds` is a tree that stays and loses what lies on its branches, from where it was hit on down, and `rolls` goes off on its wheels the way it was pushed, until it runs out of go, floor or room */ does: "slides" | "drops" | "bursts" | "trickles" | "sheds" | "spills" | "rolls";
+  /** `slides` goes down the slope it lies on and over the edge, `drops` falls, `bursts` goes to pieces where it is, `trickles` stays put and lets something run out of the hole for a while, `spills` is a mound that sinks as it runs over the edge of whatever it stands on, into a pile below, `sheds` is a tree that stays and loses what lies on its branches, from where it was hit on down, `scatters` is a tree that keeps every leaf it has while others burst out of it, and `rolls` goes off on its wheels the way it was pushed, until it runs out of go, floor or room */ does: "slides" | "drops" | "bursts" | "trickles" | "sheds" | "scatters" | "spills" | "rolls";
   /** what it breaks into: how many of each, how long one is in metres, and what colour, which is its own unless told otherwise. Glass can be seen through, and cloth is thin and lies about for a while */ bits?: readonly { n: number; size: number; hex?: number; glass?: boolean; cloth?: boolean }[];
   /** the puff that goes with it: how much, and what colour */ dust?: { n: number; hex: number };
   /** cut glass, that flashes in these colours as it falls */ glints?: readonly number[];
@@ -77,12 +77,15 @@ export interface LooseKind {
   /** metres a second it's knocked up and away at, for something light on a table: a basket leaves the counter. For one that slides, how fast it comes out over the edge. Left out, it mostly just falls */ flies?: number;
   /** as it comes off, and as it lands */ off?: Cry; land?: Cry;
 }
+/** The leaves of a tree, for one that scatters them. */
+export interface Crown { /** balls that between them hold every leaf, all as big as `r` */ clumps: V3[]; r: number; /** how long one leaf is in metres, how many fly out at a hit from a big gun, their colour, and which spray on the sheet of leaves it was drawn with */ leaf: number; many: number; tint: V3; spray: readonly [col: number, row: number] }
 /** Something that comes off when it's shot. It's only a picture: feet, bullets and light go by what's in the soup, whether it's still there or not. */
 export interface LooseThing {
   kind: LooseKind; /** the middle of the box round it */ at: V3; /** which way the box's sides face: along, up and out, or down the slope for one that slides */ axes: [V3, V3, V3]; /** half its size along each */ half: V3;
   /** how far its middle slides before there's nothing under it. 0 for one that doesn't */ far: number; /** it's as far to the other side, so it goes whichever way it's pushed */ either?: boolean; /** the model it's drawn with, if it's one of those */ prop?: PropPlacement;
   /** it swings along with the thing at this place in the kit's `hung`, until it comes off */ hangs?: number;
   /** what's drawn, as it was built. Nothing for one that a machine moves, since the machine draws it */ drawn: Map<SurfaceId, Batch>; /** the part of a machine it is, so it can be hit wherever that has got to */ on?: Part; /** for one that sheds: its corners among the map's own leaves, from the first to just past the last */ leaves?: [from: number, to: number];
+  /** for one that scatters. It's in the list as many times as it can burst in one round, and they all share this */ crown?: Crown;
 }
 
 /** A spot a bot can fight from: it hides at `cover` and shoots from `peek`. */
@@ -265,6 +268,7 @@ export class Kit {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
       drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);
     }
+    for (const c of new Set(this.looseThings.slice(from.looseThings).flatMap((t) => t.crown ?? []))) { c.clumps = c.clumps.map(put); c.r *= g; c.leaf *= g; }
     for (const t of this.looseThings.slice(from.looseThings)) { t.at = put(t.at); t.axes = [turn(t.axes[0]), turn(t.axes[1]), turn(t.axes[2])]; t.half = [t.half[0] * g, t.half[1] * g, t.half[2] * g]; t.far *= g; drawn(t.drawn.values()); }
   }
 

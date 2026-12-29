@@ -12,6 +12,7 @@ import { Fittings } from "./fittings";
 import { Movers } from "./movers";
 import { Collision } from "./collision";
 import { CracksDrawn } from "./cracks";
+import { LeavesDrawn } from "./leaves";
 import { LooseDrawn } from "./loose";
 import { BooksDrawn } from "./shelves";
 import { Shelf } from "../game/shelves";
@@ -195,7 +196,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const belfry = new Belfry([...kit.bells, ...kit.hung], movers, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   const glazing = new Glazing(kit.panes, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, true)); if (surfaceOf(id).decal) m.renderOrder = -1; m.matrixAutoUpdate = m.frustumCulled = false; return m; });
   const books = kit.shelved ? new BooksDrawn(new Shelf(kit.shelved), (group.getObjectByName("books") as THREE.Mesh).geometry.getAttribute("position") as THREE.BufferAttribute, group, (b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial("books", true, rough)); m.matrixAutoUpdate = m.frustumCulled = false; return m; }) : null;
-  const looseDrawn = new LooseDrawn(kit.looseThings, group, (id, b, casts) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)), { leaf, airy } = surfaceOf(id); if (leaf) { const cast = new THREE.Mesh(m.geometry, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = cast.frustumCulled = false; group.add(cast); } else if (casts && !airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds), movers, () => (group.getObjectByName("leaves") as THREE.Mesh | undefined)?.geometry ?? null, books);
+  const looseDrawn = new LooseDrawn(kit.looseThings, group, (id, b, casts) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)), { leaf, airy } = surfaceOf(id); if (leaf) { const cast = new THREE.Mesh(m.geometry, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = cast.frustumCulled = false; group.add(cast); } else if (casts && !airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds), movers, () => (group.getObjectByName("leaves") as THREE.Mesh | undefined)?.geometry ?? null, books, kit.looseThings.some((t) => t.crown) ? new LeavesDrawn(group, (b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial("leaves", false, rough)); m.matrixAutoUpdate = m.frustumCulled = false; return m; }) : null);
   const byProp = Map.groupBy(kit.props, (p) => p.id);
   await Promise.all([...byProp].map(async ([id, list]) => {
     for (const src of await propMeshes(id)) {
