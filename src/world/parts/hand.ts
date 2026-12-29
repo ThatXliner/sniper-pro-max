@@ -2,7 +2,7 @@
  * What makes one of a thing differ from the next, without moving anything that matters. A finished map has its light baked and its bots' jumps worked out, so its solid shapes and the kit's own dice have to come out exactly as they were.
  * Take chances from `luck`, which goes by where on the map a thing stands, and draw with `seen` or `instead`, which only add to the picture.
  */
-import { Kit, Turned, freed, vertex, type Batch } from "../kit";
+import { FLOATS, Kit, Turned, freed, vertex, type Batch } from "../kit";
 import { surfaceOf, type SurfaceId } from "../surfaces";
 import { batch, hash, mix, noise, rgb, type V2, type V3 } from "./mesh";
 
@@ -57,8 +57,21 @@ export function billows(k: Kit, make: () => void, free?: (p: V3) => number, what
   const { pos } = b, loose = freed(b); let top = -Infinity; if (!free) for (let i = was + 1; i < pos.length; i += 3) top = Math.max(top, pos[i]!);
   for (let i = was; i < pos.length; i += 3) loose[i / 3] = free ? Math.max(0, free([pos[i]!, pos[i + 1]!, pos[i + 2]!])) : top - pos[i + 1]!;
 }
+/** Builds, and stretches some of the cloth it drew tight: a tent roof, which dips where somebody lands and is still otherwise. `free` says how many metres a spot is from whatever holds it, and 0 for what doesn't give. It's cut into smaller pieces for that, and looks just as it did. */
+export function taut(k: Kit, make: () => void, free: (p: V3) => number) {
+  const i0 = k.batches.get("cloth")?.idx.length ?? 0; make(); const b = k.batches.get("cloth"); if (!b || b.idx.length === i0) return;
+  const { pos, nor, col, uv, idx } = b, loose = freed(b), at = (v: number): V3 => [pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!], cut = new Map<string, number>(), todo = idx.splice(i0);
+  // an edge that's held all along stays whole, so what it's sewn to still meets it
+  const half = (p: number, q: number) => { const name = p < q ? `${p},${q}` : `${q},${p}`; let m = cut.get(name); if (m === undefined) { cut.set(name, (m = pos.length / 3)); for (const [a, n] of [[pos, 3], [nor, 3], [col, 3], [uv, 2]] as const) for (let j = 0; j < n; j++) a.push((a[p * n + j]! + a[q * n + j]!) / 2); } return m; };
+  while (todo.length) {
+    const t = todo.splice(-3) as V3; let long = PIECE, who = -1; for (let i = 0; i < 3; i++) { const p = at(t[i]!), q = at(t[(i + 1) % 3]!), L = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); if (L > long + 1e-6 && free([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2]) > 1e-3) { long = L; who = i; } }
+    if (who < 0) { idx.push(...t); for (const v of t) loose[v] = Math.min(0, -free(at(v))); continue; } const p = t[who]!, q = t[(who + 1) % 3]!, r = t[(who + 2) % 3]!, m = half(p, q); todo.push(p, m, r, m, q, r);
+  }
+}
+/** The longest edge in cloth that's stretched tight, in metres. */
+const PIECE = 1.25;
 /** Builds, and lets the small cloth things it drew, leaves or paper, float: they lie still until somebody runs by within a couple of metres, slide up to `far` metres out of the way, and come back. */
-export function floating(k: Kit, make: () => void, far = 0.6) { const was = k.batches.get("cloth")?.pos.length ?? 0; make(); const b = k.batches.get("cloth"); if (b && b.pos.length > was) freed(b).fill(-far, was / 3); }
+export function floating(k: Kit, make: () => void, far = 0.6) { const was = k.batches.get("cloth")?.pos.length ?? 0; make(); const b = k.batches.get("cloth"); if (b && b.pos.length > was) freed(b).fill(-FLOATS - far, was / 3); }
 /** Signs may have this many pieces each. */
 export const PIECES = 1024;
 let signs = 0;

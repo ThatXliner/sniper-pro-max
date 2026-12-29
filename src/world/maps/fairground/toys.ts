@@ -2,6 +2,9 @@ import type { Kit } from "../../kit";
 import { blend, luck, near, turned, uneven, type Luck } from "../../parts/hand";
 import { add, hash, mix, rgb, stick, type V2, type V3 } from "../../parts/mesh";
 import { scrap, star, write } from "../../parts/odds";
+import type { LooseKind } from "../../kit";
+import { hung } from "../../parts/hung";
+import { LOOSE, loose } from "../../parts/loose";
 import { flat, lathe, lump, tube } from "./quick";
 
 /** Prizes, sweets and light bulbs. All only looked at: draw them on the kit that `seen` or `instead` hands you. `p` is what they stand on, and they look along +z of `yaw`. */
@@ -42,6 +45,14 @@ export function toy(g: Kit, p: V3, yaw: number, s: number, l: Luck, tint = l.pic
   if (!l.one(3)) { const c = l.pick([0xb83028, 0x2f6a8a, 0xe0a83a, 0xf0ece0].filter((q) => q !== tint)), k = B([0, s * 0.8, s * 0.3]), W = body.way; for (const e of [-1, 1]) { scrap(g, [k, add(k, W([e * s * 0.17, s * 0.09, s * 0.03])), add(k, W([e * s * 0.19, -s * 0.06, s * 0.03]))], c); scrap(g, [k, add(k, W([e * s * 0.03, -s * 0.19, s * 0.02])), add(k, W([e * s * 0.1, -s * 0.17, s * 0.02]))], blend(c, 0x201010, 0.2)); } }
 }
 
+/** Something glass with something in it: `n` bits of what was inside, this big, come out with the glass. */
+const holding = (hex: number, n: number, size: number, glass = 0xc8dcdc): LooseKind => ({ does: "bursts", bits: [{ n: 7, size: 0.045, hex: glass, glass: true }, { n: 12, size: 0.022, hex: glass, glass: true }, { n, size, hex }], off: ["bottle_break", 0.8, 1.1] });
+/** The same, but they come off when they're shot. */
+export const prize = (g: Kit, p: V3, yaw: number, s: number, l: Luck) => loose(g, "toy", (q) => toy(q, p, yaw, s, l));
+export const sweets = (g: Kit, p: V3, l: Luck, tint: number) => loose(g, holding(tint, 22, 0.022), (q) => jar(q, p, l, tint));
+export const goldfish = holding(0xf07820, 1, 0.07);
+export const can = (g: Kit, p: V3, l: Luck, tint: number, over = false) => loose(g, "tin", (q) => tin(q, p, l, tint, over));
+
 const RUBBER = [0xd0342c, 0xe8a828, 0x2f8f94, 0xf2e6d0, 0xd0608c, 0x4a78c0];
 /** One balloon, knot down at `p`. 65 triangles. */
 export function balloon(g: Kit, p: V3, l: Luck, tint = l.pick(RUBBER), r = l(0.16, 0.2)) {
@@ -49,7 +60,7 @@ export function balloon(g: Kit, p: V3, l: Luck, tint = l.pick(RUBBER), r = l(0.1
   lathe(g, "enamel", p, [[0, 0], [r * 0.12, 0.002], [r * 0.09, r * 0.1], [r * 0.62, r * 0.62], [r, r * 1.35], [r * 0.82, r * 2.02], [r * 0.4, r * 2.36], [0, r * 2.44]], { seg: 10, roll, pitch, yaw: l(0, 6), tint: (_, j) => (j < 3 ? by(c, 0.55) : by(c, [1, 1, 1, 0.82, 0.95, 1.12, 1.25, 1.3][j]!)) });
 }
 /** A bunch on strings. The strings are three-sided, because nobody has ever looked at the back of a string. */
-export function bunch(g: Kit, p: V3, n: number, up: number) { const l = luck(p, 61); for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.12 + Math.sqrt(i) * 0.2, q: V3 = [p[0] + Math.cos(a) * r, p[1] + up + 0.31 - r * 0.5 + (i % 3) * 0.2, p[2] + Math.sin(a) * r], bend = l(0.02, 0.06); balloon(g, q, l, RUBBER[(i + (p[0] > 0 ? 0 : 3)) % RUBBER.length]); tube(g, "rubber", [p, [mix(p[0], q[0], 0.4), mix(p[1], q[1], 0.45), mix(p[2], q[2], 0.4) + bend], q], () => 0.0032, 3, { tint: 0xf0e8dc }); } tube(g, "rubber", [[p[0], p[1] - 0.02, p[2]], [p[0], p[1] + 0.05, p[2]]], () => 0.022, 5, { cap: true, tint: 0xc8a878 }); }
+export function bunch(g: Kit, p: V3, n: number, up: number) { const l = luck(p, 61); for (let i = 0; i < n; i++) { const a = i * 2.4, r = 0.12 + Math.sqrt(i) * 0.2, q: V3 = [p[0] + Math.cos(a) * r, p[1] + up + 0.31 - r * 0.5 + (i % 3) * 0.2, p[2] + Math.sin(a) * r], bend = l(0.02, 0.06), tint = RUBBER[(i + (p[0] > 0 ? 0 : 3)) % RUBBER.length]!; loose(g, { ...LOOSE.balloon, bits: [{ ...LOOSE.balloon.bits[0], hex: tint }] }, (k) => balloon(k, q, l, tint), { tail: (k) => tube(k, "rubber", [p, [mix(p[0], q[0], 0.4), mix(p[1], q[1], 0.45), mix(p[2], q[2], 0.4) + bend], q], () => 0.0032, 3, { tint: 0xf0e8dc }) }); } tube(g, "rubber", [[p[0], p[1] - 0.02, p[2]], [p[0], p[1] + 0.05, p[2]]], () => 0.022, 5, { cap: true, tint: 0xc8a878 }); }
 
 /** Spun sugar on a paper cone, held up by whatever `p` is. 120 triangles. */
 export function floss(g: Kit, p: V3, l: Luck, tint = l.pick([0xf29cc0, 0xf29cc0, 0x9ccbe8])) {
@@ -93,8 +104,9 @@ export function notice(g: Kit, at: V3, yaw: number, lines: readonly string[], hi
   g.box(o.s ?? "paint", ...t.put([0, -h / 2, 0.01]), w, h, 0.02, { solid: false, bevel: 0, yaw, roll: o.tilt, tint: board }); if (o.border !== undefined) { flat(g, "paint", q(high * 0.2, 0.0222), o.border, false); flat(g, "paint", q(high * 0.28, 0.0244), board, false); }
   lines.forEach((s, i) => write(g, s, t.put([0, h / 2 - high * (0.4 + 0.75 + i * 1.5), 0.0275]), R, U, high, ink, { middle: true, l: o.l }));
 }
-/** A tin shade you can see up into, white inside, with its bulb hanging where a bulb would. `top` is the ceiling. 90 triangles. */
-export function shade(g: Kit, x: number, top: number, z: number, drop: number, r: number, tint: number, l: Luck) {
+/** A tin shade you can see up into, white inside, with its bulb hanging where a bulb would. It swings when it's hit. `top` is the ceiling. 90 triangles. */
+export function shade(g: Kit, x: number, top: number, z: number, drop: number, r: number, tint: number, l: Luck) { hung(g, [x, top, z], () => lampshade(g, x, top, z, drop, r, tint, l), { weight: 0.4, most: 0.6, cry: ["hit_metal", 0.5, 1.2] }); }
+function lampshade(g: Kit, x: number, top: number, z: number, drop: number, r: number, tint: number, l: Luck) {
   const y = top - drop, roll = l(-0.05, 0.05), o = { seg: 14, roll } as const; tube(g, "rubber", [[x, top, z], [x, y, z]], () => 0.008, 4); lathe(g, "enamel", [x, top - 0.02, z], [[0.045, 0], [0.04, 0.02]], { seg: 8, tint: 0x3a3634 });
   lathe(g, "enamel", [x, y, z], [[r, -0.2], [r * 0.93, -0.14], [r * 0.4, -0.045], [r * 0.24, -0.02], [r * 0.2, 0.03], [0, 0.035]], { ...o, tint });
   // the inside, wound the other way so it shows from below

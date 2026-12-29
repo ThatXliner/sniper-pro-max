@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Board, Fixtures, Hit } from "../game/fixtures";
-import { opens } from "../game/fixtures";
+import { flight, opens } from "../game/fixtures";
 import type { LooseThings } from "../game/loose";
 import type { Part, Work } from "../world/kit";
 import { ECHOES, onLine } from "../world/parts/machine";
@@ -67,7 +67,7 @@ function hopped({ pivot: [x, y, z], axis, by }: Part, age: number, at: THREE.Vec
   if (!up) return null; const L = Math.hypot(dx, dz) || 1; A.set(-dz / L, 0, dx / L); up *= by; return M.makeTranslation(x + axis[0] * up, y + axis[1] * up, z + axis[2] * up).multiply(N.makeRotationAxis(A, tip)).multiply(N.makeTranslation(-x, -y, -z));
 }
 /** Where one part of a machine is after hit `h` on it, or null for where it was built. */
-export const posed = (w: Work, p: Part, h: Hit | null) => p.move === "hop" ? h && hopped(p, h.age, h.point) : stance(p, h && (h.age < w.secs ? h.age - opens(w, p, h.point) + p.wait : Infinity), h && (p.move === "sway" || p.move === "fall") ? leans(p, h) : 1);
+export const posed = (w: Work, p: Part, h: Hit | null) => p.move === "leap" ? h && M.makeTranslation(0, flight(p, h).y, 0) : p.move === "hop" ? h && hopped(p, h.age, h.point) : stance(p, h && (h.age < w.secs ? h.age - opens(w, p, h.point) + p.wait : Infinity), h && (p.move === "sway" || p.move === "fall") ? leans(p, h) : 1);
 /** Draws a map's lights as they've been shot and its machines as they run. While nothing is hit it does nothing, and only what changed is sent. */
 export class Fittings {
   private spots: Spot[][]; private shown: { hit: Hit | null; gone: number }[]; private who: Fixtures | null = null; private turn = -1; /** loose things that machines carry, by the part that is one */ private riders: Map<Part, number> | null = null; private off = -1; private seed: number[]; /** what each machine was last drawn for */ private ran: { hit: Hit | null; age: number; off: number }[] = [];

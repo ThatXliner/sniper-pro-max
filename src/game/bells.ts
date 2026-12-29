@@ -232,6 +232,8 @@ export class Bells {
     const [ux, uz] = yoke, dx = pos.x - x, dz = pos.z - z, wide = this.wide[i]!, d = THREE.MathUtils.clamp(dx * ux + dz * uz, -wide, wide), side = Math.sign(dz * ux - dx * uz) || 1, tall = this.list[i]!.outline.at(-1)![1], near = new THREE.Vector3(x + ux * d - uz * side * 0.15, y + Math.min(tall * 0.8, 1.2), z + uz * d + ux * side * 0.15);
     return { chest, near, far: near.distanceTo(chest), along: along.set(uz * side, 0, -ux * side).multiplyScalar(2) };
   }
+  /** The puck of a strongman's tower comes up under bell `i`. */
+  dong(i: number, hard: number) { const b = this.list[i]; if (b) this.strike(i, new THREE.Vector3(b.at[0], b.at[1], b.at[2] + 0.05), new THREE.Vector3(0.6, 0.8, 0).multiplyScalar(hard)); }
   /** Somebody goes by. What's light stirs a little when they run under it or come down beside it, without a sound, and is still again a second later. `sees` says whether there's nothing between two points, and `own` that it's whoever is listening, who hears a door creak: nobody else does. */
   stir(who: Goer, sees: (a: THREE.Vector3, b: THREE.Vector3) => boolean, own = false) {
     const { alive, pos, vel } = who, fast = vel.lengthSq(); if (!alive || fast < RUN * RUN) return; const by = this.paths.get(cell(pos.x, pos.z)); if (!by) return;
