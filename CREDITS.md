@@ -80,6 +80,13 @@ Final Call's luggage is cut from these, both CC0 and both at the speed they were
 
 The clapperboard on the film set is [Clapboard sound](https://freesound.org/people/uEffects/sounds/207867/) by uEffects, CC0, only cut and levelled.
 
+The reading room's pages, books and clockwork are recordings from Freesound, all CC0, cut, layered and levelled, at the speed they were recorded:
+
+- [Paper Flutter](https://freesound.org/people/mickdow/sounds/320913/) by mickdow and [Paper Fluttering](https://freesound.org/people/bbrocer/sounds/382654/) by bbrocer: pages coming out of a book
+- [Falling Book](https://freesound.org/people/JGarc/sounds/427290/) by JGarc: a book landing
+- [clockwork](https://freesound.org/people/ChemiCatz/sounds/586150/) by ChemiCatz and [Clockwork motor](https://freesound.org/people/robindouglasjohnson/sounds/698991/) by robindouglasjohnson: the hanging planets winding up and running down
+- [Small clock fast tick tock](https://freesound.org/people/TRP/sounds/574400/) by TRP: the hall clock racing
+
 The rudders and elevators on Boneyard's old planes creak with these, both CC0 and at the speed they were recorded:
 
 - [Metal Creak 1](https://freesound.org/people/ingudios/sounds/119465/) by ingudios
@@ -113,6 +120,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Window break](https://freesound.org/s/648134/) by 5plus5equalspatata, [IMPACT_GLASS_BIG_WINDOW_PANE_SMASH_HAMMER](https://freesound.org/s/155620/) by samueljustice00 and [window breaking](https://freesound.org/s/613879/) by RangoAnimations, all CC0: the glass of a vending machine going
 - [soda_can_full](https://freesound.org/s/829239/) by j1987, CC0: its cans rocking and hitting the ground
 - [Fluorescent Light Clicks](https://freesound.org/s/875944/) by loganzsound, CC0: its light flickering
+- [neon sign buzz hum frizzy mono3.flac](https://freesound.org/s/637729/) by kyles, CC0: a neon sign buzzing as it goes out
 - [tram bell.wav](https://freesound.org/s/448366/) by AmazingRolo, CC0: the trams' gongs, rung on a tram in Edinburgh
 - [Percussion on an Old Electric Lantern](https://freesound.org/s/506273/) by f-r-a-g-i-l-e, CC0: the hanging lanterns
 - [Glass Chandelier Rattle](https://freesound.org/s/345745/) by PhilllChabbb, CC0: the chandelier in Curtain Call

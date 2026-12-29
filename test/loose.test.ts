@@ -101,6 +101,11 @@ test("Thin Ice, Cold Halt and Goat Path have theirs, none of it's in the way, an
     l.list.forEach((t, i) => l.shed(i, V(...t.at), V(0.1, 0, 0.1), 0)); run(l, 12, 30); expect(l.moving).toBe(false); const c = new Collision(k.soup); let held = 0; l.list.forEach((_, i) => { const s = spot(l, i); if (!s.size) return; held++; expect(c.cast(s.p.clone().add(V(0, 0.2, 0)), V(0, -1, 0), 0.5)).not.toBeNull(); }); expect(held).toBeGreaterThan(id === "goatpath" ? -1 : 300);
   }
 });
+test("what glows a little goes on glowing when it can be knocked off", () => {
+  const k = new Kit(); for (const [x, much] of [[0, 0.6], [1, 1]] as const) loose(k, "icicle", (g) => { g.box("drinks", x, 4, 0, 0.1, 0.4, 0.1, { solid: false }); const b = g.batches.get("drinks")!; b.fade = Array(b.pos.length / 3).fill(much); });
+  const drawn: number[][] = []; new LooseDrawn(k.looseThings, new THREE.Group(), (_, b) => { drawn.push([...(b.fade ?? [])]); const geo = new THREE.BufferGeometry(); for (const [n, a] of [["position", b.pos], ["normal", b.nor]] as const) geo.setAttribute(n, new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(geo); }, () => {});
+  expect(drawn.length).toBe(1); expect(new Set(drawn[0])).toEqual(new Set([0.6, 1]));
+});
 test("a hat goes up off its peg before it comes down, and lies there", () => {
   const l = open(row("hat", 1)), from = spot(l, 0).p.y; poke(l, 0); let top = 0; for (let i = 0; i < 60; i++) { l.update(1 / 60); top = Math.max(top, spot(l, 0).p.y); } expect(top - from).toBeGreaterThan(0.4); expect(top - from).toBeLessThan(1.5); run(l, 10); const end = spot(l, 0); expect(end.size).toBe(1); expect(end.p.y).toBeLessThan(0.4);
 });

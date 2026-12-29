@@ -4,6 +4,7 @@ import { strip } from "../parts/wear";
 import { broadleaf } from "../parts/green";
 import { skin, skyline, surround } from "../parts/buildings";
 import { around, beam, on, paint, solid, type Face, type Rect, type V3 } from "../parts/forms";
+import { hung } from "../parts/hung";
 import { item, pendant, signboard } from "../parts/inside";
 import { barrier } from "../steelwork";
 import { MOODS } from "../parts/moods";
@@ -147,7 +148,7 @@ function dressing(k: Kit, cloth: number) {
     if (i % 3 === 0) { const turn = k.rand(0, 3), c = Math.cos(turn), s = Math.sin(turn), P = (a: number, b: number): V3 => [x + 0.3 + a * c + b * s, 0.022, z + 0.2 - a * s + b * c]; swap(k, (k) => k.box("cloth", x + 0.3, 0.012, z + 0.2, 0.22, 0.006, 0.3, { yaw: turn, solid: false, bevel: 0, tint: 0xf4ead4 }), (g) => paper(g, [P(-0.1, 0.14), P(0.1, 0.14), P(0.1, -0.14), P(-0.1, -0.14)], [1792, 1536, 64, 128], 0xfff2d8)); } }
 }
 /** Brass hoop of candles gone electric. */
-function chandelier(k: Kit, x: number, z: number) { const y = 8.4, brass = paint("enamel", BRASS); swap(k, (k) => { for (let i = 0; i < 16; i++) { const P = (n: number, r: number, up: number): V3 => { const a = (n / 16) * Math.PI * 2; return [x + Math.cos(a) * r, y + up, z + Math.sin(a) * r]; }; beam(k, brass, P(i, 1.1, 0), P(i + 1, 1.1, 0), 0.06, 0.1); if (i % 2) { const p = P(i, 1.1, 0); k.cyl("limewash", p[0], p[1], p[2], 0.03, 0.03, 0.16, 6, { solid: false }); k.cyl("lampWarm", p[0], p[1] + 0.16, p[2], 0.05, 0.01, 0.14, 7, { solid: false }); } if (i % 4 === 0) beam(k, brass, P(i, 1.1, 0), [x, y + 1.5, z], 0.03); } k.cyl("enamel", x, y + 1.4, z, 0.03, 0.03, SPRING - y - 1.4, 6, { solid: false, tint: BRASS }); }, (g) => candles(g, x, y, z, SPRING)); k.lamp([x, y - 1.2, z], 0xffe0b8, 46, 13); }
+function chandelier(k: Kit, x: number, z: number) { const y = 8.4, brass = paint("enamel", BRASS); swap(k, (k) => { for (let i = 0; i < 16; i++) { const P = (n: number, r: number, up: number): V3 => { const a = (n / 16) * Math.PI * 2; return [x + Math.cos(a) * r, y + up, z + Math.sin(a) * r]; }; beam(k, brass, P(i, 1.1, 0), P(i + 1, 1.1, 0), 0.06, 0.1); if (i % 2) { const p = P(i, 1.1, 0); k.cyl("limewash", p[0], p[1], p[2], 0.03, 0.03, 0.16, 6, { solid: false }); k.cyl("lampWarm", p[0], p[1] + 0.16, p[2], 0.05, 0.01, 0.14, 7, { solid: false }); } if (i % 4 === 0) beam(k, brass, P(i, 1.1, 0), [x, y + 1.5, z], 0.03); } k.cyl("enamel", x, y + 1.4, z, 0.03, 0.03, SPRING - y - 1.4, 6, { solid: false, tint: BRASS }); }, (g) => hung(g, [x, SPRING, z], () => candles(g, x, y, z, SPRING), { toll: "lantern", weight: 1.1, most: 0.16, dies: 0.14 })); k.lamp([x, y - 1.2, z], 0xffe0b8, 46, 13); }
 
 // ---------------------------------------------------------------- the middle, and everything outside
 function middle(k: Kit) {
