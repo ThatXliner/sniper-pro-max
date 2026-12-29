@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Batch, Bell, Hung, PropPlacement } from "../world/kit";
 import type { SurfaceId } from "../world/surfaces";
-import { loosely, squashed, type Bells } from "../game/bells";
+import { loosely, squashed, TRAILS, type Bells } from "../game/bells";
 import { LAYER } from "./lighting";
 import type { Movers } from "./movers";
 import { ripple } from "./water";
@@ -9,7 +9,7 @@ import { ripple } from "./water";
 const UP = new THREE.Vector3(0, 1, 0);
 /** Everything a map's bells are drawn with. A still one is part of the map like any other wall, sun shadow and all, and costs nothing. Whatever else hangs comes after the bells in `list`, and is drawn by the `movers` in the same order. */
 export class Belfry {
-  private hung: { bell: Bell; body: THREE.Mesh[]; clapper: THREE.Mesh[]; props: { all: THREE.InstancedMesh; i: number; rest: THREE.Matrix4 }[]; moved: boolean }[]; private at = new THREE.Matrix4(); private turn = new THREE.Matrix4(); private q = new THREE.Quaternion(); private spin = new THREE.Quaternion(); private axis = new THREE.Vector3(); private inner = new THREE.Vector3(); private size = new THREE.Vector3(); private back = new THREE.Matrix4(); private awake = false; private odd = 0;
+  private hung: { bell: Bell; body: THREE.Mesh[]; clapper: THREE.Mesh[]; props: { all: THREE.InstancedMesh; i: number; rest: THREE.Matrix4 }[]; moved: boolean }[]; private at = new THREE.Matrix4(); private turn = new THREE.Matrix4(); private q = new THREE.Quaternion(); private spin = new THREE.Quaternion(); private axis = new THREE.Vector3(); private inner = new THREE.Vector3(); private size = new THREE.Vector3(); private back = new THREE.Matrix4(); private hem = new THREE.Matrix4(); private awake = false; private odd = 0;
   /** @param recast draws the sun shadows of whatever stands still again */
   constructor(readonly list: readonly (Bell | Hung)[], private movers: Movers, group: THREE.Group, mesh: (id: SurfaceId, b: Batch) => THREE.Mesh, private recast: () => void) {
     ripple([]); const make = (m: Map<SurfaceId, Batch>) => [...m].map(([id, b]) => { const o = mesh(id, b); group.add(o); return o; });
@@ -32,7 +32,7 @@ export class Belfry {
       const s = all[i]!, { pivot, at, sway, strung } = this.list[i] as Hung, up = strung ? bells.heave(strung.wire, strung.from) : 0;
       if (strung && strung.to > strung.from) { const end = bells.heave(strung.wire, strung.to); this.movers.pose(n, up || end ? this.dip(pivot, strung.way, up, end) : null); continue; } if (!s.moving && !up) { this.movers.pose(n, null); continue; }
       /* a boat has thousands of corners and rolls slowly, so every other frame does */ if (sway.afloat && this.movers.at(n) && (n & 1) === this.odd) continue;
-      const k = loosely(s), down = pivot[1] > at[1] ? k : -k; this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, up ? this.inner.set(pivot[0], pivot[1] + up * k, pivot[2]).toArray() : pivot, s.x * down, s.z * down, s.turn * k));
+      const k = loosely(s), down = pivot[1] > at[1] ? k : -k, to = up ? this.inner.set(pivot[0], pivot[1] + up * k, pivot[2]).toArray() : pivot; if (sway.cloth) { this.hem.copy(this.pose(pivot, to, s.x - s.vx * TRAILS, s.z - s.vz * TRAILS, 0)); this.movers.pose(n, this.pose(pivot, to, s.x, s.z, 0), this.hem); continue; } this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, to, s.x * down, s.z * down, s.turn * k));
     }
     this.movers.send(); if (changed) this.recast();
   }

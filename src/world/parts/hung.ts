@@ -15,6 +15,8 @@ export interface Hang {
   /** something solid it hangs from, which stays where it is but passes a knock on: where the middle of its foot is, and its outline from there up as [radius, height] */ mount?: Hung["mount"];
   /** it's a boat, see `afloat` */ afloat?: boolean; /** the cable it hangs from, as `cable` gives it */ strung?: Strung; /** where people can stand on it */ seat?: Hung["seat"];
   /** it's a door that stands open: `pivot` is its hinge and it only goes round that, to and fro. This is how it creaks */ hinge?: Cry;
+  /** it's a flag on a rope that runs along `yoke`. It streams out and snaps, and its hem trails after the rest. Draw it inside `billows`, which says how free each bit of it is */ cloth?: boolean;
+  /** how far what's solid stands out in front of it, in metres, and it still feels the hit */ under?: number; /** draws what a hit has to meet when what's drawn is too thin for anybody to hit */ feel?: () => void;
   /** it's flat and big, and rocks from end to end however it's hit. `yoke` is the way its face looks */ rocks?: boolean;
 }
 /**
@@ -25,8 +27,9 @@ export interface Hang {
 export function hung(k: Kit, pivot: V3, draw: () => void, o: Hang = {}): number {
   if (k.still) { draw(); return -1; } const body = new Map<SurfaceId, Batch>(); k.apart(body, draw); let lo = Infinity, hi = -Infinity, out = 0.03, ux = 0, uz = 0;
   for (const { pos } of body.values()) for (let i = 0; i < pos.length; i += 3) { lo = Math.min(lo, pos[i + 1]!); hi = Math.max(hi, pos[i + 1]!); ux += pos[i]! - pivot[0]; uz += pos[i + 2]! - pivot[2]; out = Math.max(out, Math.hypot(pos[i]! - pivot[0], pos[i + 2]! - pivot[2])); }
+  let hull: Hung["hull"]; if (o.feel) { const fat = new Map<SurfaceId, Batch>(); k.apart(fat, o.feel, true); hull = { pos: [], idx: [] }; for (const { pos, idx } of fat.values()) { const n = hull.pos.length / 3; for (const v of pos) hull.pos.push(v); for (const v of idx) hull.idx.push(v + n); } }
   if (hi < lo) return -1; const stands = o.afloat || (lo + hi) / 2 > pivot[1], foot = stands ? pivot[1] : lo, tall = Math.max(0.05, hi - foot);
-  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.hinge ? [ux / Math.hypot(ux, uz), uz / Math.hypot(ux, uz)] : (o.yoke ?? null), weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, hinge: o.hinge, rocks: o.rocks, spins: o.spins, train: o.train, afloat: o.afloat }, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, mount: o.mount ?? null }) - 1;
+  return k.hung.push({ toll: o.toll ?? null, pitch: o.pitch ?? 1, at: [pivot[0], foot, pivot[2]], outline: [[out, 0], [out, tall]], solid: o.solid ?? false, pivot: [...pivot], yoke: o.hinge ? [ux / Math.hypot(ux, uz), uz / Math.hypot(ux, uz)] : (o.yoke ?? null), weight: o.weight ?? 0.5, most: o.most ?? 0.7, beat: o.beat ?? (stands ? 6 / Math.sqrt(tall) : null), clapper: null, drawn: { body, clapper: new Map() }, sway: { light: o.light ?? false, dies: o.dies ?? 0.32, twist: o.twist ?? 1, nailed: false, hinge: o.hinge, rocks: o.rocks, spins: o.spins, train: o.train, afloat: o.afloat, cloth: o.cloth }, hull, under: o.under, strung: o.strung ?? null, seat: o.seat ?? null, cry: o.cry ?? null, soft: o.soft, mount: o.mount ?? null }) - 1;
 }
 /**
  * A boat on the water, lying along `yaw`. `p` is its middle, at the water line. It rolls when it's shot, when somebody jumps on or off `deck`, and as the rings from a bell go under it.
@@ -38,10 +41,11 @@ export function afloat(k: Kit, p: V3, yaw: number, most: number, draw: () => voi
 /**
  * A cable through `pts` that dips when something on it is knocked, and passes that on along its whole length. It's fast at every point `held` names, such as where it goes over a wheel, and gives most half way between.
  * `draw` draws one stretch of it, from `a` to `b`. Give it a point every couple of metres, or the dip has corners. What comes back says where on it a spot is, for the `strung` of whatever hangs there.
+ * `tied` is where on another cable it starts, as that one gives it. From then on the two are one, and a knock on either runs on along both.
  */
-export function cable(k: Kit, pts: readonly V3[], held: (p: V3, i: number) => boolean, draw: (a: V3, b: V3, i: number) => void): (p: V3) => Strung {
-  const run = [0]; for (let i = 1; i < pts.length; i++) run.push(run[i - 1]! + Math.hypot(...pts[i]!.map((v, j) => v - pts[i - 1]![j]!))); const wire: Wire = { holds: run.filter((_, i) => held(pts[i]!, i)) };
-  for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, b = pts[i + 1]!; hung(k, a, () => draw(a, b, i), { most: 0, strung: { wire, from: run[i]!, to: run[i + 1]!, way: [b[0] - a[0], b[1] - a[1], b[2] - a[2]] } }); }
+export function cable(k: Kit, pts: readonly V3[], held: (p: V3, i: number) => boolean, draw: (a: V3, b: V3, i: number) => void, { tied, feel, cry, ...gives }: Omit<Wire, "holds"> & { tied?: Strung; cry?: Cry; /** draws one stretch thicker than it is, for a hit to meet */ feel?: (a: V3, b: V3) => void } = {}): (p: V3) => Strung {
+  const run = [tied?.from ?? 0]; for (let i = 1; i < pts.length; i++) run.push(run[i - 1]! + Math.hypot(...pts[i]!.map((v, j) => v - pts[i - 1]![j]!))); const wire: Wire = tied?.wire ?? { holds: [], ...gives }; wire.holds.push(...run.filter((_, i) => held(pts[i]!, i)));
+  for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, b = pts[i + 1]!; hung(k, a, () => draw(a, b, i), { most: 0, cry, feel: feel && (() => feel(a, b)), strung: { wire, from: run[i]!, to: run[i + 1]!, way: [b[0] - a[0], b[1] - a[1], b[2] - a[2]] } }); }
   return (p) => { let near = Infinity, at = 0; for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i]!, d = pts[i + 1]!.map((v, j) => v - a[j]!), L = run[i + 1]! - run[i]!, t = Math.max(0, Math.min(1, d.reduce((s, v, j) => s + v * (p[j]! - a[j]!), 0) / (L * L))), far = Math.hypot(...a.map((v, j) => v + d[j]! * t - p[j]!)); if (far < near) { near = far; at = run[i]! + L * t; } } return { wire, from: at, to: at, way: [0, 0, 0] }; };
 }
 
