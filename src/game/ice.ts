@@ -4,7 +4,7 @@ import { LAYER, lit } from "../engine/lighting";
 import type { Fx } from "./fx";
 import { WALL, grown, lift, middle, since, stand, type Part, type Plan } from "./wall";
 
-const MOST = 48, WHOLE = new THREE.Color(0xa8d8f6), WORN = new THREE.Color(0xf4fbff);
+const MOST = 48, WHOLE = new THREE.Color(0xa8d8f6), PALE = new THREE.Color(0xdcefff), WORN = new THREE.Color(0xf4fbff);
 /** One block of ice, a metre each way and standing on the origin: rough sides and a broken top, so a row of them doesn't look poured. */
 function slab() {
   const g = new THREE.BoxGeometry(1, 1, 1, 4, 5, 1).translate(0, 0.5, 0), p = g.attributes.position!, rough = (x: number, y: number, z: number) => { const s = Math.sin(x * 37.1 + y * 91.7 + z * 53.3) * 43758.5; return s - Math.floor(s) - 0.5; };
@@ -12,9 +12,49 @@ function slab() {
   const flat = g.toNonIndexed(); flat.computeVertexNormals(); return flat;
 }
 const VEINS = /* glsl */ `{ float broad = spmNoise( vSpmPos * 1.7 ), vein = abs( spmNoise( vSpmPos * vec3( 4.2, 1.3, 4.2 ) + 3.0 ) - 0.5 ); diffuseColor.rgb *= mix( 0.7, 1.08, broad ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.97, 0.99, 1.0 ), smoothstep( 0.03, 0.0, vein ) * 0.7 ); }`;
-/** Your own side's ice: as good as open air, but for its edges, its veins and the sky caught in it side on. */
-const CLEAR = /* glsl */ `{ float vein = smoothstep( 0.03, 0.0, abs( spmNoise( vSpmPos * vec3( 4.2, 1.3, 4.2 ) + 3.0 ) - 0.5 ) ), edge = max( smoothstep( 0.465, 0.5, abs( vSpmObj.x ) ), max( smoothstep( 0.03, 0.0, vSpmObj.y ), smoothstep( 0.9, 0.97, vSpmObj.y ) ) ), rim = pow( 1.0 - abs( dot( normalize( cameraPosition - vSpmPos ), vSpmN ) ), 3.0 );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.97, 0.99, 1.0 ), max( vein, edge ) * 0.8 ); diffuseColor.a = clamp( 0.06 + edge * 0.55 + vein * 0.28 + rim * 0.3, 0.0, 1.0 ); }`;
+/**
+ * Your own side's ice, one clear sheet: frost grown up from its foot, cracks low down, a broken crest, a frosted top, and the sky caught in its faces.
+ * Noise is in world space so the parts run on into each other. `vJoin` is where a neighbour stands against each side, foot to top in metres, so a seam there is dropped and only the ends of the wall and the sides of a gap get an edge.
+ * The sheet can fill the screen, so each kind of noise is only worked out where it shows.
+ */
+const CLEAR = /* glsl */ `
+  float iceFrost; { vec3 p = vSpmPos, n = normalize( vSpmN ), eye = cameraPosition - p; float up = vSpmObj.y * vTall, under = vTall - up, x = vSpmObj.x;
+    vec2 by = x < 0.0 ? vJoin.xy : vJoin.zw; float joined = step( by.x, up + 0.01 ) * step( up - 0.01, by.y ), side = step( 0.5, abs( vSpmObjN.x ) ), top = step( 0.5, vSpmObjN.y );
+    if ( side * joined > 0.5 ) discard;
+    vec2 uv = top > 0.5 ? p.xz : vec2( dot( p.xz, normalize( vec2( -n.z, n.x ) ) ), p.y );
+    float crest = 0.0, foot = 0.0, edge = 0.0, frost = 0.6, lines = 0.0, far = smoothstep( 4.0, 24.0, length( eye ) );
+    if ( top < 0.5 && under < 0.4 ) { float jag = pow( 1.0 - abs( spmNoise( vec3( uv.x * 3.1, 4.0, 1.0 ) ) * 2.0 - 1.0 ), 2.0 ) * 0.75 + spmNoise( vec3( uv.x * 11.0, 9.0, 1.0 ) ) * 0.25;
+      if ( side < 0.5 && under < 0.24 * jag - 0.03 ) discard; crest = smoothstep( 0.09 + 0.28 * jag, 0.0, under ); }
+    if ( up < 1.05 ) foot = pow( smoothstep( 0.25 + 0.8 * spmNoise( vec3( uv.x * 1.2, 0.0, 5.0 ) ), 0.0, up ), 1.5 );
+    if ( joined < 0.5 && top < 0.5 && ( side > 0.5 || abs( x ) > 0.44 ) ) { float rag = spmNoise( vec3( p.y * 5.0, x * 3.0, 2.0 ) ) * 0.7 + spmNoise( vec3( p.y * 14.0, x * 3.0, 6.0 ) ) * 0.3;
+      if ( side < 0.5 && 0.5 - abs( x ) < 0.045 * rag * rag - 0.004 ) discard; edge = max( side, smoothstep( 0.035 + 0.02 * rag, 0.0, 0.5 - abs( x ) ) ); }
+    iceFrost = max( max( foot, crest * 0.85 ), max( edge * 0.7, top ) );
+    vec3 q = mat3( 0.8, 0.36, -0.48, -0.6, 0.48, -0.64, 0.0, 0.8, 0.6 ) * p;
+    if ( iceFrost > 0.01 && far < 0.99 ) frost = smoothstep( 0.38, 0.75, spmNoise( q * 11.0 ) * 0.5 + spmNoise( q * 29.0 + 3.1 ) * 0.3 + spmNoise( q * 71.0 + 7.7 ) * 0.2 );
+    if ( top < 0.5 && up < 1.3 && far < 0.99 ) { float some = smoothstep( 0.5, 0.68, spmNoise( q * 2.6 + 1.3 ) );
+      if ( some > 0.0 ) { vec2 c = uv * vec2( 4.0, 5.5 ), cell = floor( c ), f = c - cell; float d1 = 8.0, d2 = 8.0;
+        for ( int j = -1; j <= 1; j++ ) for ( int i = -1; i <= 1; i++ ) { vec2 g = vec2( i, j ), o = vec2( spmHash( vec3( cell + g, 1.7 ) ), spmHash( vec3( cell + g, 5.3 ) ) ); float d = length( g + o - f ); if ( d < d1 ) { d2 = d1; d1 = d; } else if ( d < d2 ) d2 = d; }
+        lines = smoothstep( 0.05, 0.0, d2 - d1 ) * some * 0.16 * smoothstep( 1.3, 0.3, up ) * ( 1.0 - far ); } }
+    /* far off the grain is finer than a dot, so it's drawn as what it averages to, and the sheet as a little thicker so it's still there */
+    float rim = pow( 1.0 - abs( dot( normalize( eye ), n ) ), 4.0 ), fine = mix( frost, 0.6, far );
+    diffuseColor.rgb = mix( vec3( 0.8, 0.9, 0.98 ), vec3( 0.95, 0.98, 1.0 ), iceFrost );
+    diffuseColor.a = mix( clamp( 0.03 + 0.06 * far + iceFrost * ( 0.16 + 0.55 * fine ) + lines + rim * 0.1, 0.0, 1.0 ), 0.45 + 0.3 * fine, top ); }`;
+/** Lets a material read `vJoin` and `vTall`, roughens it where it's frosted, and lets what shines off it show however clear it is. */
+function sheet(m: THREE.MeshStandardMaterial) {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    base.call(m, s, r);
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aJoin; varying vec4 vJoin; varying float vTall;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvJoin = aJoin; vTall = length( instanceMatrix[ 1 ].xyz );");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec4 vJoin; varying float vTall;")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix( roughnessFactor, 0.55, iceFrost );")
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = normalize( normal + vec3( sin( dot( vSpmPos, vec3( 1.7, 0.9, 1.3 ) ) ) + sin( dot( vSpmPos, vec3( -0.6, 2.3, 0.8 ) ) ), sin( dot( vSpmPos, vec3( 1.1, -1.4, -1.9 ) ) ) + sin( dot( vSpmPos, vec3( 2.6, 0.5, -0.7 ) ) ), 0.0 ) * 0.035 );")
+      .replace("#include <opaque_fragment>", "outgoingLight = ( reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance ) * diffuseColor.a + reflectedLight.directSpecular + reflectedLight.indirectSpecular * 2.5;\n#include <opaque_fragment>")
+      .replace("#include <premultiplied_alpha_fragment>", "");
+  };
+  m.customProgramCacheKey = () => `sheet${key}`;
+  return m;
+}
 /** Metres in front of a part's middle that a shape behind it is drawn: past the roughest bulge of its face. */
 const FACE = WALL.deep * 1.25 + 0.01;
 /** How far behind the ice somebody still shows through it, in metres, and how dark they show right up against it. It's blended in linear light, where half dark reads as barely there, so it stays dark well back from the face. */
@@ -36,13 +76,14 @@ export interface Viewer { team: number; eye: THREE.Vector3; bodies: Iterable<Bod
 /** What Shift's walls look like. It keeps nothing: each frame it's handed the parts that stand and the plan being chosen, and draws those. */
 export class Ice {
   readonly group = new THREE.Group(); private solid: THREE.InstancedMesh; private clear: THREE.InstancedMesh; private shapes: THREE.InstancedMesh; private ghost: THREE.InstancedMesh; private glow = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
-  private body = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); private soft = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
+  private body = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); private soft = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); private join = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
   private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private c = new THREE.Color(); private a = new THREE.Vector3(); private b = new THREE.Vector3(); private x = new THREE.Vector3(); private z = new THREE.Vector3();
   constructor() {
     const geo = slab(), ice = lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0, emissive: 0x2c6f9e, emissiveIntensity: 0.5 }), "prop", { extraFragment: VEINS });
-    const glass = lit(new THREE.MeshStandardMaterial({ color: 0xd6efff, roughness: 0.05, metalness: 0, emissive: 0x2c6f9e, emissiveIntensity: 0.2, transparent: true, depthWrite: false }), "prop", { extraFragment: CLEAR });
+    const glass = sheet(lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, emissive: 0x2c6f9e, emissiveIntensity: 0.25, transparent: true, premultipliedAlpha: true, depthWrite: false }), "prop", { extraFragment: CLEAR }));
     const quad = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0); quad.setAttribute("aBody", this.body); quad.setAttribute("aSoft", this.soft);
-    this.solid = new THREE.InstancedMesh(geo, ice, MOST); this.clear = new THREE.InstancedMesh(geo, glass, MOST); this.shapes = new THREE.InstancedMesh(quad, shapeMaterial(), MOST); this.ghost = new THREE.InstancedMesh(geo, this.glow, WALL.parts); this.solid.layers.enable(LAYER.dynShadow); this.ghost.renderOrder = 4;
+    const pane = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0); pane.setAttribute("aJoin", this.join);
+    this.solid = new THREE.InstancedMesh(geo, ice, MOST); this.clear = new THREE.InstancedMesh(pane, glass, MOST); this.shapes = new THREE.InstancedMesh(quad, shapeMaterial(), MOST); this.ghost = new THREE.InstancedMesh(geo, this.glow, WALL.parts); this.solid.layers.enable(LAYER.dynShadow); this.ghost.renderOrder = 4;
     for (const m of [this.solid, this.clear, this.shapes, this.ghost]) { m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } for (const m of [this.solid, this.clear]) m.setColorAt(0, WHOLE); this.group.add(this.solid, this.clear, this.shapes, this.ghost);
   }
   /** @param over how much taller than its block it's drawn @param thin how much narrower */
@@ -69,11 +110,12 @@ export class Ice {
       parts.forEach((p, i) => {
         const mesh = own ? this.clear : this.solid, j = own ? m : n; if (!p || j >= MOST) return; const up = grown(t, i), fresh = Math.exp(-Math.max(0, since(t, i)) * 4);
         // lean and bright while it's shooting up, then it fills out, overshoots and dulls to plain ice
-        this.put(mesh, j, p.block, up > 0 ? lift(t, i) / up : 1, 1 - 0.3 * (1 - up)); mesh.setColorAt(j, this.c.copy(WORN).lerp(WHOLE, Math.max(0, p.hp / WALL.hp)).multiplyScalar(1 + 1.6 * fresh)); if (own) m++; else n++;
+        this.put(mesh, j, p.block, up > 0 ? lift(t, i) / up : 1, 1 - 0.3 * (1 - up)); mesh.setColorAt(j, this.c.copy(WORN).lerp(own ? PALE : WHOLE, Math.max(0, p.hp / WALL.hp)).multiplyScalar(1 + 1.6 * fresh));
+        if (own) { const b = p.block, by = (q: Part | null | undefined) => (q ? [q.block.y - b.y, q.block.y + q.block.tall - b.y] as const : [9, -9] as const); this.join.setXYZW(m++, ...by(parts[i - 1]), ...by(parts[i + 1])); } else n++;
         if (!own && seen && up >= 1) k = this.behind(p.block, seen.eye, seen.bodies, k);
       });
     }
-    for (const [mesh, count] of [[this.solid, n], [this.clear, m]] as const) { mesh.count = count; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
+    for (const [mesh, count] of [[this.solid, n], [this.clear, m]] as const) { mesh.count = count; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; } this.join.needsUpdate = true;
     this.shapes.count = k; this.shapes.instanceMatrix.needsUpdate = this.body.needsUpdate = this.soft.needsUpdate = true;
     n = 0; if (choosing) { this.glow.color.copy(tint); for (const p of stand(choosing, WALL.rise)) if (p) this.put(this.ghost, n++, p.block); } this.ghost.count = n; this.ghost.instanceMatrix.needsUpdate = true;
   }
