@@ -142,7 +142,7 @@ function flow({ map, world, nav }: Fixture) {
   return total;
 }
 
-function skill(fixture: Fixture, level: "normal" | "sharp") {
+function skill(fixture: Fixture, level: "normal" | "sharp", seed: number) {
   let quick = 0, all = 0, fast = 0;
   const unknown = new Set<string>();
   const s = watch(fixture, 60, (b, dt) => {
@@ -152,7 +152,7 @@ function skill(fixture: Fixture, level: "normal" | "sharp") {
     if (b.feet?.heading != null) fast = Math.max(fast, speed);
     const k = b.feet?.trick;
     if (k && !b.skill.moves.includes(k)) unknown.add(k);
-  }, "flow", level);
+  }, "flow", level, seed);
   const knows = [...new Set(s.bots.flatMap((b) => b.skill.moves))];
   return { ratio: quick / all, fast, unknown, knows, common: knows.filter((k) => s.bots.every((b) => b.skill.moves.includes(k))), tally: s.tally };
 }
@@ -202,7 +202,8 @@ function chill(fixture: Fixture, seed: number) {
     const speed = Math.hypot(b.vel.x, b.vel.z) / b.gun.move;
     const on = b.move === "ground" && b.flinch === 0 ? (down.get(b) ?? 0) + dt : 0;
     down.set(b, on);
-    top = Math.max(top, speed);
+    // a mantle's curve swings over the top quicker than a sprint for a frame or two, but it's the same for anyone with those keys, and over the whole climb it's slower than running
+    if (b.move !== "mantle") top = Math.max(top, speed);
     if (on > 1) ground = Math.max(ground, speed);
     if (b.feet!.heading !== null) ran++;
   }, "classic", "chill", seed);
@@ -212,8 +213,8 @@ function chill(fixture: Fixture, seed: number) {
 const scenarios = {
   classic,
   flow,
-  normal: (fixture: Fixture) => skill(fixture, "normal"),
-  sharp: (fixture: Fixture) => skill(fixture, "sharp"),
+  normal: (fixture: Fixture, seed: number) => skill(fixture, "normal", seed),
+  sharp: (fixture: Fixture, seed: number) => skill(fixture, "sharp", seed),
   lowLevels,
   chill: (fixture: Fixture) => [1, 2, 3].map((seed) => chill(fixture, seed)),
   canyon: (fixture: Fixture) => watch(fixture, 90, undefined, "classic", "normal").tally.fell ?? 0,
@@ -227,19 +228,21 @@ export type FootworkResult<K extends FootworkScenario> = ReturnType<(typeof scen
 export type FootworkJob = {
   mapId: string;
   scenario: FootworkScenario;
+  /** the match's dice, where a scenario takes them */
+  seed?: number;
   shared?: { posts: MapDef["posts"]; soup: { pos: Float32Array; surface: Uint8Array; solid: Uint8Array }; nav: ReturnType<Nav["pack"]> };
 };
 
 declare const self: Worker;
 if (!Bun.isMainThread) {
   self.onmessage = async ({ data }: MessageEvent<FootworkJob>) => {
-    const { mapId, scenario, shared } = data;
+    const { mapId, scenario, shared, seed = 1 } = data;
     try {
       const def = await loadMap(mapId);
       const map = shared ? { ...def, posts: shared.posts } : def;
       const world = shared ? new Collision(shared.soup) : new Collision(buildKit(map).soup);
       const nav = shared ? Nav.unpack(shared.nav, world) : new Nav(world, map);
-      self.postMessage({ result: scenarios[scenario]({ map, world, nav }) });
+      self.postMessage({ result: scenarios[scenario]({ map, world, nav }, seed) });
     } catch (error) {
       self.postMessage({ error: error instanceof Error ? error.stack ?? error.message : String(error) });
     }

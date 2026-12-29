@@ -16,12 +16,12 @@ const STUD = 1.78 / 5, TOP = 44 * STUD, SOUK = MAPS.find((m) => m.id === "souk")
 const sweep = MAPS.filter((m) => m.id !== "rooftops");
 const workers = new Set<Worker>();
 
-function run<K extends FootworkScenario>(mapId: string, scenario: K, shared?: FootworkJob["shared"]): Promise<FootworkResult<K>> {
+function run<K extends FootworkScenario>(mapId: string, scenario: K, shared?: FootworkJob["shared"], seed?: number): Promise<FootworkResult<K>> {
   const worker = new Worker(new URL("./footwork.worker.ts", import.meta.url));
   workers.add(worker);
   const finished = new Promise<FootworkResult<K>>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<{ ready: true } | { result: FootworkResult<K> } | { error: string }>) => {
-      if ("ready" in data) worker.postMessage({ mapId, scenario, shared } satisfies FootworkJob);
+      if ("ready" in data) worker.postMessage({ mapId, scenario, shared, seed } satisfies FootworkJob);
       else if ("error" in data) reject(new Error(data.error));
       else resolve(data.result);
     };
@@ -39,6 +39,8 @@ let classic: Promise<FootworkResult<"classic">>;
 let flow: Promise<FootworkResult<"flow">>;
 let normal: Promise<FootworkResult<"normal">>;
 let sharp: Promise<FootworkResult<"sharp">>;
+/** More matches of each, on other dice: how often one level goes quick swings a lot from match to match. */
+let others: Promise<{ ratio: number }[]>[];
 let lowLevels: Promise<FootworkResult<"lowLevels">>;
 let chill: Promise<FootworkResult<"chill">>;
 let canyon: Promise<FootworkResult<"canyon">>;
@@ -58,6 +60,7 @@ beforeAll(() => {
   flow = run(SOUK.id, "flow", shared);
   normal = run(SOUK.id, "normal", shared);
   sharp = run(SOUK.id, "sharp", shared);
+  others = (["normal", "sharp"] as const).map((level) => Promise.all([2, 3].map((seed) => run(SOUK.id, level, shared, seed))));
   lowLevels = run(SOUK.id, "lowLevels", shared);
   chill = run(SOUK.id, "chill", shared);
 });
@@ -82,8 +85,8 @@ describe("what they do with them", () => {
   });
 
   test("Normal ones on Flow get about slower than Sharp ones, and don't slide down every straight", async () => {
-    const [n, s] = await Promise.all([normal, sharp]);
-    expect(n.ratio).toBeLessThan(s.ratio * 0.6);
+    const [n, s] = await Promise.all([normal, sharp].map(async (first, i) => [await first, ...await others[i]!].reduce((sum, r) => sum + r.ratio, 0) / 3));
+    expect(n).toBeLessThan(s! * 0.6);
   });
 
   test("with Flow legs in your settings, they run along walls too", async () => {
