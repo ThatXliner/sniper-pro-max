@@ -6,10 +6,12 @@ import { GUNS, type Throw } from "./config";
 /** Somebody close enough to where a silly gun's shot landed to feel it. `near` is 1 right on top of it and 0 at the edge. */
 export interface Caught { who: Actor; near: number; /** away from it */ push: THREE.Vector3 }
 /** How far from where it lands a thing still does something, in metres. */
-export const reach = (t: Throw) => (t.what === "potato" ? t.near : t.what === "firework" ? t.burst : 0);
+export const reach = (t: Throw, hot = false) => (t.what === "potato" ? (hot ? t.hot.reach : t.near) : t.what === "firework" ? t.burst : 0);
+/** Whether this potato comes out hot. */
+export const heats = (t: Throw | undefined) => t?.what === "potato" && Math.random() < t.hot.odds;
 /** Everyone near enough, with nothing solid in between. `n` is the way the wall it hit faces. */
-export function caught(t: Throw, at: THREE.Vector3, n: THREE.Vector3, all: Actor[], world: Collision): Caught[] {
-  const far = reach(t), from = at.clone().addScaledVector(n, 0.12), out: Caught[] = []; if (!far) return out;
+export function caught(t: Throw, at: THREE.Vector3, n: THREE.Vector3, all: Actor[], world: Collision, hot = false): Caught[] {
+  const far = reach(t, hot), from = at.clone().addScaledVector(n, 0.12), out: Caught[] = []; if (!far) return out;
   for (const who of all) {
     if (!who.alive || who.pos.distanceTo(at) > far + 2) continue; const chest = who.chest(new THREE.Vector3()), head = who.head(new THREE.Vector3()), near = 1 - Math.min(chest.distanceTo(at), head.distanceTo(at), who.pos.distanceTo(at)) / far;
     if (near > 0 && (world.clear(from, chest) || world.clear(from, head))) { const push = chest.sub(at).setY(0); if (push.lengthSq() < 1e-4) push.copy(n).setY(0); out.push({ who, near, push: push.normalize() }); }

@@ -29,8 +29,11 @@ export class Mess {
   private stains: THREE.InstancedMesh; private si = 0; private blobs: THREE.InstancedMesh; private worn: (Blob | null)[] = Array.from({ length: BLOBS }, () => null); private wi = 0;
   /** sparks still to come out of a burst */ private late: { t: number; p: THREE.Vector3; hex: number }[] = [];
 
+  /** what a potato looks like, cold and hot */ private skin: THREE.Material; private hot: THREE.Material;
+
   constructor(private world: Collision, private fx: Fx) {
-    const skin = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), "prop"), shapes = { potato: tuber(), paint: new THREE.IcosahedronGeometry(0.034, 2), firework: rocket() };
+    const skin = (this.skin = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }), "prop")); this.hot = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, emissive: 0xff4a12, emissiveIntensity: 1.4 }), "prop");
+    const shapes = { potato: tuber(), paint: new THREE.IcosahedronGeometry(0.034, 2), firework: rocket() };
     const many = (what: Throw["what"]) => Array.from({ length: FLYING[what] }, () => { const mesh = new THREE.Mesh(shapes[what], skin); mesh.visible = false; mesh.layers.enable(LAYER.dynShadow); this.group.add(mesh); return { mesh, life: 0 }; });
     this.air = { potato: many("potato"), paint: many("paint"), firework: many("firework") };
     // a wet middle with a ragged edge, and drops flung out past it. Where it is on the wall decides the shape, so no two match
@@ -44,14 +47,17 @@ export class Mess {
   clear() { const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const m of [this.stains, this.blobs]) { for (let i = 0; i < m.count; i++) m.setMatrixAt(i, none); m.instanceMatrix.needsUpdate = true; } this.worn.fill(null); this.late = []; for (const f of Object.values(this.air).flat()) { f.life = 0; f.mesh.visible = false; } }
   private ink(hex: number) { let m = this.inks.get(hex); if (!m) this.inks.set(hex, (m = lit(new THREE.MeshStandardMaterial({ color: hex, roughness: 0.25, emissive: hex, emissiveIntensity: 0.35 }), "prop"))); return m; }
 
+  /** A hot potato, only to be got ready before a fight, so the first one out doesn't stall it. */
+  warm() { return new THREE.Mesh(this.air.potato[0]!.mesh.geometry, this.hot); }
   /** One of them to put in the air. It's gone as soon as nobody moves it. */
-  fly(what: Throw["what"], ink: number) {
-    const pool = this.air[what], f = pool[(this.turn[what] = (this.turn[what] + 1) % pool.length)]!, from = v(), to = new THREE.Quaternion(), tumble = any(1).normalize(); let t = 0; if (what === "paint") f.mesh.material = this.ink(ink);
+  fly(what: Throw["what"], ink: number, hot = false) {
+    const pool = this.air[what], f = pool[(this.turn[what] = (this.turn[what] + 1) % pool.length)]!, from = v(), to = new THREE.Quaternion(), tumble = any(1).normalize(); let t = 0; if (what === "paint") f.mesh.material = this.ink(ink); if (what === "potato") f.mesh.material = hot ? this.hot : this.skin;
     return (p: THREE.Vector3, d: THREE.Vector3) => {
       f.life = 2; f.mesh.visible = true; f.mesh.position.copy(p); const first = t++ === 0;
       if (what === "potato") f.mesh.quaternion.copy(to.setFromAxisAngle(tumble, t * 0.19)).multiply(new THREE.Quaternion().setFromUnitVectors(Z, d)); else f.mesh.quaternion.setFromUnitVectors(Z, d);
       if (!first && what === "paint") this.fx.trail(from, p, ink, 0.035, 0.07, false, 0.9);
-      if (!first && what === "potato") this.fx.trail(from, p, 0xe6ddc6, 0.05, 0.3, true, 0.5);
+      if (!first && what === "potato") this.fx.trail(from, p, hot ? 0x4a4440 : 0xe6ddc6, hot ? 0.08 : 0.05, hot ? 0.6 : 0.3, true, hot ? 0.7 : 0.5);
+      if (!first && hot) for (let i = 0; i < 3; i++) this.fx.emit({ pos: p, vel: any(1.2).addScaledVector(d, -2), color: i % 2 ? 0xffb45e : 0xff6a1c, life: 0.2 + Math.random() * 0.3, size: 0.018, glow: 9, drag: 2, grav: 5, stretch: 0.02 });
       if (what === "firework") { const tail = p.clone().addScaledVector(d, -0.26); for (let i = 0; i < 4; i++) this.fx.emit({ pos: tail, vel: any(1.1).addScaledVector(d, -4 - Math.random() * 5), color: i % 2 ? 0xffd890 : 0xff9a3c, life: 0.18 + Math.random() * 0.32, size: 0.02, glow: 8, drag: 2, grav: 4, stretch: 0.02 }); this.fx.emit({ pos: tail, vel: any(0.3), color: 0xd9d5cc, life: 0.9, size: 0.09, grow: 0.5, alpha: 0.28, drag: 3 }); this.fx.emit({ pos: tail, color: 0xffb050, life: 0.04, size: 0.05 + Math.min(0.3, t * 0.02), glow: 4 }); }
       from.copy(p);
     };

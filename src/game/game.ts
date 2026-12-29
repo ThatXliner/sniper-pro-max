@@ -60,7 +60,7 @@ import { Sandbox, SLOWMO, type Spot } from "./sandbox";
 import { STUDIO, studioWall } from "./studio";
 import { Score, type Award } from "./score";
 import { Shade, Shades } from "./shade";
-import { blinds, caught, inkOf, HOP, SHOVE, thrower } from "./throws";
+import { blinds, caught, heats, inkOf, HOP, SHOVE, thrower, type Caught } from "./throws";
 import { GRACE, RULES, SEATS, settled, type Down } from "../net/protocol";
 import { legsOf, strike } from "../net/rules";
 import { Live, type Stage } from "../net/live";
@@ -268,7 +268,7 @@ export class Game {
     // what a fight throws and carries isn't in the scene yet, but nothing should have to be built or sent to the card in the middle of one. On a slow line it goes on without everybody's guns
     const gear = await Promise.all((["viewmodel", "prop", "actor"] as const).map((k) => loadGear(k))), arms = await Promise.race([guns, new Promise<null>((r) => setTimeout(r, SLOW, null))]);
     const more = [...gear.flatMap((g) => [...KNIVES.map((k) => g.take(k.id)), ...(Object.keys(PACKS) as (keyof typeof PACKS)[]).map((k) => g.nade(k))]), ...(arms ?? [])]; for (const c of this.outfit.guns) if (c.gun.model !== this.base.model) more.push((await this.vm.ready(c.gun, c.paint, c.parts)).root);
-    const crowd = CHARACTERS.map((c) => { const r = new Rig(s); dressActor(r.root, c.cloth, c.visor, "actor", c.vest, c.tool); return r.root; }); more.push(...crowd); this.shade!.take(await heldModel(this.held));
+    const crowd = CHARACTERS.map((c) => { const r = new Rig(s); dressActor(r.root, c.cloth, c.visor, "actor", c.vest, c.tool); return r.root; }); more.push(...crowd, this.mess.warm()); this.shade!.take(await heldModel(this.held));
     if (still()) await this.prepare(more, still);
     crowd.forEach((o) => unload(o)); if (!arms && still()) void guns.then((g) => { if (this.world === w) void this.pipe.build(this.scene, this.cam, g).then((p) => this.pipe.hang(p)); });
   }
@@ -429,7 +429,7 @@ export class Game {
       burst: (key, m, foe, b) => { if (b && m.damage !== undefined) { this.landed(key, b, m.kind, v(m.p), m.damage); return; } this.fizz.delete(key); this.gadgets.foreignBurst(key, m.kind, v(m.p)); if (m.kind !== "smoke") this.onBlast(m.kind, v(m.p), m.cooked, foe ? "foe" : "friend"); },
       splat: (by, m) => {
         const r = weaponOf(m.w); if (!r?.throws) return; const who = (id: number): Actor | null => (id === this.self.id ? this.self : this.squad.bots.find((b) => b.id === id) ?? null);
-        if (by) { this.bullets.landed(by, v(m.p)); this.splat(r, by, v(m.p), v(m.n), who(m.on)); } if (r.throws.what === "firework") this.light(m.lit.flatMap((id) => who(id) ?? []), by ?? this.self, r.throws.glow);
+        if (by) { this.bullets.landed(by, v(m.p)); this.splat(r, by, v(m.p), v(m.n), who(m.on), m.hot); } if (r.throws.what === "firework") this.light(m.lit.flatMap((id) => who(id) ?? []), by ?? this.self, r.throws.glow);
       },
       smoke: (at, age) => this.gadgets.cloud(at, age), wall: (key, at, yaw, age, gone) => this.gadgets.wall(at, yaw, key, age, gone), chip: (c) => { this.gadgets.walls.chip(c); }, pane: (i, p, push, old) => { if (old) this.panes.fell(i, p, push); else if (this.panes.whole(i)) this.panes.strike(i, p, push); },
       // heard from where they stand, which is also how a clip knows who went
@@ -803,7 +803,7 @@ export class Game {
     this.hear({ kind: "shot", scoped });
     const tags: ShotTags = { ...noTags(), scoped: scoped || r.scope === "none" || !!fast, sinceScoped: r.scope === "none" || fast ? 9 : this.now - this.fullAt, airborne: p.airborne, sliding: p.move.at === "slide" };
     const tube = scoped && picture(r), mz = tube ? o.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(0, -0.09, 0)) : this.vm.muzzle.clone();
-    if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear or a stray pellet */ slack: r.throws ? r.throws.girth : fast || r.pellets || r.bead ? 0 : forgiven(this.mode, this.level), tags, color: 0xffffff, light: !!fast || !!r.pellets, ...(r.throws ? { thrown: this.toss(this.self, r) } : r.tracker ? { trace: this.tracker.follow(mz, d) } : {}) }); this.reel.tape.note("shot", mz, d, r.velocity, r.drop, !r.pellets && !r.throws && !r.bead); this.live?.shot(o, d, r, this.endless(base) ? this.ammo[this.slot]! : this.ammo[this.slot]! - spent); /* a firework isn't meant to hit anybody, so it can't miss */ if (r.throws?.what !== "firework") this.score.shot(r.name); if (this.score.shots < 2) this.hud.tip([]); /* the tips cover the fight */ }
+    if (!this.kept) { this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, /* a near miss counts for a shot you lined up, not for a spray that climbed past an ear or a stray pellet */ slack: r.throws ? r.throws.girth : fast || r.pellets || r.bead ? 0 : forgiven(this.mode, this.level), tags, color: 0xffffff, light: !!fast || !!r.pellets, ...(r.throws ? { thrown: this.toss(this.self, r, heats(r.throws)) } : r.tracker ? { trace: this.tracker.follow(mz, d) } : {}) }); this.reel.tape.note("shot", mz, d, r.velocity, r.drop, !r.pellets && !r.throws && !r.bead); this.live?.shot(o, d, r, this.endless(base) ? this.ammo[this.slot]! : this.ammo[this.slot]! - spent); /* a firework isn't meant to hit anybody, so it can't miss */ if (r.throws?.what !== "firework") this.score.shot(r.name); if (this.score.shots < 2) this.hud.tip([]); /* the tips cover the fight */ }
     const kick = kickOf(r, braced), /* how much a big round throws you about is up to the shake setting */ much = Math.min(1, this.settings.shake), up = lift(r, much), move = this.recoil.shot(r, kick, scoped, much); if (!this.endless(base)) this.ammo[this.slot]! -= spent;
     // carry the part of a frame that was left over, or the rate would depend on the frame rate
     this.cool = r.cycle + (fast ? THREE.MathUtils.clamp(this.cool, -0.017, 0) : 0);
@@ -836,20 +836,27 @@ export class Game {
   private lit = new Map<Actor, { until: number; ours: boolean; ink: number }>();
   private whoosh(what: Throw["what"], from: Actor, at: THREE.Vector3, d: THREE.Vector3) { this.mess.cough(what, at, d); if (what === "firework") this.audio.play("whistle", { ...(from === this.self ? {} : { at: at.clone().addScaledVector(d, 12) }), delay: 0.05, vary: 0.05, over: `rocket${from.id}` }); }
   /** What a silly gun throws. Yours does its work where it lands. Anyone else's is only something to watch, until word comes of where it landed on their screen. */
-  private toss(from: Actor, r: Rifle): Thrown {
-    return { at: this.mess.fly(r.throws!.what, inkOf(from.id)), stick: (p, _, { n, who }) => { if (from !== this.self) return; this.live?.splat(r.id, p, n, who?.id ?? 0); this.splat(r, from, p, n, who); } };
+  private toss(from: Actor, r: Rifle, hot = false): Thrown {
+    return { at: this.mess.fly(r.throws!.what, inkOf(from.id), hot), stick: (p, _, { n, who }) => { if (from !== this.self) return; this.live?.splat(r.id, p, n, who?.id ?? 0, hot); this.splat(r, from, p, n, who, hot); } };
   }
-  private splat(r: Rifle, from: Actor, p: THREE.Vector3, n: THREE.Vector3, on: Actor | null) {
-    const t = r.throws!, ink = inkOf(from.id), mine = from === this.self, near = caught(t, p, n, [...this.squad.bots.filter((b) => b.team !== from.team), ...(from.team || (mine && t.what === "potato") ? [this.self] : [])], this.world!.collision);
+  private splat(r: Rifle, from: Actor, p: THREE.Vector3, n: THREE.Vector3, on: Actor | null, hot = false) {
+    const t = r.throws!, ink = inkOf(from.id), mine = from === this.self, near = caught(t, p, n, [...this.squad.bots.filter((b) => b.team !== from.team), ...(from.team || (mine && t.what === "potato") ? [this.self] : [])], this.world!.collision, hot);
     if (t.what === "paint") { this.mess.splat(p, n, ink, on); this.audio.play("paint_hit", { at: p, gain: 1.5, vary: 0.1 }); return; }
     if (t.what === "potato") {
       this.mess.mash(p, n, on); this.audio.play("potato_hit", { at: p, gain: 2, vary: 0.06 });
+      if (hot) this.roast(r, t.hot.damage, from, p, n, near, mine);
       for (const { who, near: k, push } of near) if (who === this.self) { this.player.knock(push.multiplyScalar(SHOVE * k), HOP); this.shake += 1.3 * k; } else { this.squad.stagger(who as Bot, push.multiplyScalar(SHOVE * k)); (who as Bot).flinch = 1; }
       return;
     }
     this.mess.burst(p, n, ink); this.audio.play("firework_burst", { at: p, gain: 2.2, vary: 0.05, over: `rocket${from.id}` }); this.shake += 0.5 * Math.max(0, 1 - p.distanceTo(this.player.pos) / 12); if (!mine) return;
     const eye = this.player.eyePos(); near.forEach(({ who, near: k, push }, bodies) => { const c = who.chest(new THREE.Vector3()), tags: ShotTags = { ...noTags(), by: "firework", bodies }, distance = c.distanceTo(eye), killed = who.hurt({ zone: "torso", point: c, dir: push, damage: r.damage.torso * k, from, weapon: r.name, distance, tags }); this.onHit(from, tags, who, "torso", c, killed, distance, r.name, push); });
     if (!this.live) this.light(near.map((c) => c.who), from, t.glow); // in a live game the server says who
+  }
+  /** A hot potato goes off where it lands. It hurts everyone near it but whoever fired it, who only gets thrown about. */
+  private roast(r: Rifle, damage: number, from: Actor, p: THREE.Vector3, n: THREE.Vector3, near: Caught[], mine: boolean) {
+    const at = p.clone().addScaledVector(n, 0.15), d = at.distanceTo(this.player.pos); this.fx.explode(at, 0.75); if (!this.kept) this.panes.fling(at, 0.75);
+    this.audio.play(at.distanceTo(this.lens) > 45 ? "blast_far" : "blast", { at, gain: 1.8, rate: 1.1, vary: 0.05 }); this.shake += 1.2 * Math.max(0, 1 - d / 22); if (!mine) return;
+    const eye = this.player.eyePos(); for (const { who, near: k, push } of near) { if (who === this.self) continue; const c = who.chest(new THREE.Vector3()), tags: ShotTags = { ...noTags(), by: "blast" }, distance = c.distanceTo(eye), killed = who.hurt({ zone: "torso", point: c, dir: push.clone(), damage: damage * k, from, weapon: r.name, distance, tags }); this.onHit(from, tags, who, "torso", c, killed, distance, r.name, push.clone()); }
   }
   private light(all: Actor[], from: Actor, glow: number) { for (const who of all) { if (!who.alive) continue; this.lit.set(who, { until: this.now + glow, ours: from.team === 0, ink: inkOf(from.id) }); if (who === this.self) this.hud.runText("You're sparkling. They can see you through walls"); } }
   /** A ramrod that rings where it lands. */

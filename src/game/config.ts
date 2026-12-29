@@ -4,7 +4,7 @@ import type { Keys } from "../engine/keys";
 import { EARLY, LEVER_UP, loads, SEAT, SHUT } from "./reload";
 /** What a silly gun throws. It flies slowly enough to watch and is done at the first person or wall it meets. `girth` is about how thick it is, in metres. */
 export type Throw = { girth: number } & (
-  | { what: "potato"; /** it knocks about anyone this many metres from where it lands */ near: number }
+  | { what: "potato"; /** it knocks about anyone this many metres from where it lands */ near: number; /** now and then one comes out hot and goes off where it lands: how often, how many metres it reaches, and what it does right on top of you */ hot: { odds: number; reach: number; damage: number } }
   | { what: "paint"; /** seconds you can't see for with one in the face */ blind: number }
   /** the gun's damage is what the burst does in the middle, and there's no other */
   | { what: "firework"; /** metres it reaches */ burst: number; /** seconds they sparkle afterwards */ glow: number; /** seconds until it goes off by itself */ fuse: number });
@@ -129,7 +129,7 @@ export const RIFLES: Rifle[] = [
   { id: "musket", name: "Brown Bess", model: "musket", blurb: "One lead ball and a great deal of smoke. It goes roughly where you point it.", action: "single", cycle: 0.3, mag: 1, reload: 6, ads: 0.281, zoom: [1.25, 1.25], move: 0.94, velocity: 294, drop: GRAVITY, power: 1.6, kick: 1.7, damage: { head: 300, torso: 180, limb: 90 }, hipSpread: 1.6, scope: "none", sound: { shot: "shot_musket", pitch: 1, low: 1.5 }, paint: 0x945a30,
     only: ["noirons", "laser", "tracker"],
     flint: { wander: 0.9, hang: 0.12, bayonet: { id: "bayonet", name: "Bayonet", blurb: "", swing: 0.85, reach: 3.7, arc: 7, cleave: false, front: 130, back: 240, move: 1, window: [0.1, 0.38] } } },
-  { id: "potato", name: "Potato cannon", model: "potato", blurb: "It's a potato, and it's coming in fast. Nobody wants that on their gravestone.", action: "single", throws: { what: "potato", girth: 0.06, near: 3 }, cycle: 0.3, mag: 1, reload: 3.2, ads: 0.259, zoom: [1.25, 1.25], move: 0.96, velocity: 116, drop: GRAVITY, zero: 12, power: 0, kick: 1.2, damage: { head: 200, torso: 150, limb: 110 }, hipSpread: 1.8, scope: "none", sound: { shot: "shot_potato", pitch: 1, low: 0 }, paint: 0xe4e1d6 },
+  { id: "potato", name: "Potato cannon", model: "potato", blurb: "It's a potato, and it's coming in fast. Nobody wants that on their gravestone.", action: "single", throws: { what: "potato", girth: 0.06, near: 3, hot: { odds: 0.1, reach: 6, damage: 190 } }, cycle: 0.3, mag: 1, reload: 3.2, ads: 0.259, zoom: [1.25, 1.25], move: 0.96, velocity: 116, drop: GRAVITY, zero: 12, power: 0, kick: 1.2, damage: { head: 200, torso: 150, limb: 110 }, hipSpread: 1.8, scope: "none", sound: { shot: "shot_potato", pitch: 1, low: 0 }, paint: 0xe4e1d6 },
   // the one for walls: nothing else may have more `power`, and three seconds between shots is what that costs
   { id: "bfg50", name: "BFG 50", model: "bfg50", blurb: "A .50 cal this big doesn't care about walls. One round per reload, so make it count.", action: "single", turnbolt: true, cycle: 0.3, mag: 1, reload: 3.3, ads: 0.432, zoom: [5, 10], move: 0.84, velocity: 1800, drop: GRAVITY, power: 14.6, kick: 2.1, damage: { head: 400, torso: 300, limb: 90 }, loud: 80, hipSpread: 3.6, scope: "mildot", sound: { shot: "shot_bfg", pitch: 1, low: 1.5, works: "fifty" }, paint: 0x4a4d52, falloff: [[75, 1], [200, 0.3]] },
 ];

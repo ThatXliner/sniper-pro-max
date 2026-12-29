@@ -68,7 +68,7 @@ export type Down =
   /** somebody is up to something you should see or hear coming, there */
   | { t: "cue"; id: number; kind: Cue; p: V }
   /** what somebody threw has landed. `on` is who it landed on, 0 for a wall, and `lit` is who sparkles now */
-  | { t: "splat"; id: number; w: string; p: V; n: V; on: number; lit: number[] }
+  | { t: "splat"; id: number; w: string; p: V; n: V; on: number; lit: number[]; /** a hot potato, which went off */ hot: boolean }
   /** the server gave up waiting for you and took you off the field */
   | { t: "away" }
   /** you were gone so long that your seat went to a bot */
@@ -107,7 +107,7 @@ export type Up =
   /** your hands started on something */
   | { t: "act"; a: Deed; had: number; from: number }
   /** where something this player threw has landed */
-  | { t: "splat"; w: string; p: V; n: V; on: number }
+  | { t: "splat"; w: string; p: V; n: V; on: number; hot: boolean }
   | { t: "hold"; held: Held }
   /** your level, which is yours to say and nobody's to rely on */
   | { t: "lv"; n: number }
@@ -147,7 +147,7 @@ const UP: Record<Up["t"], Shape> = {
   rules: { p: "any" }, move: { id: "num", team: "num" }, start: {},
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, respawn: {}, here: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", left: "num", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed", had: "num", from: "num" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec" }, unhook: { k: "num" }, cue: { kind: "cue" },
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed", had: "num", from: "num" }, splat: { w: "str", p: "vec", n: "vec", on: "num", hot: "bool" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec" }, unhook: { k: "num" }, cue: { kind: "cue" },
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
 const fits = { any: (x: unknown) => !!x && typeof x === "object", num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x), deed: (x: unknown) => DEEDS.includes(x as Deed), cue: (x: unknown) => OWN.includes(x as Own) };
