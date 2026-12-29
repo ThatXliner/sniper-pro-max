@@ -1048,7 +1048,7 @@ export class Game {
     // Scopes magnify from a fixed view, so a wide hip view doesn't shrink what you see through the glass.
     const hip = Math.tan(rad(s.view) / 2) * this.gadgets.wide, zoom = (q: Rifle) => q.zoom[this.zooms[this.slot] ? 1 : 0], across = THREE.MathUtils.smoothstep(this.cant, 0, 1), glass = GLASS / (zoom(gun) ** (1 - across) * zoom(sighted(gun, true)) ** across), speed = p.vel.length(), speedK = speedOf(speed);
     // Extra speed effects: more of the same, and less of the view pushing out for anyone who asked the camera to keep still
-    this.haste = eased(this.haste, s.speedFx && live ? rushFor(Math.hypot(p.vel.x, p.vel.z), p.move, p.sliding) : 0, dt); const calm = STILL_PLEASE.matches ? 0 : Math.min(1, s.shake);
+    this.haste = eased(this.haste, s.speedFx && live ? rushFor(Math.hypot(p.vel.x, p.vel.z), p.sliding) : 0, dt); const calm = STILL_PLEASE.matches ? 0 : Math.min(1, s.shake);
     const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + widen(speedK, this.haste * calm, e) + this.fovKick * 0.008 + this.thump.wide(s.shake));
     this.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tan)); this.fovKick *= Math.exp(-9 * dt);
     // Aiming scales with zoom, so every scope feels alike, then slows by STEADY for finer control. In the tutorial's slow motion it slows with time, so your hand turns you as fast in game time as it would at full speed.

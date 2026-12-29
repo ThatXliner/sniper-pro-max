@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type { Move } from "./player";
 
 /** The view widens this much more, as a share of it, when Extra speed effects are at their fullest. */
 const PUSH = 0.075;
@@ -12,7 +11,7 @@ const IN = 9, OUT = 2.2;
 export const speedOf = (speed: number) => THREE.MathUtils.clamp((speed - 7.8) / 9, 0, 1);
 
 /** How much of the Extra speed effects a moment is worth, 0 to 1, from your speed across the ground, so a plain jump or a fall doesn't count. A slide is worth as much as it's fast, and anything else most of that. */
-export function rushFor(across: number, move: Move, sliding: boolean) {
+export function rushFor(across: number, sliding: boolean) {
   const from = sliding ? SLIDING : FROM; return THREE.MathUtils.clamp((across - from) / (FULL - from), 0, 1) * (sliding ? 1 : 0.75);
 }
 

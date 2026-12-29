@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import { eased, rushFor, speedOf, widen } from "../src/game/rush";
 
-const ground = { at: "ground" } as const, slide = { at: "slide", since: 0.2 } as const, superJump = { at: "air", since: 0.3, dived: true, high: true } as const, hop = { at: "air", since: 0.3, dived: false } as const;
 
 test("with Extra speed effects off, the view widens and blurs exactly as it always did", () => {
   for (const speed of [0, 7.2, 9.2, 12, 12.5, 16, 30]) for (const scoped of [0, 0.4, 1]) {
@@ -11,12 +10,11 @@ test("with Extra speed effects off, the view widens and blurs exactly as it alwa
   }
 });
 
-test("slides and super jumps get the most, a run gets none", () => {
-  expect(rushFor(7.2, ground, false)).toBe(0);
-  expect(rushFor(12, slide, true)).toBeGreaterThan(0.8);
-  expect(rushFor(9, superJump, false)).toBe(1);
-  expect(rushFor(12, hop, false)).toBeLessThan(rushFor(12, slide, true));
-  expect(rushFor(40, slide, true)).toBe(1);
+test("slides get the most, a run gets none", () => {
+  expect(rushFor(7.2, false)).toBe(0);
+  expect(rushFor(12, true)).toBeGreaterThan(0.8);
+  expect(rushFor(12, false)).toBeLessThan(rushFor(12, true));
+  expect(rushFor(40, true)).toBe(1);
 });
 
 test("it never pops: a frame moves it only part of the way, and it lets go slower than it comes in", () => {
