@@ -467,6 +467,9 @@ for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257
 # a windmill's sails shoved round, and creaking as they turn, one real windmill (S30-12 Windmill turning and creaking) by craigsmith, CC0 and at the speed it was made
 out("mill_jerk", LOOSE(675532, 2524442, 9.5, 1.4, 60), -17, 80, i=.004, o=.4)
 for i, (a, d) in enumerate(((7.42, .95), (8.72, .68), (12.5, .75), (11.05, .9)), 1): out(f"mill_creak{i}", LOOSE(675532, 2524442, a, d, 60), -20, 80, i=.02, o=.2)
+# a neon sign that has been shot, buzzing until its last letter goes: a real sign (neon sign buzz hum frizzy mono3) by kyles, CC0, at the speed it was recorded
+out("neon_buzz", flt(S(freesound(637729, 637, 612689, "lastorders"), 8, 4.4), 90), -25, 72, i=.004, o=2.4)
+
 # Block Party, recordings at the speed they were made, all CC0. A rubber duck squeezed and let go (rubber duck -CsG-) by csaszi, which every duck on every map squeaks with. Two balloons popped, by Lukeo135 and belanhud.
 # Change coming out of a machine with the rest of the arcade behind it (Arcade Change) by HarryPeeks, and a real hydrant opened onto the street (Fire Hydrant Flushing) by jdr3productions, which is turned down at the end as the water gives out
 PARTY = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "party"), a, d), lo))

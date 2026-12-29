@@ -15,7 +15,7 @@ import { buildKit, loadMap } from "../src/world/build";
 import { CATALOGUE } from "../src/world/catalogue";
 import { Kit, type Batch } from "../src/world/kit";
 import { lightsOf } from "../src/world/lights";
-import { aglow } from "../src/world/parts/hand";
+import { aglow, piecemeal } from "../src/world/parts/hand";
 import { hung } from "../src/world/parts/hung";
 import { button, machine, runs, sheds, shifts, slides, snaps, sways, turns } from "../src/world/parts/machine";
 
@@ -90,6 +90,32 @@ test("the picture of a hit light goes back exactly with a new round, and a clip 
   clip.load(f.save()); fit.show(clip); expect(now()).toBe(dark); expect(clip.gone(0)).toBe(1); f.clear(); fit.show(f); const { shot } = { shot: JSON.parse(now()).flat(1).flat() as number[] }, was = JSON.parse(rest).flat(1).flat() as number[]; expect(shot.length).toBe(was.length);
   // nothing gone and no hole anywhere, which is all the shader asks
   const light = new Fixtures(b); fit.show(light); for (const i of [0, 1]) expect(light.gone(i)).toBe(0); f.strike(1, V(1, 3, 0.08), OUT); fit.show(f); f.clear(); fit.show(f); expect(JSON.parse(now()).map((g: number[][]) => g[1]!.filter((_, i) => i % 4 === 0 || i % 4 === 3).some(Boolean))).not.toContain(true);
+});
+/** A sign of `n` letters half a metre apart, close enough together that they'd be one light if nobody had said they're letters. */
+const letters = (n = 6) => { const k = new Kit(), piece = piecemeal(); for (let i = 0; i < n; i++) piece(k, i + 1, () => k.box("lampCool", i * 0.5, 3, 0, 0.5, 0.4, 0.05, { solid: false })); return k; };
+test("a shot letter goes first and the rest of its sign after it, one at a time and outward, until it's all dark", () => {
+  const b = board(letters()), heard: string[] = [], f = new Fixtures(b, null, (cue) => heard.push(cue)), n = [0, 1, 2, 3, 4, 5].map((i) => lit(b, i)); expect(b.lights.length).toBe(6); f.strike(n[1]!, V(0.5, 3, 0.03), OUT); expect(heard).toContain("neon_buzz");
+  const when = new Map<number, number>(), flashes = [0, 0, 0, 0, 0, 0], was = n.map(() => 0); for (let t = 0; t < 8; t += 1 / 120) { n.forEach((i, j) => { const g = f.gone(i); if (g >= 0.9 && !when.has(j)) when.set(j, t); if (g < 0.8 && was[j]! >= 0.8) flashes[j]!++; was[j] = g; }); f.update(1 / 120); }
+  const order = [...when].sort((p, q) => p[1] - q[1]).map(([j]) => j); expect(order[0]).toBe(1); expect(order.slice(1, 3).sort()).toEqual([0, 2]); expect(order.slice(3)).toEqual([3, 4, 5]); const times = [...when.values()].sort((p, q) => p - q); for (let j = 1; j < 6; j++) expect(times[j]! - times[j - 1]!).toBeGreaterThan(0.05);
+  expect(times[1]).toBeGreaterThan(0.4); expect(Math.max(...times)).toBeLessThan(6); for (const c of flashes) expect(c).toBeLessThanOrEqual(3); for (const i of n) expect(f.gone(i)).toBe(1); expect(f.moving).toBe(false); expect(heard.filter((c) => c === "neon_buzz").length).toBe(1);
+  f.clear(); for (const i of n) expect(f.gone(i)).toBe(0); expect(f.moving).toBe(false);
+});
+test("a letter that's waiting its turn goes at once when it's shot too, and a long sign is over about as soon as a short one", () => {
+  const b = board(letters()), f = new Fixtures(b), last = lit(b, 5); f.strike(lit(b, 0), V(0, 3, 0.03), OUT); f.update(0.1); expect(f.gone(last)).toBeLessThan(0.5); f.strike(last, V(2.5, 3, 0.03), OUT); f.update(0.08); expect(f.gone(last)).toBeGreaterThan(0.9);
+  const c = board(letters(40)), g = new Fixtures(c); g.strike(lit(c, 0), V(0, 3, 0.03), OUT); for (let i = 0; i < 6 * 60; i++) g.update(1 / 60); expect(c.lights.every((_, i) => g.gone(i) === 1)).toBe(true);
+});
+test("another sign beside it stays lit, and only what was hit has a hole in it", () => {
+  const k = letters(3), piece = piecemeal(); piece(k, 1, () => k.box("lampCool", 1.5, 3, 0, 0.5, 0.4, 0.05, { solid: false })); const { b, fit, now } = draw(k), f = new Fixtures(b), rest = now(); f.strike(lit(b, 0), V(0, 3, 0.03), OUT); for (let i = 0; i < 300; i++) f.update(1 / 60);
+  expect([0, 1, 2, 3].map((i) => f.gone(lit(b, i)))).toEqual([1, 1, 1, 0]); fit.show(f); const shot = JSON.parse(now()).flatMap((g: number[][]) => g[1]!) as number[], holed = b.lights.map((l) => l.corners[0]!.list.some((v) => Math.hypot(shot[v * 4 + 1]!, shot[v * 4 + 2]!) < 1 && shot[v * 4]! > 0));
+  expect(holed.filter(Boolean).length).toBe(1); expect(holed[lit(b, 0)]).toBe(true); f.clear(); fit.show(f); expect(JSON.parse(now()).map((g: number[][]) => g[0])).toEqual(JSON.parse(rest).map((g: number[][]) => g[0])); for (const i of b.lights.keys()) expect(f.gone(i)).toBe(0);
+});
+test("a clip that starts with a sign halfway out goes on exactly as the match did", () => {
+  const b = board(letters()), f = new Fixtures(b), clip = new Fixtures(b), all = (q: Fixtures) => b.lights.map((_, i) => q.gone(i)); f.strike(lit(b, 2), V(1, 3, 0.03), OUT); for (let i = 0; i < 70; i++) f.update(1 / 60); clip.load(JSON.parse(JSON.stringify(f.save())));
+  for (let i = 0; i < 300; i++) { expect(all(clip)).toEqual(all(f)); clip.update(1 / 60); f.update(1 / 60); } expect(all(clip).every((g) => g === 1)).toBe(true);
+});
+test("every sign on Last Orders dies all the way, whichever letter is hit, and takes no window or lamp with it", async () => {
+  const b = board(buildKit(await loadMap("lastorders"))), signs = new Map<number, number[]>(); b.lights.forEach((l, i) => { if (l.sign) signs.set(l.sign, [...(signs.get(l.sign) ?? []), i]); }); expect(signs.size).toBeGreaterThan(30);
+  for (const all of signs.values()) { const f = new Fixtures(b), i = all[all.length >> 1]!; f.strike(i, V(...b.lights[i]!.at), OUT); for (let t = 0; t < 7; t += 0.05) f.update(0.05); expect(b.lights.flatMap((_, j) => (f.gone(j) ? [j] : []))).toEqual(all); expect(all.every((j) => f.gone(j) === 1)).toBe(true); }
 });
 test("a clip starts with what was already out, shows what goes out in it, and a new round lights it all", async () => {
   const b = board(tubes()), f = new Fixtures(b), reel = new Reel({} as Audio, { clips: true, tool: "none", name: "" } as Settings, () => []), me = new Proxy({} as Me, { get: (_, n) => (n === "flags" ? FLAG.alive : 0) }); reel.begin("lastorders", 7); reel.tape.watch({ fixtures: f });
