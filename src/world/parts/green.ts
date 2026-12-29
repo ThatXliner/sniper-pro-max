@@ -4,6 +4,7 @@ import { unseen } from "../shapes";
 import type { SurfaceId } from "../surfaces";
 import type { Land } from "./ground";
 import { luck, lump, seen } from "./hand";
+import { laden } from "./loose";
 import { bird, football } from "./odds";
 import { frog, leafMarks, treeMarks } from "./used";
 import { add, card, cross, frame, hash, limb, mix, noise, rgb, skin, smooth, sub, unit, type Leaf, type V2, type V3 } from "./mesh";
@@ -21,8 +22,11 @@ const trunk = (k: Kit, pts: V3[], r: number, tip: number, tint: V3 | ((i: number
 
 // ---------------------------------------------------------------- trees
 
-/** A conifer with its branches in rings. `scots` is bare to half its height with a ragged top. 380 triangles, 410 scots, 110 far. */
+/** A conifer with its branches in rings. `scots` is bare to half its height with a ragged top. With `snow` on it, that comes down when it's shot. 380 triangles, 410 scots, 110 far. */
 export function pine(k: Kit, p: V3, o: Tree & { snow?: boolean; scots?: boolean } = {}) {
+  if (!o.snow || o.far) return conifer(k, p, o); const h = o.h ?? k.rand(9, 13); laden(k, p, h, h * 0.21 * (o.wide ?? 1) + 0.28, () => conifer(k, p, { ...o, h }));
+}
+function conifer(k: Kit, p: V3, o: Tree & { snow?: boolean; scots?: boolean }) {
   const h = o.h ?? k.rand(9, 13), wide = o.wide ?? 1, scots = o.scots ?? false, cell: Leaf = scots ? (o.snow ? "snow" : "pine") : o.snow ? "snow" : "fir", pts = stem(k, p, h, o.far ? 1 : 4, scots ? 0.05 : 0.012), r = h * 0.016 + 0.05, tint = vary(k, o.tint ?? (scots ? 0xeefff0 : 0xe4f2e0)), bark = vary(k, scots ? 0xe8a888 : 0xb89c86, 0.08); trunk(k, pts, r, r * 0.25, bark, o.far ? 4 : 7); known(k, p, pts, h, r * 0.85, o.far);
   if (scots) {
     const n = o.far ? 14 : 58; for (let i = 0; i < n; i++) { const t = mix(0.5, 1, Math.sqrt((i + 0.5) / n)), a = i * 2.4 + k.rand(-0.4, 0.4), at = on(pts, Math.min(0.985, t)), R = h * 0.2 * wide * Math.sin(Math.min(1, (1.08 - t) * 1.9 + 0.12) * 1.5) * k.rand(0.55, 1.1), d = spin(a, k.rand(-0.05, 0.5)), from = add(at, d, R * k.rand(0.15, 0.55)), L = h * (o.far ? 0.26 : 0.15) * k.rand(0.85, 1.15); if (!o.far && i % 4 === 0) limb(k, "bark", [at, add(at, d, R)], (q) => 0.05 * (1 - q) + 0.012, 4, { solid: false, soup: false, tint: () => bark }); card(k, { cell, at: from, dir: d, side: unit(add(spin(a + 1.57), [0, 1, 0], k.rand(-0.9, 0.9))), long: L * 1.25, wide: L * 1.35, fold: 0.55, droop: 0.1, round: on(pts, t - 0.12), tint: shade(tint, k.rand(0.8, 1.15)), deep: 0.5, block: o.far ? 0.8 : 0.35 }); }

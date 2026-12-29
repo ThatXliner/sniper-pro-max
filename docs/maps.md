@@ -101,30 +101,29 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `duck` puts down a rubber duck that squeaks, squashes and rocks when it's shot, and squeaks for you alone when you land on it. A small one is heard in the next room, and one the size of a house (36) blocks away.
 - `duck(k, [0, 0.4, 0], 1.2, 3);` is all it takes. For one that people stand on, add `{ solid: true }` and build its solid out of sight: `unseen(k, () => { for (const s of duckShape([0, 17, 0], 0, 36)) solid(k, paint("paint"), s); });`
 
-**machine.ts.** `machine` is something a hit sets going for a while, made of parts that turn, slide or only show while it runs. It's only drawn, so the solid is yours to build.
-- `spills` throws coins or water out of it, `cue` is what's heard, and `hull` is what has to be hit when that isn't the parts themselves.
+**Things that answer a round.** All of them are only pictures: what stops feet, bullets and light stays where it was, and nothing needs baking again. They share their draw calls and cost nothing while they're still.
 
-**Things that answer a round.** All of them are only pictures: what stops feet and bullets stays where it was, and nothing needs baking again.
-- `hung(k, pivot, draw, o)` in hung.ts swings from its pivot. `light` lets somebody running by stir it.
+**hung.ts.** `hung(k, pivot, draw, o)` swings from its pivot. `light` lets somebody running by stir it, and `soft` makes a hit thud instead of ring. It gives back its number, for a machine's `bells` and for `loose` things that hang on it.
+- `light` with a `yoke` and the pivot at its foot is a painted flat that rocks away from whoever runs along it.
+- `mount` names something solid it hangs from. That never moves, so people can stand on it, but a shot or a hard landing there sets the rest going: `const on = hung(k, [x, top, z], () => strings(k), { toll: "crystal", most: 0.03, mount: { at: [x, y, z], outline: [[2, 0], [2, 0.3]] } });`
 - A door that stands open: `hung(k, hinge, drawDoor, { hinge: ["flap_creak", 0.3], light: true, solid: true, most: 0.3, beat: 3 })`. It only goes round its hinge, and gives a little as somebody runs by, which only they hear. Something big and flat takes `rocks: true` and `yoke`, the way its face looks, and rocks from end to end.
 - `flats(k, [{ lo, hi, along, most }])`, called when the map is drawn, makes everything inside each box wobble on its foot. Keep `most`, in metres, to a few centimetres, or people will see bullets stop beside it.
-- `loose(k, "hat", draw)` in loose.ts comes off for the round. `wallTile` is a few tiles off a wall: draw it a few millimetres clear of the wall and put the bare bed behind it, as `looseTiles` in deepend/pool.ts does. The kinds are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass.
-- `machine(k, secs, [snaps(pivot, axis, by, draw)], { cue })` in machine.ts runs once when it's hit. `turns`, `slides` and `shifts` are its other moves. `machine(k, 2.6, [falls(pivot, axis, 0.25, draw)], { cue: "hit_wood" })` is a target: it goes flat away from the hit and pops back up.
-- Anything made of wood spits splinters by itself.
+- `const on = cable(k, points, held, draw)` draws a wire a stretch at a time. Whatever hangs from it gets `strung: on(top)`, and a knock on one runs along to the rest. `held` says at which points something holds the wire still. Give it a point every couple of metres. `seat` is where people stand on what hangs: with somebody there, it hardly swings.
 
-**machine.ts.** `machine(k, secs, parts)` is something a hit sets going: a tap, a flap board, a belt. A `button` among its parts is what has to be hit. It's only a picture, so whatever is solid stays where it is.
-- `turns`, `slides`, `shifts` and `runs` each move one part. `hum: "belt_run"` is heard for as long as it goes.
-- `rides(line, from, belt, by, draw, "suitcase")` takes something along a line, corners and all, and it can be shot on the way. Draw it at `onLine(line, from)`. On a line that ends where it began, a whole lap can be set off again.
-- `const t = onLine(line, 4); machine(k, 20, [button([0, 0, 1], knob), rides(line, 4, lengthOf(line), lengthOf(line), () => crate(k, t.at, t.yaw), "suitcase")], { hum: "belt_run" });`
+**loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, and `wheelie` rolls off the way it was hit until it meets a wall or an edge. The rest are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass. With `hangs` it swings along with something `hung`, and a knock on that shakes some of them off: `for (const p of drops) loose(k, "crystal", (g) => drop(g, p), { hangs: on });`
+- `wallTile` is a few tiles off a wall. Draw them a few millimetres clear of it with the bare bed behind, as `looseTiles` in deepend/pool.ts does.
+- `pine(k, p, { snow: true })` drops its snow when it's shot, on every map. For another kind of tree, wrap what draws it in `laden(k, p, height, width, draw)`.
 
-**loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, `wheelie` rolls off the way it was hit until it meets a wall or an edge. The rest are in `LOOSE`.
+**machine.ts.** `machine(k, secs, parts, o)` is something a hit sets going for a while: a tap, a fan, a baggage belt.
+- Parts: `turns`, `slides`, `shifts`, `snaps` (a clapperboard), `spins` (a fan that coasts to a stop), `sways` (leans away from the hit and rocks back), `falls` (a target: flat away from the hit, and back up at the end), `drops` (out of sight until it falls to where you drew it, then hangs like anything `hung`) and `runs`, which only shows while the machine goes. Lamps that come on light nothing round them, since that's baked.
+- What has to be hit: any part, or only the `button` if there is one. With `bells: [gong]` it's a knock on something `hung`. `feel` draws a fatter shape for something thin, such as a wire, and `hull: hullOf(lo, hi)` is a plain box. `under` is how far behind the wall that stops the bullet a part may be.
+- `cue` is what's heard as it starts and `hum` for as long as it goes. `spills` throws out coins, water or snow, which comes in two coughs before it gets going, and `sparks` is for something live.
+- A target: `machine(k, 2.6, [falls([x, top, z], [1, 0, 0], 0.25, drawBoard)], { cue: "hit_wood" })`. Anything made of wood spits splinters by itself.
+- `once` leaves it as it ended until the next round. `spread: { speed, dust }` has it run outward from the hit, that many metres a second, and lets a blast set it off.
+- `rides(line, from, belt, by, draw, "suitcase")` takes something along a line, corners and all, and it can be shot on the way. Draw it at `onLine(line, from)`: `const t = onLine(line, 4); machine(k, 20, [button([0, 0, 1], knob), rides(line, 4, lengthOf(line), lengthOf(line), () => crate(k, t.at, t.yaw), "suitcase")], { hum: "belt_run" });`
+- A ceiling that lets a mask down: `machine(k, 8, [button([0, 1, 0], drawCeiling, 0), drops([x, top, z], [1, 0, 0], 0.45, drawMask, { light: true, soft: true }, { secs: 5 })], { once: true, spread: { speed: 8, dust: 0xd8c09a } })`.
 
 **panes.ts.** `pane` puts glass in an opening that breaks once, for everybody in the game. It's only a picture, so put something solid behind it if bullets should stop there. `shine` draws the glass while it's whole. `behind` draws what flickers with its light or falls out, on surfaces that fade like `drinks`. Pass anything that can be knocked off through `ware`, drawn all the way round: the far side is only drawn once that pane is broken. A map with any number of panes pays three draw calls for them, and nothing per frame while nothing moves. `vending` uses it.
-
-**machine.ts.** `machine(k, secs, parts, o)` is something a hit sets going: a tap, a fan, a conveyor. It's only drawn, so the solid shape is yours to build, and it costs nothing while it's still. Every machine on a map shares its draw calls with everything that's `hung`.
-- Parts: `turns`, `slides`, `shifts`, `runs`, `spins` (a fan that coasts to a stop), `sways` (a rudder or shutter that leans away from the hit and rocks back) and `drops` (stowed out of sight until it falls to where you drew it, then hangs like anything `hung`). With a `button`, only a hit on that starts it.
-- `once` leaves it as it ended until the next round. `spread: { speed, dust }` has it run outward from the hit, that many metres a second, and lets a blast set it off. `under` is how far behind the wall that stops the bullet a part may be.
-- A ceiling that lets a mask down: `machine(k, 8, [button([0, 1, 0], drawCeiling, 0), drops([x, top, z], [1, 0, 0], 0.45, drawMask, { light: true, soft: true }, { secs: 5 })], { once: true, spread: { speed: 8, dust: 0xd8c09a } })`. Nobody can shoot or stir what's still stowed.
 
 **steel.ts.** `lattice`, `trussTower` (stairs inside), `pylon` (returns where its wires hang), `gantry`, `towerCrane`, `scaffold` (a ramp to every lift), `pipes`, `tank`, `silo`, `conveyor`, `hoarding`.
 

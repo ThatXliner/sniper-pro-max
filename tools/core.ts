@@ -4,7 +4,7 @@ import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import type { Physics } from "../src/game/config";
 import { AIR, AIR_CAP } from "../src/game/core";
-import { Player } from "../src/game/player";
+import { BODY_RADIUS, Player } from "../src/game/player";
 import { Kit } from "../src/world/kit";
 import { chain } from "./hop";
 import { measureClimb } from "./kick";
@@ -179,6 +179,54 @@ export function slideTurn(physics: Physics, deg: number, sweep: number | null) {
   return { rate: turned.rate, heading: turned.heading, lost: straight.speed - turned.speed, at: turned.at };
 }
 
+type Start = "walk" | "crouch" | "sprint" | "chain";
+/** Get going one of these ways, heading -z. A chain is the Phantom Forces chain's first link, with sprint pressed as you touch down and held for a moment. */
+function getGoing(physics: Physics, from: Start) {
+  const r = rig(physics), { p, down, tap, step } = r;
+  down.add("forward"); if (from === "sprint" || from === "chain") down.add("sprint"); if (from === "crouch") tap("slide"); step(HZ);
+  if (from === "chain") { tap("jump"); step(); for (let f = 1; p.airborne && f < HZ * 3; f++) { if (f === 4) tap("slide"); if (f === 21) down.delete("sprint"); step(); } down.add("sprint"); tap("sprint"); step(6); }
+  down.clear(); return r;
+}
+/** Get going, then let go of everything or press back: seconds and metres until you stand still, or until you stop going forward when pressing back. */
+export function stop(physics: Physics, from: Start, then: "let go" | "back") {
+  const { p, down, step } = getGoing(physics, from), was = p.speed, z = p.pos.z; if (then === "back") down.add("back");
+  let t = 0; while (t < 5 && (then === "back" ? -p.vel.z > 0.05 : p.speed > 0.05)) { step(); t += DT; }
+  return { was, seconds: t, metres: z - p.pos.z };
+}
+/** Get going, then swing to the right strafe key, letting go of the rest. Speed after `seconds`, and how much of it still goes the old way. */
+export function turn(physics: Physics, from: Start, seconds = 0.3) {
+  const { p, down, step } = getGoing(physics, from), was = p.speed; down.add("right"); step(Math.round(seconds * HZ));
+  return { was, left: p.speed, ahead: -p.vel.z };
+}
+
+/** A floor with a box whose face lies along z = 0, facing +z, and a pole 0.15 m round standing at x = 20, z = 0. */
+const BUMPS = (() => { const k = new Kit(); k.slab("cobble", -200, 200, -1, 0, -200, 200); k.slab("cobble", -10, 10, 0, 3, -4, 0); k.cyl("cobble", 20, 0, 0, 0.15, 0.15, 3, 24); k.slab("cobble", 30, 39.5, 0, 3, -0.2, 0); k.slab("cobble", 40.5, 50, 0, 3, -0.2, 0); return new Collision(k.soup); })();
+/**
+ * Run or slide into something and see how much speed you keep. `angle` is degrees off head-on: 0 runs straight into it, 85 grazes it.
+ * Into the box, the speed just after you touch it as a share of the speed just before. Past the pole, `angle` is how far off its middle you aim, as a share of a body and a pole's width.
+ * Through a doorway a metre wide, `angle` is how many centimetres of the frame your body clips. Past the pole and through the door, the share is of the speed half a metre past it, against the same run with nothing there; none if you never get past.
+ */
+export function bump(physics: Physics, how: "sprint" | "slide", into: "box" | "pole" | "door", angle: number) {
+  const go = (world: Collision) => {
+    const { p, down, tap, step } = rig(physics, world), a = into === "box" ? (angle * Math.PI) / 180 : 0, dir = new THREE.Vector3(-Math.sin(a), 0, -Math.cos(a));
+    const hit = into === "box" ? new THREE.Vector3(0, 0, 0.34) : into === "pole" ? new THREE.Vector3(20 + angle * 0.49, 0, 0) : new THREE.Vector3(40.5 - BODY_RADIUS + angle / 100, 0, 0), from = hit.clone().addScaledVector(dir, -14);
+    p.place(from.setY(0.02), a, 0); down.add("forward").add("sprint"); const near = () => hit.clone().sub(p.pos).setY(0).dot(dir);
+    while (near() > (how === "slide" ? 3 : 1.2)) step(); if (how === "slide") { tap("slide"); down.delete("sprint"); }
+    for (let n = 0; n < 120; n++) { const was = p.speed, vz = p.vel.clone(); step(); if (into === "box" && Math.abs(p.vel.z) < Math.abs(vz.z) * 0.5) return { was, kept: p.speed / was, sliding: p.sliding }; if (into !== "box" && near() < -0.5) return { was, kept: p.speed, sliding: p.sliding }; }
+    return { was: p.speed, kept: 0, sliding: p.sliding };
+  };
+  if (into === "box") return go(BUMPS);
+  const past = go(BUMPS), open = go(FLAT); return { was: past.was, kept: past.kept / open.kept, sliding: past.sliding };
+}
+
+/** Sprint, slide holding `keys`, and turn the view `sweep` radians to the left over the slide's first `over` seconds. How far the slide turned left, in degrees, and its speed every tenth of a second until it ends. */
+export function slideLook(physics: Physics, keys: Action[], sweep = 0, over = 0.3) {
+  const { p, down, tap, step } = rig(physics); down.add("forward").add("sprint"); step(HZ); const heading = () => Math.atan2(-p.vel.x, -p.vel.z);
+  tap("slide"); step(); down.clear(); for (const k of keys) down.add(k); const from = heading(), speeds: number[] = []; let turned = 0;
+  for (let n = 0; p.sliding && n < 3 * HZ; n++) { if (n < over * HZ) p.yaw += sweep / (over * HZ); if (n % 6 === 0) speeds.push(p.speed); turned = heading() - from; step(); }
+  return { turned: (Math.atan2(Math.sin(turned), Math.cos(turned)) * 180) / Math.PI, speeds };
+}
+
 if (import.meta.main) {
   const f = (n: number) => n.toFixed(1), both = ["current", "core"] as const;
   console.log("Flow legs. Speeds in m/s, heights and distances in metres.\n");
@@ -208,6 +256,13 @@ if (import.meta.main) {
   for (const ph of both) console.log(`${ph.padEnd(7)} ${[null, 0, 0.1].map((t) => { const j = superJump(ph, t); return `${t === null ? "no press" : `${t * 1000} ms`} ${f(j.second - j.landed)} m at ${f(j.speed)}`; }).join("  ")}   backwards: ${f(superJump(ph, 0, { back: true }).landed)} m along the run by touchdown`);
   console.log("\nSlide down a slope, sprint let go: speed at the start and 2 s on");
   for (const deg of [5, 10, 20]) for (const ph of both) { const d = downhill(ph, deg); console.log(`${String(deg).padStart(2)}° ${ph.padEnd(7)} run ${f(d.run)}, slide ${f(d.start)} → ${f(d.end)} (${d.at})`); }
+  console.log("\nStopping: speed you start from, then seconds and metres to a stop letting go of everything | pressing back; speed left 0.3 s into a hard turn to a strafe key");
+  for (const from of ["walk", "crouch", "sprint", "chain"] as Start[]) for (const ph of both) {
+    const g = stop(ph, from, "let go"), b = stop(ph, from, "back"), t = turn(ph, from);
+    console.log(`${from.padEnd(6)} ${ph.padEnd(7)} from ${f(g.was)}: let go ${g.seconds.toFixed(2)} s ${g.metres.toFixed(2)} m | back ${b.seconds.toFixed(2)} s ${b.metres.toFixed(2)} m | turn keeps ${f(t.left)}, ${f(t.ahead)} of it still ahead`);
+  }
+  console.log("\nBumping into things: share of speed kept, into a box at degrees off head-on, and past a round pole aimed off its middle by a share of its width");
+  for (const how of ["sprint", "slide"] as const) for (const ph of both) console.log(`${how.padEnd(6)} ${ph.padEnd(7)} box ${[0, 30, 60, 85].map((a) => `${a}° ${bump(ph, how, "box", a).kept.toFixed(2)}`).join("  ")} | pole ${[0, 0.5, 0.9].map((b) => `${b} ${bump(ph, how, "pole", b).kept.toFixed(2)}`).join("  ")} | door ${[2, 5, 10].map((cm) => `${cm} cm ${bump(ph, how, "door", cm).kept.toFixed(2)}`).join("  ")}`);
   if (!process.argv.includes("--quick")) {
     console.log("\nWall to wall: share of 256 jittered tries that climb 8 m, straight | turning");
     for (const gap of [2, 2.5, 3, 3.5, 4]) console.log(`${gap.toFixed(1)} m  ${both.map((ph) => `${ph} ${(100 * measureClimb(gap, "straight", ph).rate).toFixed(0)}% | ${(100 * measureClimb(gap, "turning", ph).rate).toFixed(0)}%`).join("   ")}`);

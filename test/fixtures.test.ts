@@ -17,7 +17,7 @@ import { Kit, type Batch } from "../src/world/kit";
 import { lightsOf } from "../src/world/lights";
 import { aglow } from "../src/world/parts/hand";
 import { hung } from "../src/world/parts/hung";
-import { button, machine, runs, shifts, slides, snaps, turns } from "../src/world/parts/machine";
+import { button, machine, runs, shifts, slides, snaps, sways, turns } from "../src/world/parts/machine";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), OUT = V(0, 0, 1);
 const board = (k: Kit): Board => { const pieces = k.hung.map((h) => h.drawn.body); return { lights: lightsOf(k.batches, pieces), works: k.works, batches: k.batches, hung: pieces }; };
@@ -71,6 +71,20 @@ test("a tap that may be hit again shuts itself off and draws exactly as it did",
   const k = new Kit(); machine(k, 1, [button([0, -1, 0], () => k.box("paint", 0, 1, 0, 0.1, 0.1, 0.1, { solid: false })), runs([0, 1, 0.2], () => k.box("paint", 0, 0.8, 0.2, 0.02, 0.4, 0.02, { solid: false }))]); const { b, fit, now } = draw(k), f = new Fixtures(b), rest = now();
   for (let n = 0; n < 2; n++) { f.strike(0, V(0, 1, 0), OUT); f.update(0.5); fit.show(f); expect(now()).not.toBe(rest); f.update(0.6); fit.show(f); expect(now()).toBe(rest); }
 });
+test("a live wire is hit by a round that only just misses it, spits, whips about and hangs as it did", () => {
+  const k = new Kit(), strung = (r: number) => k.cable([0, 4, -3], [0, 4, 3], 0.3, r); machine(k, 2, [sways([0, 4, 0], [0, 0, 1], 0.5, 6, () => strung(0.01))], { cue: "wire_zap", sparks: true, feel: () => strung(0.08) });
+  const { b, fit, now } = draw(k), spat: number[] = [], heard: string[] = [], f = new Fixtures(b, { emit: () => spat.push(1) } as unknown as Fx, (cue) => heard.push(cue)), rest = now(), low = V(5, 3.7, 0);
+  expect(f.meet(low.clone().setY(3.76), V(-1, 0, 0), 9)?.who).toBe(0); expect(f.meet(low.clone().setY(3.3), V(-1, 0, 0), 9)).toBeNull();
+  f.strike(0, V(0, 3.7, 0), OUT); expect(heard).toEqual(["wire_zap"]); const first = spat.length; expect(first).toBeGreaterThan(5); f.update(0.1); fit.show(f); expect(now()).not.toBe(rest);
+  for (let i = 0; i < 60; i++) f.update(1 / 60); expect(spat.length).toBeGreaterThan(first); f.update(1); fit.show(f); expect(now()).toBe(rest); expect(f.moving).toBe(false);
+});
+test("what waits for a bell starts when that bell is knocked and by nothing else, and a clip that opens halfway shows it", () => {
+  const k = new Kit(), bell = (x: number) => hung(k, [x, 3, 0], () => k.box("enamel", x, 2.8, 0, 0.2, 0.2, 0.2, { solid: false })), mine = bell(0); bell(2);
+  machine(k, 2, [runs([0, 1, 0], () => k.box("lampWarm", 0, 1, 0, 0.5, 0.3, 0.1, { solid: false }))], { bells: [mine] }); const { b, fit, now } = draw(k), f = new Fixtures(b), rest = now(), who = b.lights.length;
+  expect(f.meet(V(0, 1, 5), V(0, 0, -1), 9)).toBeNull(); f.jolt(mine + 1, V(2, 2.8, 0), OUT); expect(f.hits[who]).toBeNull(); f.jolt(mine, V(0, 2.8, 0), OUT); f.update(1); fit.show(f); const lit = now(); expect(lit).not.toBe(rest);
+  const clip = new Fixtures(b); clip.load(f.save()); fit.show(clip); expect(now()).toBe(lit); f.update(1.1); fit.show(f); expect(now()).toBe(rest);
+  f.jolt(mine, V(0, 2.8, 0), OUT); f.update(0.5); f.clear(); fit.show(f); expect(now()).toBe(rest); // a new round
+});
 test("the picture of a hit light goes back exactly with a new round, and a clip shows its own without spoiling the match's", () => {
   const { b, fit, now } = draw(tubes()), f = new Fixtures(b), rest = now(); f.strike(0, V(-1, 3, 0.08), OUT); f.update(2); fit.show(f); const dark = now(); expect(dark).not.toBe(rest); const clip = new Fixtures(b); fit.show(clip); expect(now()).not.toBe(dark); fit.show(f); expect(now()).toBe(dark);
   clip.load(f.save()); fit.show(clip); expect(now()).toBe(dark); expect(clip.gone(0)).toBe(1); f.clear(); fit.show(f); const { shot } = { shot: JSON.parse(now()).flat(1).flat() as number[] }, was = JSON.parse(rest).flat(1).flat() as number[]; expect(shot.length).toBe(was.length);
@@ -97,6 +111,15 @@ test("Night Shift's tubes, screens, taps and departures, and Blue Hour's windows
   const annex = board(buildKit(await loadMap("annex"))), roofs = board(buildKit(await loadMap("rooftops"))), has = (b: Board, s: string) => b.lights.filter((l) => l.corners.some((c) => c.surf === s)).length;
   expect(has(annex, "lampCool") + has(annex, "lens")).toBeGreaterThan(20); expect(has(annex, "drinks")).toBeGreaterThan(20); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "turn")).length).toBe(2); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "run")).length).toBe(4);
   expect(has(roofs, "winWarm")).toBeGreaterThan(50); expect(has(roofs, "neonRose")).toBeGreaterThan(5);
+}, 120000);
+test("Crossing Guard's four gongs each wake the tram they're on, either box by the road changes the lights, and its wires are live", async () => {
+  const b = board(buildKit(await loadMap("crossingguard"))), f = new Fixtures(b), first = b.lights.length, running = () => b.works.flatMap((_, j) => (f.hits[first + j] ? [j] : []));
+  const trams = b.works.flatMap((w) => w.bells ?? []); expect(trams.length).toBe(4); const woke = trams.map((n) => { f.clear(); f.jolt(n, V(0, 0, 0), OUT); return running(); }); expect(woke.map((w) => w.length)).toEqual([1, 1, 1, 1]); expect(new Set(woke.flat()).size).toBe(2);
+  // from the road, at the box on each side of it
+  for (const side of [1, -1]) { f.clear(); const hit = f.meet(V(8, 6.6, 0), V(2.86, 0, side * 8.9).normalize(), 12); expect(hit?.who).toBeGreaterThanOrEqual(first); expect(b.works[hit!.who - first]!.button).toBe(true); }
+  // a round into the red man breaks him, and one into the dark glass under him still changes them
+  const red = b.lights.findIndex((l) => l.corners.some((c) => c.surf === "lampRed") && l.at[2] > 0), [x, h] = b.lights[red]!.at; expect(f.meet(V(x, h, 0), OUT, 12)?.who).toBe(red); expect(b.works[f.meet(V(x, h - 0.48, 0), OUT, 12)!.who - first]!.button).toBe(true);
+  expect(b.works.filter((w) => w.sparks).length).toBe(4);
 }, 120000);
 test("a clapperboard claps shut at once, eases open again, and can be clapped again", () => {
   const k = new Kit(); machine(k, 1.3, [snaps([0, 1, 0], [0, 0, 1], -0.06, () => k.box("wood", 0.5, 1, 0, 1, 0.07, 0.03, { solid: false }))], { cue: "slate_clap" }); const { b, fit, now } = draw(k), heard: string[] = [], f = new Fixtures(b, null, (cue) => heard.push(cue)), open = now(); const at = (secs: number) => { f.update(secs); fit.show(f); return now(); };
