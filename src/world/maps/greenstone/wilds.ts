@@ -1,6 +1,7 @@
 import type { Kit } from "../../kit";
 import { around, paint, prism, type Rect, type V2, type V3 } from "../../parts/forms";
 import { fern, ivy, jungleTree, lilyPads } from "../../parts/green";
+import { leafy } from "../../parts/loose";
 import { clamp, noise } from "../../parts/ground";
 import { limb, mix, skin } from "../../parts/mesh";
 import { lathe, luck, stain } from "../../parts/hand";
@@ -15,6 +16,8 @@ import type { Quarry } from "./temple";
 import { pave } from "./town";
 
 export const TURF = 0xd4ecb0, DEEP = -5.6, POOL: V3 = [-34, -7, 0], RIM = 10.9, ADIT = -27, HATCH: Rect = [ADIT - 1.1, ADIT + 1.1, 37, 45.1];
+/** What flies out of a giant when it's shot, and out of a bush. */
+export const JUNGLE = { leaf: 0.46, many: 210 }, BUSH = { leaf: 0.24, many: 50, times: 3 };
 /** Height of the shelf round the pool at an angle, 0 toward the plaza: level on that side, then a path up to the brink either way. */
 export const shelf = (a: number) => { const d = Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); return mix(DEEP, -0.02, clamp((d - 1.35) / 1.62)); };
 
@@ -56,7 +59,7 @@ export function adit(k: Kit, q: Quarry) {
 
 /** A giant with a deck built round it. `gaps` leave the rail off where a bridge comes in: side, middle, along that side. `climb` winds a ramp up to it from the ground, `ground` lower down. */
 export function perch(k: Kit, p: V3, ground: number, h: number, gaps: ["x-" | "x+" | "z-" | "z+", number][], climb = false) {
-  const [x, y, z] = p, R = 2.6; jungleTree(k, [x, ground, z], { h, wide: 1.2, vines: false }); treeDeck(k, () => { for (const [a, b, c, d] of around([-R, R, -R, R], [[-0.95, 0.95, -0.95, 0.95]])) landing(k, x + a, x + b, y, z + c, z + d, { kind: "wood" }); }, x, y, z, R, 0.95);
+  const [x, y, z] = p, R = 2.6; leafy(k, () => jungleTree(k, [x, ground, z], { h, wide: 1.2, vines: false }), JUNGLE); treeDeck(k, () => { for (const [a, b, c, d] of around([-R, R, -R, R], [[-0.95, 0.95, -0.95, 0.95]])) landing(k, x + a, x + b, y, z + c, z + d, { kind: "wood" }); }, x, y, z, R, 0.95);
   const all = climb ? [...gaps, ["x+", 1.45] as const] : gaps; for (const side of ["x-", "x+", "z-", "z+"] as const) { const X = side[0] === "x", s = (side[1] === "+" ? 1 : -1) * (R - 0.05), at = (u: number): V3 => (X ? [x + s, y, z + u] : [x + u, y, z + s]); let from = -R; for (const [, m] of all.filter((g) => g[0] === side).sort((a, b) => a[1] - b[1])) { rail(k, at(from), at(m - 0.95), "wood"); from = m + 0.95; } rail(k, at(from), at(R), "wood"); }
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as V2[]) prism(k, paint("wood", 0xb89878), "x", x + a * 1.7 - 0.09, x + a * 1.7 + 0.09, [[z + b * 0.7, y - 2.4], [z + b * 0.7, y - 2.1], [z + b * 2.5, y - 0.2], [z + b * 2.5, y - 0.45]], false);
   if (!climb) return; const Q = 3.4, up = y - ground; place(k, { x, y: ground, z, yaw: -Math.PI / 2 }, () => { catwalk(k, [[Q, 0, -Q - 1.5], [Q, up * 0.27, Q], [-Q, up * 0.53, Q], [-Q, up * 0.79, -Q], [0.6, up, -Q]], 1.45, { kind: "wood", legs: -0.4 }); landing(k, 0.5, 2.4, up, -Q - 0.72, -R + 0.02, { kind: "wood", rails: ["x1", "z0"] }); });
