@@ -56,6 +56,8 @@ export class LooseThings {
   whole(i: number) { return !this.falls.has(i); }
   /** Thing `i`, which past the end of the list is a book. */
   thing(i: number): LooseThing | undefined { return this.list[i] ?? (this.shelf && i - this.list.length < this.shelf.count ? this.shelf.thing(i - this.list.length) : undefined); }
+  /** Which of the things that swing it hangs from, if it hangs at all. A book never does. */
+  hangs(i: number) { return this.thing(i)?.hangs; }
   /** Everything back where it was. */
   clear() { if (!this.falls.size) return; this.falls.clear(); this.live.clear(); this.turn++; }
 
