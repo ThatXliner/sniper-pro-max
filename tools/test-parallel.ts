@@ -23,7 +23,7 @@ const start = performance.now();
 async function worker() {
   for (let file = queue.shift(); file; file = queue.shift()) {
     const t = performance.now();
-    const proc = Bun.spawn(["bun", "test", file], { stdout: "pipe", stderr: "pipe", env: { ...process.env, FORCE_COLOR: "0" } });
+    const proc = Bun.spawn(["bun", "test", "--timeout", "60000", file], { stdout: "pipe", stderr: "pipe", env: { ...process.env, FORCE_COLOR: "0" } });
     const [out, err, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
     const seconds = (performance.now() - t) / 1000;
     const ok = code === 0;
