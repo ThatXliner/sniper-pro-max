@@ -125,11 +125,12 @@ export class Bells {
   }
   /** Puts a knock on its wire. When that has too many the oldest goes. */
   private send(j: Jolt) { const all = this.jolts.filter((o) => o.wire === j.wire); if (all.length >= KNOCKS) this.jolts.splice(this.jolts.indexOf(all[0]!), 1); this.jolts.push(j); }
-  /** How far a wire is from where it hangs still, `at` metres along it, and whether it's away from there at all. */
-  give(wire: Wire, at: number, out: THREE.Vector3) {
-    const { taut } = wire; if (!this.jolts.length) return false; if (!taut) { const y = this.heave(wire, at); out.set(0, y, 0); return !!y; } out.set(0, 0, 0);
-    for (const j of this.jolts) { if (j.wire !== wire || j.age <= 0) continue; const y = quiver(wire, taut, j, at) / (j.hard || 1); out.x += j.x * y; out.y += j.y * y; out.z += j.z * y; }
-    out.clampLength(0, taut.most); const { on } = taut; if (on && this.give(on.wire, on.from, TIP)) out.addScaledVector(TIP, at / wire.holds.at(-1)!); return out.lengthSq() > 1e-9;
+  /** How far a wire is from where it hangs still at each spot in `at`, in metres along it, and whether any of it is away from there at all. */
+  give(wire: Wire, at: readonly number[], out: readonly THREE.Vector3[]): boolean {
+    const { taut } = wire, all = this.jolts; if (!all.length) return false; if (!taut) { let any = false; for (let i = 0; i < at.length; i++) { const y = this.heave(wire, at[i]!); out[i]!.set(0, y, 0); any ||= !!y; } return any; }
+    const { on } = taut, tip = !!on && this.give(on.wire, (FROM[0] = on.from, FROM), TIP), long = wire.holds.at(-1)!; let any = tip; for (let i = 0; i < at.length; i++) out[i]!.set(0, 0, 0);
+    for (const j of all) { if (j.wire !== wire || j.age <= 0) continue; any = true; for (let i = 0; i < at.length; i++) { const y = quiver(wire, taut, j, at[i]!) / (j.hard || 1), o = out[i]!; o.x += j.x * y; o.y += j.y * y; o.z += j.z * y; } }
+    if (any) for (let i = 0; i < at.length; i++) { const o = out[i]!.clampLength(0, taut.most); if (tip) o.addScaledVector(TIP[0]!, at[i]! / long); } return any;
   }
   /** The same for a slack one, which only goes up and down. */
   heave(wire: Wire, at: number) {
@@ -248,7 +249,7 @@ export class Bells {
   save(): number[][] { const rows = this.live || this.seats.size ? this.state.flatMap((s, i) => (s.moving || s.rider ? [[i, ...FIELDS.map((f) => s[f])]] : [])) : []; for (const j of this.jolts) rows.push([-1 - this.wires.indexOf(j.wire), j.at, j.who, j.hard, j.x, j.z, j.far, j.age, j.y]); for (const r of this.ripples) rows.push([-1 - this.wires.length, r.who, r.loud, r.age]); return rows; }
   load(rows: readonly number[][]) { this.clear(); for (const [i, ...row] of rows) { if (i === -1 - this.wires.length) { const [who, loud, age] = row as [number, number, number]; if (this.list[who]?.ripples) this.ripples.push({ who, loud, age }); continue; } if (i! < 0) { const wire = this.wires[-1 - i!], [at, who, hard, x, z, far, age, y] = row as [number, number, number, number, number, number, number, number]; if (wire) this.jolts.push({ wire, at, who, hard, x, y, z, far, age }); continue; } const s = this.state[i!]; if (!s) continue; FIELDS.forEach((f, k) => (s[f] = row[k] ?? 0)); s.moving = true; this.live++; if (s.rider) this.ridden.add(i!); } }
 }
-const TIP = new THREE.Vector3();
+const TIP = [new THREE.Vector3()], FROM = [0], /** once a spot has quivered this many times as long as it takes to die down to a third, nobody can see it */ SPENT = 5;
 /** The stretch between two of a wire's holds that `at` is on. */
 const between = ({ holds }: Wire, at: number): [number, number] => { let a = holds[0]!, b = holds.at(-1)!; for (const h of holds) { if (h <= at) a = Math.max(a, h); if (h > at) { b = h; break; } } return a < b ? [a, b] : [holds.at(-2)!, b]; };
 /** Where something that starts at `at` and runs `far` metres is, when it sets out for the nearer end and turns back at both. */
@@ -256,7 +257,7 @@ function bounce(wire: Wire, at: number, far: number) { const [a, b] = between(wi
 /** How far a knock has pushed a tight wire, `at` metres along it. It goes both ways and comes back upside down from where it's held, as if others like it set out from beyond there. */
 function quiver(wire: Wire, { fast, most, beat, rings }: Taut, j: Jolt, at: number) {
   const [a, b] = between(wire, j.at); if (at < a || at > b) return 0; const L = b - a, reach = j.age * fast, n = Math.ceil(reach / (2 * L)); let y = 0;
-  for (let i = -n; i <= n; i++) for (const e of [1, -1]) { const d = Math.abs(at - (e > 0 ? j.at : 2 * a - j.at) - 2 * i * L), t = j.age - d / fast; if (t > 0) y += e * Math.exp(-d / j.far - t / rings) * Math.sin(beat * t); }
+  for (let i = -n; i <= n; i++) for (const e of [1, -1]) { const d = Math.abs(at - (e > 0 ? j.at : 2 * a - j.at) - 2 * i * L), t = j.age - d / fast; if (t > 0 && t < rings * SPENT) y += e * Math.exp(-d / j.far - t / rings) * Math.sin(beat * t); }
   return y * most * 1.4 * Math.tanh(j.hard / 0.2);
 }
 /** How fast clockwork runs down, in 1/s: it's quickest a second or so after it's wound, and creeps for the last few. */

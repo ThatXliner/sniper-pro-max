@@ -17,7 +17,7 @@ function bridge() {
   return { k, main: on([0, 12, 0]).wire, ropes: ropes as [Wire, Wire] };
 }
 const piece = (list: readonly unknown[], wire: Wire, far: number) => (list as Hung[]).findIndex((h) => h.strung?.wire === wire && far >= h.strung.from && far < h.strung.to);
-const moved = (b: Bells, wire: Wire, far: number) => { const out = V(0, 0, 0); b.give(wire, far, out); return out.length(); };
+const moved = (b: Bells, wire: Wire, far: number) => { const out = V(0, 0, 0); b.give(wire, [far], [out]); return out.length(); };
 /** How far a spot moves at most in the next so many seconds. */
 const most = (b: Bells, secs: number, wire: Wire, far: number) => { let m = 0; for (let t = 0; t < secs; t += 1 / 120) { b.update(1 / 120); m = Math.max(m, moved(b, wire, far)); } return m; };
 
@@ -26,7 +26,7 @@ test("a tight cable shivers where it's hit, then further along, never more than 
   for (let t = 0; t < 3; t += 1 / 120) { b.update(1 / 120); for (const end of [0, 60]) expect(moved(b, main, end)).toBeLessThan(1e-3); for (let far = 1; far < 60; far += 2) { const m = moved(b, main, far); expect(m).toBeLessThanOrEqual(MAIN.most + 1e-9); top = Math.max(top, m); } if (!here && moved(b, main, 30) > 0.005) here = t + 1e-6; if (there === Infinity && moved(b, main, 48) > 0.005) there = t; }
   expect(top).toBeGreaterThan(MAIN.most * 0.4); expect(there - here).toBeGreaterThan(0.2); expect(there).toBeLessThan(0.6);
 });
-test("whoever shoots it sees it go to the side, and not only away from them", () => { const { k, ropes: [rope] } = bridge(), b = new Bells(k.hung), out = V(0, 0, 0); b.strike(piece(b.list, rope, 6), V(0.05, 6, 20.02), V(-0.4, 0, 0)); let aside = 0; for (let i = 0; i < 60; i++) { b.update(1 / 120); b.give(rope, 6, out); aside = Math.max(aside, Math.abs(out.z)); } expect(aside).toBeGreaterThan(0.03); });
+test("whoever shoots it sees it go to the side, and not only away from them", () => { const { k, ropes: [rope] } = bridge(), b = new Bells(k.hung), out = V(0, 0, 0); b.strike(piece(b.list, rope, 6), V(0.05, 6, 20.02), V(-0.4, 0, 0)); let aside = 0; for (let i = 0; i < 60; i++) { b.update(1 / 120); b.give(rope, [6], [out]); aside = Math.max(aside, Math.abs(out.z)); } expect(aside).toBeGreaterThan(0.03); });
 test("a knock on the cable goes down the ropes tied to it, one on a rope goes up into the cable, and all of it is still again within ten seconds", () => {
   const { k, main, ropes: [near, far] } = bridge(), b = new Bells(k.hung); b.strike(piece(b.list, main, 10), V(0.1, 12, 10), V(-0.4, 0, 0)); expect(most(b, 1, near, 6)).toBeGreaterThan(0.01); expect(most(b, 9, near, 6)).toBeGreaterThan(0); expect(b.moving).toBe(false); expect(moved(b, near, 6)).toBe(0);
   b.strike(piece(b.list, near, 6), V(0.05, 6, 20), V(-0.4, 0, 0)); expect(most(b, 1, main, 26)).toBeGreaterThan(0.01); b.clear(); expect(b.moving).toBe(false); expect(moved(b, main, 26)).toBe(0); b.strike(piece(b.list, far, 6), V(0.05, 6, 40), V(-0.4, 0, 0)); most(b, 10, main, 5); expect(b.moving).toBe(false);
@@ -39,7 +39,7 @@ test("the sound starts at the hit, runs to the nearer end and comes back, and on
 });
 test("a clip that starts while a cable shivers shows what the match does", () => {
   const { k, main, ropes: [rope] } = bridge(), b = new Bells(k.hung); b.strike(piece(b.list, rope, 6), V(0.05, 6, 20), V(-0.4, 0, 0)); most(b, 0.4, main, 5); const clip = new Bells(k.hung), p = V(0, 0, 0), q = V(0, 0, 0); clip.load(b.save());
-  for (let i = 0; i < 60; i++) { b.update(1 / 120); clip.update(1 / 120); for (const [w, far] of [[main, 26], [main, 9], [rope, 6]] as const) { b.give(w, far, p); clip.give(w, far, q); expect(p.distanceTo(q)).toBeLessThan(1e-6); } }
+  for (let i = 0; i < 60; i++) { b.update(1 / 120); clip.update(1 / 120); for (const [w, far] of [[main, 26], [main, 9], [rope, 6]] as const) { b.give(w, [far], [p]); clip.give(w, [far], [q]); expect(p.distanceTo(q)).toBeLessThan(1e-6); } }
 });
 test("Toll Road's cables and the ropes under them all answer a round, and nobody landing there sets one off", async () => {
   const k = buildKit(await loadMap("tollroad")), list = k.hung as Hung[], strung = list.flatMap((h, i) => (h.strung?.wire.taut ? [{ i, s: h.strung as Strung, h }] : [])), wires = [...new Set(strung.map((o) => o.s.wire))], mains = wires.filter((w) => !w.taut!.on); expect(mains.length).toBe(6); expect(wires.length).toBeGreaterThan(40);

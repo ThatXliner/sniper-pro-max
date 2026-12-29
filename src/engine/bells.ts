@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Batch, Bell, Hung, PropPlacement } from "../world/kit";
+import type { Batch, Bell, Hung, PropPlacement, Wire } from "../world/kit";
 import type { SurfaceId } from "../world/surfaces";
 import { loosely, squashed, type Bells } from "../game/bells";
 import { LAYER } from "./lighting";
@@ -9,10 +9,12 @@ import { ripple } from "./water";
 const UP = new THREE.Vector3(0, 1, 0);
 /** Everything a map's bells are drawn with. A still one is part of the map like any other wall, sun shadow and all, and costs nothing. Whatever else hangs comes after the bells in `list`, and is drawn by the `movers` in the same order. */
 export class Belfry {
-  private hung: { bell: Bell; body: THREE.Mesh[]; clapper: THREE.Mesh[]; props: { all: THREE.InstancedMesh; i: number; rest: THREE.Matrix4 }[]; moved: boolean }[]; private at = new THREE.Matrix4(); private turn = new THREE.Matrix4(); private q = new THREE.Quaternion(); private spin = new THREE.Quaternion(); private axis = new THREE.Vector3(); private inner = new THREE.Vector3(); private size = new THREE.Vector3(); private back = new THREE.Matrix4(); private one = new THREE.Vector3(); private other = new THREE.Vector3(); private awake = false; private odd = 0;
+  private hung: { bell: Bell; body: THREE.Mesh[]; clapper: THREE.Mesh[]; props: { all: THREE.InstancedMesh; i: number; rest: THREE.Matrix4 }[]; moved: boolean }[]; private at = new THREE.Matrix4(); private turn = new THREE.Matrix4(); private q = new THREE.Quaternion(); private spin = new THREE.Quaternion(); private axis = new THREE.Vector3(); private inner = new THREE.Vector3(); private size = new THREE.Vector3(); private back = new THREE.Matrix4(); /** the spots of each wire that something is drawn from, and how far off each is just now */ private wires: { wire: Wire; at: number[]; off: THREE.Vector3[]; moved: boolean }[]; /** where in those each piece that's on a wire begins and ends */ private ends: ([w: number, from: number, to: number] | null)[]; private awake = false; private odd = 0;
   /** @param recast draws the sun shadows of whatever stands still again */
   constructor(readonly list: readonly (Bell | Hung)[], private movers: Movers, group: THREE.Group, mesh: (id: SurfaceId, b: Batch) => THREE.Mesh, private recast: () => void) {
     ripple([]); const make = (m: Map<SurfaceId, Batch>) => [...m].map(([id, b]) => { const o = mesh(id, b); group.add(o); return o; });
+    this.wires = []; const spot = (w: Belfry["wires"][number], at: number) => { const i = w.at.indexOf(at); if (i >= 0) return i; w.off.push(new THREE.Vector3()); return w.at.push(at) - 1; };
+    this.ends = list.map((b) => { const s = "sway" in b && b.strung; if (!s) return null; let w = this.wires.findIndex((o) => o.wire === s.wire); if (w < 0) w = this.wires.push({ wire: s.wire, at: [], off: [], moved: false }) - 1; return [w, spot(this.wires[w]!, s.from), spot(this.wires[w]!, s.to)]; });
     this.hung = list.filter((b): b is Bell => !("sway" in b)).map((bell) => ({ bell, body: make(bell.drawn.body), clapper: make(bell.drawn.clapper), props: [], moved: false }));
   }
   /** Where what isn't a bell begins in `list`. */
@@ -28,11 +30,12 @@ export class Belfry {
       const { bell } = h, down = bell.pivot[1] > bell.at[1] ? 1 : -1, body = this.pose(bell.pivot, bell.pivot, s.x * down, s.z * down, s.turn, squashed(bell, s)); for (const m of h.body) m.matrixWorld.copy(m.matrix.copy(body)); for (const { all, i, rest } of h.props) { all.setMatrixAt(i, this.turn.multiplyMatrices(body, rest)); all.instanceMatrix.needsUpdate = true; }
       if (bell.clapper) { const p = bell.clapper.pivot, tongue = this.pose(p, this.inner.set(...p).applyMatrix4(h.body[0]!.matrix).toArray(), s.cx, s.cz, s.turn); for (const m of h.clapper) m.matrixWorld.copy(m.matrix.copy(tongue)); }
     });
+    for (const w of this.wires) w.moved = bells.give(w.wire, w.at, w.off);
     for (let i = this.hung.length, n = 0; i < this.list.length; i++, n++) {
-      const s = all[i]!, { pivot, at, sway, strung } = this.list[i] as Hung, up = !!strung && bells.give(strung.wire, strung.from, this.one);
-      if (strung && strung.to > strung.from) { const end = bells.give(strung.wire, strung.to, this.other); this.movers.pose(n, up || end ? this.dip(pivot, strung.way, this.one, this.other) : null); continue; } if (!s.moving && !up) { this.movers.pose(n, null); continue; }
+      const s = all[i]!, { pivot, at, sway, strung } = this.list[i] as Hung, ends = this.ends[i], wire = ends && this.wires[ends[0]]!, one = wire?.moved ? wire.off[ends![1]]! : null, up = !!one && one.lengthSq() > 1e-9;
+      if (strung && strung.to > strung.from) { const other = one && wire!.off[ends![2]]!; this.movers.pose(n, other && (up || other.lengthSq() > 1e-9) ? this.dip(pivot, strung.way, one, other) : null); continue; } if (!s.moving && !up) { this.movers.pose(n, null); continue; }
       /* a boat has thousands of corners and rolls slowly, so every other frame does */ if (sway.afloat && this.movers.at(n) && (n & 1) === this.odd) continue;
-      const k = loosely(s), down = pivot[1] > at[1] ? k : -k; this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, up ? this.inner.set(...pivot).addScaledVector(this.one, k).toArray() : pivot, s.x * down, s.z * down, s.turn * k));
+      const k = loosely(s), down = pivot[1] > at[1] ? k : -k; this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, up ? this.inner.set(...pivot).addScaledVector(one!, k).toArray() : pivot, s.x * down, s.z * down, s.turn * k));
     }
     this.movers.send(); if (changed) this.recast();
   }
