@@ -10,6 +10,10 @@ import { tub as basin } from "../parts/pool";
 import { bottled, comesOff, loose, ware } from "../parts/loose";
 import { jar, tubes } from "../parts/lamps";
 import type { SurfaceId } from "../surfaces";
+import { dig, shop, type Trade } from "./rooftops/shops";
+import { letterboxes, stairLamp } from "./rooftops/stairs";
+import { ART } from "./rooftops/sheet";
+import { frontDoor, grate, painting, plate, rolled, tiled, vent as airBrick } from "./rooftops/walls";
 
 type V3 = [number, number, number];
 type Opts = NonNullable<Parameters<Kit["box"]>[7]>;
@@ -332,12 +336,18 @@ function neon(k: Kit, word: string, x: number, y: number, z: number, size: numbe
 }
 /** Lights sit this far off a wall. Any closer and the baked light behind them turns the wall black. */
 const GLOW = 1.4;
+/** The same wall for the shared parts, which don't know about halves. */
+const facing = ({ h, side, at }: Face) => ({ k: h.k, side: h.dir(side), at: at * h.s });
+/** A shop window. The bake and the bullets still know the plain one it was built with. */
+function window(h: Half, side: Dir, at: number, u: number, w: number, trade: Trade, id?: SignId) {
+  instead(h.k, () => shopfront(h, side, at, u, w, "window", id), (g) => shop(g, facing({ h: new Half(g, h.s), side, at }), u * h.s, ST, w, trade, { other: h.s < 0 }));
+}
 /** Roller shutter, shop window or front door at street level. */
 function shopfront(h: Half, side: Dir, at: number, u: number, w: number, kind: "shutter" | "window" | "door", id?: SignId) {
   const f: Face = { h, side, at }, k = h.k;
   if (kind === "door") {
     on(f, TRIM, u, ST, 0.05, w + 0.44, 2.75, 0.12, { tint: STONE }); on(f, "wood", u, ST + 0.12, 0.09, w, 2.2, 0.06, { tint: k.pick(SHUTTERS) }); for (const e of [-0.24, 0.24]) for (const q of [0.35, 1.25]) on(f, "wood", u + e * w, ST + q, 0.125, w * 0.36, 0.72, 0.02, { tint: 0xc8b8a8 });
-    on(f, "winDim", u, ST + 2.36, 0.09, w, 0.28, 0.05); on(f, "concrete", u, ST, 0.3, w + 0.5, 0.11, 0.5, { solid: true, tint: STONE }); on(f, "zinc", u + w * 0.38, ST + 1.05, 0.15, 0.06, 0.06, 0.06);
+    on(f, "winDim", u, ST + 2.36, 0.09, w, 0.28, 0.05); on(f, "concrete", u, ST, 0.3, w + 0.5, 0.11, 0.5, { solid: true, tint: STONE }); unseen(k, () => on(f, "zinc", u + w * 0.38, ST + 1.05, 0.15, 0.06, 0.06, 0.06));
   } else {
     on(f, "enamel", u, ST, 0.04, w + 0.3, 2.62, 0.1, { tint: 0x4a4a4e });
     if (kind === "shutter") on(f, "shutter", u, ST, 0.1, w, 2.45, 0.05, { tint: k.pick([0xffffff, 0xc8dcd8, 0xe8cfc0]) });
@@ -353,10 +363,15 @@ function display(f: Face, u: number, y: number, w: number, high: number, o: numb
   for (const e of [-0.28, 0.28]) { on(f, "rubber", u + e * w, y + high - 0.34, o, 0.012, 0.34, 0.01); on(f, "lampWarm", u + e * w, y + high - 0.44, o, 0.2, 0.11, 0.02); on(f, "winWarm", u + e * w, y + high - 0.62, o - 0.012, 0.62, 0.3, 0.01); }
 }
 /** Downpipe, meter box and a few posters, so long walls have a life. */
-function clutter(h: Half, side: Dir, at: number, u: number, top: number, ids: SignId[] = []) {
+function clutter(h: Half, side: Dir, at: number, u: number, top: number, ids: SignId[] = [], move?: Moved) {
+  if (move) return instead(h.k, () => clutter(h, side, at, u, top, ids), (g) => pinned(new Half(g, h.s), side, at, u, top, ids, move)); pinned(h, side, at, u, top, ids);
+}
+/** Where the meter and the posters are drawn, along from the pipe and up, when a shop needs the wall they were on. */
+interface Moved { box?: number; posters?: [along: number, up: number][] }
+function pinned(h: Half, side: Dir, at: number, u: number, top: number, ids: SignId[], { box = 0.5, posters = [] }: Moved = {}) {
   const f: Face = { h, side, at }; const p = spot(f, u, ST, 0.09); h.cyl("zinc", p[0], ST + 0.2, p[2], 0.055, 0.055, top - ST - 0.4, 10, { solid: false, tint: 0xb8a8a0 }); for (let y = ST + 0.9; y < top - 0.4; y += 1.7) on(f, "zinc", u, y, 0.06, 0.2, 0.05, 0.12, { tint: 0x9a8c84 });
-  on(f, "enamel", u + 0.5, ST + 1.15, 0.06, 0.34, 0.48, 0.12, { tint: 0x5f6e6a }); on(f, "enamel", u + 0.5, ST + 1.19, 0.122, 0.28, 0.4, 0.012, { tint: 0x74847e }); on(f, "pane", u + 0.5, ST + 1.42, 0.131, 0.12, 0.1, 0.006); on(f, "rubber", u + 0.6, ST + 1.3, 0.131, 0.03, 0.06, 0.02); const c = spot(f, u + 0.5, ST + 1.62, 0.05), d = spot(f, u + 0.5, top - 0.5, 0.05); h.cable(c, d, 0, 0.014);
-  ids.forEach((id, i) => { const q = spot(f, u - 0.75 - i * 0.62, ST + 1.65 + (i % 2) * 0.12, 0.012 + i * 0.004); h.sign(id, q[0], q[1], q[2], yawOf(side), 0.95); });
+  on(f, "enamel", u + box, ST + 1.15, 0.06, 0.34, 0.48, 0.12, { tint: 0x5f6e6a }); on(f, "enamel", u + box, ST + 1.19, 0.122, 0.28, 0.4, 0.012, { tint: 0x74847e }); on(f, "pane", u + box, ST + 1.42, 0.131, 0.12, 0.1, 0.006); on(f, "rubber", u + (box + 0.1), ST + 1.3, 0.131, 0.03, 0.06, 0.02); const c = spot(f, u + box, ST + 1.62, 0.05), d = spot(f, u + box, top - 0.5, 0.05); h.cable(c, d, 0, 0.014);
+  ids.forEach((id, i) => { const q = spot(f, u + (posters[i]?.[0] ?? -0.75 - i * 0.62), posters[i] ? ST + posters[i]![1] : ST + 1.65 + (i % 2) * 0.12, 0.012 + i * 0.004); h.sign(id, q[0], q[1], q[2], yawOf(side), 0.95); });
 }
 function wallLamp(h: Half, side: Dir, at: number, u: number, y: number, power = 26, tint = 0xffb060) {
   const f: Face = { h, side, at }; on(f, "enamel", u, y, 0.02, 0.14, 0.34, 0.05, { tint: IRON }); on(f, "enamel", u, y + 0.3, 0.4, 0.045, 0.045, 0.8, { tint: IRON }); const p = spot(f, u, y + 0.12, 0.78);
@@ -473,7 +488,7 @@ function middle(h: Half) {
   roof(h, { x0: -6, x1: 6, z0: 9, z1: 19, y: 0, paint: c, floor: "terracotta", bare: ["z0"], gaps: [{ side: "z1", at: -2.5, w: 1.5 }, { side: "x1", at: 11, w: 1.6 }] });
   ramp(h, "woodLight", [-2.5, 0, 22.12], [-2.5, 0, 18.88], 1.45, { thick: 0.09, tint: 0xd8c0a0 });
   bar(h);
-  shopfront(h, "x-", -6, 16.4, 2.6, "shutter"); shopfront(h, "x+", 6, 12, 3.2, "window", h.by("keys", "bread")); shopfront(h, "x+", 6, 16.8, 2.4, "shutter");
+  shopfront(h, "x-", -6, 16.4, 2.6, "shutter"); window(h, "x+", 6, 12, 3.2, h.by("keys", "bread"), h.by("keys", "bread")); shopfront(h, "x+", 6, 16.8, 2.4, "shutter");
 }
 
 /** Bar on the terrace: counter under a tin roof, tables, bulbs strung to the hotel. */
@@ -527,9 +542,9 @@ function walkUp(h: Half, p: Paint) {
   h.skin("limewash", "z", IX - 0.1, S, T, ST, 2.68, 0.2, [at(36, ST, 1.3, 2.2), at(36, 0, 1.3, 2.15), at(23.9, 0, 1.4, 2.15)], { tint: 0xe0d4c0 });
   const o = { tint: 0xd0c4b4 }; h.slab("concrete", W, IX - 0.2, ST, -3, S, 29.6, { bevel: 0, ...o }); h.slab("concrete", W, IX - 0.2, ST, -3, 29.6, 30.9, { bevel: 0, ...o }); h.slab("concrete", W, IX - 0.2, -3, 0, S, 25.3, { bevel: 0, ...o }); h.slab("concrete", W, IX - 0.2, -0.24, 0, 29.6, T, { bevel: 0, ...o });
   h.flight("concrete", -4.95, ST, 35.2, "z-", 1.5, 4.3, 3, o); h.flight("concrete", -4.95, -3, 29.6, "z-", 1.5, 4.3, 3, o); h.flight("concrete", -4.95, 0, 35.2, "z-", 1.5, 4.3, 3, o);
-  for (const [z, y] of [[36.0, -3.6], [30.3, -0.5], [24, 2.6], [36, 2.6]] as const) { h.cyl("lampWarm", -4.95, y - 0.1, z, 0.1, 0.13, 0.09, 12, { solid: false }); h.lamp([-4.95, y - 0.4, z], 0xffc080, 10, 6); }
+  for (const [z, y, top] of [[36.0, -3.6, -0.24], [30.3, -0.5, -0.24], [24, 2.6, 2.68], [36, 2.6, 2.68]] as const) { instead(k, () => h.cyl("lampWarm", -4.95, y - 0.1, z, 0.1, 0.13, 0.09, 12, { solid: false }), (g) => stairLamp(g, h.at([-4.95, y - 0.055, z]), top)); h.lamp([-4.95, y - 0.4, z], 0xffc080, 10, 6); }
   for (const q of [0.5, 0.92]) h.slab("enamel", W, IX - 0.2, q, q + 0.04, 29.58, 29.62, { bevel: 0, tint: IRON });
-  for (let i = 0; i < 6; i++) h.box("enamel", -4.25, ST + 1.2 + (i % 3) * 0.3, 35.6, 0.05, 0.26, 0.2, { solid: false, bevel: 0, tint: 0x8a9a90 });
+  instead(k, () => { for (let i = 0; i < 6; i++) h.box("enamel", -4.25, ST + 1.2 + (i % 3) * 0.3, 35.6, 0.05, 0.26, 0.2, { solid: false, bevel: 0, tint: 0x8a9a90 }); }, (g) => letterboxes(facing({ h: new Half(g, h.s), side: "z-", at: T }), -4.95 * h.s, ST + 0.012, 1.02, !N));
   for (const [c, z0, z1] of [[LIVING, S, 29.62], [KITCHEN, 29.78, T]] as const) lining(h, c.surf, c.tint, "z", IX + 0.03, z0, z1, 0, 2.68, [at(36, 0, 1.3, 2.15), at(23.9, 0, 1.4, 2.15)].map((g) => ({ ...g, sill: 0 })).filter((g) => g.at > z0 && g.at < z1));
   laundromat(h); flat(h, KITCHEN, LIVING);
   // roof
@@ -633,7 +648,7 @@ function corner(h: Half, p: Paint) {
   for (const [x, z] of [[12.7, -0.6], [16.4, -3.2]] as const) { h.cyl("enamel", x, ST, z, 0.24, 0.04, 0.05, 14, { tint: IRON }); h.cyl("enamel", x, ST, z, 0.03, 0.03, 0.74, 8, { tint: IRON }); h.cyl("granite", x, ST + 0.74, z, 0.4, 0.4, 0.04, 22); h.prop("plastic_monobloc_chair_01", x, ST, z + 0.75, Math.PI); h.ware("jug_01", x + 0.1, ST + 0.78, z, 1); }
   for (const z of [-0.1, 1.9]) pendant(h, 15.1, C - 0.05, z, 0.5, 15, h.by(0x3f6a60, 0xb8543c)); pendant(h, 13.0, C - 0.05, -3.2, 0.5, 14);
   h.sign(N ? "nobody" : "pigeons", 14.0, ST + 1.95, 3.93, Math.PI, 0.9);
-  on(west, "enamel", -0.55, ST + 2.72, 0.08, 4.3, 0.84, 0.16, { tint: 0x3a3a3e }); { const q = spot(west, -0.55, ST + 3.12, 0.17); h.sign("cafe", ...q, -Math.PI / 2); } wallLamp(h, "x-", X0, 0.9, ST + 2.5, 18);
+  instead(k, () => { on(west, "enamel", -0.55, ST + 2.72, 0.08, 4.3, 0.84, 0.16, { tint: 0x3a3a3e }); { const q = spot(west, -0.55, ST + 3.12, 0.17); h.sign("cafe", ...q, -Math.PI / 2); } }, (g) => { const w: Face = { h: new Half(g, h.s), side: "x-", at: X0 }, q = spot(w, -0.55, ST + 2.48, 0.19); on(w, "enamel", -0.55, ST + 2.27, 0.12, 2.3, 0.42, 0.12, { tint: 0x3a3a3e }); w.h.sign("cafe", ...q, -Math.PI / 2, 0.52); }); wallLamp(h, "x-", X0, 0.9, ST + 2.5, 18);
   shopfront(h, "x-", X0, 7.2, 2.6, "shutter"); shopfront(h, "x-", X0, 10.8, 1.1, "door");
   // roof
   roof(h, { x0: X0, x1: X1, z0: Z0, z1: Z1, y: 0, paint: p, gaps: [{ side: "x0", at: 11, w: 1.6 }, { side: "x0", at: 2.4, w: 2.4 }, { side: "z0", at: 11.95, w: 1.35 }, { side: "z1", at: 22, w: 1.5 }, { side: "z1", at: 16, w: 2.8 }] }); takeoff(h, 11.06, 11.2, 0, 1.3, 3.5);
@@ -657,13 +672,13 @@ function lane(h: Half) {
   // stairs in the side alley, up to the corner roof
   fireStairs(h, -22.6, ST, 7.75, "x+", 1.4, 4.3, 3); landing(h, -18.35, -16.85, -3, 7.02, 8.45, ["z1"]); fireStairs(h, -16.9, -3, 7.75, "x+", 1.4, 4.3, 3); landing(h, -12.65, -11.2, 0, 6.98, 8.45, ["z1", "x1"]);
   for (const x of [-18.3, -16.9, -12.6, -11.25]) h.box("enamel", x, ST, 8.4, 0.09, x < -15 ? 2.9 : 5.9, 0.09, { tint: IRON });
-  shopfront(h, "x+", -11, 48.3, 1.1, "door"); shopfront(h, "x+", -11, 32.5, 1.1, "door"); shopfront(h, "x+", -11, 25.4, 3.2, "window", h.by("bread", "keys")); shopfront(h, "x+", -11, 21.2, 2.4, "shutter"); shopfront(h, "x+", -11, 16.7, 2.6, "shutter");
-  shopfront(h, "x-", -6, 47.6, 2.4, "shutter"); shopfront(h, "x-", -6, 42.0, 3.0, "window"); shopfront(h, "x-", -6, 30.0, 2.4, "shutter"); shopfront(h, "x-", -6, 24.6, 1.1, "door");
+  shopfront(h, "x+", -11, 48.3, 1.1, "door"); shopfront(h, "x+", -11, 32.5, 1.1, "door"); window(h, "x+", -11, 25.4, 3.2, h.by("bread", "keys"), h.by("bread", "keys")); shopfront(h, "x+", -11, 21.2, 2.4, "shutter"); shopfront(h, "x+", -11, 16.7, 2.6, "shutter");
+  shopfront(h, "x-", -6, 47.6, 2.4, "shutter"); window(h, "x-", -6, 42.0, 3.0, h.by("clocks", "tailor")); shopfront(h, "x-", -6, 30.0, 2.4, "shutter"); shopfront(h, "x-", -6, 24.6, 1.1, "door");
   wallLamp(h, "x-", -6, 36.7, ST + 3.2); wallLamp(h, "x-", -6, 27.2, ST + 3.0); wallLamp(h, "x+", -11, 19.4, ST + 3.1); wallLamp(h, "x+", -11, 47, ST + 3.1, 20); wallLamp(h, "x-", -6, 4.6, ST + 3.0); wallLamp(h, "z-", 10, -16.0, ST + 3.0, 20); wallLamp(h, "z+", 28, -17, ST + 3.0, 16);
   h.prop("covered_car", -7.15, ST, 20.4, 0.03); trashCan(h, -10.4, ST, 29.4, 0.7); h.prop("trashbag", -10.5, ST, 28.6, 1.0); h.prop("trashbag", -11.6, ST, 29.8, 2.3); h.prop("wooden_crate_02", -10.5, ST, 14.8, 0.1); h.prop("wooden_crate_01", -10.5, ST, 13.9, 0.4); h.prop("concrete_road_barrier", -9.4, ST, 7.0, 0.25); h.prop("utility_box_02", -6.35, ST, 8.2, -Math.PI / 2); h.prop("old_tyre", -14.0, ST, 9.7, 0.3); h.prop("Barrel_01", -19.0, ST, 9.5, 0); h.prop("barrel_03", -19.8, ST, 9.55, 0.7);
   h.prop("steel_frame_shelves_01", -22.6, ST, 30.55, Math.PI); h.prop("sofa_02", -19.6, ST, 30.4, Math.PI); h.prop("cardboard_box_01", -17.6, ST, 30.4, 0.5); h.prop("cardboard_box_01", -17.2, ST, 30.6, 1.4);
   h.prop("concrete_road_barrier", -8.0, ST, 32.4, 0.1); h.prop("wooden_crate_02", -6.6, ST, 40.6, 0.2); h.prop("wooden_crate_02", -6.6, ST + 0.45, 40.7, 0.3, 0.8);
-  clutter(h, "x+", -11, 37.4, 0, ["nobody", "slipper", "dancing"]); clutter(h, "x+", -11, 22.8, 2); clutter(h, "x+", -11, 18.6, 4.4, ["tejados"]); clutter(h, "x-", -6, 44.6, 0, ["pigeons"]); clutter(h, "x-", -6, 22.6, 3); clutter(h, "x-", -6, 6.9, 5.9, ["nobody", "tejados"]); clutter(h, "z-", 10, -13.4, 4.4, ["slipper"]); clutter(h, "z+", 28, -20.2, 2, ["nobody"]);
+  clutter(h, "x+", -11, 37.4, 0, ["nobody", "slipper", "dancing"]); clutter(h, "x+", -11, 22.8, 2); clutter(h, "x+", -11, 18.6, 4.4, ["tejados"]); clutter(h, "x-", -6, 44.6, 0, ["pigeons"], { posters: [[-0.55, 1.65]] }); clutter(h, "x-", -6, 22.6, 3); clutter(h, "x-", -6, 6.9, 5.9, ["nobody", "tejados"]); clutter(h, "z-", 10, -13.4, 4.4, ["slipper"]); clutter(h, "z+", 28, -20.2, 2, ["nobody"]);
   stall(h, -7.5, 16.1, N ? 0xd96b5a : 0x8fb7c9);
   for (const [z, y] of [[33.4, -1.2], [22.6, -0.4], [17.2, -0.8], [5.5, -1.2]] as const) laundry(h, [-10.9, y, z], [-6.1, y + 0.2, z + 0.4], 0.12);
   for (const [z, y] of [[36.6, 1.8], [20.4, 3.4], [8.6, 3.8]] as const) h.cable([-11, y, z], [-6, y + 0.4, z - 0.6], 0.35, 0.014);
@@ -679,14 +694,44 @@ function eastLane(h: Half) {
   fireStairs(h, 10.25, ST, 47, "z-", 1.4, 4.3, 3); landing(h, 9.5, 10.98, -3, 41.25, 42.75, ["x0"]); fireStairs(h, 10.25, -3, 41.3, "z-", 1.4, 4.3, 3); landing(h, 9.5, 11.02, 0, 35.4, 37.05, ["x0", "z0"]);
   for (const [z, y] of [[42.7, -3], [41.3, -3], [37, 0], [35.5, 0]] as const) h.box("enamel", 9.56, ST, z, 0.09, y - 0.1 - ST, 0.09, { tint: IRON });
   ramp(h, "tread", [5.9, 0, 43], [11.1, 0, 43], 1.5, { rails: true });
-  shopfront(h, "x-", 11, 48.8, 1.1, "door"); shopfront(h, "x-", 11, 34.7, 0.9, "door"); shopfront(h, "x-", 11, 28.4, 2.6, "shutter"); shopfront(h, "x-", 11, 22.6, 3.2, "window", h.by("keys", "wash")); shopfront(h, "x-", 11, 18.4, 1.1, "door");
-  shopfront(h, "x+", 6, 46.0, 3.0, "window"); shopfront(h, "x+", 6, 41.6, 1.1, "door"); wallLamp(h, "x+", 6, 40.8, ST + 3.1); wallLamp(h, "x+", 6, 23.4, ST + 3.1, 18); wallLamp(h, "x-", 11, 30.7, ST + 3.1); wallLamp(h, "x-", 11, 16.6, ST + 3.1, 18); wallLamp(h, "z+", 19, 1.6, ST + 3.0, 22); wallLamp(h, "z-", 40, -2.4, ST + 3.0, 22); wallLamp(h, "z-", 22, -3.4, ST + 2.6, 20); wallLamp(h, "z-", 34, 15.2, ST + 3.0, 18); wallLamp(h, "z+", 13, 14.6, ST + 3.0, 18);
-  { const f: Face = { h, side: "x+", at: 6 }; on(f, "enamel", 30.2, ST + 2.72, 0.08, 4.3, 0.84, 0.16, { tint: 0x3a3a3e }); h.sign("wash", ...spot(f, 30.2, ST + 3.14, 0.17), Math.PI / 2); on(f, "winDim", 30.2, ST + 0.7, 0.03, 3.2, 1.6, 0.04); for (let i = 0; i < 4; i++) { on(f, "enamel", 29.0 + i * 0.8, ST + 0.7, 0.054, 0.66, 0.92, 0.01, { tint: 0xc8d0d0 }); const q = spot(f, 29.0 + i * 0.8, ST + 1.14, 0.062); h.box("rubber", q[0], q[1], q[2], 0.01, 0.4, 0.4, { solid: false, bevel: 0.1 }); } for (let i = 0; i <= 4; i++) on(f, "enamel", 28.6 + i * 0.8, ST + 0.65, 0.07, 0.07, 1.7, 0.07, { tint: 0xc8d0d0 }); for (const q of [0.62, 2.3]) on(f, "enamel", 30.2, ST + q, 0.07, 3.3, 0.08, 0.1, { tint: 0xc8d0d0 }); }
+  shopfront(h, "x-", 11, 48.8, 1.1, "door"); shopfront(h, "x-", 11, 34.7, 0.9, "door"); shopfront(h, "x-", 11, 28.4, 2.6, "shutter"); window(h, "x-", 11, 22.6, 3.2, h.by("keys", "wash"), h.by("keys", "wash")); shopfront(h, "x-", 11, 18.4, 1.1, "door");
+  window(h, "x+", 6, 46.0, 3.0, h.by("radio", "pharmacy")); shopfront(h, "x+", 6, 41.6, 1.1, "door"); wallLamp(h, "x+", 6, 40.8, ST + 3.1); wallLamp(h, "x+", 6, 23.4, ST + 3.1, 18); wallLamp(h, "x-", 11, 30.7, ST + 3.1); wallLamp(h, "x-", 11, 16.6, ST + 3.1, 18); wallLamp(h, "z+", 19, 1.6, ST + 3.0, 22); wallLamp(h, "z-", 40, -2.4, ST + 3.0, 22); wallLamp(h, "z-", 22, -3.4, ST + 2.6, 20); wallLamp(h, "z-", 34, 15.2, ST + 3.0, 18); wallLamp(h, "z+", 13, 14.6, ST + 3.0, 18);
+  { const f: Face = { h, side: "x+", at: 6 }; on(f, "enamel", 30.2, ST + 2.72, 0.08, 4.3, 0.84, 0.16, { tint: 0x3a3a3e }); h.sign("wash", ...spot(f, 30.2, ST + 3.14, 0.17), Math.PI / 2); instead(h.k, () => { on(f, "winDim", 30.2, ST + 0.7, 0.03, 3.2, 1.6, 0.04); for (let i = 0; i < 4; i++) { on(f, "enamel", 29.0 + i * 0.8, ST + 0.7, 0.054, 0.66, 0.92, 0.01, { tint: 0xc8d0d0 }); const q = spot(f, 29.0 + i * 0.8, ST + 1.14, 0.062); h.box("rubber", q[0], q[1], q[2], 0.01, 0.4, 0.4, { solid: false, bevel: 0.1 }); } for (let i = 0; i <= 4; i++) on(f, "enamel", 28.6 + i * 0.8, ST + 0.65, 0.07, 0.07, 1.7, 0.07, { tint: 0xc8d0d0 }); for (const q of [0.62, 2.3]) on(f, "enamel", 30.2, ST + q, 0.07, 3.3, 0.08, 0.1, { tint: 0xc8d0d0 }); }, (g) => shop(g, facing({ h: new Half(g, h.s), side: "x+", at: 6 }), 30.2 * h.s, ST, 3.2, "wash", { deep: 0.2, other: h.s < 0, bare: true })); }
   h.prop("concrete_road_barrier", 7.4, ST, 9.6, 0.2); h.prop("covered_car", 9.9, ST, 25.6, 0.02); h.prop("concrete_road_barrier", 7.0, ST, 35.0, -0.15); h.prop("trashbag", 10.4, ST, 14.4, 0.4); trashCan(h, 10.4, ST, 15.2, 2.0); h.prop("trashbag", 11.8, ST, 14.0, 1.7); h.prop("Barrel_01", 11.6, ST, 32.0, 0); h.prop("wooden_crate_02", 14.4, ST, 33.3, 0.4); h.prop("wooden_crate_01", 14.2, ST, 31.6, 1.4); h.prop("small_lpg_tank", 17.0, ST, 13.6, 0); h.prop("small_lpg_tank", 17.5, ST, 13.6, 1);
   aircon(h, 3.0, ST + 2.7, 19.35, 0, 0.8); h.prop("trashbag", 3.6, ST, 19.7, 0.2); trashCan(h, 4.5, ST, 19.8, 0.9); h.prop("plastic_crate_02", -3.4, ST, 39.5, 0.3); h.prop("plastic_crate_02", -3.4, ST + 0.28, 39.5, 0.5); h.prop("wooden_crate_02", 4.6, ST, 39.2, 0.1); h.prop("barrel_03", -5.2, ST, 19.6, 0);
   for (const [z, y] of [[32.4, -0.8], [19.6, -0.6], [12.8, -1.4]] as const) laundry(h, [6.1, y, z], [10.9, y + 0.2, z - 0.4], 0.12); laundry(h, [3.9, -1.5, 19.1], [3.6, -1.4, 21.9], 0.1); laundry(h, [-3.4, -1.3, 37.1], [-3.2, -1.4, 39.9], 0.1);
-  clutter(h, "x-", 11, 45.4, 0, ["dancing", "tejados"]); clutter(h, "x-", 11, 30.2, 2, []); clutter(h, "x-", 11, 20.6, 2, ["pigeons"]); clutter(h, "x-", 11, 8.9, 0, ["nobody"]); clutter(h, "x+", 6, 43.6, 0); clutter(h, "x+", 6, 14.6, 0, ["slipper", "nobody"]); clutter(h, "z+", 19, -3.4, 0, ["tejados"]); clutter(h, "z-", 40, 3.2, 0, ["pigeons", "slipper"]); clutter(h, "z-", 34, 17.4, 0, ["nobody"]);
+  clutter(h, "x-", 11, 45.4, 0, ["dancing", "tejados"]); clutter(h, "x-", 11, 30.2, 2, []); clutter(h, "x-", 11, 20.6, 2, ["pigeons"], { box: -0.4, posters: [[-1.0, 1.65]] }); clutter(h, "x-", 11, 8.9, 0, ["nobody"]); clutter(h, "x+", 6, 43.6, 0); clutter(h, "x+", 6, 14.6, 0, ["slipper", "nobody"], { posters: [[-0.46, 1.25], [-0.46, 2.05]] }); clutter(h, "z+", 19, -3.4, 0, ["tejados"]); clutter(h, "z-", 40, 3.2, 0, ["pigeons", "slipper"]); clutter(h, "z-", 34, 17.4, 0, ["nobody"]);
   h.sign("street", 6.03, ST + 2.6, 22.2, Math.PI / 2);
+}
+
+/** What's on the street walls besides windows. A picture only, and different on the two halves wherever they'd be seen one after the other. */
+function fronts(h: Half) {
+  seen(h.k, (g) => {
+    const q = new Half(g, h.s), on_ = (side: Dir, at: number) => facing({ h: q, side, at }), u = (z: number) => z * h.s, A = on_("x-", -6), B = on_("x+", -11), C = on_("x-", 11), D = on_("x+", 6);
+    const door = (f: ReturnType<typeof on_>, z: number, w: number, n: string, tint: number, kind: "panels" | "double" | "studs", bells = false) => frontDoor(f, u(z), ST, w, n, tint, kind, bells);
+    // west street, both sides
+    door(A, 24.6, 1.1, h.by("14", "31"), h.by(0x2f6a64, 0xc8963c), h.by("double", "panels"), true); rolled(A, u(47.6), ST, 2.4, h.by("bicycles", "wine"), h.by(0x3a6a8a, 0x7a3040)); rolled(A, u(30), ST, 2.4, h.by("piano", "removals"), h.by(0x5a3a5a, 0x2f5a6a), { low: h.by(undefined, "heart") }); rolled(A, u(16.4), ST, 2.6, h.by("ice", "noParking"), 0x8a9a98);
+    door(B, 48.3, 1.1, h.by("9", "26"), h.by(0xb8862f, 0x3a5a88), "panels", true); door(B, 32.5, 1.1, h.by("7", "24"), h.by(0x3f5f8a, 0x8a3030), h.by("studs", "double")); rolled(B, u(21.2), ST, 2.4, h.by("carpenter", "wedding"), h.by(0x4a6a4a, 0x9a5a6a)); rolled(B, u(16.7), ST, 2.6, h.by("noParking", "bicycles"), h.by(0xa8a090, 0x3a6a5a), { low: h.by("arrow", undefined) });
+    painting(B, u(35.35), ST + 3.6, 3.4, h.by("matches", "lastCoffee"), { much: 0.85 }); grate(B, u(44.6), ST); grate(B, u(40.7), ST, 1.0); airBrick(B, u(42.6), ST + 1.9); painting(B, u(43.4), ST + 1.2, 0.95, "arrow", { tint: h.by(0xf0e4cc, 0x2a3a3a) });
+    grate(A, u(27.3), ST, 0.9, 0.004); airBrick(A, u(33.0), ST + 2.1); airBrick(A, u(26.3), ST + 2.2); plate(A, u(33.6), ST + 1.4, 0.5, h.by(ART.rain, ART.noonish));
+    // east street
+    door(C, 48.8, 1.1, h.by("40", "3"), h.by(0x7a2f3a, 0x2f6a5a), "double"); door(C, 34.7, 0.9, h.by("38", "5"), h.by(0x3a6a5a, 0xb87a3a), "studs"); door(C, 18.4, 1.1, h.by("34", "11"), h.by(0xc8a04a, 0x35507a), "panels", true); rolled(C, u(28.4), ST, 2.6, h.by("wine", "carpenter"), h.by(0x6a2f48, 0x3f6a48)); door(C, 10.8, 1.1, h.by("32", "13"), h.by(0x3f6a8a, 0x6a3a52), h.by("panels", "double")); rolled(C, u(7.2), ST, 2.6, h.by("removals", "piano"), h.by(0x3a5a78, 0x6a4a38), { low: h.by("heart", undefined) });
+    grate(C, u(44.4), ST); grate(C, u(39.6), ST, 1.0); airBrick(C, u(41.4), ST + 2.0); tiled(C, u(35.5), u(43.4), ST + 0.5, 0.75, h.by(0x8ab0a8, 0xe0c088), h.by(0x2f5a5a, 0x8a4a30));
+    door(D, 41.6, 1.1, h.by("19", "28"), h.by(0x8a3a30, 0x2f5a7a), h.by("panels", "studs")); rolled(D, u(16.8), ST, 2.4, h.by("wedding", "ice"), h.by(0x8a5a68, 0x4a7a8a), { low: h.by(undefined, "arrow") });
+    const tile = h.by(0x9ac4c0, 0xe8dcc0), band = h.by(0x1f6a70, 0x2f7a5a); for (const [a, b] of [[22.25, 26.0], [34.4, 36.95]] as const) tiled(D, u(a), u(b), ST, 1.0, tile, band); for (const [a, b] of [[28.0, 28.32], [32.05, 32.4]] as const) tiled(D, u(a), u(b), ST, 1.0, tile, band); airBrick(D, u(35.7), ST + 2.1); plate(D, u(24.4), ST + 1.42, 0.62, ART.socks); grate(D, u(35.7), ST, 0.8, 0.03);
+    // the far end of each street
+    const E = on_("z-", 50); rolled(E, u(-8.5), ST, 2.6, h.by("removals", "ice"), h.by(0x7a4a34, 0x4a6a80), { low: h.by(undefined, "heart") }); rolled(E, u(8.5), ST, 2.6, h.by("noParking", "bicycles"), h.by(0x9a9484, 0x8a5a2f));
+    // the alleys: a painted word or an old advert each, and plain wall between
+    const side = (d: Dir, z: number) => on_(d, z), low = ST + 0.68, one = h.by("matches", "lastCoffee"), two = h.by("lastCoffee", "matches");
+    painting(side("z-", 22), u(-2.7), low, 3.9, two, { much: 0.8 }); painting(side("z+", 19), u(2.6), ST + 1.3, 2.5, h.by("wine", "piano"), { much: 0.85, tint: h.by(undefined, 0x5a3a48) }); grate(side("z+", 19), u(0.4), ST);
+    painting(side("z-", 40), u(-2.4), ST + 1.3, 2.7, h.by("bicycles", "carpenter"), { much: 0.8 }); grate(side("z-", 40), u(0.8), ST); airBrick(side("z+", 37), u(3.6), ST + 2.0); tiled(side("z+", 37), u(0.1), u(5.7), ST, 1.0, tile, band);
+    painting(side("z+", 28), u(-15.6), low, 4.1, one, { much: 0.8 }); grate(side("z-", 31), u(-13.6), ST); painting(side("z-", 31), u(-17.4), ST + 1.3, 2.6, h.by("carpenter", "wine"), { much: 0.75 }); airBrick(side("z-", 31), u(-20.6), ST + 1.9);
+    painting(side("z-", 10), u(-18.6), ST + 1.3, 2.7, h.by("noParking", "ice"), { much: 0.8 }); grate(side("z-", 10), u(-15.4), ST);
+    painting(side("z+", 31), u(17.2), low, 4.1, two, { much: 0.8 }); grate(side("z+", 31), u(21.4), ST); painting(side("z-", 34), u(13.6), ST + 1.3, 2.4, h.by("ice", "bicycles"), { much: 0.85, tint: h.by(0x3a5a88, undefined) }); airBrick(side("z-", 34), u(20.8), ST + 1.9);
+    painting(side("z-", 16), u(17.8), low, 4.1, one, { much: 0.8 }); grate(side("z-", 16), u(13.4), ST); painting(side("z+", 13), u(19.2), ST + 1.3, 2.6, h.by("piano", "removals"), { much: 0.8 }); airBrick(side("z+", 13), u(12.8), ST + 2.0);
+    // the long red side of the hotel
+    painting(D, u(5.9), ST + 0.66, 4.3, h.by("lastCoffee", "matches"), { much: 0.92 }); grate(D, u(3.2), ST); grate(D, u(8.2), ST, 0.7);
+  });
 }
 
 function ground(k: Kit) {
@@ -784,8 +829,8 @@ function clips(k: Kit) {
 
 function build(k: Kit) {
   posts.length = 0; ground(k);
-  for (const h of [new Half(k, 1), new Half(k, -1)]) { westRoofs(h); middle(h); eastRoofs(h); eastLane(h); fights(h); }
-  hotel(k); edges(k); clips(k);
+  for (const h of [new Half(k, 1), new Half(k, -1)]) { westRoofs(h); middle(h); eastRoofs(h); eastLane(h); fronts(h); fights(h); }
+  hotel(k); edges(k); clips(k); dig(k);
 }
 
 // ---------------------------------------------------------------- bots
