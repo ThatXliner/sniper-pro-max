@@ -175,7 +175,7 @@ function board(s: Stand, id: SignId | Cell, w: number, y0: number, y1: number, z
   /* the way round that faces the street */ const n = s.way([0, 0, 1]), a = P[0]!, b = P[1]!, c = P[2]!, up = c[1]! - b[1]!, cross = [-(b[2]! - a[2]!) * up, 0, (b[0]! - a[0]!) * up], out = cross[0]! * n[0] + cross[2]! * n[2] > 0; s.g.poly("signs", out ? P : P.reverse(), n, out ? uv : uv.reverse(), 0xffffff, false);
 }
 /** A striped awning wound in for the night, with its edge hanging. */
-function awning(s: Stand, w: number, h: number, tint: number) {
+export function awning(s: Stand, w: number, h: number, tint: number) {
   crate(s, [-w / 2, w / 2, 0, h, 0, 0.1], tint, { show: "flrtu", cell: ART.gloss, foot: 1 }); const n = Math.round(w / 0.24), y = h - 0.14; for (let i = 0; i < n; i++) { const a = -w / 2 + (i / n) * w, b = -w / 2 + ((i + 1) / n) * w, c = i % 2 ? 0xf0e8d6 : blend(tint, 0xffffff, 0.12), ring = [-0.2, 0.25, 0.5, 0.75, 1.1].map((t): [V3, V3] => { const p = t * Math.PI; return [[0, Math.cos(p) * 0.1 + y, 0.16 + Math.sin(p) * 0.1], [0, Math.cos(p), Math.sin(p)]]; }); for (let j = 0; j < 4; j++) { const [p, m] = ring[j]!, [q, l] = ring[j + 1]!; piece(s, [[a, q[1], q[2]], [b, q[1], q[2]], [b, p[1], p[2]], [a, p[1], p[2]]], [l, l, m, m], ART.matt, cut(0, 1, 0, 1), c); } slab(s, [[a, y - 0.24, 0.235], [(a + b) / 2, y - 0.3, 0.235], [b, y - 0.24, 0.235], [b, y - 0.06, 0.225], [a, y - 0.06, 0.225]], c, 1, ART.matt, [[0, 0.2], [0.5, 0], [1, 0.2], [1, 1], [0, 1]]); }
   for (const e of [-1, 1]) crate(s, [e * (w / 2) - 0.02, e * (w / 2) + 0.02, y - 0.13, y + 0.13, 0, 0.29], shade(tint, 0.6), { show: "flrtu" });
 }
