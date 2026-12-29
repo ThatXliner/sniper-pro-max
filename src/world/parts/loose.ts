@@ -18,6 +18,9 @@ export const LOOSE = {
   fish: { does: "drops", leaves: "whole", shy: 0.2, off: ["hit_cloth", 0.5], land: ["potato_hit", 0.6] },
   plaster: { does: "drops", bits: [{ n: 8, size: 0.045, hex: 0xe8e0d0 }], dust: { n: 8, hex: 0xe8e0d0 }, off: ["hit_stone", 0.4], land: ["hit_stone", 0.7] },
   sand: { does: "trickles", dust: { n: 3, hex: 0xd8b880 }, off: ["hit_sand", 0.7] },
+  spice: { does: "spills", dust: { n: 14, hex: 0xd98e1f }, off: ["hit_sand", 1] },
+  basket: { does: "drops", leaves: "whole", flies: 2, off: ["hit_wood", 0.35, 1.4], land: ["hit_wood", 0.3, 1.5] },
+  brass: { does: "drops", leaves: "whole", flies: 1.8, off: ["can_clank", 0.9, 0.8], land: ["can_drop", 0.9, 0.75] },
   shield: { does: "drops", leaves: "whole", off: ["hit_metal", 0.6], land: ["hit_metal", 1.1, 0.8] },
   balloon: { does: "bursts", bits: [{ n: 5, size: 0.03, hex: 0xd8303a }], off: ["bottle_pop", 1.2] },
 } as const satisfies Record<string, LooseKind>;

@@ -9,7 +9,7 @@ export interface Touch { i: number; point: THREE.Vector3; distance: number }
 /** A stretch of a fall with nothing in the way: from `p` at `t` seconds, setting off at `v`. */
 interface Leg { t: number; p: THREE.Vector3; v: THREE.Vector3 }
 /** How one thing comes down, from start to finish. It's worked out once, when it lets go, so where it is depends only on how long ago that was. */
-interface Way { /** which way it slides, and seconds until it's over the edge */ down: THREE.Vector3; slide: number; legs: Leg[]; /** when it first lands, and when it lies still */ lands: number; ends: number; /** where it ends up, or null if that's nowhere anybody can see */ rest: THREE.Vector3 | null; lie: THREE.Quaternion; axis: THREE.Vector3; spin: number; /** how much of a heap there's room for */ room: number }
+interface Way { /** which way it slides, and seconds until it's over the edge */ down: THREE.Vector3; slide: number; legs: Leg[]; /** when it first lands, and when it lies still */ lands: number; ends: number; /** where it ends up, or null if that's nowhere anybody can see */ rest: THREE.Vector3 | null; lie: THREE.Quaternion; axis: THREE.Vector3; spin: number; /** how much of a heap there's room for */ room: number; /** for what spills: the edge it runs over */ edge: THREE.Vector3 | null }
 /** What has happened to one thing since it was hit. */
 export interface Fall { /** seconds since, and how many of those it held on for */ age: number; wait: number; point: THREE.Vector3; push: THREE.Vector3; way: Way | null; /** nothing about it changes any more */ done: boolean }
 
@@ -20,6 +20,8 @@ const BUNCH = 16;
 const MOST = 24;
 /** Seconds sand runs out of a hole. */
 const RUNS = 2.6;
+/** Seconds a mound runs out for. */
+const SPILLS = 4;
 /** Seconds after which anything has come to rest. */
 const SETTLED = 9;
 /** Seconds between two sounds of a kind, or a dozen icicles would be one loud bang. */
@@ -83,19 +85,20 @@ export class LooseThings {
   private step(i: number, f: Fall, dt: number) {
     const was = f.age; f.age += dt; if (f.age < f.wait) return; const { kind } = this.list[i]!, first = !f.way; f.way ??= this.route(i, f); const w = f.way, t = f.age - f.wait, before = first ? 0 : was - f.wait, quiet = this.mute;
     if (first && !quiet) this.leave(i, f);
-    if (kind.does === "trickles") { if (!quiet && kind.dust && Math.floor(t * 40) > Math.floor(before * 40)) this.pour(i, f, t); } else if (kind.does === "slides" && t < w.slide && !quiet && kind.dust && Math.floor(t * 20) > Math.floor(before * 20)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.5, 0.5);
+    if (kind.does === "spills") { if (!quiet && w.edge && Math.floor(t * 40) > Math.floor(before * 40)) this.run(i, w, t); } else if (kind.does === "trickles") { if (!quiet && kind.dust && Math.floor(t * 40) > Math.floor(before * 40)) this.pour(i, f, t); } else if (kind.does === "slides" && t < w.slide && !quiet && kind.dust && Math.floor(t * 20) > Math.floor(before * 20)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.5, 0.5);
     // what will be a heap comes apart as it goes over the edge, and trails after itself
     if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 30) > Math.floor(before * 30)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.6, 0.6); }
-    if (kind.does !== "bursts" && kind.does !== "trickles" && before < w.lands && t >= w.lands && w.rest && !quiet) this.arrive(i, w);
+    if (kind.does !== "bursts" && kind.does !== "trickles" && kind.does !== "spills" && before < w.lands && t >= w.lands && w.rest && !quiet) this.arrive(i, w);
     if (t < w.ends) return; this.live.delete(i); if (kind.does === "trickles") this.falls.delete(i); else f.done = true;
   }
 
   /** Works out how a thing comes down, with a few looks at what's under it. */
   private route(i: number, f: Fall): Way {
-    const t = this.list[i]!, { kind } = t, roll = dice(i, 11, f.point), at = V(t.at), thin = t.half.indexOf(Math.min(...t.half)), way: Way = { down: V(t.axes[2]), slide: 0, legs: [], lands: 0, ends: 0, rest: null, lie: new THREE.Quaternion(), axis: V(t.axes[0]), spin: 0, room: 1 };
+    const t = this.list[i]!, { kind } = t, roll = dice(i, 11, f.point), at = V(t.at), thin = t.half.indexOf(Math.min(...t.half)), way: Way = { down: V(t.axes[2]), slide: 0, legs: [], lands: 0, ends: 0, rest: null, lie: new THREE.Quaternion(), axis: V(t.axes[0]), spin: 0, room: 1, edge: null };
     if (kind.does === "bursts") { way.ends = 0.01; return way; } if (kind.does === "trickles") { way.ends = RUNS; return way; }
+    if (kind.does === "spills") { this.brink(t, f, way); way.ends = SPILLS; return way; }
     const slope = way.down, v = new THREE.Vector3(); if (t.either && slope.dot(f.push) < 0) slope.negate(); const a = kind.does === "slides" && t.far > 0 ? G * Math.max(0.2, -slope.y * 0.6) : 0;
-    if (a) { way.slide = Math.sqrt((2 * t.far) / a); v.copy(slope).multiplyScalar(a * way.slide); at.addScaledVector(slope, t.far); way.spin = roll(0.5, 1.6); } else { v.copy(f.push).multiplyScalar(2.2); v.y *= 0.4; if (v.length() > 1.6) v.setLength(1.6); way.axis.set(roll(-1, 1), 0.15, roll(-1, 1)).normalize(); way.spin = roll(0.6, 2.4) * (roll() < 0.5 ? -1 : 1); }
+    if (a) { way.slide = Math.sqrt((2 * t.far) / a); v.copy(slope).multiplyScalar(a * way.slide); at.addScaledVector(slope, t.far); way.spin = roll(0.5, 1.6); } else { v.copy(f.push).multiplyScalar(2.2); v.y *= 0.4; if (v.length() > 1.6) v.setLength(1.6); if (kind.flies) { v.copy(f.push).setY(0).normalize().multiplyScalar(kind.flies * Math.min(1, 0.6 + f.push.length())); v.y = kind.flies * 0.8; } way.axis.set(roll(-1, 1), 0.15, roll(-1, 1)).normalize(); way.spin = roll(0.6, 2.4) * (roll() < 0.5 ? -1 : 1); }
     let now = way.slide, hops = 0; const p = at.clone(), go = () => { way.legs.push({ t: now, p: p.clone(), v: v.clone() }); };
     for (go(); way.legs.length < 7; go()) {
       const hit = this.fly(p, v); if (!hit) { way.ends = way.lands || now + 4; if (!way.lands) way.lands = way.ends; return way; }
@@ -111,6 +114,21 @@ export class LooseThings {
     }
     way.legs.pop(); way.lands ||= now; way.ends = now; return way;
   }
+  /** Finds the edge a mound runs over, on the side it was hit from or as near to that as there is one, and what's under it. */
+  private brink(t: LooseThing, f: Fall, way: Way) {
+    if (!this.world) return; const foot = t.at[1] - t.half[1], back = f.push.x || f.push.z ? Math.atan2(-f.push.z, -f.push.x) : 0, p = new THREE.Vector3(), near = Math.max(t.half[0], t.half[2]);
+    for (let n = 0; n < 12; n++) {
+      const a = back + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (Math.PI / 6), x = Math.cos(a), z = Math.sin(a); let last = 0;
+      for (let far = near; far < near + 0.8; far += 0.04) {
+        const hit = this.world.cast(p.set(t.at[0] + x * far, foot + 0.05, t.at[2] + z * far), DOWN, 4); if (hit && foot - hit.point.y < 0.25) { last = hit.point.y; continue; }
+        if (!hit || !last || hit.normal.y < 0.7) break; way.down.set(x, 0, z); way.edge = new THREE.Vector3(p.x, last, p.z);
+        // a hand's breadth further out, so the pile isn't half inside what it ran down
+        const under = this.world.cast(p.clone().addScaledVector(way.down, 0.16), DOWN, 4); way.rest = (under ?? hit).point.clone(); return;
+      }
+    }
+  }
+  /** How far a mound has run out: how much of it has gone, how fast it still runs, both from 0 to 1, and where it goes. */
+  spill(i: number) { const f = this.falls.get(i), w = f?.way; if (!f || !w || f.age < f.wait || this.list[i]!.kind.does !== "spills") return null; const flow = 1 - Math.min(1, (f.age - f.wait) / SPILLS); return { gone: 1 - 0.85 * flow * flow, flow: w.edge ? flow : 0, way: w.down, edge: w.edge, rest: w.rest }; }
   /** Follows a throw until something is in the way. */
   private fly(p: THREE.Vector3, v: THREE.Vector3) {
     const S = 0.09, a = p.clone(), b = new THREE.Vector3(), d = new THREE.Vector3(); if (!this.world) return null;
@@ -124,7 +142,7 @@ export class LooseThings {
   }
   /** Puts `p` and `q` where thing `i` is now and how it's turned from how it was built. Says what there is to see of it: how big it is, how far it has crumpled into a lump in the air and how far it has slumped into a heap, both from 0 to 1. */
   pose(i: number, p: THREE.Vector3, q: THREE.Quaternion): { size: number; lump: number; heap: number } {
-    const t = this.list[i]!, f = this.falls.get(i), w = f?.way, { kind } = t; q.identity(); if (!f || !w || f.age < f.wait || kind.does === "trickles") { p.fromArray(t.at); return ASIS; } if (kind.does === "bursts") return GONE;
+    const t = this.list[i]!, f = this.falls.get(i), w = f?.way, { kind } = t; q.identity(); if (!f || !w || f.age < f.wait || kind.does === "trickles" || kind.does === "spills") { p.fromArray(t.at); return ASIS; } if (kind.does === "bursts") return GONE;
     const age = f.age - f.wait, lump = kind.leaves === "heap" ? Math.min(1, Math.max(0, Math.min(age, w.lands) - w.slide) * 2.4) : 0; if (age >= (kind.leaves === "whole" ? w.ends : w.lands)) { if (!w.rest || !kind.leaves) return GONE; p.copy(w.rest); q.copy(w.lie); return kind.leaves === "whole" ? ASIS : { size: w.room, lump, heap: Math.min(1, (age - w.lands) / 0.22) }; }
     this.spot(i, age, p); if (age > w.slide) q.setFromAxisAngle(w.axis, w.spin * (age - w.slide)); if (kind.leaves === "whole" && age > w.lands) q.slerp(w.lie, (age - w.lands) / (w.ends - w.lands)); return lump ? { size: 1, lump, heap: 0 } : ASIS;
   }
@@ -137,9 +155,20 @@ export class LooseThings {
     for (const bits of kind.bits ?? []) for (let k = 0; k < bits.n; k++) { const v = S2.set(r() * fling, 0.5 + Math.random() * fling, r() * fling); if (push) v.addScaledVector(push, 4); const s = bits.size * (0.5 + Math.random()); this.fx?.bit(bits.glass ? 4 : 2, S1.set(r(), Math.abs(r()) * 0.5, r()).multiplyScalar(big).add(at), v, S3.set(s, s * (0.35 + Math.random() * 0.5), s * (0.6 + Math.random() * 0.5)), 2.5 + Math.random(), 0, bits.hex); }
   }
   /** It lets go. */
-  private leave(i: number, f: Fall) { const { kind, at } = this.list[i]!, mid = V(at); this.say(kind.off, mid); if (kind.does === "bursts") { this.crumbs(i, mid, 1.8, f.push); if (kind.dust) this.dust(mid, kind.dust.n, kind.dust.hex, 0.5, 0.6); } else if (kind.dust && kind.does !== "trickles") this.dust(f.point, Math.ceil(kind.dust.n / 4), kind.dust.hex, 0.4, 0.6); }
+  private leave(i: number, f: Fall) { const { kind, at } = this.list[i]!, mid = V(at); this.say(kind.off, mid); if (kind.does === "bursts") { this.crumbs(i, mid, 1.8, f.push); if (kind.dust) this.dust(mid, kind.dust.n, kind.dust.hex, 0.5, 0.6); } else if (kind.does === "spills") this.spray(f, kind.dust!); else if (kind.dust && kind.does !== "trickles") this.dust(f.point, Math.ceil(kind.dust.n / 4), kind.dust.hex, 0.4, 0.6); }
   /** It lands. */
   private arrive(i: number, w: Way) { const { kind } = this.list[i]!, at = w.legs.find((l) => l.t >= w.lands)?.p ?? w.rest!; this.say(kind.land, at); if (kind.leaves !== "whole") this.crumbs(i, at, 1.5); if (kind.dust) this.dust(S4.copy(at).setY(at.y + 0.08), kind.dust.n, kind.dust.hex, 0.75, 1); }
+  /** A round goes through a mound: a cloud of it out of both sides, and grains flung up and away. */
+  private spray(f: Fall, { n, hex }: { n: number; hex: number }) {
+    const r = () => Math.random() - 0.5, d = S4.copy(f.push).normalize(); for (let k = 0; k < n; k++) this.fx?.emit({ pos: S1.copy(f.point), vel: S2.set(r() * 1.6, 0.5 + Math.random() * 1.3, r() * 1.6).addScaledVector(d, k % 3 ? Math.random() * 3.2 : -Math.random() * 1.6), color: hex, life: 0.5 + Math.random() * 0.8, size: 0.08, grow: 0.5, alpha: 0.6, drag: 4, grav: 0.7 });
+    for (let k = 0; k < n * 4; k++) this.fx?.emit({ pos: S1.copy(f.point), vel: S2.set(r() * 2, 0.6 + Math.random() * 2.2, r() * 2).addScaledVector(d, r() * 3 + 0.6), color: hex, life: 0.35 + Math.random() * 0.45, size: 0.008 + Math.random() * 0.012, alpha: 1, drag: 0.8, grav: 9 });
+  }
+  /** Grains rolling to the edge and over it, and a little dust where they land. */
+  private run(i: number, w: Way, t: number) {
+    const { hex } = this.list[i]!.kind.dust!, r = () => Math.random() - 0.5, flow = 1 - t / SPILLS, e = w.edge!; if (flow <= 0) return;
+    for (let k = 0; k < 4 * flow; k++) this.fx?.emit({ pos: S1.set(e.x + r() * 0.07, e.y + 0.01, e.z + r() * 0.07), vel: S2.copy(w.down).multiplyScalar(0.12 + Math.random() * 0.25).add(S3.set(r() * 0.14, 0, r() * 0.14)), color: hex, life: Math.sqrt((2 * Math.max(0.05, e.y - w.rest!.y)) / 9), size: 0.008 + Math.random() * 0.008, alpha: 1, drag: 0.1, grav: 9 });
+    if (Math.random() < flow * 0.35) this.fx?.emit({ pos: S1.copy(w.rest!).setY(w.rest!.y + 0.08), vel: S2.set(r() * 0.7, 0.15, r() * 0.7), color: hex, life: 0.8, size: 0.05, grow: 0.25, alpha: 0.25, drag: 3 });
+  }
   private pour(i: number, f: Fall, t: number) { const { dust } = this.list[i]!.kind, r = () => Math.random() - 0.5, out = S2.copy(f.push).setY(0).normalize().multiplyScalar(-0.35); for (let k = 0; k < dust!.n * (1 - t / RUNS); k++) this.fx?.emit({ pos: S1.copy(f.point).addScaledVector(out, 0.1), vel: S3.set(out.x + r() * 0.25, r() * 0.2, out.z + r() * 0.25), color: dust!.hex, life: 0.7 + Math.random() * 0.3, size: 0.022, grow: 0.03, alpha: 0.9, drag: 0.2, grav: 9 }); }
 
   /** Everything that has come off, as rows of numbers, for a clip that starts here. */

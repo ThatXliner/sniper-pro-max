@@ -1,10 +1,21 @@
-import type { Kit, MapPlan, Opening, Post } from "../kit";
+import type { Kit, LooseKind, MapPlan, Opening, Post } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { lantern } from "../parts/bells";
+import { instead } from "../parts/hand";
+import { LOOSE, loose } from "../parts/loose";
+import type { PropId } from "../props";
 
 const SAILS = [0xe0a85a, 0x4f9d98, 0xefe6d2, 0x5a74ad, 0xd08f5c, 0x7fb8b0, 0xe9d7ae];
 const WALLS: [SurfaceId, number][] = [["plaster", 0xffffff], ["ochre", 0xfff4e4], ["plaster", 0xf6ece4], ["blue", 0xffffff], ["plaster", 0xffeedd], ["clay", 0xf6dcc4], ["sandstone", 0xffffff]];
 const SPICE = [0xd98e1f, 0xc9a227, 0x7a4a22, 0x557a2b, 0xe3c06a, 0x9c5a1e];
+
+const JUG: LooseKind = { ...LOOSE.pot, bits: [{ n: 14, size: 0.07, hex: 0xd8d0c0 }, { n: 8, size: 0.035, hex: 0xb8ae9c }], dust: { n: 5, hex: 0xd8d0c0 } };
+/** What stands about on the stalls and tables, how it goes when it's shot, and how big round and high it is. */
+const WARES = {
+  wicker_basket_01: [LOOSE.basket, 0.25, 0.18], brass_vase_03: [LOOSE.brass, 0.08, 0.36], jug_01: [JUG, 0.14, 0.3], antique_ceramic_vase_01: [JUG, 0.13, 0.44],
+  rubber_duck_toy: [{ ...LOOSE.coconut, flies: 2.2, off: ["hit_cloth", 0.7, 1.3], land: ["hit_cloth", 0.5, 1.3] }, 0.12, 0.28],
+} as const satisfies Partial<Record<PropId, readonly [LooseKind, r: number, high: number]>>;
+function ware(k: Kit, id: keyof typeof WARES, x: number, y: number, z: number, yaw = 0, scale = 1) { const [kind, r, high] = WARES[id]; k.prop(id, x, y, z, yaw, scale); loose(k, kind, undefined, { prop: k.props.at(-1)!, size: [r * scale, high * scale] }); }
 
 const posts: Post[] = [];
 const post = (cover: Post["cover"], peek: Post["peek"], extra: Partial<Post> = {}) => posts.push({ cover, peek, team: peek[2] > 0 ? 0 : 1, ...extra });
@@ -91,14 +102,16 @@ function stall(k: Kit, x: number, z: number, face: 1 | -1) {
     for (let i = 0; i < 4; i++) {
       const pz = z - L / 2 + 0.42 + i * 0.66;
       k.cyl("wood", x, 0.9, pz, 0.25, 0.29, 0.12, 12, { solid: false });
-      k.cyl("gravel", x, 1.01, pz, 0.27, 0.02, 0.26, 14, { solid: false, tint: SPICE[(i + Math.floor(kind * 40)) % SPICE.length]! });
+      const hex = SPICE[(i + Math.floor(kind * 40)) % SPICE.length]!;
+      const heap = (g: Kit) => g.cyl("gravel", x, 1.01, pz, 0.27, 0.02, 0.26, 14, { solid: false, tint: hex });
+      instead(k, () => heap(k), (g) => loose(g, { ...LOOSE.spice, dust: { ...LOOSE.spice.dust, hex } }, heap));
     }
   } else if (kind < 0.75) {
-    for (let i = 0; i < 3; i++) k.prop("wicker_basket_01", x, 0.9, z - 0.9 + i * 0.9, Math.PI / 2 + k.rand(-0.2, 0.2));
-    k.prop("jug_01", x + 0.3, 0.9, z + 0.45, k.rand(0, 6));
+    for (let i = 0; i < 3; i++) ware(k, "wicker_basket_01", x, 0.9, z - 0.9 + i * 0.9, Math.PI / 2 + k.rand(-0.2, 0.2));
+    ware(k, "jug_01", x + 0.3, 0.9, z + 0.45, k.rand(0, 6));
   } else {
-    k.prop("brass_vase_03", x, 0.9, z - 0.8, 0); k.prop("antique_ceramic_vase_01", x + 0.1, 0.9, z - 0.2, 1);
-    k.prop("jug_01", x - 0.1, 0.9, z + 0.3, 2); k.prop("brass_vase_03", x + 0.15, 0.9, z + 0.8, 0, 0.8);
+    ware(k, "brass_vase_03", x, 0.9, z - 0.8, 0); ware(k, "antique_ceramic_vase_01", x + 0.1, 0.9, z - 0.2, 1);
+    ware(k, "jug_01", x - 0.1, 0.9, z + 0.3, 2); ware(k, "brass_vase_03", x + 0.15, 0.9, z + 0.8, 0, 0.8);
   }
   lantern(k, "Lantern_01", x + face * 0.4, 2.02, z + 1.1, 0, 1.3);
   if (k.rand() < 0.6) k.prop(k.pick(["wooden_crate_01", "wooden_crate_02", "barrel_03"] as const), x - face * 0.2, 0, z + L / 2 + 0.6, k.rand(0, 3));
@@ -201,7 +214,7 @@ function build(k: Kit) {
   k.cyl("blocks", 0, 0, 0, 2.4, 2.4, 0.55, 8); k.cyl("floorTile", 0, 0.45, 0, 2.15, 2.15, 0.12, 8, { tint: 0x4fb3b8, solid: false });
   k.cyl("sandstone", 0, 0, 0, 0.34, 0.26, 1.7, 12); k.cyl("blocks", 0, 1.6, 0, 0.3, 0.95, 0.3, 16);
   for (const [x, z] of [[7.4, 5.2], [7.4, -11.2], [-5.2, 0], [7.5, -3.6]] as const) k.prop("potted_plant_02", x, 0, z, x + z, 1.6);
-  k.prop("rubber_duck_toy", 1.3, 0.57, 0.9, 0.7);
+  ware(k, "rubber_duck_toy", 1.3, 0.57, 0.9, 0.7);
   k.prop("painted_wooden_bench", 7.9, 0, 0.6, -Math.PI / 2);
 
   // sails and lantern strings above the street
@@ -224,7 +237,7 @@ function build(k: Kit) {
   for (let z = -40; z <= 40; z += 10) { k.drape([EX1, 5.2, z - 1.4], [18.9, 5.9, z - 1.2], [18.9, 5.9, z + 1.6], [EX1, 5.2, z + 1.4], 0.6, [SAILS[n++ % SAILS.length]!], 1); }
   k.prop("covered_car", 2.6, 0, 49.5, 1.3); k.prop("covered_car", -3, 0, -49.5, 1.9);
   k.prop("concrete_road_barrier", -2.2, 0, 44.6, 0.1); k.prop("concrete_road_barrier", 2.4, 0, -44.8, -0.15);
-  for (const z of [16, -18, 38, -38]) { k.prop("wooden_table_02", -9, 0.04, z, 0.4); k.prop("jug_01", -9, 0.84, z, 1); k.prop("steel_frame_shelves_01", -11.2, 0.04, z + 2.4, Math.PI / 2); }
+  for (const z of [16, -18, 38, -38]) { k.prop("wooden_table_02", -9, 0.04, z, 0.4); ware(k, "jug_01", -9, 0.84, z, 1); k.prop("steel_frame_shelves_01", -11.2, 0.04, z + 2.4, Math.PI / 2); }
 
   // town beyond the walls
   for (const s of [-1, 1]) {
