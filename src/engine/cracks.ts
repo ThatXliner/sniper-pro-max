@@ -38,8 +38,8 @@ const f = (v: number) => v.toFixed(3);
 export class CracksDrawn {
   private mesh: THREE.InstancedMesh | null = null; private grown = new Float32Array(MANY * 4); private edge = new Float32Array(MANY * 4); private who: Cracks | null = null; private turn = -1; private m = new THREE.Matrix4();
   constructor(readonly sheets: readonly Ice[], group: THREE.Group) {
-    if (!sheets.length) return; const holes = sheets.flatMap((s) => s.holes ?? []), geo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-    geo.setAttribute("fade", new THREE.BufferAttribute(new Float32Array(4).fill(1), 1)); for (const [name, a] of [["grown", this.grown], ["edge", this.edge]] as const) geo.setAttribute(name, new THREE.InstancedBufferAttribute(a, 4).setUsage(THREE.DynamicDrawUsage));
+    if (!sheets.length) return; const holes = sheets.flatMap((s) => s.holes ?? []), /* eight corners just outside a circle, which is less of it to draw than a square */ geo = new THREE.CircleGeometry(1 / Math.cos(Math.PI / 8), 8).rotateX(-Math.PI / 2);
+    geo.setAttribute("fade", new THREE.BufferAttribute(new Float32Array(geo.getAttribute("position").count).fill(1), 1)); for (const [name, a] of [["grown", this.grown], ["edge", this.edge]] as const) geo.setAttribute(name, new THREE.InstancedBufferAttribute(a, 4).setUsage(THREE.DynamicDrawUsage));
     const mat = lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, transparent: true, depthWrite: false }), "prop", { decal: true, uniforms: { uCracks: { value: (picture ??= pattern()) }, uHoles: { value: Array.from({ length: HOLES }, (_, i) => new THREE.Vector3(...(holes[i] ?? [0, 0, 0]))) } }, extraFragment: `
       { vec2 at = vSpmPos.xz, m = vSpmObj.xz * vGrown.x; if ( at.x < vEdge.x || at.x > vEdge.y || at.y < vEdge.z || at.y > vEdge.w ) discard;
         for ( int i = 0; i < ${HOLES}; i ++ ) if ( distance( at, uHoles[ i ].xy ) < uHoles[ i ].z ) discard;

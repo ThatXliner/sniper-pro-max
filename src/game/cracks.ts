@@ -7,9 +7,9 @@ import { dice } from "./panes";
 export interface Crack { p: THREE.Vector3; sheet: Ice; /** metres they had run when it was last hit, and metres they'll run to */ from: number; to: number; /** seconds since then */ age: number }
 
 /** Metres that cracks ever run, and as many hits as leave any: the oldest heals over after that. */
-export const FARTHEST = 2.6, MANY = 160;
+export const FARTHEST = 2.6, MANY = 120;
 /** A second hit this near an old one, in metres, drives its cracks on instead of starting more. */
-const CLOSE = 0.4;
+const CLOSE = 0.5;
 /** Seconds until they've stopped. */
 const STOPS = 2.5;
 /** Seconds between two sounds of the ice going, or a shotgun would be one loud bang. */
@@ -26,8 +26,10 @@ export class Cracks {
   /** Something hits the ice, `hard` as a round knocks a bell (see `kick`). */
   strike(p: THREE.Vector3, hard: number) {
     const sheet = this.on(p); if (!sheet) return; if (sheet.holes?.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r)) { this.splash(p, hard); return; }
-    const reach = Math.min(FARTHEST, 0.35 + 2.2 * Math.sqrt(hard)); let c = this.all.find((o) => o.sheet === sheet && o.p.distanceTo(p) < CLOSE);
-    if (c) { c.from = front(c); c.to = Math.min(FARTHEST, Math.max(c.to, reach) + reach * 0.2); c.age = 0; } else { this.all.push((c = { p: p.clone(), sheet, from: 0, to: reach, age: 0 })); if (this.all.length > MANY) this.all.shift(); }
+    let c = this.all.find((o) => o.sheet === sheet && o.p.distanceTo(p) < CLOSE);
+    // a crack that meets another one stops there
+    let room = FARTHEST; for (const o of this.all) if (o !== c) room = Math.min(room, Math.max(0.45, o.p.distanceTo(c?.p ?? p) * 0.85)); const reach = Math.min(room, 0.35 + 2.2 * Math.sqrt(hard));
+    if (c) { c.from = front(c); c.to = Math.max(c.to, Math.min(room, Math.max(c.to, reach) + reach * 0.2)); c.age = 0; } else { this.all.push((c = { p: p.clone(), sheet, from: 0, to: reach, age: 0 })); if (this.all.length > MANY) this.all.shift(); }
     this.running = true; this.turn++; if (this.mute) return; this.spray(p, hard); if (this.clock - this.said > APART) { this.said = this.clock; this.noise(p, Math.min(1, 0.35 + hard)); }
   }
   /** A blast on the ice, or just over it, cracks what's under it. */
