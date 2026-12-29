@@ -30,6 +30,8 @@ const P = new THREE.Vector3();
 const COUGHS = [[0.3, 0.14], [0.85, 0.14], [1.5, 1.3]] as const, /** puffs a second */ PUFFS = 45;
 /** Clips keep how things stand as numbers, and this is a light that went long ago. */
 const LONG = 99;
+/** How hard steam comes out of a pipe, in metres a second, and how many puffs of it. It's only thick for a hand's breadth, and thin enough to see anybody through after that. */
+const JET = 7, WISPS = 90;
 const G = 9.8, /** how far under where it comes out water lands */ DOWN = 0.42;
 
 /** Seconds from a hit at `at` until a part of a machine starts. */
@@ -92,6 +94,7 @@ export class Fixtures {
       const h = this.hits[i]!, was = h.age, work = works[i - lights.length]; h.age += dt; if (!work) { if (was < LAST && h.age >= LAST && this.live.size <= SPARKS) this.spark(h.point, h.out, 6); if (h.age > DYING * 1.2) this.live.delete(i); continue; }
       if (work.hum && h.age < work.secs - HUM / 2 && Math.ceil(h.age / HUM) > Math.ceil(was / HUM)) this.say(work.hum, h.point, 0.9);
       if (work.sparks) for (const at of SPITS) if (was < at && h.age >= at) this.spark(h.point, h.out, 9, true);
+      if (work.steam) this.hiss(h, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
       if (work.spills) this.spill(work.spills, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
       if (work.spread) this.open(work, h, was); if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
     }
@@ -105,6 +108,14 @@ export class Fixtures {
       vel.multiplyScalar(Math.min(1, t * 20) * Math.min(1, (1 - t) * 3) ** 0.5); const falls = (vel.y + Math.sqrt(vel.y ** 2 + 2 * G * DOWN)) / G;
       if (i % 4 === 0 && t * secs > falls) this.fx.emit({ pos: pos.addScaledVector(vel, falls).add(new THREE.Vector3(r() * 0.7, -vel.y * falls - DOWN, r() * 0.7)), vel: new THREE.Vector3(r() * 2, 0.7 + Math.random(), r() * 2), color: 0xe8f4fa, life: 0.3 + Math.random() * 0.25, size: 0.07, grow: 0.7, alpha: 0.4, drag: 1, grav: G });
       else this.fx.emit({ pos, vel: vel.multiplyScalar(0.93 + Math.random() * 0.12).add(new THREE.Vector3(r(), r(), r()).multiplyScalar(0.35)), color: i % 3 ? 0xd8ecf6 : 0xffffff, life: falls, size: 0.05, grow: 0.09, alpha: 0.85, drag: 0, grav: G, stretch: 0.045 });
+    }
+  }
+  /** Steam out of a hole: hard and thin where it leaves, then slower, wider and gone. It gives out as the pressure does. */
+  private hiss({ point, out }: Hit, from: number, to: number, secs: number) {
+    if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5;
+    for (let i = Math.ceil(from * WISPS); i < to * WISPS; i++) {
+      const left = 1 - i / WISPS / secs, jet = i % 2 === 0, pos = point.clone().addScaledVector(out, 0.03), vel = new THREE.Vector3(r(), r() + 0.5, r()).multiplyScalar(jet ? 0.5 : 1.1).addScaledVector(out, JET * (0.25 + 0.75 * left) * (0.8 + Math.random() * 0.4));
+      if (jet) this.fx.emit({ pos, vel, color: 0xffffff, life: 0.09 + Math.random() * 0.06, size: 0.02, grow: 0.3, alpha: 0.9 * left, drag: 1, grav: 0, stretch: 0.02 }); else this.fx.emit({ pos, vel, color: 0xf4f6f8, life: 0.25 + Math.random() * 0.45, size: 0.05, grow: 0.6, alpha: 0.1 + 0.4 * left, drag: 4.5, grav: -0.9 });
     }
   }
   private say(cue: Parameters<Noise>[0], at: THREE.Vector3, gain: number) { if (!this.mute) this.noise(cue, at.clone(), gain); }

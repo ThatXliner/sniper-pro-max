@@ -463,6 +463,8 @@ out("slate_clap", LOOSE(207867, 2901073, 0, .38, 120), -13, 96, i=.0004, o=.05)
 BAG = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "finalcall"), a, d), lo))
 for i, a in enumerate((6, 21, 52), 1): out(f"belt_run{i}", BAG(519027, 2247456, a, 4, 70), -24, 72, i=.9, o=1.1)
 out("bag_roll", BAG(423702, 8455865, .2, 3.3, 90), -18, 80, i=.02, o=.6)
+# steam let out of a real little locomotive (small steam locomotive hiss and honk) by Garuda1982, CC0, at the speed it was recorded: from where it's hardest to where it has nearly gone, without the rumble under it
+out("steam_hiss", pk(flt(S(freesound(575649, 575, 2061858, "steam"), 26.05, 5.4), 260)), -20, 80, i=.006, o=2.6)
 # a rudder knocked about on dry hinges, both CC0 and at the speed they were made: Metal Creak 1 by ingudios, and a wooden gate's wire (Creaking Metal Wire of Wooden Gate) by qubodup
 for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257, .08, 1.6), (861827, 71257, 1.76, .62)), 1): out(f"flap_creak{i}", LOOSE(n, user, a, d, 140), -19, 80, i=.01, o=.2)
 # Block Party, recordings at the speed they were made, all CC0. A rubber duck squeezed and let go (rubber duck -CsG-) by csaszi, which every duck on every map squeaks with. Two balloons popped, by Lukeo135 and belanhud.

@@ -73,6 +73,8 @@ Snow, icicles and flowerpots that come off when they're shot are cut from these,
 - [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: an icicle smashing
 - [Clay Pottery Drop 'n' Break](https://freesound.org/people/Kinoton/sounds/399080/) by Kinoton: a flowerpot
 
+A steam engine's pipe that's hit is [small steam locomotive hiss and honk](https://freesound.org/people/Garuda1982/sounds/575649/) by Garuda1982, CC0 and at the speed it was recorded.
+
 Final Call's luggage is cut from these, both CC0 and both at the speed they were recorded:
 
 - [Industrial Conveyor Belt](https://freesound.org/people/Kinoton/sounds/519027/) by Kinoton: the baggage belts running
