@@ -12,7 +12,7 @@ export function shoulder(world: Collision, foe: THREE.Vector3, cover: THREE.Vect
   for (let d = 0, L = cover.distanceTo(peek); d <= L; d += 0.1) { const p = cover.clone().lerp(peek, d / L); if (world.clear(eye, tall(p, 1.35))) return null; if (world.clear(eye, tall(p, 1.35).addScaledVector(out, 0.24))) return p; } return null;
 }
 /** The first place on the way that somebody has been getting kills down, while there's still cover to throw from. */
-export function crossing(world: Collision, from: THREE.Vector3, path: THREE.Vector3[], h: Haunt, reach: number): THREE.Vector3 | null {
+export function crossing(world: Collision, from: THREE.Vector3, path: THREE.Vector3[], h: Pick<Haunt, "at" | "watch">, reach: number): THREE.Vector3 | null {
   const eye = tall(h.at, EYE); if (world.clear(eye, tall(from, 1.2))) return null; let a = from, gone = 0;
   for (const b of path) {
     const L = a.distanceTo(b), n = Math.ceil(L / 1.5);

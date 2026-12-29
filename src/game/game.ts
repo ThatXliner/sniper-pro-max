@@ -97,7 +97,7 @@ const AHEAD = new THREE.Vector3(), TURNED = new THREE.Quaternion(), STILL_HANDS 
 
 /** The person at the keyboard, as the bots and bullets see them. */
 class Self implements Person {
-  readonly name = "You"; notice = 0; decoy: Person["decoy"] = null; readonly team = 0 as const; readonly human = true;
+  readonly name = "You"; notice = 0; decoy: Person["decoy"] = null; held: Held | undefined = undefined; readonly team = 0 as const; readonly human = true;
   alive = false; hp = 100; /** it never goes below this */ least = -Infinity; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); hitAt = -99;
   /** what the room makes of a hit on you */ strike: (h: Hit) => number = (h) => h.damage;
   constructor(public body: Player, private onHurt: (h: Hit) => void, readonly id = 1) {}
@@ -174,7 +174,7 @@ export class Game {
   get rifle(): Rifle { return sighted(this.gun, this.cant > 0.5); }
   private get gun(): Rifle { return this.slot === 2 ? inHand(this.knife) : this.outfit.guns[this.slot].gun; }
   /** Puts the model of the current weapon in your hands, painted and with its parts on. Between matches that's whatever is saved. */
-  hold() { this.worn = null; if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.kitted, this.live?.rules); const o = this.outfit; this.bottle.fresh(); this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.live?.hold(this.held); this.live?.wear(o.tool); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
+  hold() { this.worn = null; if (!this.kept && this.phase !== "playing" && this.phase !== "paused") this.outfit = outfit(this.kitted, this.live?.rules); const o = this.outfit; this.bottle.fresh(); this.vm.wear(characterOf(o.tool).cloth); this.reel.tape.wear(o.tool); this.burst = 0; /* a burst belongs to the gun that started it */ if (this.slot === 2) { this.vm.wield(this.knife); this.reel.tape.carry({ knife: this.knife.id }); } else { const c = o.guns[this.slot]; void this.vm.equip(c.gun, c.paint, c.parts); this.reel.tape.carry(c); } this.self.held = this.held; this.live?.hold(this.held); this.live?.wear(o.tool); const shade = this.shade; if (shade) void heldModel(this.held).then((m) => shade.take(m)); }
   /** Brings up another slot, looking through whichever sight that gun was left on. */
   private bring(slot: 0 | 1 | 2) { this.slot = slot; this.ads = this.pendingBolt = this.recoil.string = 0; this.cant = this.sides[slot] && this.gun.side ? 1 : 0; this.hold(); if (this.kept) this.range!.clear(); }
   /** What's in your hands, as the others see it. */
@@ -330,7 +330,7 @@ export class Game {
     // a wall's parts all melt on the same frame, and that is one sound
     this.gadgets.onBroke = (key, i, at, shot) => { if (shot) { this.audio.play("wall_break", { at, gain: 1.5 }); this.reel.tape.note("crack", key, i); } else if (key !== this.thawed) { this.thawed = key; this.audio.play("wall_melt", { at, gain: 0.8 }); } };
     this.gadgets.bodies = () => [this.self, ...this.squad.bots];
-    if (live) { this.gadgets.id = live.id; this.gadgets.side = (key) => live.sideOf(owner(key)); this.gadgets.onThrow = (n, k, p, v) => live.nade(n, k, p, v); this.gadgets.onBurst = (n, k, at, c) => live.burst(n, k, at, c); this.gadgets.onWall = (n, at, yaw) => live.wall(n, at, yaw); }
+    if (live) { this.gadgets.id = live.id; this.gadgets.side = (key) => live.sideOf(owner(key)); this.gadgets.onThrow = (n, k, p, v) => live.nade(n, k, p, v); this.gadgets.onBurst = (n, k, at, c) => live.burst(n, k, at, c); this.gadgets.onWall = (n, at, yaw) => live.wall(n, at, yaw); } else this.gadgets.onBurst = (_n, k, at) => { if (k === "smoke") this.squad.fog(at, this.self.team); };
     this.reel.tape.watch({ fx: this.fx, mess: this.mess, powder: this.powder, gadgets: this.gadgets, vm: this.vm, punch: this.punch, bells: this.bells, panes: this.panes, stirs: this.stirs, fixtures: this.fixtures, loose: this.loose, cracks: this.cracks });
     this.rigs.forEach((r) => r.setVisible(false));
     this.self = new Self(this.player, (h) => this.onHurt(h), live?.id); const room = live?.rules; if (room) this.self.strike = (h) => strike(room, h.zone, h.weapon, h.damage); this.wait = new Respawn(this.atEase ? PRACTICE : room?.respawn);
