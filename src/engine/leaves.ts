@@ -43,14 +43,16 @@ export class LeavesDrawn {
   }
   private back(i: number) { for (const p of this.shed.get(i)!.slots) if (p >= 0) { this.owner[p] = -1; this.hide(p); } this.shed.delete(i); }
   private hide(p: number) { this.pos.now.fill(0, p * EACH * 3, (p + 1) * EACH * 3); this.pos.touch(p * EACH, (p + 1) * EACH); }
-  private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private n = new THREE.Vector3();
+  private p = new THREE.Vector3(); private q = new THREE.Quaternion();
   private draw({ fall, slots, down }: Shed, { leaf }: Crown) {
-    const { p, q, v, n } = this, P = this.pos.now, N = this.nor.now, sheets = fall.way!.sheets, t = fall.age - fall.wait;
+    const { p, q } = this, P = this.pos.now, N = this.nor.now, sheets = fall.way!.sheets, t = fall.age - fall.wait; let low = MOST, high = -1;
     for (let m = 0; m < slots.length; m++) {
-      const slot = slots[m]!, s = sheets[m]!; if (slot < 0 || down[m] || flutter(s, t, p, q) === null) continue; if (t >= s.wait + s.lands) down[m] = true; const sprig = m % SPRIG === 0, long = leaf * (0.65 + ((m * 5) % 9) * 0.09) * (sprig ? BIG : 1), wide = sprig ? 1 : WIDE, from = slot * EACH;
-      n.set(0, 1, 0).applyQuaternion(q); if (n.y < 0) n.negate(); n.y += 0.45; n.normalize();
-      for (let c = 0; c < EACH; c++) { const x = (c % 3) - 1, z = c < 3 ? -0.5 : 0.5; v.set(x * wide * long * 0.5, x ? long * 0.07 : 0, z * long).applyQuaternion(q).add(p).toArray(P, (from + c) * 3); n.toArray(N, (from + c) * 3); }
-      this.pos.touch(from, from + EACH); this.nor.touch(from, from + EACH);
+      const slot = slots[m]!, s = sheets[m]!; if (slot < 0 || down[m] || flutter(s, t, p, q) === null) continue; if (t >= s.wait + s.lands) down[m] = true; if (slot < low) low = slot; if (slot > high) high = slot;
+      // there can be well over a thousand in the air, so which way each lies is worked out once for all its corners: across it, out of its face and along its rib
+      const { x, y, z, w } = q, sprig = m % SPRIG === 0, long = leaf * (0.65 + ((m * 5) % 9) * 0.09) * (sprig ? BIG : 1), a = long * (sprig ? 0.5 : WIDE / 2), b = long * 0.07, ax = (1 - 2 * (y * y + z * z)) * a, ay = 2 * (x * y + w * z) * a, az = 2 * (x * z - w * y) * a, ux = 2 * (x * y - w * z), uy = 1 - 2 * (x * x + z * z), uz = 2 * (y * z + w * x), cx = (x * z + w * y) * long, cy = (y * z - w * x) * long, cz = (0.5 - x * x - y * y) * long;
+      const up = uy < 0 ? -1 : 1, nx = ux * up, ny = uy * up + 0.45, nz = uz * up, L = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+      for (let c = 0, o = slot * EACH * 3; c < EACH; c++, o += 3) { const side = (c % 3) - 1, end = c < 3 ? -1 : 1, curl = side ? b : 0; P[o] = p.x + ax * side + ux * curl + cx * end; P[o + 1] = p.y + ay * side + uy * curl + cy * end; P[o + 2] = p.z + az * side + uz * curl + cz * end; N[o] = nx * L; N[o + 1] = ny * L; N[o + 2] = nz * L; }
     }
+    if (high >= 0) for (const a of [this.pos, this.nor]) a.touch(low * EACH, (high + 1) * EACH);
   }
 }
