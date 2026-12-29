@@ -99,6 +99,16 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **bells.ts.** `bell` casts one that rings and swings when something hits it. Give it its mouth, its outline and the height it swings from, and draw the yoke or rod in `hang`. `toll` picks the recording. `most: 0` keeps it still, for one that's fallen. Its solid shape never moves. `lantern` hangs a lantern that clinks and swings.
 
+**hung.ts and loose.ts.** What swings on something else, and what comes off when it's shot. Both are drawn only, so they can go on a map that's already baked.
+- `hung(k, pivot, draw, o)` swings whatever `draw` draws. `light` lets a runner stir it. With a `yoke` and its pivot at its foot it's a painted flat, and rocks away from whoever runs along it. `hit` is what it's made of, to a bullet.
+- `mount` names something solid it hangs from. That never moves, so people can stand on it, but a shot or a hard landing there sets the rest going.
+- `loose(k, kind, draw, { on })` hangs it on something `hung`: it swings along, and a knock on that shakes some of them off.
+
+```ts
+const on = hung(k, [x, top, z], () => strings(k), { toll: "crystal", most: 0.03, mount: { at: [x, y, z], outline: [[2, 0], [2, 0.3]] } });
+for (const p of drops) loose(k, "crystal", (g) => drop(g, p), { on });
+```
+
 **panes.ts.** `pane` puts glass in an opening that breaks once, for everybody in the game. It's only a picture, so put something solid behind it if bullets should stop there. `shine` draws the glass while it's whole. `behind` draws what flickers with its light or falls out, on surfaces that fade like `drinks`. Pass anything that can be knocked off through `ware`, drawn all the way round: the far side is only drawn once that pane is broken. A map with any number of panes pays three draw calls for them, and nothing per frame while nothing moves. `vending` uses it.
 
 **steel.ts.** `lattice`, `trussTower` (stairs inside), `pylon` (returns where its wires hang), `gantry`, `towerCrane`, `scaffold` (a ramp to every lift), `pipes`, `tank`, `silo`, `conveyor`, `hoarding`.
