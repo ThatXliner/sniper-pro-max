@@ -22,7 +22,7 @@ export interface Goer { alive: boolean; pos: THREE.Vector3; vel: THREE.Vector3 }
 const REACH = 2, RUN = 4, STIR = 0.05, CELL = 2;
 /** How hard a hard landing knocks what hangs under that floor, and how far under it that can be, in metres. */
 const THUD = 0.12, FLOOR = 0.6;
-/** Metres a second a knock goes along a wire, metres in which a round's dies down to a third and a pair of feet's does, how far the wire dips at most, how fast it bounces and how many seconds until that has died down to a third. */
+/** Metres a second a knock goes along a steel wire, metres in which a round's dies down to a third and a pair of feet's does, how far the wire dips at most, how fast it bounces and how many seconds until that has died down to a third. */
 const FAST = 24, FAR = 30, FEET = 4, DIP = 0.34, BOUNCE = 7.5, RINGS = 0.75, /** metres from where it's held to where it gives all it can */ GIVES = 7, /** how much of a knock the next one on the wire gets */ PASSES = 0.75, /** how many a wire carries at once */ KNOCKS = 6;
 /** How much of its swing something keeps with somebody on it, and how hard they knock it as they land on it or leave it. */
 const HELD = 0.1, /** metres past the edge that feet still find it */ EDGE = 0.25, STEP_ON = 0.05, STEP_OFF = 0.09;
@@ -94,20 +94,20 @@ export class Bells {
   }
   /** How far a wire is from where it hangs still, `at` metres along it, up or down. */
   heave(wire: Wire, at: number) {
-    let y = 0; for (const j of this.jolts) { if (j.wire !== wire) continue; const d = Math.abs(at - j.at), t = j.age - d / FAST; if (t > 0) y -= DIP * Math.tanh(j.hard / 0.2) * Math.exp(-d / j.far - t / RINGS) * Math.sin(BOUNCE * t); } if (!y) return 0;
+    let y = 0; for (const j of this.jolts) { if (j.wire !== wire) continue; const d = Math.abs(at - j.at), t = j.age - d / pace(wire); if (t > 0) y -= DIP * Math.tanh(j.hard / 0.2) * Math.exp(-d / j.far - t / RINGS) * Math.sin(BOUNCE * t); } if (!y) return 0;
     let near = Infinity; for (const h of wire.holds) near = Math.min(near, Math.abs(at - h)); const give = Math.min(1, near / GIVES); return THREE.MathUtils.clamp(y, -DIP, DIP) * give * (2 - give);
   }
   /** One step of every knock. Whatever it gets to in that time swings, away from where it came from. */
   private carry() {
     for (const j of this.jolts) {
-      const was = j.age * FAST; j.age += STEP; const now = j.age * FAST;
+      const fast = pace(j.wire), was = j.age * fast; j.age += STEP; const now = j.age * fast;
       for (const i of this.hangers[this.wires.indexOf(j.wire)]!) {
         if (i === j.who) continue; const b = this.list[i] as Hung, off = b.strung!.from - j.at, d = Math.abs(off); if (d < was || d >= now) continue; const hard = j.hard * PASSES * Math.exp(-d / j.far); if (hard < 0.004) continue;
-        const s = this.state[i]!, from = (this.list[j.who] as Hung).pivot, x = b.pivot[0] - from[0], z = b.pivot[2] - from[2], L = Math.hypot(x, z) || 1, w = beat(b); s.vx += ((x / L) * hard * 0.8 + (j.x * hard) / (j.hard || 1) * 0.6) * w / b.weight; s.vz += ((z / L) * hard * 0.8 + (j.z * hard) / (j.hard || 1) * 0.6) * w / b.weight; if (j.far > FEET) s.soft = 0; else if (!s.moving) s.soft = 1;
+        const s = this.state[i]!, from = (this.list[j.who] as Hung).pivot, x = b.pivot[0] - from[0], z = b.pivot[2] - from[2], L = Math.hypot(x, z) || 1, ux = x / L, uz = z / L, /* the push goes on the way the knock does, so it's as strong both ways along the wire */ back = 2 * Math.min(0, j.x * ux + j.z * uz), w = beat(b), v = (hard * w) / b.weight, h = j.hard || 1; s.vx += (ux * 0.8 + ((j.x - back * ux) / h) * 0.6) * v; s.vz += (uz * 0.8 + ((j.z - back * uz) / h) * 0.6) * v; if (j.far > FEET) s.soft = 0; else if (!s.moving) s.soft = 1;
         this.settle(b, s); if (j.far > FEET) this.ring(i, loudness(hard) * 0.5); this.wake(s);
       }
     }
-    this.jolts = this.jolts.filter((j) => j.age < (Math.min(j.far * 3.5, j.wire.holds.at(-1)!) / FAST) + RINGS * 5);
+    this.jolts = this.jolts.filter((j) => j.age < (Math.min(j.far * 3.5, j.wire.holds.at(-1)!) / pace(j.wire)) + RINGS * 5);
   }
   /** Sees who stands on what, once a frame. Whatever somebody lands on or jumps off gives a little and is soon still, and only the ones either side of it notice. `me` is whoever is listening: nobody else hears it. */
   tread(me: Goer, others: readonly Goer[]) {
@@ -192,6 +192,7 @@ export class Bells {
 /** How fast clockwork runs down, in 1/s: it's quickest a second or so after it's wound, and creeps for the last few. */
 const RUNS = 0.85, TAU = Math.PI * 2;
 const BELL = { dies: 0.32, twist: 1 };
+const pace = (w: Wire) => w.fast ?? FAST;
 const nailed = (b: Bell | Hung) => "sway" in b && b.sway.nailed;
 /** How much of its swing is seen: with somebody on it hardly any, since what they stand on stays put. */
 export const loosely = (s: Pick<Swing, "grip">) => 1 - (1 - HELD) * s.grip;

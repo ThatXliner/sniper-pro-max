@@ -13,7 +13,7 @@ import { Reel } from "../src/game/reel";
 import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
 import { buildKit, loadMap, stamp } from "../src/world/build";
 import { Kit, type Batch } from "../src/world/kit";
-import { flats, hung, type Hang } from "../src/world/parts/hung";
+import { cable, flats, hung, row, type Hang } from "../src/world/parts/hung";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), clear = () => true;
 /** A lamp on a metre of flex, its shade 3 m up. */
@@ -94,4 +94,15 @@ test("hit one of a train and all of it runs: each goes round its own whole turns
   const k = new Kit(); [3, -5, 0].forEach((spins, i) => hung(k, [i * 4, 4, 0], () => k.box("enamel", i * 4, 3, 0, 0.4, 0.4, 0.4, { solid: false }), { most: 0.2, ...(i < 2 ? { spins, train: "sky" } : {}) }));
   const b = new Bells(k.hung), turned = [0, 0, 0], was = b.state.map((s) => s.turn); b.strike(0, V(0, 3, 0.2), V(0, 0, -0.35)); b.state.forEach((s, i) => (was[i] = s.turn)); let secs = 0; for (; b.moving && secs < 60; secs += 1 / 60) { b.update(1 / 60); b.state.forEach((s, i) => { turned[i]! += s.turn - was[i]!; was[i] = s.turn; }); }
   expect(turned[0]! / Math.PI / 2).toBeCloseTo(3, 1); expect(turned[1]! / Math.PI / 2).toBeCloseTo(-5, 1); expect(turned[2]).toBe(0); expect(secs).toBeGreaterThan(5); expect(secs).toBeLessThan(40); for (const s of b.state) expect(s).toMatchObject({ x: 0, z: 0, turn: 0 });
+});
+
+/** Six paper lamps two metres apart. */
+const line = (on: (p: [number, number, number]) => ReturnType<ReturnType<typeof row>>) => { const k = new Kit(); for (let i = 0; i < 6; i++) hung(k, [i * 2, 4, 0], () => k.box("cloth", i * 2, 3, 0, 0.4, 0.4, 0.4, { solid: false }), { light: true, weight: 0.1, most: 0.9, strung: on([i * 2, 4, 0]) }); return k; };
+test("a knock goes along a slow string one lamp at a time, slowly enough to watch, and a row under a beam hands it on without dipping", () => {
+  const pts = Array.from({ length: 7 }, (_, i) => [i * 2 - 1, 4, 0] as [number, number, number]), rope = cable(new Kit(), pts, (_, i) => !i || i === 6, () => {}, 6), stiff = row([0, 4, 0], [10, 4, 0], 6);
+  for (const [on, dips] of [[rope, true], [stiff, false]] as const) {
+    const k = line(on), b = new Bells(k.hung), when = k.hung.map(() => -1); let dip = 0; b.strike(0, V(0, 3.2, 0), V(0, 0, 0.1));
+    for (let t = 0; t < 30 && b.moving; t += 1 / 60) { b.update(1 / 60); k.hung.forEach((h, i) => { if (when[i]! < 0 && lean(b, i) > 0.05) when[i] = t; dip = Math.max(dip, Math.abs(b.heave(h.strung!.wire, h.strung!.from))); }); }
+    expect(b.moving).toBe(false); for (let i = 1; i < 6; i++) { expect(when[i]! - when[i - 1]!).toBeGreaterThan(0.1); expect(when[i]! - when[i - 1]!).toBeLessThan(0.7); } expect(dip > 0.02).toBe(dips);
+  }
 });

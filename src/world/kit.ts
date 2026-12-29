@@ -26,8 +26,8 @@ export interface Bell {
   /** what's drawn, as it hangs still */ drawn: { body: Map<SurfaceId, Batch>; clapper: Map<SurfaceId, Batch> };
 }
 
-/** A rope or a cable that passes a knock along to whatever hangs from it. `holds` is where it can't give, in metres from its start: its ends, and the wheels of a tower. */
-export interface Wire { holds: number[] }
+/** A rope or a cable that passes a knock along to whatever hangs from it. `holds` is where it can't give, in metres from its start: its ends, and the wheels of a tower. `fast` is how many metres a second a knock goes along it, where a steel rope does 24. */
+export interface Wire { holds: number[]; fast?: number }
 /** Where on a wire something is, in metres from its start. For what hangs from it `from` and `to` are the same, and a stretch of the wire itself goes `way` from its pivot. */
 export interface Strung { wire: Wire; from: number; to: number; way: V3 }
 /** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */
