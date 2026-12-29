@@ -36,6 +36,8 @@ const way = (az: number, el: number) => v(Math.sin(az) * Math.cos(el), Math.sin(
 export function room(w: Walls, o: THREE.Vector3, d: THREE.Vector3, far: number, skin = SKIN) {
   const side = v().crossVectors(d, UP); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize(); const up = v().crossVectors(side, d); let out = far;
   for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const from = o.clone().addScaledVector(side, a * skin * 0.7).addScaledVector(up, b * skin * 0.7), off = a || b ? w.cast(o, from.clone().sub(o).normalize(), skin * 0.7 + 0.02) : null; if (off) continue; const h = w.cast(from, d, out + skin); if (h) out = Math.min(out, h.distance - skin); }
+  // the rays can pass either side of a post or the edge of a sign, so where it ends has to be clear all round as well
+  const end = v(); while (out > 0 && !free(w, end.copy(o).addScaledVector(d, out), skin * 0.7)) out -= 0.1;
   return Math.max(0, out);
 }
 const sees = (w: Walls, a: THREE.Vector3, b: THREE.Vector3) => { const d = v().subVectors(b, a), L = d.length(); if (L < 0.05) return true; const h = w.cast(a, d.divideScalar(L), L); return !h || h.distance > L - 0.25; };
