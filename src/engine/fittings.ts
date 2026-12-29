@@ -24,7 +24,7 @@ export const POPS = 0.8;
 /** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. `lean` is 1 or -1, for what leans whichever way it's pushed. */
 export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
   const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1); A.set(...axis);
-  if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
+  if (move === "shed") return null; if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
   const about = (turn: number, up = 0) => M.makeTranslation(x, y + up, z).multiply(N.makeRotationAxis(A, turn)).multiply(N.makeTranslation(-x, -y, -z));
   if (move === "drop") {
     if (!t) return M.makeTranslation(x, y, z).multiply(N.makeScale(0, 0, 0)).multiply(N.makeTranslation(-x, -y, -z)); if (t === 1) return null;
@@ -73,7 +73,7 @@ export class Fittings {
     });
   }
   private light(i: number, hit: Hit | null, gone: number, moved: boolean) {
-    /* it went by itself, so there's no hole in it: that's far off to the side */ const whole = hit && !hit.out.lengthSq();
+    /* it went by itself or it's paper, so there are no cracks in it: they're far off to the side */ const whole = hit && (!hit.out.lengthSq() || !!this.board.paper?.has(this.board.lights[i]!.on));
     const u = new THREE.Vector3(), v = new THREE.Vector3(), p = new THREE.Vector3(); if (hit) { u.set(0, 1, 0).cross(hit.out); if (u.lengthSq() < 0.01) u.set(1, 0, 0); u.normalize(); v.crossVectors(hit.out, u); }
     for (const { geo, list, rest } of this.spots[i]!) {
       const at = geo.getAttribute("shot") as THREE.BufferAttribute, to = at.array as Float32Array; let lo = Infinity, hi = -1;

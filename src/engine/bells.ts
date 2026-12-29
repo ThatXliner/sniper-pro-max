@@ -32,9 +32,9 @@ export class Belfry {
     });
     for (const w of this.wires) w.moved = bells.give(w.wire, w.at, w.off);
     for (let i = this.hung.length, n = 0; i < this.list.length; i++, n++) {
-      const s = all[i]!, { pivot, at, sway, strung } = this.list[i] as Hung, ends = this.ends[i], wire = ends && this.wires[ends[0]]!, one = wire?.moved ? wire.off[ends![1]]! : null, up = !!one && one.lengthSq() > 1e-9;
+      const s = all[i]!, { pivot, at, sway, strung, wheel } = this.list[i] as Hung, ends = this.ends[i], wire = ends && this.wires[ends[0]]!, one = wire?.moved ? wire.off[ends![1]]! : null, up = !!one && one.lengthSq() > 1e-9;
       if (strung && strung.to > strung.from) { const other = one && wire!.off[ends![2]]!; this.movers.pose(n, other && (up || other.lengthSq() > 1e-9) ? this.dip(pivot, strung.way, one, other) : null); continue; } if (!s.moving && !up) { this.movers.pose(n, null); continue; }
-      /* a boat has thousands of corners and rolls slowly, so every other frame does */ if (sway.afloat && this.movers.at(n) && (n & 1) === this.odd) continue;
+      /* a boat has thousands of corners and rolls slowly, so every other frame does */ if (sway.afloat && this.movers.at(n) && (n & 1) === this.odd) continue; if (wheel) { this.movers.pose(n, this.round(pivot, wheel.axis, s.turn)); continue; }
       const k = loosely(s), down = pivot[1] > at[1] ? k : -k; this.movers.pose(n, sway.nailed ? this.give(pivot[1], s.x, s.z) : this.pose(pivot, up ? this.inner.set(...pivot).addScaledVector(one!, k).toArray() : pivot, s.x * down, s.z * down, s.turn * k));
     }
     this.movers.send(); if (changed) this.recast();
@@ -44,6 +44,8 @@ export class Belfry {
     const [x, y, z] = way as [number, number, number], far = x * x + y * y + z * z, from = (x * p[0]! + y * p[1]! + z * p[2]!) / far, u = (b.x - a.x) / far, v = (b.y - a.y) / far, w = (b.z - a.z) / far;
     return this.at.set(1 + x * u, y * u, z * u, a.x - (b.x - a.x) * from, x * v, 1 + y * v, z * v, a.y - (b.y - a.y) * from, x * w, y * w, 1 + z * w, a.z - (b.z - a.z) * from, 0, 0, 0, 1);
   }
+  /** Turns a wheel on its axle. */
+  private round(p: readonly number[], axis: readonly number[], turn: number) { return this.at.makeTranslation(p[0]!, p[1]!, p[2]!).multiply(this.turn.makeRotationAxis(this.axis.set(axis[0]!, axis[1]!, axis[2]!), turn)).multiply(this.back.makeTranslation(-p[0]!, -p[1]!, -p[2]!)); }
   /** Pushes a flat over by `x,z` for each metre up from `foot`, where it's nailed down. Turned instead, it would lift off the ground along one side. */
   private give(foot: number, x: number, z: number) { return this.at.set(1, x, 0, -x * foot, 0, 1, 0, 0, 0, z, 1, -z * foot, 0, 0, 0, 1); }
   /** Turns something about `pivot`, so what hangs under it goes the way of `x,z`, and carries the pivot to `to`. What's squashed gets lower, and wider to make up for it. */

@@ -475,6 +475,9 @@ for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257
 # One stroke for the hit, then others of the same cable, each further off, for what comes back as it goes from clamp to clamp. The game moves it along the cable while it plays
 CABLE = lambda n, a, d: pk(flt(S(freesound(n, 367, 6545709, "cable"), a, d), 220))
 for i, takes in enumerate((((367012, 13.945, .95), (367012, 5.39, .8), (367011, 20.43, .7), (367011, 4.455, .5)), ((367012, 3.715, .95), (367011, 19.85, .55), (367012, 19.035, .7), (367012, 13.945, .7)), ((367011, 20.43, .75), (367012, 13.945, .8), (367012, 3.715, .8), (367011, 19.85, .55))), 1): out(f"cable_twang{i}", mix(2.1, *((fade(CABLE(*q), .001, .2), at, g) for q, at, g in zip(takes, (0, .36, .82, 1.36), (1, .4, .2, .1)))), -16, 88, i=.001, o=.3)
+# a windmill's sails shoved round, and creaking as they turn, one real windmill (S30-12 Windmill turning and creaking) by craigsmith, CC0 and at the speed it was made
+out("mill_jerk", LOOSE(675532, 2524442, 9.5, 1.4, 60), -17, 80, i=.004, o=.4)
+for i, (a, d) in enumerate(((7.42, .95), (8.72, .68), (12.5, .75), (11.05, .9)), 1): out(f"mill_creak{i}", LOOSE(675532, 2524442, a, d, 60), -20, 80, i=.02, o=.2)
 # a neon sign that has been shot, buzzing until its last letter goes: a real sign (neon sign buzz hum frizzy mono3) by kyles, CC0, at the speed it was recorded
 out("neon_buzz", flt(S(freesound(637729, 637, 612689, "lastorders"), 8, 4.4), 90), -25, 72, i=.004, o=2.4)
 

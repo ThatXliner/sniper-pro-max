@@ -1,5 +1,5 @@
 /** Things made by hand for the festival: cloth, drums, wheels, cut stone. All of it is only looked at. */
-import { vertex, type Kit } from "../../kit";
+import { vertex, type Batch, type Kit } from "../../kit";
 import { batch, cross, hash, mix, rgb, unit } from "../../parts/mesh";
 import { step, type Dir, type V2, type V3 } from "../../parts/forms";
 import { unseen } from "../../shapes";
@@ -29,6 +29,13 @@ export function commas(k: Kit, b: Board, r: number, c: V3, d = 0, n = 10) {
 /** One word in ink, `size` from its middle to its edge. `on` bends it to whatever it's written on. */
 export function word(k: Kit, n: number, size: number, on: (u: number, v: number) => V3, out: V3, c: V3) {
   for (const [u, v] of WORDS[n]!) { const dx = v[0] - u[0], dy = v[1] - u[1], L = Math.hypot(dx, dy), q = (p: V2, e: number, fat: number) => on((p[0] - (dy / L) * e * 0.15 * fat) * size, (p[1] + (dx / L) * e * 0.15 * fat) * size); patch(k, [q(u, -1, 1.3), q(v, -1, 0.7), q(v, 1, 0.7), q(u, 1, 1.3)], out, c, Math.max(...c) < 0.05 ? MATT : 0.9); }
+}
+/** Paints on cloth: what `make` draws in ink becomes part of the cloth, so it goes wherever that does. */
+export function dyed(k: Kit, make: () => void) {
+  const { batches } = k, ink = new Map<SurfaceId, Batch>(); k.batches = ink; try { make(); } finally { k.batches = batches; }
+  const b = batch(k, "cloth"), base = b.pos.length / 3, { tile } = surfaceOf("cloth"), q = ink.get("drinks"); if (!q) return;
+  for (let i = 0; i < q.pos.length; i += 3) vertex(b, q.pos[i]!, q.pos[i + 1]!, q.pos[i + 2]!, q.nor[i]!, q.nor[i + 1]!, q.nor[i + 2]!, (q.pos[i]! + q.pos[i + 2]!) / tile, q.pos[i + 1]! / tile, [q.col[i]!, q.col[i + 1]!, q.col[i + 2]!]);
+  for (const v of q.idx) b.idx.push(v + base);
 }
 
 /** A bent sheet: `f` puts each point of it, across and down from 0 to 1. Lit from both sides. */
