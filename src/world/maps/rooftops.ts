@@ -11,6 +11,7 @@ import { bottled, comesOff, loose, ware } from "../parts/loose";
 import { jar, tubes } from "../parts/lamps";
 import type { SurfaceId } from "../surfaces";
 import { dig, shop, type Trade } from "./rooftops/shops";
+import { letterboxes, stairLamp } from "./rooftops/stairs";
 
 type V3 = [number, number, number];
 type Opts = NonNullable<Parameters<Kit["box"]>[7]>;
@@ -539,9 +540,9 @@ function walkUp(h: Half, p: Paint) {
   h.skin("limewash", "z", IX - 0.1, S, T, ST, 2.68, 0.2, [at(36, ST, 1.3, 2.2), at(36, 0, 1.3, 2.15), at(23.9, 0, 1.4, 2.15)], { tint: 0xe0d4c0 });
   const o = { tint: 0xd0c4b4 }; h.slab("concrete", W, IX - 0.2, ST, -3, S, 29.6, { bevel: 0, ...o }); h.slab("concrete", W, IX - 0.2, ST, -3, 29.6, 30.9, { bevel: 0, ...o }); h.slab("concrete", W, IX - 0.2, -3, 0, S, 25.3, { bevel: 0, ...o }); h.slab("concrete", W, IX - 0.2, -0.24, 0, 29.6, T, { bevel: 0, ...o });
   h.flight("concrete", -4.95, ST, 35.2, "z-", 1.5, 4.3, 3, o); h.flight("concrete", -4.95, -3, 29.6, "z-", 1.5, 4.3, 3, o); h.flight("concrete", -4.95, 0, 35.2, "z-", 1.5, 4.3, 3, o);
-  for (const [z, y] of [[36.0, -3.6], [30.3, -0.5], [24, 2.6], [36, 2.6]] as const) { h.cyl("lampWarm", -4.95, y - 0.1, z, 0.1, 0.13, 0.09, 12, { solid: false }); h.lamp([-4.95, y - 0.4, z], 0xffc080, 10, 6); }
+  for (const [z, y, top] of [[36.0, -3.6, -0.24], [30.3, -0.5, -0.24], [24, 2.6, 2.68], [36, 2.6, 2.68]] as const) { instead(k, () => h.cyl("lampWarm", -4.95, y - 0.1, z, 0.1, 0.13, 0.09, 12, { solid: false }), (g) => stairLamp(g, h.at([-4.95, y - 0.055, z]), top)); h.lamp([-4.95, y - 0.4, z], 0xffc080, 10, 6); }
   for (const q of [0.5, 0.92]) h.slab("enamel", W, IX - 0.2, q, q + 0.04, 29.58, 29.62, { bevel: 0, tint: IRON });
-  for (let i = 0; i < 6; i++) h.box("enamel", -4.25, ST + 1.2 + (i % 3) * 0.3, 35.6, 0.05, 0.26, 0.2, { solid: false, bevel: 0, tint: 0x8a9a90 });
+  instead(k, () => { for (let i = 0; i < 6; i++) h.box("enamel", -4.25, ST + 1.2 + (i % 3) * 0.3, 35.6, 0.05, 0.26, 0.2, { solid: false, bevel: 0, tint: 0x8a9a90 }); }, (g) => letterboxes(facing({ h: new Half(g, h.s), side: "z-", at: T }), -4.95 * h.s, ST + 0.012, 1.02, !N));
   for (const [c, z0, z1] of [[LIVING, S, 29.62], [KITCHEN, 29.78, T]] as const) lining(h, c.surf, c.tint, "z", IX + 0.03, z0, z1, 0, 2.68, [at(36, 0, 1.3, 2.15), at(23.9, 0, 1.4, 2.15)].map((g) => ({ ...g, sill: 0 })).filter((g) => g.at > z0 && g.at < z1));
   laundromat(h); flat(h, KITCHEN, LIVING);
   // roof
