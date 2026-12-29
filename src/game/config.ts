@@ -216,7 +216,7 @@ export interface Knife {
 }
 export const KNIVES: Knife[] = [
   { id: "kabar", name: "KA-BAR", blurb: "Plain, dependable, and all the knife most people need. A quick stab, so put it on them.", swing: 0.46, reach: 2.3, arc: 16, cleave: false, front: 120, back: 240, move: 1.2, window: [0, 0.38] },
-  { id: "karambit", name: "Karambit", blurb: "A scratch from the front, backstab galore from behind.", swing: 0.26, reach: 2.0, arc: 14, cleave: false, front: 60, back: 240, move: 1.3, window: [0, 0.49] },
+  { id: "karambit", name: "Karambit", blurb: "Curled like a tiger's claw. A scratch from the front, backstab galore from behind.", swing: 0.26, reach: 2.0, arc: 14, cleave: false, front: 60, back: 240, move: 1.3, window: [0, 0.49] },
   { id: "kukri", name: "Kukri", blurb: "Heavy to carry, and one cut goes through everyone in front of you.", swing: 0.66, reach: 2.5, arc: 40, cleave: true, front: 140, back: 260, move: 1.14, window: [0, 0.45] },
   { id: "machete", name: "Machete", blurb: "Outreaches every blade, but only where you point it.", swing: 0.6, reach: 2.75, arc: 12, cleave: false, front: 130, back: 250, move: 1.16, window: [0, 0.64], sound: { swing: "machete_swing", hit: "knife_hit" } },
   { id: "bat", name: "Baseball bat", blurb: "Slow, heavy, and the whole room hears about it.", swing: 0.8, reach: 3.05, arc: 56, cleave: true, front: 100, back: 200, head: 150, move: 1.1, window: [0.12, 0.53], style: "bat", sound: { swing: "bat_swing", hit: "bat_hit" } },
