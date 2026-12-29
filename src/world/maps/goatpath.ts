@@ -7,7 +7,8 @@ import { cliff, horizon } from "../parts/ground";
 import { seating, signboard } from "../parts/inside";
 import { billows, luck, pare, near, seen, sizes, squeeze, uneven } from "../parts/hand";
 import { lowWall } from "../parts/masonry";
-import { add, mix, noise, smooth, rgb } from "../parts/mesh";
+import { hung } from "../parts/hung";
+import { add, mix, noise, placed, smooth, rgb } from "../parts/mesh";
 import { lit } from "../parts/moods";
 import { loose } from "../parts/loose";
 import { place, Plan } from "../parts/plan";
@@ -176,10 +177,14 @@ function windmill(k: Kit) {
     const mid = ((i + 0.5) / N) * 360, gate = Math.min(Math.abs(mid - 109), Math.abs(mid - 251)) < 13; if (!gate) rail(k, at(i, 4.08, G), at(i + 1, 4.08, G), "wood"); if (i % 2) beam(k, paint("wood", 0xa88868), at(i, 2.5, G - 1.5), at(i, 3.9, G - 0.2), 0.12);
   }
   // four sails, turned a little so they read as stopped and not drawn
-  const wood = paint("wood", 0xc0a080), sails = (k: Kit, hub: V3) => { pole(k, wood, [x + 1.5, hub[1], z], [hub[0] + 0.4, hub[1], z], 0.16); for (let i = 0; i < 8; i++) {
-    const a = 0.2 + (i / 8) * Math.PI * 2, L = 4.3, P = (r: number, t: number): V3 => [hub[0] + 0.1, hub[1] + Math.sin(t) * r, hub[2] + Math.cos(t) * r]; pole(k, wood, P(0, a), P(L, a), 0.05); k.cable(P(L, a), P(L, a + Math.PI / 4), 0.02, 0.012);
+  const wood = paint("wood", 0xc0a080), arms = (k: Kit, hub: V3, which: number[], rope: (a: V3, b: V3) => void = (a, b) => k.cable(a, b, 0.02, 0.012)) => { for (const i of which) {
+    const a = 0.2 + (i / 8) * Math.PI * 2, L = 4.3, P = (r: number, t: number): V3 => [hub[0] + 0.1, hub[1] + Math.sin(t) * r, hub[2] + Math.cos(t) * r]; pole(k, wood, P(0, a), P(L, a), 0.05); rope(P(L, a), P(L, a + Math.PI / 4));
     k.drape(P(L * 0.96, a), P(1.1, a), P(1.3, a + 0.3), P(L * 0.93, a + 0.32), 0.12, [i % 2 ? 0xfaf4e8 : 0xf0e4d0], 1, "stiff");
-  } }; /* they clear the gallery, or whoever stood there would have been knocked off it */ instead(k, () => sails(k, [x + 3.3, y + 6.4, z]), (g) => { sails(g, [x + 4.42, y + 6.4, z]); lathe(g, "wood", [x + 4.36, y + 6.4, z], [[0.16, 0], [0.34, 0.03], [0.34, 0.22], [0.2, 0.3], [0.1, 0.46], [0, 0.5]], { seg: 12, roll: -Math.PI / 2, tint: 0x8a6848 }); });
+  } }; /* they clear the gallery, or whoever stood there would have been knocked off it */ instead(k, () => { const hub: V3 = [x + 3.3, y + 6.4, z]; pole(k, wood, [x + 1.5, hub[1], z], [hub[0] + 0.4, hub[1], z], 0.16); arms(k, hub, [0, 1, 2, 3, 4, 5, 6, 7]); }, (g) => {
+    const hub: V3 = [x + 4.42, y + 6.4, z]; pole(g, wood, [x + 1.5, hub[1], z], [hub[0] + 0.1, hub[1], z], 0.16);
+    // drawn a quarter at a time, so that whichever quarter it stops at looks the same
+    hung(g, hub, () => { for (let q = 0; q < 4; q++) placed(g, hub, 0, () => arms(g, [0, 0, 0], [0, 1], (a, b) => pole(g, wood, a, b, 0.012)), { pitch: (q * Math.PI) / 2 }); lathe(g, "wood", [hub[0] - 0.06, hub[1], z], [[0.16, 0], [0.34, 0.03], [0.34, 0.22], [0.2, 0.3], [0.1, 0.46], [0, 0.5]], { seg: 12, roll: -Math.PI / 2, tint: 0x8a6848 }); }, { wheel: { axis: [1, 0, 0], alike: 4, creaks: ["mill_creak", 0.9] }, cry: ["mill_jerk", 1], weight: 1, soft: true });
+  });
   for (const s of [-1, 1]) { k.box("wood", x + 0.6, y, z + s * 2.72, 1.3, 2.2, 0.1, { solid: false, tint: 0x3f78a8 }); k.box("pane", x + 2.52, G + 1.1, z + s * 0.9, 0.12, 0.8, 0.6, { solid: false }); }
   seen(k, (g) => { for (const s of [-1, 1]) { const D = z + s * 2.66, l = luck([x, y, D], 25), w = 0xf4ece0; for (const e of [-0.74, 0.74]) g.box("limewash", x + 0.6 + e, y, D, 0.2, 2.24, 0.42, { tint: w }); g.box("limewash", x + 0.6, y + 2.2, D, 1.72, 0.22, 0.44, { tint: w }); g.box("sandstone", x + 0.6, y, D + s * 0.2, 1.7, 0.1, 0.55, { tint: 0xe8dccb }); for (const h of [0.35, 1.7]) g.box("rust", x + 0.5, y + h, z + s * 2.775, 1.05, 0.07, 0.012, { bevel: 0, tint: 0x5a4a44 }); for (let i = -2; i < 3; i++) g.box("rubber", x + 0.6 + i * 0.22, y + 0.04, z + s * 2.772, 0.012, 2.12, 0.006, { bevel: 0, tint: 0x1c2830 }); lathe(g, "paint", [x + 1.1, y + 1.05, z + s * 2.77], [[0.012, 0], [0.012, 0.05], [0.035, 0.06], [0, 0.09]], { seg: 7, pitch: (s * Math.PI) / 2, tint: 0xc89a48 }); const Z = z + s * 0.9, X = x + 2.44; for (const e of [-0.35, 0.35]) g.box("limewash", X, G + 1.06, Z + e, 0.4, 0.88, 0.1, { tint: w, bevel: 0.015 }); for (const h of [1, 1.9]) g.box("limewash", X, G + h, Z, 0.44, 0.1, 0.84, { tint: w, bevel: 0.015 }); g.box("wood", x + 2.585, G + 1.1, Z, 0.03, 0.8, 0.035, { bevel: 0, tint: 0x3f78a8 }); g.box("wood", x + 2.585, G + 1.48, Z, 0.03, 0.035, 0.6, { bevel: 0, tint: 0x3f78a8 }); void l; } });
   // the millstone nobody could carry down
