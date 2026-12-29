@@ -27,3 +27,9 @@ test("a copy of a model is found where it stands, turned and scaled", () => {
   const k = new Kit(); k.slab("concrete", -1, 1, -1, 1, -1, 1); const s = new Seen(); for (const { pos, idx } of k.batches.values()) s.copy(s.add(pos, idx, false), new THREE.Matrix4().compose(V(10, 0, 0), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2), V(2, 2, 2)));
   expect(s.meet(V(10, 0, 2.3), IN, 0.8)!.p.z).toBeCloseTo(2, 2); expect(s.meet(V(0, 0, 1), IN, 0.5)).toBeNull(); expect(s.land(V(10, 0, 2), OUT, 0.2)!.fits).toBe(1);
 });
+
+/** The scorch a frag leaves going off at `at`: where each part of it is and how big. */
+function scorch(build: (k: Kit) => void, at = V(0, 0.1, 0)) { const k = new Kit(); build(k); const fx = new Fx(new Collision(k.soup)); fx.seen = look(k); fx.explode(at, 1); const { holes: m } = fx as unknown as { holes: THREE.InstancedMesh }, t = new THREE.Matrix4(), out: { p: THREE.Vector3; size: number }[] = []; for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, t); const size = t.getMaxScaleOnAxis(); if (size > 1e-6) out.push({ p: new THREE.Vector3().setFromMatrixPosition(t), size }); } return out; }
+test("a blast scorches the floor that's drawn, not the box that stopped it", () => { const all = scorch((k) => { unseen(k, () => k.slab("concrete", -5, 5, -1, 0, -5, 5)); k.slab("concrete", -5, 5, -2, -0.4, -5, 5, { solid: false }); }); expect(all.length).toBe(5); for (const s of all) { expect(s.p.y).toBeCloseTo(-0.39, 1); expect(s.size).toBeGreaterThanOrEqual(1); } });
+test("a scorch doesn't hang over the edge of a narrow ledge", () => { const all = scorch((k) => k.slab("concrete", -5, 5, -1, 0, -0.35, 0.35)); expect(all.length).toBeGreaterThan(0); for (const s of all) expect(Math.abs(s.p.z) + s.size * 0.42).toBeLessThan(0.36); });
+test("a scorch needs a floor somebody can see", () => { expect(scorch((k) => unseen(k, () => k.slab("concrete", -5, 5, -1, 0, -5, 5)))).toEqual([]); });

@@ -224,7 +224,12 @@ export class Fx {
     for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.28 + roll(-0.1, 0.1); this.emit({ pos: at, vel: S1.set(Math.cos(a) * 9 * k, 0.5, Math.sin(a) * 9 * k), color: dust, life: roll(0.6, 1.1), size: 0.3, grow: 1.8, alpha: 0.35, drag: 4.5 }); }
     this.fireball(at, k, roll);
     for (let i = 0; i < (few ? 40 : 70) * k; i++) this.emit({ pos: at, vel: S1.set(roll(-11, 11), roll(-6, 16), roll(-11, 11)), color: i % 3 ? 0xffb45e : 0xff7a2c, life: roll(0.25, 0.85), size: roll(0.014, 0.026), glow: 10, drag: 1.6, grav: 13, stretch: 0.03 });
-    if (floor) for (let i = 0; i < 5; i++) { this.holes.setMatrixAt(this.hi, M1.compose(S1.copy(floor.point).addScaledVector(floor.normal, 0.007 + i * 0.001).add(S2.set(roll(-0.25, 0.25), 0, roll(-0.25, 0.25))), Q1.setFromUnitVectors(Z, floor.normal), S3.setScalar(roll(1, 2) * k))); this.hi = (this.hi + 1) % HOLES; } this.holes.instanceMatrix.needsUpdate = true;
+    if (floor) {
+      const { normal } = floor, on = this.seen ? this.seen.meet(floor.point, S1.copy(normal).negate(), 0.8)?.p : floor.point;
+      const at = Array.from({ length: 5 }, () => ({ p: new THREE.Vector3(roll(-0.25, 0.25), 0, roll(-0.25, 0.25)), size: roll(1, 2) * k })), plain = on ? at.map((m) => ({ p: m.p.add(on), fits: 1 })) : [], marks = on && this.seen ? this.seen.spread(on, normal, 0.6 + k, at) : plain;
+      marks.forEach((m, i) => { if (!m) return; this.holes.setMatrixAt(this.hi, M1.compose(S1.copy(m.p).addScaledVector(normal, 0.007 + i * 0.001), Q1.setFromUnitVectors(Z, normal), S3.setScalar(at[i]!.size * m.fits))); this.hi = (this.hi + 1) % HOLES; });
+      this.holes.instanceMatrix.needsUpdate = true;
+    }
     this.light(S1.copy(at).setY(at.y + 0.5), 260 * k);
   }
   /** A stun going off: a hard white light and a spray of sparks. */
