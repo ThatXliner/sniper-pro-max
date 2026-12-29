@@ -112,3 +112,12 @@ test("Night Shift's tubes, screens, taps and departures, and Blue Hour's windows
   expect(has(annex, "lampCool") + has(annex, "lens")).toBeGreaterThan(20); expect(has(annex, "drinks")).toBeGreaterThan(20); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "turn")).length).toBe(2); expect(annex.works.filter((w) => w.parts.some((p) => p.move === "run")).length).toBe(4);
   expect(has(roofs, "winWarm")).toBeGreaterThan(50); expect(has(roofs, "neonRose")).toBeGreaterThan(5);
 }, 120000);
+test("Crossing Guard's four gongs each wake the tram they're on, either box by the road changes the lights, and its wires are live", async () => {
+  const b = board(buildKit(await loadMap("crossingguard"))), f = new Fixtures(b), first = b.lights.length, running = () => b.works.flatMap((_, j) => (f.hits[first + j] ? [j] : []));
+  const trams = b.works.flatMap((w) => w.bells ?? []); expect(trams.length).toBe(4); const woke = trams.map((n) => { f.clear(); f.jolt(n, V(0, 0, 0), OUT); return running(); }); expect(woke.map((w) => w.length)).toEqual([1, 1, 1, 1]); expect(new Set(woke.flat()).size).toBe(2);
+  // from the road, at the box on each side of it
+  for (const side of [1, -1]) { f.clear(); const hit = f.meet(V(8, 6.6, 0), V(2.86, 0, side * 8.9).normalize(), 12); expect(hit?.who).toBeGreaterThanOrEqual(first); expect(b.works[hit!.who - first]!.button).toBe(true); }
+  // a round into the red man breaks him, and one into the dark glass under him still changes them
+  const red = b.lights.findIndex((l) => l.corners.some((c) => c.surf === "lampRed") && l.at[2] > 0), [x, h] = b.lights[red]!.at; expect(f.meet(V(x, h, 0), OUT, 12)?.who).toBe(red); expect(b.works[f.meet(V(x, h - 0.48, 0), OUT, 12)!.who - first]!.button).toBe(true);
+  expect(b.works.filter((w) => w.sparks).length).toBe(4);
+}, 120000);
