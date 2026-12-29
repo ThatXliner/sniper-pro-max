@@ -4,6 +4,7 @@ import { on, paint, unseen, type Face, type Rect, type V3 } from "../../parts/fo
 import { shade } from "../../steelwork";
 import { hung } from "../../parts/hung";
 import { item } from "../../parts/inside";
+import { tub } from "../../parts/pool";
 import { ghost, later } from "./layers";
 import { advert, change, digits, framed, hockey, photos } from "./fitted";
 import { against } from "../../parts/drinks";
@@ -31,7 +32,8 @@ function shapes(k: Kit) {
   const arcade = plan.side > 0, hidden = (draw: () => void) => (arcade ? ghost(k, draw) : unseen(k, draw)), inside = (draw: () => void) => (arcade ? ghost(k, draw) : draw()), boothTint = plan.by(0x5a48a8, ROSE);
   hidden(() => { for (const [x, z] of ROWS) { block(k, x, x + 5, G, z + 0.1, z + 1.5, 0.95); block(k, x, x + 5, G + 0.93, z + 0.36, z + 1.24, 0.83); } block(k, -35.6, -33.7, G + STEP, 31, 33.6, 1.5); block(k, -32.8, -30.4, G + STEP, 32.1, 33.6, 1.05); });
   for (const [x, z, look, w] of [[-14.4, 31.2, "x-", 3.4], [-20.6, 33.6, "z-", 3]] as const) { at(k, x, G, z, look, (k) => banquette(k, w, boothTint)); ghost(k, () => { if (look === "x-") block(k, -15.1, -14.4, G, z - w / 2, z + w / 2, 0.5); else block(k, x - w / 2, x + w / 2, G, 32.9, 33.62, 0.5); }); } k.cyl("wood", -20.4, G, 32, 0.36, 0.36, 0.74, 10, { tint: 0x5a3428 }); roundTable(k, -20.4, G, 32, plan.by(0xe8a0c0, 0xf4ecd8));
-  k.cyl("limewash", -20.3, G, 17.5, 1, 1, 0.62, 18, { tint: plan.by(0x40b8c0, 0xf4e0c8) }); k.cyl(plan.by("neonRose", "enamel"), -20.3, G + 0.56, 17.5, 1.03, 1.03, 0.05, 18, { solid: false, tint: GILT });
+  // a tank you can stand in, or a planter full of earth
+  if (arcade) { tub(k, "limewash", [-20.3, G, 17.5], [[1, 0], [1, 0.62], [0.93, 0.62], [0.91, 0.22], [0, 0.22]], 18, 0x40b8c0); tub(k, "neonRose", [-20.3, G, 17.5], [[1, 0.56], [1.03, 0.56], [1.03, 0.61], [1, 0.61]], 18, GILT, false); } else { k.cyl("limewash", -20.3, G, 17.5, 1, 1, 0.62, 18, { tint: 0xf4e0c8 }); k.cyl("enamel", -20.3, G + 0.56, 17.5, 1.03, 1.03, 0.05, 18, { solid: false, tint: GILT }); }
   for (const [x, z] of [[-31.2, 13.9], [-18.8, 13.3]] as const) hidden(() => block(k, x - 0.46, x + 0.46, G, z + 0.05, z + 0.7, 0.74)); // and two rows against the walls
   (plan.side > 0 ? (draw: () => void) => draw() : (draw: () => void) => ghost(k, draw))(() => block(k, -20, -17.4, G, 26.9, 28.1, 0.8, plan.by(paint("paint", 0x2f70c0), paint("cloth", ROSE))));
   for (const [x, z, a] of [[-24.7, 14.2, 0], [-23.5, 14.2, 0], [-18, 14.4, 1.57], [-27.4, 20.4, 1.57]] as const) k.prop("steel_frame_shelves_01", x, Y1, z, a); for (const [id, x, z, a] of [["old_military_crate", -18.4, 18.4, 0.2], ["wooden_crate_01", -23.6, 18.9, 0.5], ["wooden_crate_02", -31.4, 19.4, 0.3], ["painted_wooden_cabinet", -15.1, 16.6, -1.57], ["wine_barrel_01", -29.4, 21.2, 0], ["cardboard_box_01", -24.2, 14.9, 0.6], ["wooden_table_02", -31, 25, 0.1], ["wooden_table_02", -25.4, 31, 1.6], ["wooden_table_02", -18.2, 32.2, 0], ["potted_plant_02", -35, 32.8, 0], ["potted_plant_02", -14.9, 27, 2], ["painted_wooden_cabinet", -28.6, 33.3, 3.14], ["hand_truck", -20.6, 20.4, 1]] as const) k.prop(id, x, Y1, z, a); for (const [x, z, a] of [[-31.9, 24.8, 1.5], [-30, 25.3, -1.6], [-25.2, 32.1, 3.1], [-25.6, 29.9, 0.1], [-19.2, 32, 1.5], [-17.2, 32.3, -1.4]] as const) k.prop("plastic_monobloc_chair_01", x, Y1, z, a);
@@ -54,7 +56,7 @@ function machines(k: Kit, n: Walls, s: Walls) {
   neon(s.n, "WINNERS", -17.9, G + 2.62, 0.42, "lampAmber", { hex: 0xffc060, power: 26 }); at(k, -17.4, G, 30.86, 0, (k) => claw(k, 0xf0a838));
   at(k, -35.6, G + STEP, 32.3, "x+", dance); for (const [x, t] of [[-32.15, 0xd83a34], [-31.1, 0x2f70c0]] as const) at(k, x, G + STEP, 33.62, "z-", (k) => racer(k, t)); for (const [a, b, c, d] of [[-34.9, -30.2, 29.6, 29.62], [-30.2, -30.18, 29.6, 33.4]] as const) k.slab("neonRose", a, b, G + STEP - 0.08, G + STEP - 0.03, c, d, { solid: false, bevel: 0 });
   // hook one and it's yours, unless it's the big one
-  k.cyl("water", -20.3, G + 0.6, 17.5, 0.92, 0.92, 0.04, 18, { solid: false }); for (let q = 0; q < 9; q++) duck(k, [-20.3 + Math.cos(q * 2.4) * (0.2 + q * 0.065), G + 0.62, 17.5 + Math.sin(q * 2.4) * (0.2 + q * 0.065)], q, q === 3 ? 1.5 : 0.7);
+  k.cyl("water", -20.3, G + 0.52, 17.5, 0.925, 0.925, 0.03, 18, { solid: false }); for (let q = 0; q < 9; q++) duck(k, [-20.3 + Math.cos(q * 2.4) * (0.2 + q * 0.065), G + 0.53, 17.5 + Math.sin(q * 2.4) * (0.2 + q * 0.065)], q, q === 3 ? 1.5 : 0.7);
   // air hockey, and the puck's under the counter
   ghost(k, () => { bit(k, "paint", -18.7, G + 0.72, 27.5, 2.7, 0.14, 1.3, 0xf0b840); bit(k, "paint", -18.7, G + 0.84, 27.5, 2.44, 0.03, 1.04, 0xe8f0fa); for (const x of [-19.4, -18.7, -18]) bit(k, "neonRose", x, G + 0.868, 27.5, 0.03, 0.006, 1.02); for (const x of [-19.7, -17.7]) k.cyl("paint", x, G + 0.87, 27.4, 0.09, 0.05, 0.09, 10, { solid: false, tint: 0xe04038 }); bit(k, "enamel", -18.7, G + 0.8, 28.06, 0.06, 1.2, 0.06, 0xd8dce0); bit(k, "paint", -18.7, G + 1.8, 28.06, 0.8, 0.34, 0.12, DARK); for (const [side, z] of [["z-", 28], ["z+", 28.12]] as const) name({ k, side, at: z }, "7 - 0", -18.7, G + 1.87, 0.2, 0xffd860, 0.01); });
   later(k, () => { hockey(k, [-18.7, G, 27.5]); digits(k, [-18.7, G + 1.87, 28.195], 0, "7-0", 0.2, 0xffb030); digits(k, [-18.7, G + 1.87, 28.045], Math.PI, "7-0", 0.2, 0xffb030); });
