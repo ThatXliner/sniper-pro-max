@@ -4,7 +4,8 @@ import type { Light } from "../world/lights";
 import type { SurfaceId } from "../world/surfaces";
 import { Faces, type Skin, type Touch } from "./faces";
 import type { Fx } from "./fx";
-import { posed } from "../engine/fittings";
+import { posed, POPS } from "../engine/fittings";
+import { splinters } from "./splinters";
 
 type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
@@ -58,7 +59,7 @@ export class Fixtures {
   /** Something hits light or machine `i`. `out` is which way that side of it faces. A light that's out stays out, and a machine that's running runs on. */
   strike(i: number, point: THREE.Vector3, out: THREE.Vector3) {
     if (i >= this.hits.length || this.hits[i]) return; const { lights, works } = this.board, work = works[i - lights.length]; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
-    if (work) { if (work.cue) this.say(work.cue, point, 0.9); return; }
+    if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.cue === "hit_wood" && this.fx && !this.mute) splinters(this.fx, point, out, 1); return; }
     const now = this.fresh; if (now <= SPARKS) this.spark(point, out, 14); if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, 0.45); }
   }
   /** Where a part of a machine has got to, or null while it's where it was built. */
@@ -87,6 +88,7 @@ export class Fixtures {
     for (const i of this.live) {
       const h = this.hits[i]!, was = h.age, work = works[i - lights.length]; h.age += dt; if (!work) { if (was < LAST && h.age >= LAST && this.live.size <= SPARKS) this.spark(h.point, h.out, 6); if (h.age > DYING * 1.2) this.live.delete(i); continue; }
       if (work.hum && h.age < work.secs - HUM / 2 && Math.ceil(h.age / HUM) > Math.ceil(was / HUM)) this.say(work.hum, h.point, 0.9);
+      if (work.parts[0]?.move === "fall" && was < work.secs - POPS && h.age >= work.secs - POPS) this.say("slate_clap", h.point, 0.35);
       if (work.spills) this.spill(work.spills, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
       if (work.spread) this.open(work, h, was); if (h.age >= work.secs) { this.live.delete(i); if (!work.once) this.hits[i] = null; }
     }

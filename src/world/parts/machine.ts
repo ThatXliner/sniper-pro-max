@@ -31,6 +31,8 @@ export const button = (axis: V3, draw: () => void, by = 0.008) => part("press", 
 export const spins = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Timing) => part("spin", pivot, axis, by, draw, o);
 /** Leans `by` radians about its hinge, away from the hit, and rocks back to rest `times` over: a rudder, a shutter. */
 export const sways = (pivot: V3, axis: V3, by: number, times: number, draw: () => void, o?: Timing) => part("sway", pivot, axis, by, draw, { ...o, times });
+/** Falls flat, `by` of the way round `axis` through `pivot`, away from the hit, lies there, and pops back up just before the machine stops: a target. */
+export const falls = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Timing) => part("fall", pivot, axis, by, draw, o);
 /** Drawn as it will hang from `pivot`, and out of sight until the machine lets it fall the last `far` metres and swing about `axis`. From then on it's `hung` like anything else. */
 export const drops = (pivot: V3, axis: V3, far: number, draw: () => void, hang: Hang = {}, o?: Timing): Made => ({ ...part("drop", pivot, axis, far, draw, o), hang });
 /** Only there while the machine runs, and grows from `from`: water out of a tap. */

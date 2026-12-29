@@ -5,6 +5,7 @@ import type { Collision, RayHit } from "../engine/world";
 import { surfaceOf, type Impact } from "../world/surfaces";
 import { CHUNKS, Chunks, around, bounce, chunksOff, lump, shove, stuffOf, tumble } from "./blast";
 import type { Thrown } from "./bullets";
+import { splinters } from "./splinters";
 import { dice } from "./panes";
 import { r2 } from "../net/protocol";
 
@@ -117,7 +118,7 @@ export class Fx {
   impact(p: THREE.Vector3, n: THREE.Vector3, kind: Impact, power: number, debris = true) {
     // a hole would be left hanging in the air once the ice is gone
     if (kind !== "cloth" && kind !== "ice") this.hole(p, n, 0.14 + 0.1 * power);
-    if (!debris) return;
+    if (kind === "wood") splinters(this, p, n, power); if (!debris) return;
     const [a, b] = DUST[kind];
     for (let i = 0; i < 7 * power; i++) this.emit({ pos: p, vel: this.rv(0.9).addScaledVector(n, 1 + Math.random() * 3.4 * power), color: Math.random() < 0.6 ? a : b, life: 0.5 + Math.random() * 0.8, size: 0.12, grow: 1.1, alpha: 0.55, drag: 4, grav: 0.6 });
     const sparks = kind === "metal" ? 14 : kind === "stone" || kind === "tile" ? 4 : 0;
