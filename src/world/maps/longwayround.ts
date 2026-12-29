@@ -1,6 +1,6 @@
 import type { Kit, MapPlan } from "../kit";
 import { mass, skyline } from "../parts/buildings";
-import { on, paint, type Dir } from "../parts/forms";
+import { around, on, paint, type Dir, type Rect } from "../parts/forms";
 import { bush, palm } from "../parts/green";
 import { bulbs } from "../parts/inside";
 import { gateway, lowWall } from "../parts/masonry";
@@ -10,6 +10,7 @@ import { instead, seen } from "../parts/hand";
 import { Plan } from "../parts/plan";
 import { tank } from "../parts/steel";
 import { bus, boxTruck, car } from "../parts/vehicles";
+import { collar, tub } from "../parts/pool";
 import { landing, stairs } from "../parts/ways";
 import { barrels, bench, crates, pallet, stall, tent } from "../parts/yard";
 import { aged, swept, basin, embers, planter, spreadTable, teaParty, turnedAway, tyres, underfoot, without } from "./longwayround/craft";
@@ -26,10 +27,12 @@ import { covered, DIP, market, northLane, row, upper, type Row } from "./longway
  * and another over what's missing from the bridge.
  */
 const plan = new Plan("none"), flat = { bevel: 0 } as const, M = { x0: -7, x1: 7.6 };
+/** The pool in the north yard, and the square that's dug out for it. */
+const OASIS = { x: -14, z: -67, r: 4 }, HOLE: Rect = [-18.6, -9.4, -71.6, -62.4];
 
 function ground(k: Kit) {
   const sand = (x0: number, x1: number, z0: number, z1: number, tint = 0xffe8cc) => k.slab("sand", x0, x1, -0.5, 0, z0, z1, { ...flat, tint });
-  sand(-52, DIP[0], -82, 82); sand(DIP[1], PIT.x0, -82, 82); sand(DIP[0], DIP[1], -82, DIP[2]); sand(DIP[0], DIP[1], DIP[3], 82); sand(PIT.x0, PIT.x1, -82, PIT.z0); sand(PIT.x0, PIT.x1, PIT.z1, 82); sand(PIT.x1, 52, -82, 82);
+  sand(-52, DIP[0], -82, 82); sand(DIP[1], PIT.x0, -82, 82); for (const [a, b, c, d] of around([DIP[0], DIP[1], -82, DIP[2]], [HOLE])) sand(a, b, c, d); collar(k, "sand", HOLE, OASIS, 0, 0xffe8cc, 40); sand(DIP[0], DIP[1], DIP[3], 82); sand(PIT.x0, PIT.x1, -82, PIT.z0); sand(PIT.x0, PIT.x1, PIT.z1, 82); sand(PIT.x1, 52, -82, 82);
   k.slab("cobble", M.x0, M.x1, -0.1, 0.01, 0, 46, { ...flat, tint: 0xfff4e4 }); k.slab("cobble", M.x0, M.x1, -0.1, 0.01, -50, 0, { ...flat, tint: 0xf4ecdc });
 }
 
@@ -89,7 +92,8 @@ function northYard(k: Kit) {
   k.wall(m.surf, "z", -30, -78, -50, 0, 3.4, 0.5, [{ at: -55, w: 5, h: 3 }], { tint: m.tint }); k.wall(m.surf, "z", 14, -78, -62, 0, 3.4, 0.5, [], { tint: m.tint }); k.wall(m.surf, "x", -62.2, 14, 30, 0, HIGH + 3, 0.5, [], { tint: m.tint }); k.wall(m.surf, "x", -50.2, 6, 19, 0, S, 0.4, [], { tint: m.tint, draw: { max: [0, 0, 0.018] } });
   for (const [x, z0, z1] of [[-30, -78, -50], [14, -78, -62]] as const) k.slab("limewash", x - 0.32, x + 0.32, 3.4, 3.52, z0, z1, { tint: 0x7ab8bc });
   // the pool
-  const [px, pz] = [-14, -67]; instead(k, () => { k.cyl("sandstone", px, 0, pz, 4.2, 4, 0.34, 22, { tint: 0xfff0dc }); k.cyl("river", px, 0.3, pz, 3.6, 3.6, 0.06, 22, { solid: false }); }, (g) => { basin(g, "sandstone", [px, 0, pz], [[4.2, 0], [4.08, 0.24]], 44, 0xfff0dc); basin(g, "blocks", [px, 0, pz], [[4.06, 0.22], [4.16, 0.25], [4.14, 0.35], [3.62, 0.35], [3.58, 0.06]], 44, 0xf4e6cc); g.cyl("cracked", px, 0.03, pz, 3.6, 3.6, 0.04, 30, { tint: 0xd8b888 }); g.cyl("river", px, 0.23, pz, 3.61, 3.61, 0.03, 44, {}); }); for (const [x, z, h, l] of [[-18.6, -64.4, 9.4, 1.4], [-17.6, -70.6, 7.6, -1], [-9.4, -70.8, 8.6, 1.2], [-24.8, -72.6, 9, -1.2], [9.6, -73.4, 8.4, -1.4], [-26.4, -60.6, 7.4, 1], [2.4, -74.6, 7, 0.8]] as const) palm(k, [x, 0, z], { h, lean: l }); for (let i = 0; i < 11; i++) { const a = i * 1.9; bush(k, [px + Math.cos(a) * 4.7, 0, pz + Math.sin(a) * 4.7], { r: 0.5 + (i % 3) * 0.12 }); }
+  const { x: px, z: pz } = OASIS, bed = (g: Kit, seg: number) => { tub(g, "blocks", [px, 0, pz], [[3.6, 0.3], [3.58, -0.07], [3, -0.07], [2.95, -0.48]], seg, 0xe4d4b4); tub(g, "cracked", [px, 0, pz], [[2.95, -0.48], [0, -0.48]], seg, 0xd8b888); };
+  instead(k, () => { tub(k, "sandstone", [px, 0, pz], [[4.2, 0], [4.14, 0.34], [3.6, 0.34], [3.6, 0.3]], 22, 0xfff0dc); bed(k, 22); k.cyl("river", px, 0.23, pz, 3.6, 3.6, 0.03, 22, { solid: false }); }, (g) => { bed(g, 44); basin(g, "sandstone", [px, 0, pz], [[4.2, 0], [4.08, 0.24]], 44, 0xfff0dc); basin(g, "blocks", [px, 0, pz], [[4.06, 0.22], [4.16, 0.25], [4.14, 0.35], [3.62, 0.35], [3.58, 0.2]], 44, 0xf4e6cc); g.cyl("river", px, 0.23, pz, 3.61, 3.61, 0.03, 44, {}); }); for (const [x, z, h, l] of [[-18.6, -64.4, 9.4, 1.4], [-17.6, -70.6, 7.6, -1], [-9.4, -70.8, 8.6, 1.2], [-24.8, -72.6, 9, -1.2], [9.6, -73.4, 8.4, -1.4], [-26.4, -60.6, 7.4, 1], [2.4, -74.6, 7, 0.8]] as const) palm(k, [x, 0, z], { h, lean: l }); for (let i = 0; i < 11; i++) { const a = i * 1.9; bush(k, [px + Math.cos(a) * 4.7, 0, pz + Math.sin(a) * 4.7], { r: 0.5 + (i % 3) * 0.12 }); }
   tent(k, [-23.8, 0, -66.6], 0.9, { kind: "bell", tint: 0xf4ecd8 }); tent(k, [8.4, 0, -67.6], -0.8, { kind: "bell", tint: 0x8abcbc }); brush(k, -3.4, 1.4, 0, -70.6, -67); instead(k, () => k.cyl("carpet", -1, -0.005, -68.8, 1.5, 1.5, 0.03, 16, { solid: false, tint: 0x3a7a90 }), (g) => teaParty(g, [-1, 0, -68.8], 1.5, "blue", [0x3f7a8a, 0xe8dcc0, 0xb8502e, 0x2a5a78])); seen(k, (g) => embers(g, [3.6, 0, -66])); jars(k, -4.4, 0, -66.6, 4); crates(k, [4.4, 0, -72.4], 0.4, 5); barrels(k, [-28.2, 0, -69.4], 4, true); lowWall(k, [-16.4, -53], [-13, -53], 0, 0.95, m); lowWall(k, [9, -56], [9, -53], 0, 0.95, m); car(k, [-22.6, 0, -53.4], 1.5, { kind: "pickup", tint: 0xf0ece0 }); sails(k, -17, -9.6, -59.6, -54.8, 3.9, NORTH_CLOTH, 0.5, [[0, 0]]); k.prop("stone_fire_pit", 3.6, 0, -66, 0);
 }
 
