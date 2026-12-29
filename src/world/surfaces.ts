@@ -167,6 +167,9 @@ export const SURFACES = def({
   party: { tex: "party", tile: 1, gain: 1.15, impact: "wood", soft: 0.4, bound: true, clean: true },
   // its painted lettering, and the three of the murals it has
   partyink: { tex: "partyink", tile: 1, rough: 0.8, impact: "stone", soft: 0.12, decal: "flat" },
+  // what the shops of Blue Hour sell and what is screwed to its walls, and the paint and shadows laid over both, for src/world/maps/rooftops/
+  wares: { tex: "bluehour", tile: 1, gain: 1.15, impact: "wood", soft: 0.4, bound: true, clean: true },
+  daubs: { tex: "bluehour", tile: 1, rough: 0.9, impact: "stone", soft: 0.12, decal: "flat" },
 });
 
 export type SurfaceId = keyof typeof SURFACES;

@@ -4,8 +4,9 @@ import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import { Player } from "../src/game/player";
 import { buildKit, loadMap } from "../src/world/build";
+import { lightsOf } from "../src/world/lights";
 
-const world = new Collision(buildKit(await loadMap("rooftops")).soup);
+const kit = buildKit(await loadMap("rooftops")), world = new Collision(kit.soup);
 
 interface Jump { name: string; from: [number, number, number]; toward: "z-" | "z+" | "x+" | "x-"; edge: number; lands: number; past: number }
 /** Every takeoff painted on the north half. The south half is the same plan turned round. `past` is how far along the run counts as across. */
@@ -45,4 +46,12 @@ for (const j of JUMPS) test(`jump: ${j.name}`, () => {
   const a = leap(j, "sprint"), b = leap(j, "slide");
   console.log(j.name, { sprint: [+a.y.toFixed(2), +a.across.toFixed(2)], slide: [+b.y.toFixed(2), +b.across.toFixed(2)] });
   for (const r of [a, b]) { expect(r.across).toBeGreaterThan(-0.35); expect(r.y).toBeGreaterThan(j.lands - 0.1); }
+});
+
+test("a shot shop window goes dark all together, and its glass stays in: a hole would look like a way inside", () => {
+  const lights = lightsOf(kit.batches, kit.hung.map((h) => h.drawn.body)), windows = [[6, 12], [-11, 25.4], [-6, 42], [11, 22.6], [6, 46], [6, 30.2]].flatMap(([x, z]) => [[x!, z!], [-x!, -z!]] as const);
+  for (const [x, z] of windows) {
+    const near = (p: readonly number[], r: number) => Math.abs(p[0]! - x) < 0.8 && Math.abs(p[2]! - z) < r && p[1]! > -5.6 && p[1]! < -3.9, here = lights.filter((l) => near(l.at, 1.4)); expect(here).toHaveLength(1); expect(here[0]!.pane).toBe(false); expect(here[0]!.r).toBeGreaterThan(1.4);
+    expect(kit.panes.filter((p) => near(p.at, 1.6))).toHaveLength(0);
+  }
 });

@@ -8,6 +8,7 @@ import { RAISED } from "../src/world/surfaces";
 import { withHeight } from "./height";
 import { duskSky } from "./dusk-sky";
 import { signs } from "./signs";
+import { bluehour } from "./bluehour";
 import { books } from "./books";
 import { drinks } from "./drinks";
 import { party } from "./party";
@@ -109,6 +110,7 @@ albedo.books = await books();
 albedo.drinks = await drinks();
 albedo.party = await party(); // out of the books and signs above
 albedo.partyink = await letters(); // out of the murals above
+albedo.bluehour = await bluehour();
 writeFileSync("src/world/albedo.json", JSON.stringify(albedo, null, 1));
 console.log("surfaces done");
 for (const [id, o] of Object.entries(MODELS)) {
