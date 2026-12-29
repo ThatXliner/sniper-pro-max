@@ -127,7 +127,8 @@ describe("movement", () => {
     });
     test("nothing to hop off out in the open", () => { const p = at(0, 0, 40), i = pad(); p.legs = "flow"; let off = 0; p.onEvent = (e) => { if (e === "wall") off++; }; i.down.add("forward").add("sprint"); press(p, i); run(p, i, 0.15); press(p, i); run(p, i, 0.2); expect(off).toBe(0); });
   });
-  const hopping = (each: (p: Player, i: Pad, t: number) => void, seconds = 4) => { const p = at(0, 0, 50), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.6); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); i.tap("jump"); let t = 0; run(p, i, seconds, () => { rehop(p, i); each(p, i, (t += 1 / 60)); }); return p; };
+  /** Slide, then Shift and jump together: up out of the slide and off your feet the same instant, and hop on. */
+  const hopping = (each: (p: Player, i: Pad, t: number) => void, seconds = 4) => { const p = at(0, 0, 50), i = pad(); i.down.add("forward").add("sprint"); run(p, i, 0.6); i.tap("slide"); run(p, i, 0.1); i.down.delete("slide"); i.tap("sprint"); i.tap("jump"); let t = 0; run(p, i, seconds, () => { rehop(p, i); each(p, i, (t += 1 / 60)); }); return p; };
   test("a jump pressed just before each landing chains hops without losing the slide's speed", () => {
     let landings = 0; const p = hopping((q) => { q.onEvent = (e) => { if (e === "land") landings++; }; });
     expect(landings).toBeGreaterThan(3); expect(p.speed).toBeGreaterThan(10.5);
