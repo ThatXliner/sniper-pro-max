@@ -1,5 +1,5 @@
 import { levelSaves, WORTH } from "./cost";
-import { CONTROL_IDS, CONTROLS, graphicsFrom, PRESETS, presetOf, qualityOf, type ControlId, type Graphics, type PresetId } from "./graphics";
+import { CONTROL_IDS, CONTROLS, graphicsFrom, pinsFrom, PRESETS, presetOf, qualityOf, type ControlId, type Graphics, type Pins, type PresetId } from "./graphics";
 
 /**
  * Every step down there is, from the one you'd notice least to the one you'd notice most, judged from full-size pictures of each beside High.
@@ -29,8 +29,11 @@ export const DOWNS = 3, UPS = 2;
 const LEAST = 0.1;
 
 /** What it found out about this computer. */
-export interface Tuned { graphics: Graphics; /** settled on this. Otherwise it's still working on it */ done: boolean; /** the share of a frame at High that's known to be too much */ over: number; /** lowering things didn't help, so it never tries */ off: boolean }
-export const tunedFrom = (raw: unknown): Tuned | null => { if (!raw || typeof raw !== "object") return null; const t = raw as Partial<Tuned>; return { graphics: graphicsFrom(t.graphics), done: !!t.done, over: typeof t.over === "number" ? t.over : 1.01, off: !!t.off }; };
+export interface Tuned { graphics: Graphics; /** settled on this. Otherwise it's still working on it */ done: boolean; /** the share of a frame at High that's known to be too much */ over: number; /** lowering things didn't help, so it never tries */ off: boolean; /** what the player had picked when it found this out */ pins: Pins }
+export const tunedFrom = (raw: unknown): Tuned | null => { if (!raw || typeof raw !== "object") return null; const t = raw as Partial<Tuned>; return { graphics: graphicsFrom(t.graphics), done: !!t.done, over: typeof t.over === "number" ? t.over : 1.01, off: !!t.off, pins: pinsFrom(t.pins) }; };
+const NEW: Tuned = { graphics: { ...PRESETS.high }, done: false, over: 1.01, off: false, pins: {} };
+/** Where to go on from once the player has picked other levels. How much was too much still holds. If nothing ever was, all they haven't picked is on High. */
+export function around(t: Tuned, pins: Pins): Tuned { const free = t.off || t.over > 1; return { graphics: { ...(free ? PRESETS.high : t.graphics), ...pins }, done: false, over: free ? 1.01 : t.over, off: false, pins: { ...pins } }; }
 
 /** How many dots a sharpness draws, as a share of what Full does on this screen. */
 export type Dots = (sharpness: number) => number;
@@ -41,16 +44,16 @@ export function timeOf(g: Graphics, dots: Dots = square) {
   for (const id of CONTROL_IDS) { if (g[id] >= PRESETS.high[id]) continue; let save = levelSaves(id, g[id]); if (id === "sharpness") save *= (1 - dots(q.sharpness)) / (1 - square(q.sharpness)); t *= 1 - save; }
   return t;
 }
-const same = (a: Graphics, b: Graphics) => CONTROL_IDS.every((id) => a[id] === b[id]);
+const same = (a: Pins, b: Pins) => CONTROL_IDS.every((id) => a[id] === b[id]);
 const least = (a: Graphics, b: Graphics) => Object.fromEntries(CONTROL_IDS.map((id) => [id, Math.min(a[id], b[id])])) as Graphics;
 
 interface Plan { graphics: Graphics; /** the share of a frame it should save */ saves: number; steps: string[]; preset: boolean }
-/** What to turn down to save this share of a frame: single settings if they can, or else Low. */
-export function lower(from: Graphics, need: number, dots: Dots = square, barred: ReadonlySet<string> = new Set()): Plan | null {
+/** What to turn down to save this share of a frame: single settings if they can, or else Low. Never anything the player picked. */
+export function lower(from: Graphics, need: number, dots: Dots = square, barred: ReadonlySet<string> = new Set(), pins: Pins = {}): Plan | null {
   const t0 = timeOf(from, dots), saves = (g: Graphics) => 1 - timeOf(g, dots) / t0, want = Math.max(need, LEAST);
   let picked: (typeof STEPS)[number][] = []; const put = (steps: typeof STEPS) => { const g = { ...from }; for (const [id, n] of steps) g[id] = Math.min(g[id], n); return g; };
   for (const s of SINGLES) {
-    if (barred.has(s.join()) || s[1] >= from[s[0]] || saves(put([...picked, s])) - saves(put(picked)) < WORTH / 2) continue;
+    if (s[0] in pins || barred.has(s.join()) || s[1] >= from[s[0]] || saves(put([...picked, s])) - saves(put(picked)) < WORTH / 2) continue;
     picked.push(s); if (saves(put(picked)) >= want) break;
   }
   if (saves(put(picked)) >= want) {
@@ -58,13 +61,13 @@ export function lower(from: Graphics, need: number, dots: Dots = square, barred:
     for (const s of [...picked].reverse()) { const rest = picked.filter((p) => p !== s); if (saves(put(rest)) >= want) picked = rest; }
     const graphics = put(picked); return { graphics, saves: saves(graphics), steps: picked.map((s) => s.join()), preset: false };
   }
-  const graphics = least(from, PRESETS.low);
+  const graphics = { ...least(from, PRESETS.low), ...pins };
   return saves(graphics) < WORTH ? null : { graphics, saves: saves(graphics), steps: [], preset: true };
 }
 /** What can go back up when a frame may take `room` times as long, what you'd notice most first. Nothing that comes near `over`, which was too much. */
-export function higher(from: Graphics, room: number, over: number, dots: Dots = square): Graphics | null {
+export function higher(from: Graphics, room: number, over: number, dots: Dots = square, pins: Pins = {}): Graphics | null {
   const most = Math.min(timeOf(from, dots) * room, over * 0.97); let g = { ...from };
-  for (const [id, n] of [...STEPS].reverse()) if (g[id] === n) { const up = { ...g, [id]: n + 1 }; if (timeOf(up, dots) <= most) g = up; }
+  for (const [id, n] of [...STEPS].reverse()) if (g[id] === n && !(id in pins)) { const up = { ...g, [id]: n + 1 }; if (timeOf(up, dots) <= most) g = up; }
   return same(g, from) ? null : g;
 }
 
@@ -78,7 +81,7 @@ export class Autotune {
   /** the last change, until it's known whether it helped */ private trial: { from: Graphics; took: number; card: number | null; plan: Plan } | null = null;
   /** the last change turned things up */ private raised: Graphics | null = null; /** Low went in */ private leapt: boolean;
 
-  constructor(private t: Tuned = { graphics: { ...PRESETS.high }, done: false, over: 1.01, off: false }, private readonly dots: Dots = square, private readonly save: (t: Tuned) => void = () => {}) { /* one that was left unsettled had just had Low put in, and may have room */ this.leapt = !t.done && t.over <= 1; }
+  constructor(private t: Tuned = NEW, private readonly dots: Dots = square, private readonly save: (t: Tuned) => void = () => {}) { /* one that was left unsettled had just had Low put in or the player pick something, and may have room */ this.leapt = !t.done && t.over <= 1; }
   get graphics() { return this.t.graphics; }
   /** What it knows so far, which is saved once a change has proved itself. */
   get found(): Readonly<Tuned> { return this.t; }
@@ -112,7 +115,7 @@ export class Autotune {
   private smooth(took: number, card: number | null) {
     this.trial = this.raised = null; if (this.t.done) return;
     // Low may have been more than it took. With nothing to say how much room there is, it tries a third more, which is about what sharpness takes
-    const room = card !== null ? ROOM / card : took < ROOM ? ROOM / took : 1.35, up = this.leapt && this.ups > 0 ? higher(this.graphics, room, this.t.over, this.dots) : null;
+    const room = card !== null ? ROOM / card : took < ROOM ? ROOM / took : 1.35, up = this.leapt && this.ups > 0 ? higher(this.graphics, room, this.t.over, this.dots, this.t.pins) : null;
     this.keep({ done: !up }); if (up) { this.ups--; this.raised = this.graphics; this.ask(up, true); } else this.leapt = false;
   }
   private tooSlow(took: number, card: number | null) {
@@ -123,12 +126,12 @@ export class Autotune {
       const helped = 1 - (card !== null && trial.card !== null ? card / trial.card : took / trial.took) >= trial.plan.saves / 2;
       if (!helped) { ({ from, took: was, card: wasCard } = trial); /* nor would less of the same */ for (const s of trial.plan.steps) { const [id, n] = s.split(","); for (const [c, m] of STEPS) if (c === id && m >= +n!) this.barred.add(`${c},${m}`); } if (trial.plan.preset) return this.stop(from); }
     }
-    const plan = this.downs > 0 ? lower(from, 1 - ((wasCard !== null ? CARD_AIM / wasCard : AIM / was)), this.dots, this.barred) : null;
+    const plan = this.downs > 0 ? lower(from, 1 - ((wasCard !== null ? CARD_AIM / wasCard : AIM / was)), this.dots, this.barred, this.t.pins) : null;
     if (!plan) return this.stop(from);
     this.t = { ...this.t, done: false, over }; this.downs--; this.leapt = plan.preset; this.trial = { from, took: was, card: wasCard, plan }; this.ask(plan.graphics, false);
   }
   /** It's as smooth as the picture can make it, so that's all for this visit. If nothing helped at all, the picture was never why, and it doesn't try again. */
-  private stop(at: Graphics) { const moved = !same(at, this.graphics), off = moved && same(at, PRESETS.high); this.downs = this.ups = 0; this.keep({ graphics: at, done: true, off }); if (moved) this.ask(at, true, off); }
+  private stop(at: Graphics) { const moved = !same(at, this.graphics), off = moved && same(at, { ...PRESETS.high, ...this.t.pins }); this.downs = this.ups = 0; this.keep({ graphics: at, done: true, off }); if (moved) this.ask(at, true, off); }
 }
 
 const said = (id: ControlId, n: number) => { const { label, levels } = CONTROLS[id], name = levels[n]![0]; return `${name === "Off" ? "no" : name === "On" ? "" : name.toLowerCase()} ${label.toLowerCase()}`.trim(); };
@@ -140,11 +143,11 @@ export function describe(g: Graphics) {
 }
 
 /** What a player's settings hold about graphics. */
-export interface Choice { graphics: Graphics; /** Auto is on */ auto: boolean; /** what it found out, by computer */ tuned: Record<string, Tuned> }
+export interface Choice { graphics: Graphics; /** Auto is on */ auto: boolean; /** levels Auto has to leave alone */ pins: Pins; /** what it found out, by computer */ tuned: Record<string, Tuned> }
 export const tunedFor = (s: Choice, computer: string) => tunedFrom(s.tuned[computer]);
-/** Auto from wherever it had got to on this computer, with the graphics set to that. Null when the player has picked their own, which it leaves alone. */
+/** Auto from wherever it had got to on this computer, with the graphics set to that. If they've picked other levels since, it tunes the rest again. Null when Auto is off. */
 export function tunerFor(s: Choice, computer: string, dots: Dots, save: () => void): Autotune | null {
-  if (!s.auto) return null; const t = new Autotune(tunedFor(s, computer) ?? undefined, dots, (found) => { s.tuned[computer] = found; save(); }); s.graphics = t.graphics; return t;
+  if (!s.auto) return null; const was = tunedFor(s, computer) ?? NEW, t = new Autotune(same(was.pins, s.pins) ? was : around(was, s.pins), dots, (found) => { s.tuned[computer] = found; save(); }); s.graphics = t.graphics; return t;
 }
 /** What the menu says under Auto. */
 export const report = (t: Tuned | null) => `Auto-tunes the best settings for your computer. ${t?.done ? `Settled on <b>${describe(t.graphics)}</b>.` : "Still tuning while you play."}`;

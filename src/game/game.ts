@@ -935,7 +935,7 @@ export class Game {
   }
 
   // ---- graphics ----------------------------------------------------------
-  /** works out the best picture this computer keeps up with, unless you've picked your own */ private tuner: Autotune | null = null; private computer = ""; private turning = false; private timed = 0; /** what it changed, to tell you once you're back on your feet */ private changed = "";
+  /** works out the best picture this computer keeps up with, round anything you've picked yourself. Null when Auto is off */ private tuner: Autotune | null = null; private computer = ""; private turning = false; private timed = 0; /** what it changed, to tell you once you're back on your feet */ private changed = "";
   /** What Auto knows about this computer so far, and whether any of it is saved. */
   get tuned() { return this.tuner && { ...this.tuner.found, saved: !!tunedFor(this.settings, this.computer) }; }
   /** Picks up what the settings say about graphics: your own levels, or Auto from wherever it had got to on this computer. */
@@ -943,7 +943,7 @@ export class Game {
     const s = this.settings; this.computer = this.pipe.computer; this.changed = "";
     this.tuner = tunerFor(s, this.computer, (sharp) => this.pipe.dots(sharp), () => saveSettings(s)); void this.pipe.setGraphics(s.graphics);
   }
-  /** Auto starts over on this computer, from High. */
+  /** Auto starts over on this computer, from High and whatever you picked. */
   forget() { delete this.settings.tuned[this.computer]; this.retune(); }
   private tune(raw: number) {
     const t = this.tuner, card = this.pipe.clock.read(); if (!t) return; if (card !== null) t.card(card);
@@ -956,7 +956,7 @@ export class Game {
     if (!calm()) return; this.turning = true;
     void this.pipe.setGraphics(next.graphics, calm).then((done) => {
       if (!done || t !== this.tuner) return; t.made(); this.settings.graphics = next.graphics;
-      this.changed = next.gaveUp ? "Lower graphics didn't make it any smoother, so they're back on High." : `Graphics are now ${describe(next.graphics)}, ${next.up ? "since there was room for more" : "to run smoother"}. Change it in Settings.`;
+      this.changed = next.gaveUp ? "Lower graphics didn't make it any smoother, so they're back up." : `Graphics are now ${describe(next.graphics)}, ${next.up ? "since there was room for more" : "to run smoother"}. Change it in Settings.`;
     }).finally(() => { this.turning = false; });
   }
 

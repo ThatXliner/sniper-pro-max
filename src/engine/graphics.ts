@@ -26,6 +26,8 @@ export type ControlId = keyof typeof CONTROLS;
 export const CONTROL_IDS = Object.keys(CONTROLS) as ControlId[];
 /** The level picked for each control, counting from 0. */
 export type Graphics = Record<ControlId, number>;
+/** The levels a player picked while Auto was on, which it works round. */
+export type Pins = Partial<Graphics>;
 /** The same picks as the numbers the engine takes. */
 export type Quality = Record<ControlId, number>;
 
@@ -41,5 +43,7 @@ const each = (f: (id: ControlId) => number) => Object.fromEntries(CONTROL_IDS.ma
 export const presetOf = (g: Graphics): PresetId | "custom" => (Object.keys(PRESETS) as PresetId[]).find((p) => CONTROL_IDS.every((id) => PRESETS[p][id] === g[id])) ?? "custom";
 export const qualityOf = (g: Graphics): Quality => each((id) => CONTROLS[id].levels[g[id]]![1]);
 const valid = (id: ControlId, n: number | undefined) => n !== undefined && !!CONTROLS[id].levels[n];
+/** Whatever pins were saved, without any that aren't a level. */
+export const pinsFrom = (saved: Pins = {}): Pins => Object.fromEntries(CONTROL_IDS.filter((id) => valid(id, saved?.[id])).map((id) => [id, saved[id]!]));
 /** Whatever was saved. Anything that isn't a level, such as a control that's newer than the save, comes from the preset the rest adds up to, or from High. */
 export const graphicsFrom = (saved: Partial<Graphics> = {}): Graphics => { const known = CONTROL_IDS.filter((id) => valid(id, saved[id])), base = PRESETS[(known.length > CONTROL_IDS.length / 2 && (Object.keys(PRESETS) as PresetId[]).find((p) => known.every((id) => PRESETS[p][id] === saved[id]))) || "high"]; return each((id) => (valid(id, saved[id]) ? saved[id]! : base[id])); };

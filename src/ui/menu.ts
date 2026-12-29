@@ -1,6 +1,6 @@
 import { at as file } from "../engine/files";
 import { report } from "../engine/autotune";
-import { CONTROLS, GROUPS, PRESETS, presetOf, type Graphics } from "../engine/graphics";
+import { CONTROLS, GROUPS, PRESETS, presetOf, type Graphics, type Pins } from "../engine/graphics";
 import { costliest, measuredOn, presetSaves } from "../engine/cost";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
@@ -252,15 +252,16 @@ export class Menu {
   }
   /** Whether the controls under the graphics presets are out. */ private advanced = false;
   private graphics() {
-    const s = this.s, own = presetOf(s.graphics), now = s.auto ? "auto" : own, set = (g: Graphics) => { s.auto = false; s.graphics = g; this.game.retune(); }, d = h("div", "graphics");
-    d.append(this.choice("Graphics", [{ v: "auto", label: "Auto" }, { v: "high", label: "High" }, { v: "medium", label: "Medium" }, { v: "low", label: "Low" }, ...(now === "custom" ? [{ v: "custom" as const, label: "Custom" }] : [])], now, (v) => { if (v === "auto") { s.auto = true; this.game.retune(); } else if (v !== "custom") set({ ...PRESETS[v] }); }, `Auto: tunes itself to your computer.\nHigh: everything on.\nMedium: a slightly softer picture. A frame takes about ${presetSaves("medium")} less time.\nLow: for laptops on battery. A frame takes about ${presetSaves("low")} less time.${now === "custom" ? "\nCustom: your own mix from Advanced." : ""}`));
+    const s = this.s, own = presetOf(s.graphics), now = s.auto ? "auto" : own, set = (g: Graphics) => { s.auto = false; s.graphics = g; this.game.retune(); }, pin = (pins: Pins) => { s.pins = pins; this.game.retune(); }, d = h("div", "graphics");
+    d.append(this.choice("Graphics", [{ v: "auto", label: "Auto" }, { v: "high", label: "High" }, { v: "medium", label: "Medium" }, { v: "low", label: "Low" }, ...(now === "custom" ? [{ v: "custom" as const, label: "Custom" }] : [])], now, (v) => { if (v === "auto") { s.auto = true; this.game.retune(); } else if (v !== "custom") set({ ...PRESETS[v] }); }, `Auto: tunes itself to your computer, and leaves alone what you pick in Advanced.\nHigh: everything on.\nMedium: a slightly softer picture. A frame takes about ${presetSaves("medium")} less time.\nLow: for laptops on battery. A frame takes about ${presetSaves("low")} less time.${now === "custom" ? "\nCustom: your own mix from Advanced." : ""}`));
     if (s.auto) {
       const { tuned } = this.game; d.append(h("p", "auto", report(tuned)));
       if (tuned?.saved) d.append(button("link", "Reset auto-tune", () => { this.game.forget(); this.save(); this.click(); this.render(); }));
     }
     const more = button("link", this.advanced ? "Hide advanced" : "Advanced", () => { this.advanced = !this.advanced; this.click(); this.render(); }); more.setAttribute("aria-expanded", String(this.advanced)); d.append(more); if (!this.advanced) return d;
     const first = h("p", "measured", "Costliest first"); first.append(info(measuredOn(), "the costs"));
-    const costs = costliest(); d.append(first, ...GROUPS.flatMap((name) => [h("h3", "", name), ...costs.filter(({ id }) => CONTROLS[id].group === name).map(({ id, size, says }) => { const { label, note, levels } = CONTROLS[id], f = this.choice(`${label} <small${size === "Big cost" ? ' class="big"' : ""}>${size}</small>`, levels.map(([name], i) => ({ v: String(i), label: name })), String(s.graphics[id]), (v) => set({ ...s.graphics, [id]: +v }), `${note}\n${says}`); f.classList.add("dial"); return f; })]));
+    const costs = costliest(); d.append(first, ...GROUPS.flatMap((name) => [h("h3", "", name), ...costs.filter(({ id }) => CONTROLS[id].group === name).map(({ id, size, says }) => { const { label, note, levels } = CONTROLS[id], f = this.choice(`${label} <small${size === "Big cost" ? ' class="big"' : ""}>${size}</small>`, levels.map(([name], i) => ({ v: String(i), label: name })), String(s.graphics[id]), (v) => (s.auto ? pin({ ...s.pins, [id]: +v }) : set({ ...s.graphics, [id]: +v })), `${note}\n${says}`); f.classList.add("dial");
+      if (s.auto && id in s.pins) f.append(button("link", "Let Auto pick", () => { const { [id]: _, ...rest } = s.pins; pin(rest); this.save(); this.click(); this.render(); })); return f; })]));
     return d;
   }
   private sounds() {

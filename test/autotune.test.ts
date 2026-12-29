@@ -1,6 +1,6 @@
 import { describe as group, expect, test } from "bun:test";
-import { Autotune, describe, DOWNS, higher, lower, report, STEPS, timeOf, tunedFor, tunedFrom, tunerFor, UPS, type Choice, type Dots, type Tuned } from "../src/engine/autotune";
-import { CONTROL_IDS, CONTROLS, PRESETS, type Graphics } from "../src/engine/graphics";
+import { around, Autotune, describe, DOWNS, higher, lower, report, STEPS, timeOf, tunedFor, tunedFrom, tunerFor, UPS, type Choice, type Dots, type Tuned } from "../src/engine/autotune";
+import { CONTROL_IDS, CONTROLS, PRESETS, type Graphics, type Pins } from "../src/engine/graphics";
 
 const HIGH = PRESETS.high, LOW = PRESETS.low;
 /** A computer to play on: how many seconds a frame takes with these graphics, and how many of them are the card's, where the browser says. */
@@ -70,7 +70,7 @@ group("the best look that's still smooth", () => {
   });
   test("a try that was too much goes back down, for good", () => {
     // half of what's measured is all that lowering saves here
-    const gap = (g: Graphics) => (timeOf(g) > timeOf(LOW) * 1.05 ? 0.024 : 1 / 60), p = new Player({ gap }, { graphics: LOW, done: false, over: 1, off: false }).matches(6);
+    const gap = (g: Graphics) => (timeOf(g) > timeOf(LOW) * 1.05 ? 0.024 : 1 / 60), p = new Player({ gap }, { graphics: LOW, done: false, over: 1, off: false, pins: {} }).matches(6);
     expect(p.made.some((m) => m.up)).toBe(true); expect(p.tune.graphics).toEqual(LOW); expect(p.saved!.done).toBe(true); const n = p.made.length; p.visit(); p.matches(4); expect(p.made.length).toBe(n);
   });
   test("whatever the computer, it settles in a few changes, stays there, and is smooth if Low would be", () => {
@@ -88,11 +88,32 @@ test("the steps cover every level under High, each control's in order", () => {
 test("a result is said shortly", () => {
   expect(describe(HIGH)).toBe("High"); expect(describe(LOW)).toBe("Low"); expect(describe({ ...HIGH, fog: 1 })).toBe("High, with medium fog detail"); expect(describe({ ...HIGH, fog: 0, corners: 0 })).toBe("High, with rough fog detail and no soft corner shading"); expect(describe({ ...HIGH, fog: 0, corners: 0, cracks: 0 })).toBe("a mix near High");
 });
-test("a saved result that makes no sense is no result, or is mended", () => { expect(tunedFrom(null)).toBeNull(); expect(tunedFrom("x")).toBeNull(); expect(tunedFrom({ graphics: { fog: 99 } })).toEqual({ graphics: HIGH, done: false, over: 1.01, off: false }); });
+test("a saved result that makes no sense is no result, or is mended", () => { expect(tunedFrom(null)).toBeNull(); expect(tunedFrom("x")).toBeNull(); expect(tunedFrom({ graphics: { fog: 99 } })).toEqual({ graphics: HIGH, done: false, over: 1.01, off: false, pins: {} }); expect(tunedFrom({ pins: { fog: 0, rays: 9, nope: 1 } })!.pins).toEqual({ fog: 0 }); });
+
+group("round what the player picked", () => {
+  const NONE: Tuned = { graphics: { ...HIGH }, done: false, over: 1.01, off: false, pins: {} };
+  const holds = (p: Player, pins: Pins) => { for (const m of p.made) expect(m.g).toMatchObject(pins); expect(p.tune.graphics).toMatchObject(pins); };
+  test("whatever they pick and however slow it is, that never moves, and it still settles", () => {
+    for (const pins of [{ sharpness: 2 }, { sharpness: 0 }, { fog: 2, floors: 1 }, { smoothing: 0, rays: 0 }, { ...HIGH }, { ...LOW }] as Pins[]) for (const timed of [true, false]) for (let ms = 8; ms < 70; ms += 6) {
+      const p = new Player(slowCard(ms, 0, timed), around(NONE, pins)).matches(8); holds(p, pins); expect(p.saved!.done).toBe(true); if (p.on.gap({ ...LOW, ...pins }) <= 0.0195) fine(p);
+      const n = p.made.length; p.visit(); p.matches(3); expect(p.made.length).toBe(n);
+    }
+  });
+  test("something it had turned down, put back up, is made up for elsewhere", () => {
+    const p = new Player(slowCard(29)).matches(3), pins = { sharpness: HIGH.sharpness }; expect(p.tune.graphics.sharpness).toBeLessThan(HIGH.sharpness); p.made.length = 0; p.visit(around(p.saved!, pins)); p.matches(4);
+    holds(p, pins); expect(p.made.length).toBeGreaterThan(0); fine(p);
+  });
+  test("something heavy turned down makes room for the rest to come back", () => {
+    const p = new Player(slowCard(25)).matches(4), was = p.tune.graphics, pins = { sharpness: 0 }; p.made.length = 0; p.visit(around(p.saved!, pins)); p.matches(4);
+    holds(p, pins); fine(p); const rest = (g: Graphics) => timeOf({ ...g, sharpness: HIGH.sharpness }); expect(rest(p.tune.graphics)).toBeGreaterThan(rest(was));
+  });
+  test("on a fast computer, letting go of a pick puts it back on High", () => { const p = new Player(slowCard(6), around(NONE, { fog: 0 })).matches(1); expect(p.saved).toMatchObject({ graphics: { ...HIGH, fog: 0 }, done: true }); expect(around(p.saved!, {}).graphics).toEqual(HIGH); });
+  test("if lower graphics don't help, all but the pick goes back to High", () => { const p = new Player({ gap: () => 1 / 30 }, around(NONE, { rays: 0 })).matches(3); expect(p.saved).toMatchObject({ graphics: { ...HIGH, rays: 0 }, done: true, off: true }); });
+});
 
 group("what's saved", () => {
-  const fresh = (): Choice => ({ graphics: { ...HIGH }, auto: true, tuned: {} }), start = (s: Choice, on = "this one") => tunerFor(s, on, (x) => x * x, () => {}), mixed = { ...HIGH, fog: 0 };
-  const settled = (s: Choice, graphics: Graphics, on = "this one") => { s.tuned[on] = { graphics, done: true, over: 1, off: false }; return s; };
+  const fresh = (): Choice => ({ graphics: { ...HIGH }, auto: true, pins: {}, tuned: {} }), start = (s: Choice, on = "this one") => tunerFor(s, on, (x) => x * x, () => {}), mixed = { ...HIGH, fog: 0 };
+  const settled = (s: Choice, graphics: Graphics, on = "this one") => { s.tuned[on] = { graphics, done: true, over: 1, off: false, pins: {} }; return s; };
   test("a result is found out, saved, shown and used again on the next visit", () => {
     const s = fresh(), t = start(s)!; expect(report(tunedFor(s, "this one"))).toContain("Still tuning");
     for (let i = 0; i < 6; i++) { for (let k = 0; k < 2000; k++) t.frame(0.021 * timeOf(t.graphics), true); if (t.next) t.made(); } const { graphics } = t; expect(graphics).not.toEqual(HIGH);
@@ -101,6 +122,10 @@ group("what's saved", () => {
   test("another card or screen starts from High, and the first one's result is still there", () => { const s = settled(fresh(), LOW); expect(start(s, "another")!.graphics).toEqual(HIGH); expect(start(s)!.graphics).toEqual(LOW); });
   test("a player's own pick is never touched, and choosing Auto again brings the result back", () => {
     const s = settled(fresh(), mixed); s.auto = false; s.graphics = { ...LOW }; expect(start(s)).toBeNull(); expect(s.graphics).toEqual(LOW); s.auto = true; start(s); expect(s.graphics).toEqual(mixed);
+  });
+  test("a level picked with Auto on goes in at once and tunes the rest again, and a visit later nothing starts over", () => {
+    const s = settled(fresh(), mixed); s.pins = { rays: 0 }; const t = start(s)!; expect(s.graphics).toEqual({ ...mixed, rays: 0 }); expect(t.found.done).toBe(false);
+    s.tuned["this one"] = { ...t.found, done: true }; expect(start(s)!.found.done).toBe(true); s.pins = {}; expect(start(s)!.found.done).toBe(false);
   });
   test("with the result forgotten it's High and tuning again", () => { const s = settled(fresh(), LOW); start(s); delete s.tuned["this one"]; start(s); expect(s.graphics).toEqual(HIGH); expect(report(tunedFor(s, "this one"))).toContain("Still tuning"); });
 });
