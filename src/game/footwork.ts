@@ -43,7 +43,7 @@ const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z -
 
 /** What the legs on one map know between them. */
 export class Ground {
-  readonly leaps: Leaps; legs: Legs = "classic"; physics: Physics = "current"; /** the ones this level knows */ moves: readonly Trick[] = []; /** how hard it pulls down, as a share of normal */ gravity = 1; /** stamina is off in this match, so a move costs a wait instead */ paced = false; now = 0; readonly banned = new Map<Link, number>();
+  readonly leaps: Leaps; legs: Legs = "classic"; physics: Physics = "current"; /** how hard it pulls down, as a share of normal */ gravity = 1; /** stamina is off in this match, so a move costs a wait instead */ paced = false; now = 0; readonly banned = new Map<Link, number>();
   /** how often each thing happened, for `tools/legs.ts` */ readonly tally: Record<string, number> = {};
   /** @param floor below this somebody has fallen out of the world */
   constructor(readonly world: Collision, readonly nav: Nav, map: Pick<MapDef, "links">, readonly floor: number) { this.leaps = leaps(nav, linksOf(map, nav)); }
