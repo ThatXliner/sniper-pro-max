@@ -1,4 +1,4 @@
-import { beforeAll, expect, test } from "bun:test";
+import { afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { CUES, Room, type Ground } from "../server/room";
@@ -21,13 +21,18 @@ beforeAll(async () => {
   ground = { def, collision, nav: new Nav(collision, def), soldier };
   const k = new Kit(); k.slab("cobble", -30, 30, -1, 0, -30, 30); field = new Collision(k.soup);
 });
+// the room's bots play by Math.random: seeded, each test's match is the same one every run
+const rand = Math.random;
+beforeEach(() => { let h = 1; Math.random = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; }; });
+afterEach(() => { Math.random = rand; });
 /** A screen in the game, wired straight to the room: what it sends the room hears, and what the room tells it it hears. */
 function screen(room: Room, name: string, heard: [number, string][] = []) {
   let live: Live | null = null; const early: Down[] = [];
   const g = room.join(name, (m) => { if (live) (live as unknown as { hear(m: Down): void }).hear(m); else early.push(m); });
   const hello = early.find((m): m is Extract<Down, { t: "welcome" }> => m.t === "welcome")!, ws = { readyState: WebSocket.OPEN, send: (raw: string) => { const m = readUp(raw); if (m) room.hear(g, m); } };
   live = new (Live as unknown as new (...a: unknown[]) => Live)(ws, g.id, g.team, hello.seats, [], [], [], "t", {}, false);
-  const stage = { rig: () => new Rig(ground.soldier), free() {}, dress() {}, smoke() {}, wall() {}, left() {}, drift() {}, nade() {}, burst() {}, hooks: { arm() {}, cue: (b: { id: number }, kind: string) => heard.push([b.id, kind]) } } as unknown as Stage;
+  // every part of a stage, so whatever the room says reaches one: its bots fight each other while the test runs, and a kill they trade lands here too
+  const quiet = () => {}, stage: Stage = { world: field, hooks: { arm() {}, cue: (b: { id: number }, kind: string) => heard.push([b.id, kind]) } as unknown as Stage["hooks"], rig: () => new Rig(ground.soldier), free: quiet, dress: quiet, round: quiet, hurt: quiet, struck: quiet, did: quiet, hands: quiet, helped: quiet, kill: quiet, nade: quiet, burst: quiet, smoke: quiet, wall: quiet, chip: quiet, pane: quiet, splat: quiet, trip: quiet, hook: quiet, unhook: quiet, left: quiet, drift: quiet, away: quiet, over: quiet, round0: quiet, lobby: quiet, link: quiet, ping: quiet, lost: quiet };
   live.enter(stage, { id: g.id, human: true, alive: true, pos: new THREE.Vector3() } as unknown as Person); for (const m of early.splice(0)) if (m.t === "seats") (live as unknown as { hear(m: Down): void }).hear(m);
   room.hear(g, { t: "spawn", p: [0, -50, 0] });
   return { g, live, heard, see: (id: number) => (live!.bots.find((b) => b.id === id)!.alive = true) };

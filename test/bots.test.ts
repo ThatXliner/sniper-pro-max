@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, setDefaultTimeout } from "bun:test";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
@@ -24,7 +24,12 @@ setDefaultTimeout(180_000);
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8];
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), ME = 1;
 /** Runs `go` with Math.random seeded from `seed`, so a test of what bots choose by chance gets the same chances every run. */
-function seeded<T>(seed: number, go: () => T): T { const rand = Math.random; let h = seed; Math.random = () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; }; try { return go(); } finally { Math.random = rand; } }
+const dice = (seed: number) => { let h = seed; return () => { h = (Math.imul(h, 1664525) + 1013904223) >>> 0; return h / 2 ** 32; }; };
+function seeded<T>(seed: number, go: () => T): T { const rand = Math.random; Math.random = dice(seed); try { return go(); } finally { Math.random = rand; } }
+// and every test is: a bot's dice left to chance land on a bad roll now and then, and which tests ran before decides how often
+const rand = Math.random;
+beforeEach(() => { Math.random = dice(1); });
+afterEach(() => { Math.random = rand; });
 describe("what they remember of your spot", () => {
   const nest = v(0, 0, 0), victim = v(0, 0, -30), wait = (h: Haunts, s: number) => { for (let t = 0; t < s; t += 0.1) h.update(0.1); };
   const farm = (n: number, patience = 4) => { const h = new Haunts(patience); for (let i = 0; i < n; i++) h.killed(ME, nest, victim); return h; };
@@ -418,7 +423,9 @@ describe("smoke", () => {
         m.kill(mate, from); let looked = false; m.run(2, () => { looked ||= b.mind !== was && !!b.mind && b.mind.at.distanceTo(from) < 10; }); if (looked) did++;
       } expect(n).toBeGreaterThan(20); return did / n;
     };
-    test("one it saw drop out of the corner of its eye: a Chill bot misses it now and then, a sweat hardly ever", () => { const chill = noticed("chill", "aside"), sweaty = noticed("sweaty", "aside"); expect(1 - chill).toBeGreaterThan(0.35); expect(1 - chill).toBeLessThan(0.85); expect(1 - sweaty).toBeLessThan(0.15); });
+    /** The same share over 120 drops, thirty from each of four seeds: one seed's thirty put a sweat anywhere from 0.03 to 0.2 */
+    const often = (d: Difficulty, where: "aside" | "behind") => [1, 2, 3, 4].reduce((all, sd) => all + seeded(sd, () => noticed(d, where)), 0) / 4;
+    test("one it saw drop out of the corner of its eye: a Chill bot misses it now and then, a sweat hardly ever", () => { const chill = often("chill", "aside"), sweaty = often("sweaty", "aside"); expect(1 - chill).toBeGreaterThan(0.35); expect(1 - chill).toBeLessThan(0.85); expect(1 - sweaty).toBeLessThan(0.15); });
     test("one that dropped behind its back it doesn't know of from the death alone", () => { expect(noticed("sweaty", "behind")).toBe(0); });
   });
   test("what one sees go up it tells the others", () => {
