@@ -24,7 +24,7 @@ CC0 sound libraries:
 - [Bottle and drink sounds](https://opengameart.org/content/liquid-bottle-drink-set) by qubodup, CC0: the energy drink's cap cracking and hissing, and the swallows (`tools/audio/build.py`)
 - Dirty Weather's rain and sea, from OpenGameArt: [amb_rain_loop_2](https://opengameart.org/content/amb-rain-loop-2), [Rain gutter loop](https://opengameart.org/content/rain-gutter-loop), [Beach ocean waves](https://opengameart.org/content/beach-ocean-waves) by jasinski
 
-- The last half-minute's crackle, CC0 recordings from Freesound: JoelAudio's [ELECTRIC_ZAP_001](https://freesound.org/s/136542/), follytowers' [high-voltage-discharge-1](https://freesound.org/s/415960/) (a tesla coil at Kew) and parabolix's [jacobs ladder from side](https://freesound.org/s/449013/)
+- The last half-minute's crackle, and the zap and discharge of a tram wire that's been hit, CC0 recordings from Freesound: JoelAudio's [ELECTRIC_ZAP_001](https://freesound.org/s/136542/), follytowers' [high-voltage-discharge-1](https://freesound.org/s/415960/) (a tesla coil at Kew) and parabolix's [jacobs ladder from side](https://freesound.org/s/449013/)
 - Positional ambience (fountain, air conditioner, generator, wind, engine room, waves, hull creak, traffic, station hum), all CC0 recordings from Freesound, cut into loops and level-matched by `tools/audio/places.py`: roman_cgr ([415027](https://freesound.org/people/roman_cgr/sounds/415027/), fountain), MATRIXXX_ ([515859](https://freesound.org/people/MATRIXXX_/sounds/515859/), air conditioner), jameswrowles ([516759](https://freesound.org/people/jameswrowles/sounds/516759/), diesel generator), felix.blume ([216892](https://freesound.org/people/felix.blume/sounds/216892/), wind), mrmayo ([74915](https://freesound.org/people/mrmayo/sounds/74915/), ferry engine room), tiennotg ([551436](https://freesound.org/people/tiennotg/sounds/551436/), waves on a hull), ericnorcross81 ([555134](https://freesound.org/people/ericnorcross81/sounds/555134/), barges rubbing), risto_alcinov ([371261](https://freesound.org/people/risto_alcinov/sounds/371261/), distant traffic), kyles ([450899](https://freesound.org/people/kyles/sounds/450899/), metro station hum)
 
 Each map's reverb convolves the world's sounds with real impulse responses from [OpenAIR](https://www.openair.hosting.york.ac.uk/), Audio Lab, University of York, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trimmed, with the direct sound removed and the tail faded (`tools/fetch-irs.ts`):
@@ -113,6 +113,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Window break](https://freesound.org/s/648134/) by 5plus5equalspatata, [IMPACT_GLASS_BIG_WINDOW_PANE_SMASH_HAMMER](https://freesound.org/s/155620/) by samueljustice00 and [window breaking](https://freesound.org/s/613879/) by RangoAnimations, all CC0: the glass of a vending machine going
 - [soda_can_full](https://freesound.org/s/829239/) by j1987, CC0: its cans rocking and hitting the ground
 - [Fluorescent Light Clicks](https://freesound.org/s/875944/) by loganzsound, CC0: its light flickering
+- [tram bell.wav](https://freesound.org/s/448366/) by AmazingRolo, CC0: the trams' gongs, rung on a tram in Edinburgh
 - [Percussion on an Old Electric Lantern](https://freesound.org/s/506273/) by f-r-a-g-i-l-e, CC0: the hanging lanterns
 
 ## How bodies move

@@ -15,6 +15,7 @@ import { landing, rail, stairs, takeoff, tunnel } from "../parts/ways";
 import { tank } from "../parts/steel";
 import { barrels, barriers, bench, crate, fence, gravestone, lampPost, sandbags as bags, stoneWall } from "../parts/yard";
 import { across as overLane, attic, balconies, bar, crest, portico, quoins, shade, turret, unfinished } from "./crossingguard/houses";
+import { crossing, wire } from "./crossingguard/crossing";
 import { hopscotch, lollipop, orpheum, stop, stripes, under } from "./crossingguard/kerbside";
 import { grubby, scars } from "./crossingguard/scars";
 import { altar, bed, candle, coped, drift, garage, hymns, paving, shedFront, shelter, tombFront } from "./crossingguard/outdoors";
@@ -45,7 +46,7 @@ const on = (x: number, z: number, up = 0): V3 => [x, y(x, z) + up, z], floorAt =
 // ---------------------------------------------------------------- the buildings, from the bottom of the hill
 const SHOP: Rect = [-70, -58, FRONT, BACK], LOW: Rect = [-53, -37, FRONT, BACK], HOTEL: Rect = [-32, -10, FRONT, BACK], BANK: Rect = [10, 30, FRONT, BACK], HIGH: Rect = [35, 51, FRONT, BACK], WELL: Rect = [7, 9, 12, 18];
 const H = { low: 4.1, hotel: 3.4, bank: 4, high: 3.3 }, F = { shop: floorAt(-64), low: floorAt(-45), hotel: floorAt(-21), bank: floorAt(20), high: floorAt(43), church: hill(60) + 0.06 };
-const SUB = hill(8) - 3.45;
+const SUB = hill(8) - 3.45, WIRES = [-46, -33, 11, 34];
 // The wooden rails on the signs project over the ends of the painted board.
 const signboard = (...args: Parameters<typeof sharedSignboard>) =>
   drawBoxes(args[0].k, (s, _x, _y, _z, _w, h) => s === "wood" && h === 0.05 ? { min: [0, -0.006, 0], max: [0, 0.006, 0] } : undefined, () => sharedSignboard(...args));
@@ -191,8 +192,8 @@ function litter(k: Kit) {
   const bits: V2[] = []; instead(k, () => { for (let i = 0; i < 150; i++) { const x = k.rand(X0, 54), z = k.rand(0.4, 9), s = 0.06 + 0.2 * k.rand() ** 3; k.box(k.pick(["oldBrick", "blocks", "limewash"] as const), x, y(x, z) - s * 0.2, z, s * k.rand(1, 2), s, s, { yaw: k.rand(0, 3), roll: k.rand(-0.3, 0.3), solid: false, bevel: 0, tint: 0xd8ccc0 }); bits.push([x, z]); } }, (g) => strewn(g, bits, lain, [paint("limewash", 0xe8b09a), paint("ochre", 0xfff0dc), paint("blue", 0xffe8dc)]));
   // awnings over the corner shops
   for (const [a, b, h, c] of [[-31, -23.6, F.hotel + 2.75, plan.by([0x3f6a58, 0xf0e8d8], [0x9a3f3a, 0xf0e8d8])], [-18.2, -10.6, F.hotel + 2.75, plan.by([0x3f6a58, 0xf0e8d8], [0x9a3f3a, 0xf0e8d8])]] as [number, number, number, number[]][]) k.drape([a, h, 9], [b, h, 9], [b, h - 0.55, 7.3], [a, h - 0.55, 7.3], 0.05, c, 9);
-  // wires over the road. The trams won't be needing them
-  for (const x of [-46, -33, 11, 34]) k.cable([x, hill(x) + 6.4, 0], [x, hill(x) + 7, 9], 0.12, 0.014);
+  // wires over the road, for the light. `middle` draws them
+  for (const x of WIRES) instead(k, () => k.cable([x, hill(x) + 6.4, 0], [x, hill(x) + 7, 9], 0.12, 0.014), () => {});
 }
 function half(k: Kit) { ground(k); const s = street(k); hotel(k, s.hotel, plan.side > 0); bank(k, s.bank, plan.side > 0); avenue(k); yards(k); churchyard(k); litter(k); edges(k); fights(s); }
 
@@ -232,10 +233,11 @@ function pictureHouse(k: Kit) {
 }
 function middle(k: Kit) {
   const tower = church(k); pictureHouse(k); steeple(k, [53.4, hill(53.4) + 2.05, 0], [34.4, hill(34.4) + 0.3, 0], 2.2);
-  const [a, b] = [-37, -25], c = (a + b) / 2; parked(k, [c, hill(c) + 0.03, 0], Math.PI / 2, -Math.atan((hill(b) - hill(a)) / 12), 12, { tint: 0x2f5f56, no: "7", to: "CHURCH", ads: ["orbit", "soap"] }); parked(k, [-2.5, hill(-2.5) + 0.03, 0], 0, 0, 15, { tint: 0xa8443a, no: "12", to: "DEPOT", ads: ["sardine", "moth"] }); for (const s of [-1, 1]) takeoff(k, [-3.4, s * 7.42], [-1.6, s * 7.42], hill(-2.5) + 3.09);
+  const [a, b] = [-37, -25], c = (a + b) / 2; parked(k, [c, hill(c) + 0.03, 0], Math.PI / 2, -Math.atan((hill(b) - hill(a)) / 12), 12, { tint: 0x2f5f56, no: "7", to: "CHURCH", wakes: "SORRY", ads: ["orbit", "soap"] }); parked(k, [-2.5, hill(-2.5) + 0.03, 0], 0, 0, 15, { tint: 0xa8443a, no: "12", to: "DEPOT", wakes: "DING DING", ads: ["sardine", "moth"] }); for (const s of [-1, 1]) takeoff(k, [-3.4, s * 7.42], [-1.6, s * 7.42], hill(-2.5) + 3.09);
   tunnel(k, [8, SUB, -12], [8, SUB, 12], 2.2, 2.35, { kind: "concrete", lamps: false }); for (const z of [-9.6, -4.8, 0, 4.8, 9.6]) { tubes(k, 8, SUB + 2.27, z, 0.14, 0.07, 1.1); k.lamp([8, SUB + 1.9, z], 0xffe4c0, 26, 9); }
   // her sign. Nobody's had the heart to move it
   const g = hill(6.9); instead(k, () => { pole(k, paint("limewash", 0xf4ecdc), [6.9, g, 0], [6.9, g + 2.1, 0], 0.03); for (const [o, t, r] of [[0, 0xd8b04a, 0.42], [0.012, 0xc8402e, 0.38]] as const) for (const s of [-1, 1]) k.cyl("enamel", 6.9 + s * (0.012 + o), g + 2.45, 0, r, r, 0.012, 24, { yaw: Math.PI / 2, pitch: Math.PI / 2, solid: false, tint: t }); for (const s of [-1, 1]) signboard({ k, side: s > 0 ? "x+" : "x-", at: 6.9 + s * 0.04 }, "STOP", 0, g + 2.36, 0.17, { board: paint("enamel", 0xc8402e), ink: 0xf8f4ea }); }, (d) => lollipop(d, [6.9, g, 0], [7.6, hill(7.6), 0.6], 1.3)); k.prop("plastic_monobloc_chair_01", 7.6, hill(7.6), 0.6, 1.3); seen(k, (d) => under(d, 8, SUB, 1.1, 11.9)); sandbags(k, land, [[7.6, -2], [8.2, 0], [7.6, 2]], 4);
+  for (const x of WIRES) wire(k, x, hill(x) + 6.4, hill(x) + 7, 9); crossing(k, [{ side: "z-", at: FRONT }, { side: "z+", at: -FRONT }], BANK[0] + 0.86, y(BANK[0] + 0.86, FRONT - 0.5));
   // names over doors
   for (const [s, hotel, bank] of [[1, "GRAND HOTEL", "SAVINGS AND LOAN"], [-1, "HOTEL ASTORIA", "POST OFFICE"]] as const) { const side = s > 0 ? "z-" : "z+"; signboard({ k, side, at: s * (FRONT - 1.04) }, hotel, -21, F.hotel + 2.73, 0.31, { board: paint("enamel", s > 0 ? 0x2f5a48 : 0x7a3030), ink: 0xf0d890 }); signboard({ k, side, at: s * 6.3 }, bank, 20, F.bank + H.bank - 0.53, 0.24, { board: paint("enamel", 0xe8dccb), ink: 0x3a3a3a }); signboard({ k, side: s > 0 ? "z+" : "z-", at: s * 18.16 }, "SUBWAY", 8, hill(8) + 2.62, 0.3, { board: paint("enamel", 0x2f5a8a), ink: 0xf8f4ea }); }
   skyline(k, { clear: [-94, 98, -66, 66], deep: 46, count: 34, high: [7, 15], y: -0.3, sides: ["x-", "z-", "z+"] }); skyline(k, { clear: [-94, 98, -66, 66], deep: 46, count: 24, high: [6, 11], y: 7.7, sides: ["x+"] }); k.slab("cobble", -300, X0, -0.9, -0.3, -300, 300, { bevel: 0, solid: false, draw: { max: [-0.006, 0, 0] } }); k.slab("meadow", X1, 300, 7.2, 7.8, -300, 300, { bevel: 0, solid: false });
