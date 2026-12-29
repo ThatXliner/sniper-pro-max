@@ -116,6 +116,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [neon sign buzz hum frizzy mono3.flac](https://freesound.org/s/637729/) by kyles, CC0: a neon sign buzzing as it goes out
 - [tram bell.wav](https://freesound.org/s/448366/) by AmazingRolo, CC0: the trams' gongs, rung on a tram in Edinburgh
 - [Percussion on an Old Electric Lantern](https://freesound.org/s/506273/) by f-r-a-g-i-l-e, CC0: the hanging lanterns
+- [Glass Chandelier Rattle](https://freesound.org/s/345745/) by PhilllChabbb, CC0: the chandelier in Curtain Call
 - [Two Barges Rubbing Against One-Another In Choppy Water](https://freesound.org/s/555134/) by ericnorcross81, CC0, cut to three short creaks: the ski lift's chairs
 
 ## How bodies move

@@ -20,6 +20,8 @@ const G = 9.81, DOWN = new THREE.Vector3(0, -1, 0);
 const BUNCH = 16;
 /** As many as one blast or one hard landing brings down, the nearest first. */
 const MOST = 24;
+/** As many as a knock on what they hang on shakes off, from how far round it, and the seconds until the last of them goes. */
+const SHAKEN = 34, ROUND = 3.6, RAINS = 1.6;
 /** Seconds sand runs out of a hole. */
 const RUNS = 2.6;
 /** Seconds a mound runs out for. */
@@ -85,6 +87,10 @@ export class LooseThings {
     // on its way down a roof it takes along whatever lies there
     const t = this.list[i]!; if (t.kind.does !== "slides" || t.axes[2][1] > -0.1) return; const [a, n, d] = t.axes; this.list.forEach((o, j) => { if (o.kind.does !== "slides" || this.falls.has(j)) return; const x = o.at[0] - t.at[0], y = o.at[1] - t.at[1], z = o.at[2] - t.at[2], on = x * d[0] + y * d[1] + z * d[2]; if (on > 0.1 && on < t.far && Math.abs(x * a[0] + y * a[1] + z * a[2]) < t.half[0] && Math.abs(x * n[0] + y * n[1] + z * n[2]) < 0.2) this.shed(j, new THREE.Vector3(...o.at), push.clone().multiplyScalar(0.3), wait + 0.05 + on * 0.06); });
   }
+  /** What they hang on is knocked at a point, and some of those near it are shaken off: a few at once, and the rest as it swings. */
+  shake(on: number, at: THREE.Vector3, push: THREE.Vector3) {
+    let left = SHAKEN; const roll = dice(on, 8, at); for (const { i, far } of this.close(at, ROUND)) { if (left <= 0) break; if (this.list[i]!.hangs !== on || roll() > 0.7) continue; left--; this.shed(i, V(this.list[i]!.at), push.clone().multiplyScalar(0.3), far * 0.08 + roll() ** 2 * RAINS); }
+  }
   /** From a point to the nearest bit of a thing, more or less. */
   private gap(i: number, to: THREE.Vector3) { const p = this.from(i, to), { at, axes, half } = this.list[i]!, x = p.x - at[0], y = p.y - at[1], z = p.z - at[2]; let s = 0; for (let k = 0; k < 3; k++) { const a = axes[k]!; s += Math.max(0, Math.abs(x * a[0] + y * a[1] + z * a[2]) - half[k]!) ** 2; } return Math.sqrt(s); }
   /** Whatever is still up within `reach` of a point, nearest first. */
@@ -104,6 +110,7 @@ export class LooseThings {
     if (kind.does === "sheds" && !quiet && t < w.lands && Math.floor(t * 30) > Math.floor(before * 30)) this.cascade(i, t);
     // what will be a heap comes apart as it goes over the edge, and trails after itself
     if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 30) > Math.floor(before * 30)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.6, 0.6); }
+    if (kind.glints && t < w.lands && !quiet && Math.floor(t * 40) > Math.floor(before * 40)) this.glint(this.spot(i, t, S5), t, kind.glints[(i + Math.floor(t * 40)) % kind.glints.length]!);
     if (kind.does !== "bursts" && kind.does !== "trickles" && kind.does !== "spills" && (!w.roll || w.legs.length || w.roll.tips) && before < w.lands && t >= w.lands && w.rest && !quiet) this.arrive(i, w);
     if (t < w.ends) return; this.live.delete(i); if (kind.does === "trickles") this.falls.delete(i); else f.done = true;
   }
@@ -188,12 +195,14 @@ export class LooseThings {
   // ---- what flies off it ----------------------------------------------------
   private say(cry: Cry | undefined, at: THREE.Vector3) { if (!cry || this.clock - (this.said.get(cry[0]) ?? -9) < APART) return; this.said.set(cry[0], this.clock); this.noise(cry, at.clone()); }
   private dust(at: THREE.Vector3, n: number, color: number, spread: number, size: number) { const r = () => Math.random() - 0.5; for (let k = 0; k < n; k++) this.fx?.emit({ pos: S1.set(r(), r() * 0.3, r()).multiplyScalar(spread).add(at), vel: S2.set(r() * 3.4, 0.2 + Math.random() * 1.1, r() * 3.4).multiplyScalar(spread), color, life: 0.6 + Math.random() * 0.9, size: 0.1 + 0.12 * size, grow: 0.9 * size, alpha: 0.4, drag: 3, grav: 0.8 }); }
+  /** One flash of light off cut glass that has been falling for `t` seconds. */
+  private glint(at: THREE.Vector3, t: number, color: number) { this.fx?.emit({ pos: at, vel: S2.set(Math.random() - 0.5, -Math.min(6, G * t * 0.6), Math.random() - 0.5), color, life: 0.1 + Math.random() * 0.25, size: 0.018 + Math.random() ** 4 * 0.05, glow: 11, drag: 1, grav: 5, stretch: 0.045 }); }
   private crumbs(i: number, at: THREE.Vector3, fling: number, push?: THREE.Vector3) {
     const { kind, half } = this.list[i]!, r = () => (Math.random() - 0.5) * 2, big = Math.min(0.35, Math.max(...half) * 0.6);
     for (const bits of kind.bits ?? []) for (let k = 0; k < bits.n; k++) { const v = S2.set(r() * fling, 0.5 + Math.random() * fling, r() * fling); if (push) v.addScaledVector(push, 4); const s = bits.size * (0.5 + Math.random()); if (bits.cloth) v.multiplyScalar(1.3).y += 1.2; this.fx?.bit(bits.glass ? 4 : 2, S1.set(r(), Math.abs(r()) * 0.5, r()).multiplyScalar(big).add(at), v, S3.set(s, bits.cloth ? 0.014 : s * (0.35 + Math.random() * 0.5), s * (0.6 + Math.random() * 0.5)), (bits.cloth ? 9 : 2.5) + Math.random(), 0, bits.hex); }
   }
   /** It lets go. */
-  private leave(i: number, f: Fall) { const { kind } = this.list[i]!, mid = this.mid(i); this.say(kind.off, mid); if (kind.does === "bursts") { this.crumbs(i, mid, 1.8, f.push); if (kind.dust) this.dust(mid, kind.dust.n, kind.dust.hex, 0.5, 0.6); } else if (kind.does === "spills") this.spray(f, kind.dust!); else if (kind.dust && kind.does !== "trickles") this.dust(f.point, Math.ceil(kind.dust.n / 4), kind.dust.hex, 0.4, 0.6); }
+  private leave(i: number, f: Fall) { const { kind } = this.list[i]!, mid = this.mid(i); this.say(kind.off, mid); if (kind.does === "bursts") { this.crumbs(i, mid, 1.8, f.push); if (kind.dust) this.dust(mid, kind.dust.n, kind.dust.hex, 0.5, 0.6); } else if (kind.glints) this.crumbs(i, mid, 0.7); else if (kind.does === "spills") this.spray(f, kind.dust!); else if (kind.dust && kind.does !== "trickles") this.dust(f.point, Math.ceil(kind.dust.n / 4), kind.dust.hex, 0.4, 0.6); }
   /** It lands. */
   private arrive(i: number, w: Way) { const { kind } = this.list[i]!, at = w.legs.find((l) => l.t >= w.lands)?.p ?? w.rest!; this.say(kind.land, at); if (kind.leaves !== "whole") this.crumbs(i, at, 1.5); if (kind.dust) this.dust(S4.copy(at).setY(at.y + 0.08), kind.dust.n, kind.dust.hex, 0.75, 1); }
   /** A round goes through a mound: a cloud of it out of both sides, and grains flung up and away. */

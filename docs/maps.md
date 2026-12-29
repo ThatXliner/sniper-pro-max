@@ -103,13 +103,15 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 
 **Things that answer a round.** All of them are only pictures: what stops feet, bullets and light stays where it was, and nothing needs baking again. They share their draw calls and cost nothing while they're still.
 
-**hung.ts.** `hung(k, pivot, draw, o)` swings from its pivot. `light` lets somebody running by stir it, and `soft` makes a hit thud instead of ring. It gives back its number, for a machine's `bells`.
+**hung.ts.** `hung(k, pivot, draw, o)` swings from its pivot. `light` lets somebody running by stir it, and `soft` makes a hit thud instead of ring. It gives back its number, for a machine's `bells` and for `loose` things that hang on it.
+- `light` with a `yoke` and the pivot at its foot is a painted flat that rocks away from whoever runs along it.
+- `mount` names something solid it hangs from. That never moves, so people can stand on it, but a shot or a hard landing there sets the rest going: `const on = hung(k, [x, top, z], () => strings(k), { toll: "crystal", most: 0.03, mount: { at: [x, y, z], outline: [[2, 0], [2, 0.3]] } });`
 - `flats(k, [{ lo, hi, along, most }])`, called when the map is drawn, makes everything inside each box wobble on its foot. Keep `most`, in metres, to a few centimetres, or people will see bullets stop beside it.
 - `piecemeal()` in hand.ts makes a sign die a letter at a time: the one that's hit goes, then the others flicker out after it. Draw each letter through what it returns, numbered from 1. Two faces of one letter share a number.
   - `const piece = piecemeal(); [..."GIN"].forEach((ch, i) => piece(g, i + 1, () => drawLetter(ch, i)));`
 - `const on = cable(k, points, held, draw)` draws a wire a stretch at a time. Whatever hangs from it gets `strung: on(top)`, and a knock on one runs along to the rest. `held` says at which points something holds the wire still. Give it a point every couple of metres. `seat` is where people stand on what hangs: with somebody there, it hardly swings.
 
-**loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, and `wheelie` rolls off the way it was hit until it meets a wall or an edge. The rest are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass.
+**loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, and `wheelie` rolls off the way it was hit until it meets a wall or an edge. The rest are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass. With `hangs` it swings along with something `hung`, and a knock on that shakes some of them off: `for (const p of drops) loose(k, "crystal", (g) => drop(g, p), { hangs: on });`
 - `pine(k, p, { snow: true })` drops its snow when it's shot, on every map. For another kind of tree, wrap what draws it in `laden(k, p, height, width, draw)`.
 
 **machine.ts.** `machine(k, secs, parts, o)` is something a hit sets going for a while: a tap, a fan, a baggage belt.

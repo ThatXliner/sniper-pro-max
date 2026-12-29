@@ -18,6 +18,7 @@ export const LOOSE = {
   hat: { does: "drops", leaves: "whole", pops: 4.2, off: ["hit_metal", 0.5, 1.25], land: ["hit_metal", 0.45, 1.1] },
   card: { does: "drops", leaves: "whole", off: ["hit_wood", 0.6, 1.1], land: ["hit_wood", 0.45, 1.2] },
   fruit: { does: "bursts", bits: [{ n: 7, size: 0.028, hex: 0xe8a040 }], dust: { n: 5, hex: 0xf0c070 }, off: ["potato_hit", 0.7, 1.2] },
+  crystal: { does: "drops", bits: [{ n: 2, size: 0.035, hex: 0xffffff }, { n: 1, size: 0.05, hex: 0xf4f8ff, glass: true }], glints: [0xfff0c8, 0xffffff, 0xc8e0ff, 0xffd0d8], shy: 0.7, off: ["hit_ice", 0.35, 1.3], land: ["icicle_smash", 0.5, 1.2] },
   coconut: { does: "drops", leaves: "whole", off: ["hit_wood", 0.5, 1.2], land: ["hit_wood", 0.8, 0.85] },
   fish: { does: "drops", leaves: "whole", shy: 0.2, off: ["hit_cloth", 0.5], land: ["potato_hit", 0.6] },
   plaster: { does: "drops", bits: [{ n: 8, size: 0.045, hex: 0xe8e0d0 }], dust: { n: 8, hex: 0xe8e0d0 }, off: ["hit_stone", 0.4], land: ["hit_stone", 0.7] },
@@ -39,6 +40,7 @@ export const bottled = (hex: number): LooseKind => ({ ...LOOSE.bottle, bits: LOO
 interface Loosely {
   /** for one that slides: which way is down the roof, and how far there is to go from the middle of it until it's over the edge. `either` if it could as well go off the other side */ slope?: { down: V3; far: number; either?: boolean };
   /** the model it's drawn with, the last one put down, say, and how big round and high that is */ prop?: PropPlacement; size?: readonly [r: number, high: number];
+  /** what it hangs on, as `hung` gave it back: it swings along, and a knock on that shakes some of them off */ hangs?: number;
   /** goes when it does but can't be hit itself: a balloon's string */ tail?: (g: Kit) => void;
   /** the part of a machine it is, which has drawn it already */ on?: Part;
 }
@@ -47,14 +49,14 @@ const mainly = (drawn: LooseThing["drawn"]) => { const b = [...drawn.values()].s
 /** How much bigger than it looks a thing is to a bullet, all round. Thin ones would be hopeless to hit otherwise. */
 const EASY = 0.03;
 /** Draws something that comes off when it's shot. What `draw` puts down is only looked at. */
-export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, tail, size: [r, high] = [0.2, 0.4], on }: Loosely = {}) {
+export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, tail, size: [r, high] = [0.2, 0.4], hangs, on }: Loosely = {}) {
   const drawn: LooseThing["drawn"] = on?.drawn ?? new Map(); if (!on) seen(k, (g) => g.apart(drawn, () => draw(g), true));
   const down = slope && unit(slope.down), along = down && unit(cross([0, 1, 0], down)), axes: LooseThing["axes"] = down && along ? [along, unit(cross(down, along)), down] : [[1, 0, 0], [0, 1, 0], [0, 0, 1]], lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
   const reach = (x: number, y: number, z: number) => axes.forEach((a, i) => { const d = a[0] * x + a[1] * y + a[2] * z; lo[i] = Math.min(lo[i]!, d); hi[i] = Math.max(hi[i]!, d); });
   for (const { pos } of drawn.values()) for (let i = 0; i < pos.length; i += 3) reach(pos[i]!, pos[i + 1]!, pos[i + 2]!); if (prop) for (const e of [-1, 1]) reach(prop.pos[0] + e * r, prop.pos[1] + (e > 0 ? high : 0), prop.pos[2] + e * r); if (lo[0] > hi[0]) return; if (tail && !on) seen(k, (g) => g.apart(drawn, () => tail(g), true));
   const mid = lo.map((v, i) => (v + hi[i]!) / 2), at = [0, 1, 2].map((j) => axes.reduce((s, a, i) => s + a[j]! * mid[i]!, 0)) as V3;
   const sort: LooseKind = typeof kind === "string" ? LOOSE[kind] : kind, own = sort.bits?.some((b) => b.hex === undefined) ? mainly(drawn) : 0;
-  k.looseThings.push({ kind: own ? { ...sort, bits: sort.bits!.map((b) => ({ hex: own, ...b })) } : sort, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, drawn: on ? new Map() : drawn, on });
+  k.looseThings.push({ kind: own ? { ...sort, bits: sort.bits!.map((b) => ({ hex: own, ...b })) } : sort, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, hangs, drawn: on ? new Map() : drawn, on });
 }
 /** Draws a tree with snow on it, standing at `p` and `h` high, that lets go of it when a round goes through or something goes off beside it. It's the same tree after, only green from there on down, so it costs nothing until then. `wide` is how far its lowest branches reach. */
 export function laden(k: Kit, p: V3, h: number, wide: number, draw: () => void) {
