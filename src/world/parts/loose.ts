@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { Kit, LooseKind, LooseThing, Part, PropPlacement } from "../kit";
 import type { PropId } from "../props";
 import { seen, sizes } from "./hand";
-import { cross, unit, type V3 } from "./mesh";
+import { cross, mix, unit, type V3 } from "./mesh";
 
 /** The common sorts. Change one for a single map by spreading it: `{ ...LOOSE.pot, bits: [...] }`. */
 export const LOOSE = {
@@ -26,12 +26,14 @@ export const LOOSE = {
   fish: { does: "drops", leaves: "whole", shy: 0.2, off: ["hit_cloth", 0.5], land: ["potato_hit", 0.6] },
   plaster: { does: "drops", bits: [{ n: 8, size: 0.045, hex: 0xe8e0d0 }], dust: { n: 8, hex: 0xe8e0d0 }, off: ["hit_stone", 0.4], land: ["hit_stone", 0.7] },
   sand: { does: "trickles", dust: { n: 3, hex: 0xd8b880 }, off: ["hit_sand", 0.7] },
+  mortar: { does: "trickles", dust: { n: 7, hex: 0xd6ceb4 }, bits: [{ n: 7, size: 0.045, hex: 0xb8b098 }], off: ["hit_sand", 0.5] },
   spice: { does: "spills", dust: { n: 24, hex: 0xd98e1f }, off: ["hit_sand", 1] },
   basket: { does: "drops", leaves: "whole", flies: 2, off: ["hit_wood", 0.35, 1.4], land: ["hit_wood", 0.3, 1.5] },
   brass: { does: "drops", leaves: "whole", flies: 1.8, off: ["can_clank", 0.9, 0.8], land: ["can_drop", 0.9, 0.75] },
   /** one off a shelf, see src/game/shelves.ts. No map has to ask for it */ book: { does: "slides", leaves: "whole", flies: 1.9, dust: { n: 3, hex: 0xb8a890 }, off: ["page_burst", 0.9], land: ["book_drop", 0.9] },
   shield: { does: "drops", leaves: "whole", off: ["hit_metal", 0.6], land: ["hit_metal", 1.1, 0.8] },
   laden: { does: "sheds", dust: { n: 26, hex: 0xf2f6ff }, bits: [{ n: 9, size: 0.09, hex: 0xf4f8ff }], off: ["snow_drop", 0.5, 1.15], land: ["snow_drop", 1] },
+  leafy: { does: "scatters", dust: { n: 14, hex: 0xa8b878 }, off: ["leaf_burst", 1] },
   balloon: { does: "bursts", bits: [{ n: 7, size: 0.05, hex: 0xd8303a }], off: ["balloon_pop", 1] },
   suitcase: { does: "bursts", bits: [{ n: 5, size: 0.17, cloth: true }, { n: 3, size: 0.24, hex: 0xe8e0d0, cloth: true }, { n: 2, size: 0.2, hex: 0xc8402f, cloth: true }, { n: 2, size: 0.22, hex: 0x3a78a8, cloth: true }, { n: 2, size: 0.18, hex: 0xe0a838, cloth: true }, { n: 2, size: 0.12, hex: 0x4a8a58, cloth: true }], dust: { n: 4, hex: 0xb8ac98 }, off: ["hit_cloth", 1.3, 0.85] },
   wheelie: { does: "rolls", leaves: "whole", off: ["bag_roll", 1], land: ["hit_cloth", 1.1, 0.8] },
@@ -66,6 +68,26 @@ export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Ki
 export function laden(k: Kit, p: V3, h: number, wide: number, draw: () => void) {
   const count = () => sizes(k).get("leaves")?.[0] ?? 0, from = count(); draw(); const to = count(); if (to === from) return; const low = h * 0.1, high = h * 0.85, half: V3 = [wide * 0.6, (high - low) / 2, wide * 0.6];
   k.looseThings.push({ kind: LOOSE.laden, at: [p[0], p[1] + (low + high) / 2, p[2]], axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half, far: 0, drawn: new Map(), leaves: [from, to] });
+}
+/** How long a stretch of old stone lets go of its dust at once, in metres. */
+const JOINT = 5;
+/** Lets dust and crumbs pour out of old stone for a while wherever it's shot. Nothing is drawn: `lo` and `hi` are the corners of what's built already. */
+export function crumbles(k: Kit, lo: V3, hi: V3) {
+  const long = hi[0] - lo[0] > hi[2] - lo[2] ? 0 : 2, n = Math.max(1, Math.round((hi[long]! - lo[long]!) / JOINT)), half = lo.map((v, j) => (hi[j]! - v) / 2 / (j === long ? n : 1) + 0.015) as V3;
+  for (let i = 0; i < n; i++) k.looseThings.push({ kind: LOOSE.mortar, at: lo.map((v, j) => (j === long ? mix(v, hi[j]!, (i + 0.5) / n) : (v + hi[j]!) / 2)) as V3, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half, far: 0, drawn: new Map() });
+}
+/** How far round a spot among the leaves a round may pass and still count as a hit on them. */
+const CLUMP = 0.9;
+/**
+ * Draws a tree, a bush or a hedge that bursts into leaves where it's shot. They drift down and lie there until the next round. The ones it was drawn with all stay, so it hides just as much after as before.
+ * `leaf` is how long one is in metres, `many` how many fly at a hit from a big gun, and `times` how often it can do it in a round.
+ */
+export function leafy(k: Kit, draw: () => void, { leaf = 0.16, many = 90, times = 8 }: { leaf?: number; many?: number; times?: number } = {}) {
+  const count = () => sizes(k).get("leaves")?.[0] ?? 0, from = count(); draw(); const to = count(), b = k.batches.get("leaves"); if (to === from || !b) return;
+  const clumps: V3[] = [], lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity], tint: V3 = [0, 0, 0];
+  for (let v = from; v < to; v++) { const p: V3 = [b.pos[v * 3]!, b.pos[v * 3 + 1]!, b.pos[v * 3 + 2]!]; for (let j = 0; j < 3; j++) { lo[j] = Math.min(lo[j]!, p[j]!); hi[j] = Math.max(hi[j]!, p[j]!); tint[j]! += b.col[v * 3 + j]! / (to - from); } if (!clumps.some((c) => Math.hypot(c[0] - p[0], c[1] - p[1], c[2] - p[2]) < CLUMP)) clumps.push(p); }
+  const thing: LooseThing = { kind: LOOSE.leafy, at: lo.map((v, i) => (v + hi[i]!) / 2) as V3, axes: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], half: lo.map((v, i) => (hi[i]! - v) / 2 + CLUMP) as V3, far: 0, drawn: new Map(), crown: { clumps, r: CLUMP, leaf, many, tint, spray: [Math.floor(b.uv[from * 2]! * 4), Math.floor(b.uv[from * 2 + 1]! * 4)] } };
+  for (let i = 0; i < times; i++) k.looseThings.push({ ...thing });
 }
 /** The same for something the map has always had: `draw` puts it down as it did before, on the map's own dice, and feet and the bake go by it as they did. */
 export function comesOff(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: () => void) { const was: LooseThing["drawn"] = new Map(); k.apart(was, draw); loose(k, kind, (g) => { for (const [s, b] of was) g.batches.set(s, b); }); }

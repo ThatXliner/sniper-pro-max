@@ -79,6 +79,8 @@ export type Phase = "menu" | "playing" | "paused" | "over";
 export interface Result { won: boolean; you: number; them: number; score: Score; time: number; /** who you fought, in a ranked match */ foe?: string; /** what a ranked match did to your rating, as the server settled it */ rated?: Extract<Down, { t: "rated" }> }
 /** How hard each grenade knocks a bell right beside it, see `kick`. */
 const BELLS: Record<NadeId, number> = { frag: 0.45, impact: 0.35, stun: 0.15, smoke: 0 };
+/** How loud a bell has to ring, from 0 to 1, to shake anything loose: any rifle does it, and a pellet or a brush of the hand doesn't. */
+const SHAKES = 0.35;
 /** How loud each is when it's hit as hard as can be, and how fast that's lost with distance. Everything else loses 1.1. */
 const CARRY: Record<Toll, { gain: number; lost: number }> = { church: { gain: 1.5, lost: 0.025 }, chapel: { gain: 1.3, lost: 0.04 }, temple: { gain: 1.5, lost: 0.025 }, cracked: { gain: 1.3, lost: 0.15 }, lantern: { gain: 1.25, lost: 0.08 }, duck: { gain: 1.4, lost: 0.025 }, tram: { gain: 1.4, lost: 0.05 }, crystal: { gain: 1.4, lost: 0.08 }, chair: { gain: 0.9, lost: 0.2 } };
 /** Metres off that somebody else's hands are still heard working. */
@@ -235,8 +237,8 @@ export class Game {
     this.world = w; this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.vent = new Vent(this.fx); this.tethers = new Tethers(this.fx); this.punch = new Punch(this.fx); if (this.grand) { this.grand.group.removeFromParent(); unload(this.grand.group); this.grand = null; } this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group, this.tethers.group, this.tracker.group); this.tracker.clear(); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
     this.nav = w.nav;
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
-    this.bells = new Bells(w.belfry.list, (b, i, loud) => this.peal(b, i, loud), ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.08 }); }); this.panes = new Panes(w.glazing.list, w.collision, this.fx, (cue, at, gain) => { if (cue === "pane_break" || at.distanceTo(this.ear) < 30) this.audio.play(cue, { at, gain: cue === "pane_break" ? 1.6 * gain : gain, vary: 0.05 }); }); this.loose = new LooseThings(w.looseDrawn.list, w.collision, this.fx, ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.12 }); }, (p) => this.fixtures.where(p), w.looseDrawn.books?.shelf); this.fx.loose = (p) => this.bells.on(p) || this.panes.on(p) || this.loose.on(p);
-    this.fixtures = new Fixtures(w.fittings.board, this.fx, (cue, at, gain) => { if (at.distanceTo(this.ear) < 40) this.audio.play(cue, { at, gain, vary: 0.06 }); }); this.bells.stowed = (i) => this.fixtures.stowed(this.hangs(i));
+    this.tolled = []; this.bells = new Bells(w.belfry.list, (b, i, loud) => { this.peal(b, i, loud); if (loud > SHAKES) this.tolled.push(i); }, ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.08 }); }); this.panes = new Panes(w.glazing.list, w.collision, this.fx, (cue, at, gain) => { if (cue === "pane_break" || at.distanceTo(this.ear) < 30) this.audio.play(cue, { at, gain: cue === "pane_break" ? 1.6 * gain : gain, vary: 0.05 }); }); this.loose = new LooseThings(w.looseDrawn.list, w.collision, this.fx, ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.12 }); }, (p) => this.fixtures.where(p), w.looseDrawn.books?.shelf, (at, reach, hard) => this.stirs.blast(at, reach, hard)); this.fx.loose = (p) => this.bells.on(p) || this.panes.on(p) || this.loose.on(p);
+    this.fixtures = new Fixtures(w.fittings.board, this.fx, (cue, at, gain) => { if (at.distanceTo(this.ear) < 40) this.audio.play(cue, { at, gain, vary: 0.06 }); }); this.fixtures.eye = this.cam.position; this.bells.stowed = (i) => this.fixtures.stowed(this.hangs(i));
     this.cracks = new Cracks(w.cracksDrawn.sheets, this.fx, (at, loud) => { if (at.distanceTo(this.ear) < 45) this.audio.play("ice_crack", { at, gain: 1.3 * loud, vary: 0.1 }); });
     this.fx.onTink = (p) => this.audio.play("brass", { at: p, gain: 1.2, vary: 0.1 });
     for (let i = 0; i < 17; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); }
@@ -284,6 +286,9 @@ export class Game {
     const eye = this.cam.position, at = this.bells.face(i, eye), d = at.distanceTo(eye), far = Math.max(0, d - 5);
     this.audio.play(`bell_${b.toll}`, { at, gain: CARRY[b.toll].gain * loud * ((5 + 1.1 * Math.min(far, 195)) / (5 + CARRY[b.toll].lost * (/* a toy duck is only heard in the next room */ b.squash ? b.pitch ** 4 : 1) * far)), rate: b.pitch, vary: 0, muffle: Math.min(0.4, d / 600 + 0.25 * (1 - loud)), over: `bell${i}` });
   }
+  /** Bells that rang hard enough to shake a wall since the last frame. They're seen to on their own, so that a clip hears of it too. */
+  private tolled: number[] = [];
+  private shaken() { for (const i of this.tolled) { const [x, y, z] = this.bells.list[i]!.at, at = new THREE.Vector3(x, y, z), far = this.fixtures.toll(i, at); if (far) this.stirs.blast(at, far * 1.3, 0.75); } this.tolled.length = 0; }
   /** Which of the things that hang one in the bells' list is, counting from the first of them. */
   private hangs(i: number) { return i - this.world!.belfry.first; }
   /** Something knocks a bell, or whatever else hangs. The light in it goes out, and what hangs on it is shaken off. */
@@ -645,7 +650,7 @@ export class Game {
   private wrap() { if (this.coda <= 0) return; this.coda = 0; this.reel.rest(true); this.clearField(); }
   /** The last kill falls and the smoke clears behind the results, so the clip of it has an ending. Nobody can hurt you any more. */
   private codaFrame(dt: number) {
-    this.coda -= dt; this.self.alive = false; const r = this.rifle, p = this.player, scoped = picture(r) && screen.scope > 0.55; this.camera(dt, this.ads * this.ads * (3 - 2 * this.ads), r); this.powder.update(dt); this.squad.update(dt); this.bullets.update(dt); this.bells.update(dt); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); this.cracks.update(dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt);
+    this.coda -= dt; this.self.alive = false; const r = this.rifle, p = this.player, scoped = picture(r) && screen.scope > 0.55; this.camera(dt, this.ads * this.ads * (3 - 2 * this.ads), r); this.powder.update(dt); this.squad.update(dt); this.bullets.update(dt); this.bells.update(dt); if (this.tolled.length) this.shaken(); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); this.cracks.update(dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt);
     this.vm.update(dt, this.cam, p, r, this.ads, this.drawn, { x: 0, y: 0 }, false, scoped, this.cant); screen.flash *= Math.exp(-26 * dt); screen.hurt *= Math.exp(-1.7 * dt); this.audio.listen(this.cam.position, this.aimDir()); if (this.coda <= 0) { this.coda = 1; this.wrap(); }
   }
 
@@ -1074,7 +1079,7 @@ export class Game {
   private field(dt: number) {
     this.gadgets.update(dt, this.player, this.vm.offHand); this.powder.update(dt); this.squad.update(dt); this.palms();
     for (const [key, f] of this.fizz) { f.t += dt; fly(this.world!.collision, f.pos, f.vel, dt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(this.ear) * 0.012, glow: 6 }); }
-    this.bullets.update(dt); this.bells.stir(this.self, this.audio.sees!, true); for (const b of this.squad.bots) this.bells.stir(b, this.audio.sees!); this.bells.tread(this.self, this.squad.bots); this.bells.update(dt); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); this.cracks.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
+    this.bullets.update(dt); this.bells.stir(this.self, this.audio.sees!, true); for (const b of this.squad.bots) this.bells.stir(b, this.audio.sees!); this.bells.tread(this.self, this.squad.bots); this.bells.update(dt); if (this.tolled.length) this.shaken(); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); this.cracks.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
   }
   /** One frame of a match you only watch. The bots play it; you pick who to follow and how, or leave that to the auto camera. */
   private watchFrame(dt: number) {

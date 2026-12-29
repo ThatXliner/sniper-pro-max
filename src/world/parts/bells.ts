@@ -9,6 +9,7 @@ export interface Casting {
   /** draws it, when it isn't turned from its outline. Then nothing's inside it */ own?: () => void;
   /** height of what it swings from */ pivot: number; yoke?: Bell["yoke"]; toll: Toll; pitch?: number; weight?: number; most?: number; beat?: number;
   /** false for a bell that's struck from outside, as temple bells are */ clapper?: boolean;
+  /** when it rings, rings spread over the still water round it, this many metres out */ ripples?: number;
 }
 
 const batch = (into: Map<SurfaceId, Batch>, s: SurfaceId) => { let b = into.get(s); if (!b) into.set(s, (b = { pos: [], nor: [], uv: [], col: [], idx: [] })); return b; };
@@ -26,7 +27,7 @@ function turned(into: Map<SurfaceId, Batch>, m: Paint, [x, y, z]: V3, line: V2[]
  * A bell that rings and swings when something hits it. It's cast from its outline, hollow, with a clapper in it. The frame or tower round it is yours to draw.
  * `hang` draws more of what swings with it: the yoke, the rod it's on, the end of a rope.
  */
-export function bell(k: Kit, o: Casting): { hang(draw: () => void): void } {
+export function bell(k: Kit, o: Casting): { hang(draw: () => void): void; /** its place in the kit's `bells`, for a machine that starts when it rings */ n: number } {
   const [x, y, z] = o.at, { outline, m } = o, seg = o.seg ?? 16, solid = o.solid ?? true, top = outline.at(-1)!, body: Bell["drawn"]["body"] = new Map(), tongue: Bell["drawn"]["clapper"] = new Map(), dark: Paint = { surf: m.surf, tint: shade(m.tint, 0.5) }, iron: Paint = { surf: "rust", tint: 0x6a625a };
   k.apart(body, () => {
     if (o.own) return o.own(); for (let i = 0; i + 1 < outline.length; i++) k.cyl(m.surf, x, y + outline[i]![1], z, outline[i]![0], outline[i + 1]![0], outline[i + 1]![1] - outline[i]![1], seg, { tint: m.tint, solid, caps: false });
@@ -41,8 +42,8 @@ export function bell(k: Kit, o: Casting): { hang(draw: () => void): void } {
     turned(tongue, iron, [x, end, z], [[0, -ball * 1.9], [ball * 0.5, -ball * 1.8], [ball * 0.55, -ball], [ball, -ball * 0.4], [ball, ball * 0.4], [ball * 0.35, ball * 1.3], [ball * 0.22, long]], 10);
   }
   const pivot: V3 = [x, o.pivot, z];
-  k.bells.push({ toll: o.toll, pitch: o.pitch ?? 1, at: [x, y, z], outline: outline.map(([r, h]) => [r, h]), solid, pivot, yoke: o.yoke ?? null, weight: o.weight ?? 1, most: o.most ?? 0.5, beat: o.beat ?? null, clapper, drawn: { body, clapper: tongue } });
-  return { hang: (draw) => k.apart(body, draw) };
+  k.bells.push({ toll: o.toll, pitch: o.pitch ?? 1, at: [x, y, z], outline: outline.map(([r, h]) => [r, h]), solid, pivot, yoke: o.yoke ?? null, weight: o.weight ?? 1, most: o.most ?? 0.5, beat: o.beat ?? null, ripples: o.ripples, clapper, drawn: { body, clapper: tongue } });
+  return { hang: (draw) => k.apart(body, draw), n: k.bells.length - 1 };
 }
 /** The model of a rubber duck at a scale of 1, a hair inside it, from the bottom up: height, half its width, and how far it goes back and forward. */
 const DUCK = [[0.1, 2.9, -4.3, 4.1], [1.7, 3.6, -5, 5.2], [3.5, 3.1, -4.8, 4.9], [4.7, 1.6, -3.4, 3.7], [5.4, 1.5, -1.2, 2.6], [7.7, 2.45, -1.5, 3], [9.1, 1.9, -0.9, 3], [10.15, 0.8, 0.1, 1.9]] as const, HUGE = 36;

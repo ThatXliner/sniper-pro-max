@@ -12,6 +12,7 @@ import { Fittings } from "./fittings";
 import { Movers } from "./movers";
 import { Collision } from "./collision";
 import { CracksDrawn } from "./cracks";
+import { LeavesDrawn } from "./leaves";
 import { LooseDrawn } from "./loose";
 import { BooksDrawn } from "./shelves";
 import { Shelf } from "../game/shelves";
@@ -30,7 +31,7 @@ import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
 import { loadSky } from "./sky";
 import { setSkyHue } from "./rich";
-import { damp, isRough, seaMaterial, setShore, waterMaterial } from "./water";
+import { damp, isRough, rings, seaMaterial, setShore, waterMaterial } from "./water";
 import { handled, worn } from "./worn";
 import { findRoom, roomy, setRoom } from "./room";
 import { marks, trod } from "./trod";
@@ -80,10 +81,10 @@ const LAID = (mean: number[]) => /* glsl */ `if ( vFade < 1.5 ) {
   diffuseColor.a = smoothstep( 0.44, 0.56, f ) * step( 0.002, vFade ); if ( diffuseColor.a < 0.02 ) discard;
 }`;
 
-const materials = new Map<SurfaceId | `${SurfaceId}${"+" | "~"}`, THREE.Material>();
-/** @param laid when some of it thins out over other ground, @param rough when it's open sea */
-function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Material {
-  const key = rough && isWet(id) ? (`${id}~` as const) : laid ? (`${id}+` as const) : id, made = materials.get(key);
+const materials = new Map<SurfaceId | `${SurfaceId}${"+" | "~" | "o"}`, THREE.Material>();
+/** @param laid when some of it thins out over other ground, @param rough when it's open sea, @param rung when it's water with rings on it */
+function surfaceMaterial(id: SurfaceId, laid = false, rough = false, rung = false): THREE.Material {
+  const key = rung ? (`${id}o` as const) : rough && isWet(id) ? (`${id}~` as const) : laid ? (`${id}+` as const) : id, made = materials.get(key);
   if (made) return made; let m: THREE.MeshStandardMaterial;
   const s: Surface = surfaceOf(id), mean = albedo[s.tex] as number[];
   if (s.leaf) {
@@ -101,7 +102,7 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Mate
     m.color.multiplyScalar(s.gain ?? 1); bound(lit(m, "world"), !s.clean); materials.set(key, m); return m;
   }
   if (id === "falls") { materials.set(id, (m = fallsMaterial())); return m; }
-  if (isWet(id)) { const tint = s.tint ?? 0xffffff, dull = s.rough ?? 0.06, ripples = surfaceMap("water", "nor"); materials.set(key, (m = rough ? seaMaterial(tint, dull, ripples) : waterMaterial(tint, dull, id === "river" ? 0.5 : 1, ripples))); return m; }
+  if (isWet(id)) { const tint = s.tint ?? 0xffffff, dull = s.rough ?? 0.06, ripples = surfaceMap("water", "nor"); materials.set(key, (m = rough ? seaMaterial(tint, dull, ripples) : waterMaterial(tint, dull, id === "river" ? 0.5 : 1, ripples, rung))); return m; }
   m = new THREE.MeshStandardMaterial({
     color: s.tint ?? 0xffffff, map: surfaceMap(s.tex, "diff"), normalMap: surfaceMap(s.tex, "nor"), roughnessMap: surfaceMap(s.tex, "arm"), metalnessMap: surfaceMap(s.tex, "arm"), aoMap: surfaceMap(s.tex, "arm"),
     metalness: 1, roughness: s.rough ?? 1, vertexColors: true, side: s.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
@@ -188,14 +189,14 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
     await turn(); const g = shape(b);
     const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade, rough)), { leaf, decal, airy } = surfaceOf(id), still = shore?.still[id];
     if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (still) /* the sun gets to the bottom, and everything else you can see through goes over it */ { g.setAttribute("still", new THREE.BufferAttribute(still, 3)); m.renderOrder = -3; } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" || id === "partyink" ? -2 : -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
-    m.name = id; group.add(m);
+    m.name = id; group.add(m); if (still && kit.bells.some((b) => b.ripples)) group.add(rings(m, surfaceMaterial(id, false, false, true)));
   }
   const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   const movers = new Movers([...kit.hung.map((h) => h.drawn.body), ...kit.works.flatMap((w) => w.parts.map((p) => p.drawn))], group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, !!b.fade && !surfaceOf(id).bound)), { decal, airy } = surfaceOf(id); if (decal) m.renderOrder = -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; });
   const belfry = new Belfry([...kit.bells, ...kit.hung], movers, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   const glazing = new Glazing(kit.panes, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, true)); if (surfaceOf(id).decal) m.renderOrder = -1; m.matrixAutoUpdate = m.frustumCulled = false; return m; });
   const books = kit.shelved ? new BooksDrawn(new Shelf(kit.shelved), (group.getObjectByName("books") as THREE.Mesh).geometry.getAttribute("position") as THREE.BufferAttribute, group, (b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial("books", true, rough)); m.matrixAutoUpdate = m.frustumCulled = false; return m; }) : null;
-  const looseDrawn = new LooseDrawn(kit.looseThings, group, (id, b, casts) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)), { leaf, airy } = surfaceOf(id); if (leaf) { const cast = new THREE.Mesh(m.geometry, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = cast.frustumCulled = false; group.add(cast); } else if (casts && !airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds), movers, () => (group.getObjectByName("leaves") as THREE.Mesh | undefined)?.geometry ?? null, books);
+  const looseDrawn = new LooseDrawn(kit.looseThings, group, (id, b, casts) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)), { leaf, airy } = surfaceOf(id); if (leaf) { const cast = new THREE.Mesh(m.geometry, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = cast.frustumCulled = false; group.add(cast); } else if (casts && !airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds), movers, () => (group.getObjectByName("leaves") as THREE.Mesh | undefined)?.geometry ?? null, books, kit.looseThings.some((t) => t.crown) ? new LeavesDrawn(group, (b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial("leaves", false, rough)); m.matrixAutoUpdate = m.frustumCulled = false; return m; }) : null);
   const byProp = Map.groupBy(kit.props, (p) => p.id);
   await Promise.all([...byProp].map(async ([id, list]) => {
     for (const src of await propMeshes(id)) {

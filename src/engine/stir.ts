@@ -39,7 +39,7 @@ vec3 spmStir( float px, float py, float pz, float lag, float over, bool plant ) 
   }
   all = max( all, 0.000001 ); return vec3( sx / all, sy / all, sz / all );
 }`;
-/** Each place in its own slow time, stronger as a gust comes over. `free` is how many metres of cloth there are between a corner and what holds it. What lies flat goes up and down, and lifts when somebody runs under it. What hangs goes to and fro. */
+/** Each place in its own slow time, stronger as a gust comes over. `free` is how many metres of cloth there are between a corner and what holds it. What lies flat goes up and down, and lifts when somebody runs under it. What hangs goes to and fro. Below 0 it floats: it's still until somebody runs by, and is pushed aside over the water, at most that many metres. */
 const CLOTH = /* glsl */ `
   vec3 spmMoved = vec3( 0.0, 0.0, 0.0 );
   if ( free > 0.0 ) {
@@ -48,7 +48,7 @@ const CLOTH = /* glsl */ `
     vec3 push = spmStir( position.x, position.y, position.z, free * 0.7, lies * ${OVER}, false );
     float hang = 1.0 - 0.7 * lies, x = ( ax + push.x * 0.5 ) * hang, z = ( az + push.z * 0.5 ) * hang, y = push.y * ( 0.1 + 0.6 * lies ) + ( ( ax + az ) * 0.6 + ( push.x + push.z ) * 0.15 ) * lies - free * ( x * x + z * z ) * 0.4 * ( 1.0 - lies );
     spmMoved = vec3( x * far, y * far, z * far ); objectNormal = normalize( vec3( objectNormal.x, objectNormal.y + objectNormal.x * x + objectNormal.z * z, objectNormal.z ) );
-  }`;
+  } else if ( free < 0.0 ) { vec3 push = spmStir( position.x, position.y, position.z, 0.0, 0.0, true ); spmMoved = vec3( push.x * -free, 0.0, push.z * -free ); }`;
 /** A plant needs no `free` when its card stands on the ground: the picture says how far up its stem a corner is. One built of several cards says how high each corner is, so that they bend as one. */
 const PLANT = /* glsl */ `
   vec3 spmMoved = vec3( 0.0, 0.0, 0.0 );

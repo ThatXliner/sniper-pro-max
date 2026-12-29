@@ -71,7 +71,7 @@ export function produce(g: Kit, kind: Fruit, p: V3, yaw: number, w: number, d: n
   });
 }
 /** An old tyre on a rope, against a hull that faces `e` along x. */
-export function fender(g: Kit, x: number, y: number, z: number, e: number, top: number) { const l = luck([x, y, z], 64), drop = l(-0.06, 0.04), c: V3 = [x, y + drop, z]; ring(g, "paint", c, 0.13, 0.25, 0.075, { roll: Math.PI / 2, pitch: 0, tint: near(l, 0x26282a, 0.12), seg: 12 }); for (const q of [-0.05, 0.05]) stick(g, "cloth", [x - e * 0.04, top, z + q * 2.4], [x, y + drop + 0.2, z + q], 0.022, 0.022, 0xc8b48c); }
+export function fender(g: Kit, x: number, y: number, z: number, e: number, top: number) { const l = luck([x, y, z], 64), drop = l(-0.06, 0.04), c: V3 = [x, y + drop, z]; ring(g, "rubber", c, 0.13, 0.25, 0.075, { roll: Math.PI / 2, pitch: 0, tint: near(l, 0x26282a, 0.12), seg: 12 }); for (const q of [-0.05, 0.05]) stick(g, "cloth", [x - e * 0.04, top, z + q * 2.4], [x, y + drop + 0.2, z + q], 0.022, 0.022, 0xc8b48c); }
 /** Rope coiled down flat, with its end left lying. */
 export function coil(g: Kit, p: V3, r = 0.2, tint = 0xc8b48c) { const l = luck(p, 65), a0 = l(0, 6); for (let j = 0; j < 3; j++) ring(g, "cloth", [p[0] + l(-0.012, 0.012), p[1] + 0.02 + j * 0.036, p[2] + l(-0.012, 0.012)], r * 0.6, r - j * 0.012, 0.018, { tint: near(l, tint, 0.1), seg: 12 }); limb(g, "cloth", [0, 1, 2, 3].map((i): V3 => { const a = a0 + i * 0.4, q = r + i * 0.1; return [p[0] + Math.cos(a) * q, p[1] + 0.018, p[2] + Math.sin(a) * q]; }), () => 0.017, 4, { solid: false, soup: false, crease: -0.5, tint: () => rgb(tint, 0.9) }); }
 /** Sand as it falls off a shovel: a heap `r` across with a bite out of it, and the shovel. */
@@ -87,8 +87,8 @@ export function gondolaFittings(g: Kit, width: (z: number) => number, cloth: num
   const l = luck([0, 0, 0], 67), Y = 0.055, zs = [-3.6, -2.4, -1.2, 0, 1.2, 2.4, 3.6]; for (let i = 0; i + 1 < zs.length; i++) for (let q = 0; q < 4; q++) { const [a, b] = [zs[i]!, zs[i + 1]!], [wa, wb] = [width(a) * 0.86, width(b) * 0.86], u = -1 + q / 2, v = u + 0.5 - 0.02; g.poly("wood", [[u * wb, Y, b], [v * wb, Y, b], [v * wa, Y, a], [u * wa, Y, a]], [0, 1, 0], [[u, b], [v, b], [v, a], [u, a]], near(l, 0x6a4a38, 0.14), false, false); }
   if (!covered) {
   // the seat has a box under it, a rounded back and gilt along the top
-  pare(g, () => { g.box("wood", 0, Y, -0.6, 0.94, 0.15, 0.62, { ...dull, tint: 0x2a2422 }); }, under); limb(g, "paint", [[-0.52, 0.4, -0.86], [-0.42, 0.66, -1.02], [-0.18, 0.8, -1.08], [0.18, 0.8, -1.08], [0.42, 0.66, -1.02], [0.52, 0.4, -0.86]], () => 0.026, 5, { solid: false, soup: false, crease: -0.4, tint: () => rgb(0xd8a848) });
-  for (const e of [-1, 1]) { g.box("cloth", e * 0.22, 0.34, -0.58, 0.4, 0.07, 0.5, { solid: false, bevel: 0.025, tint: near(l, cloth, 0.08) }); lathe(g, "paint", [e * 0.36, Y, 0.62], [[0.15, 0], [0.16, 0.2], [0.13, 0.24], [0, 0.26]], { seg: 9, tint: (_, j) => (j > 1 ? rgb(cloth) : rgb(0x2a2422)) }); }
+  pare(g, () => { g.box("wood", 0, Y, -0.6, 0.94, 0.15, 0.62, { ...dull, tint: 0x2a2422 }); }, under); limb(g, "enamel", [[-0.52, 0.4, -0.86], [-0.42, 0.66, -1.02], [-0.18, 0.8, -1.08], [0.18, 0.8, -1.08], [0.42, 0.66, -1.02], [0.52, 0.4, -0.86]], () => 0.026, 5, { solid: false, soup: false, crease: -0.4, tint: () => rgb(0xd8a848) });
+  for (const e of [-1, 1]) { g.box("cloth", e * 0.22, 0.34, -0.58, 0.4, 0.07, 0.5, { solid: false, bevel: 0.025, tint: near(l, cloth, 0.08) }); lathe(g, "enamel", [e * 0.36, Y, 0.62], [[0.15, 0], [0.16, 0.2], [0.13, 0.24], [0, 0.26]], { seg: 9, tint: (_, j) => (j > 1 ? rgb(cloth) : rgb(0x2a2422)) }); }
   g.box("cloth", 0, Y, 0.62, 0.5, 0.012, 1.5, { ...dull, tint: blend(cloth, 0x000000, 0.25) });
   }
   // the fork

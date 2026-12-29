@@ -36,7 +36,7 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, wa
     if (after && (after !== of - 1 || fall === 1)) return GONE; M.makeRotationAxis(A.set(axis[0], axis[1], axis[2]), after ? Math.PI : fall * Math.PI); P.set(x, y, z).applyMatrix4(M); return M.setPosition(x - P.x, y - P.y, z - P.z);
   }
   A.set(...axis);
-  if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
+  if (move === "shed") return null; if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
   const about = (turn: number, up = 0) => M.makeTranslation(x, y + up, z).multiply(N.makeRotationAxis(A, turn)).multiply(N.makeTranslation(-x, -y, -z));
   if (move === "drop") {
     if (!t) return M.makeTranslation(x, y, z).multiply(N.makeScale(0, 0, 0)).multiply(N.makeTranslation(-x, -y, -z)); if (t === 1) return null;

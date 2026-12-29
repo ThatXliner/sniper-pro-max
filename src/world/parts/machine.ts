@@ -48,18 +48,20 @@ export const flaps = (k: Kit, pivot: V3, axis: V3, of: number, steps: number, ha
 export const sags = (k: Kit, on: number, axis: V3, by: number, o?: Timing): Made => ({ ...part("sag", k.hung[on]!.pivot, axis, by, () => {}, o), hung: on });
 /** Has what's `hung` at place `on` tremble, `times` to and fro about `axis`: a train goes by. */
 export const shakes = (k: Kit, on: number, axis: V3, by: number, times: number, o?: Timing): Made => ({ ...part("shake", k.hung[on]!.pivot, axis, by, () => {}, { ...o, times }), hung: on });
+/** Somewhere old that lets go of dust and a few crumbs of stone, along a line `by` metres either way of `at`: the underside of an arch. Give the machine a `spread`, which says what colour. */
+export const sheds = (at: V3, axis: V3, by: number, o?: Timing) => part("shed", at, axis, by, () => {}, o);
 /** Only there while the machine runs, and grows from `from`: water out of a tap. */
 export const runs = (from: V3, draw: () => void, o?: Timing) => part("run", from, [0, -1, 0], 1, draw, o);
 
 /**
- * Something a hit sets going for `secs`. A `button` among its parts is what has to be hit, and without one it's any of them. With `bells` it's a knock on one of those instead, which are things made with `hung`.
+ * Something a hit sets going for `secs`. A `button` among its parts is what has to be hit, and without one it's any of them. With `bells` it's a knock on one of those instead, which are things made with `hung`, and with `rung` it's the ring of a real bell.
  * `feel` draws what a hit has to meet when what's drawn is too thin for anybody to hit, and `hull` is the same as a plain shape. `sparks` is for something live, and `steam` for a pipe that's full of it.
  * It's only drawn. Whatever stops bullets or gives shade is for its caller to build, and never moves.
  */
-export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean } & Partial<Pick<Work, "cue" | "hum" | "spread" | "under" | "spills" | "hull" | "bells" | "sparks" | "steam">> & { feel?: () => void } = {}) {
+export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean } & Partial<Pick<Work, "cue" | "hum" | "spread" | "under" | "spills" | "hull" | "bells" | "rung" | "sparks" | "steam">> & { feel?: () => void } = {}) {
   const made = [...parts].sort((a, b) => +(b.move === "press") - +(a.move === "press")).map(({ draw, bursts, hang, ...p }): Part => { const drawn = new Map<SurfaceId, Batch>(), at = k.hung.length; if (p.move === "drop") { hung(k, p.pivot, draw, hang); return { ...p, secs: p.secs ?? secs - p.wait, drawn, hung: at }; } k.apart(drawn, draw, true); const it: Part = { ...p, secs: p.secs ?? secs - p.wait, drawn }; if (bursts) loose(k, bursts, undefined, { on: it }); return it; });
   const fat = new Map<SurfaceId, Batch>(); if (o.feel) k.apart(fat, o.feel, true); const hull = o.feel ? { pos: [] as number[], idx: [] as number[] } : o.hull; if (hull) for (const { pos, idx } of fat.values()) { const n = hull.pos.length / 3; for (const v of pos) hull.pos.push(v); for (const v of idx) hull.idx.push(v + n); }
-  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue, hum: o.hum ?? null, spread: o.spread, under: o.under, spills: o.spills, hull, bells: o.bells, sparks: o.sparks, steam: o.steam });
+  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue, hum: o.hum ?? null, spread: o.spread, under: o.under, spills: o.spills, hull, bells: o.bells, rung: o.rung, sparks: o.sparks, steam: o.steam });
 }
 /** A box to be a machine's `hull`, from one corner to the other. */
 export function hullOf([x0, y0, z0]: V3, [x1, y1, z1]: V3): NonNullable<Work["hull"]> {
