@@ -41,6 +41,8 @@ export const LOOSE = {
   leafy: { does: "scatters", dust: { n: 14, hex: 0xa8b878 }, off: ["leaf_burst", 1] },
   balloon: { does: "bursts", bits: [{ n: 7, size: 0.05, hex: 0xd8303a }], off: ["balloon_pop", 1] },
   suitcase: { does: "bursts", bits: [{ n: 5, size: 0.17, cloth: true }, { n: 3, size: 0.24, hex: 0xe8e0d0, cloth: true }, { n: 2, size: 0.2, hex: 0xc8402f, cloth: true }, { n: 2, size: 0.22, hex: 0x3a78a8, cloth: true }, { n: 2, size: 0.18, hex: 0xe0a838, cloth: true }, { n: 2, size: 0.12, hex: 0x4a8a58, cloth: true }], dust: { n: 4, hex: 0xb8ac98 }, off: ["hit_cloth", 1.3, 0.85] },
+  /** a shop dummy: hard hollow plastic, that goes over in one piece and lies there */ dummy: { does: "topples", leaves: "whole", dust: { n: 7, hex: 0xc8bca8 }, off: ["hit_wood", 0.7, 0.9], land: ["dummy_drop", 1] },
+  /** something on a shelf that keeps its shape: knocked off the front of it, and lies on the floor */ ware: { does: "slides", leaves: "whole", stands: true, flies: 1.7, off: ["hit_cloth", 0.6], land: ["hit_cloth", 0.6, 1.1] },
   wheelie: { does: "rolls", leaves: "whole", off: ["bag_roll", 1], land: ["hit_cloth", 1.1, 0.8] },
   duck: { does: "drops", leaves: "whole", off: ["bell_duck", 0.8, 1.3], land: ["hit_cloth", 0.5, 1.3] },
 } as const satisfies Record<string, LooseKind>;
@@ -54,6 +56,7 @@ export const painted = (sort: "tin" | "paint", hex: number): LooseKind => ({ ...
 interface Loosely {
   /** for one that slides: which way is down the roof, and how far there is to go from the middle of it until it's over the edge. `either` if it could as well go off the other side */ slope?: { down: V3; far: number; either?: boolean };
   /** the model it's drawn with, the last one put down, say, and how big round and high that is */ prop?: PropPlacement; size?: readonly [r: number, high: number];
+  /** it stands in something solid, a shelf, say, and a round that stops on that still gets it: how far along `slope.down` the front is, counted from 0,0,0. It slides out past there, whatever `far` is */ front?: number;
   /** what it hangs on, as `hung` gave it back: it swings along, and a knock on that shakes some of them off */ hangs?: number;
   /** goes when it does but can't be hit itself: a balloon's string */ tail?: (g: Kit) => void;
   /** the part of a machine it is, which has drawn it already */ on?: Part;
@@ -63,14 +66,17 @@ const mainly = (drawn: LooseThing["drawn"]) => { const b = [...drawn.values()].s
 /** How much bigger than it looks a thing is to a bullet, all round. Thin ones would be hopeless to hit otherwise. */
 const EASY = 0.03;
 /** Draws something that comes off when it's shot. What `draw` puts down is only looked at. */
-export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, tail, size: [r, high] = [0.2, 0.4], hangs, on }: Loosely = {}) {
+export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, tail, size: [r, high] = [0.2, 0.4], front, hangs, on }: Loosely = {}) {
   const drawn: LooseThing["drawn"] = on?.drawn ?? new Map(); if (!on) seen(k, (g) => g.apart(drawn, () => draw(g), true));
   const down = slope && unit(slope.down), along = down && unit(cross([0, 1, 0], down)), axes: LooseThing["axes"] = down && along ? [along, unit(cross(down, along)), down] : [[1, 0, 0], [0, 1, 0], [0, 0, 1]], lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
   const reach = (x: number, y: number, z: number) => axes.forEach((a, i) => { const d = a[0] * x + a[1] * y + a[2] * z; lo[i] = Math.min(lo[i]!, d); hi[i] = Math.max(hi[i]!, d); });
   for (const { pos } of drawn.values()) for (let i = 0; i < pos.length; i += 3) reach(pos[i]!, pos[i + 1]!, pos[i + 2]!); if (prop) for (const e of [-1, 1]) reach(prop.pos[0] + e * r, prop.pos[1] + (e > 0 ? high : 0), prop.pos[2] + e * r); if (lo[0] > hi[0]) return; if (tail && !on) seen(k, (g) => g.apart(drawn, () => tail(g), true));
   const mid = lo.map((v, i) => (v + hi[i]!) / 2), at = [0, 1, 2].map((j) => axes.reduce((s, a, i) => s + a[j]! * mid[i]!, 0)) as V3;
   const sort: LooseKind = typeof kind === "string" ? LOOSE[kind] : kind, own = sort.bits?.some((b) => b.hex === undefined) ? mainly(drawn) : 0;
-  k.looseThings.push({ kind: own ? { ...sort, bits: sort.bits!.map((b) => ({ hex: own, ...b })) } : sort, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, hangs, drawn: on ? new Map() : drawn, on });
+  // what topples is met where it stands, not out at its elbows, and goes over the rim of its foot
+  let foot: number | undefined; if (sort.does === "topples") { const low = prop ? [[prop.pos[0] - r, 0, prop.pos[2] - r], [prop.pos[0] + r, 0, prop.pos[2] + r]] : [...drawn.values()].flatMap(({ pos }) => { const all: V3[] = []; for (let i = 0; i < pos.length; i += 3) if (pos[i + 1]! < lo[1] + 0.02) all.push([pos[i]!, pos[i + 1]!, pos[i + 2]!]); return all; }), span = [0, 2].map((j) => { const v = low.map((p) => p[j]!); return [Math.min(...v), Math.max(...v)] as const; }); foot = Math.max(...span.map(([a, b]) => (b - a) / 2)); for (const [j, [a, b]] of [[0, span[0]!], [2, span[1]!]] as const) { at[j] = (a + b) / 2; lo[j] = at[j]! - foot; hi[j] = at[j]! + foot; } }
+  const out = front === undefined ? undefined : front - mid[2]!, half = lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3;
+  k.looseThings.push({ kind: own ? { ...sort, bits: sort.bits!.map((b) => ({ hex: own, ...b })) } : sort, at, axes, half, far: out === undefined ? (slope?.far ?? 0) : out + half[2], either: slope?.either, prop, foot, front: out, hangs, drawn: on ? new Map() : drawn, on });
 }
 /** Draws a tree with snow on it, standing at `p` and `h` high, that lets go of it when a round goes through or something goes off beside it. It's the same tree after, only green from there on down, so it costs nothing until then. `wide` is how far its lowest branches reach. */
 export function laden(k: Kit, p: V3, h: number, wide: number, draw: () => void) {

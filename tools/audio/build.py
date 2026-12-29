@@ -475,6 +475,13 @@ for i, (n, user, a, d) in enumerate(((119465, 1819253, .08, .95), (861827, 71257
 # One stroke for the hit, then others of the same cable, each further off, for what comes back as it goes from clamp to clamp. The game moves it along the cable while it plays
 CABLE = lambda n, a, d: pk(flt(S(freesound(n, 367, 6545709, "cable"), a, d), 220))
 for i, takes in enumerate((((367012, 13.945, .95), (367012, 5.39, .8), (367011, 20.43, .7), (367011, 4.455, .5)), ((367012, 3.715, .95), (367011, 19.85, .55), (367012, 19.035, .7), (367012, 13.945, .7)), ((367011, 20.43, .75), (367012, 13.945, .8), (367012, 3.715, .8), (367011, 19.85, .55))), 1): out(f"cable_twang{i}", mix(2.1, *((fade(CABLE(*q), .001, .2), at, g) for q, at, g in zip(takes, (0, .36, .82, 1.36), (1, .4, .2, .1)))), -16, 88, i=.001, o=.3)
+# a dead escalator that's been shot, all real recordings, CC0 and at the speed they were made: it strains (metal crank groan) by kyles, a clunk off the end of a running gear (Running Gear) by Vurca starts each of its fits with a thud under it (Thuds, by Nic3_one), the long one grinds (Metallic Groan) by hinchinbrook over a ratchet's teeth (Plastic Grind Mechanism) by Joao_Janz,
+# and a lift that stalls (Elevator Stalling 2) by maxmaxmaxmaxmaxmaxmax runs down under the end. `FITS` in src/game/fixtures.ts moves the steps in time with this
+MALL = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "closingdown"), a, d), lo))
+clank, teeth = MALL(315753, 3200265, 8.86, .6, 60), MALL(477630, 9961300, 0, 1.25, 120)
+out("escalator_grind", mix(3.9, (clank, 0, .45), (fade(MALL(453333, 612689, .54, 1.0, 60), .08, .12), .06, .55), (clank, .98, 1.2), (clunk, 1.0, .9), (fade(MALL(496836, 9847211, 4.52, 1.35, 60), .01, .25), 1.55, .6), (teeth, 1.5, .4), (clank, 2.88, 1.3), (clunk, 2.9, 1.1), (fade(MALL(439435, 8080193, .52, 1.0, 70), .02, .7), 2.92, .4)), -15, 96, i=.002, o=.5)
+# a shop dummy going over: a hollow plastic box dropped (hollow plastic box, dropped, and the second of them) by Lemato, CC0, at the speed it was recorded
+for i, n in enumerate((697092, 697091), 1): out(f"dummy_drop{i}", MALL(n, 6944547, 0, .46, 60), -17, 80, i=.001, o=.08)
 # a windmill's sails shoved round, and creaking as they turn, one real windmill (S30-12 Windmill turning and creaking) by craigsmith, CC0 and at the speed it was made
 out("mill_jerk", LOOSE(675532, 2524442, 9.5, 1.4, 60), -17, 80, i=.004, o=.4)
 for i, (a, d) in enumerate(((7.42, .95), (8.72, .68), (12.5, .75), (11.05, .9)), 1): out(f"mill_creak{i}", LOOSE(675532, 2524442, a, d, 60), -20, 80, i=.02, o=.2)

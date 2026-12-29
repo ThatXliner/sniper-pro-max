@@ -5,16 +5,25 @@ import { flat } from "../../shapes";
 import { bigLeaf } from "../../parts/green";
 import { blend, lathe, lump, near, turned, uneven, type Luck } from "../../parts/hand";
 import { limb, loft, mix, noise, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
+import { ESCALATOR, grinds, hullOf, machine, sprouts } from "../../parts/machine";
 import { cup, mug, scrap, write } from "../../parts/odds";
 import { board, till } from "./goods";
 
 const UP: V3 = [0, 1, 0], TAU = Math.PI * 2, STEEL = 0xa8b0b6, PALE = 0xf0e8dc, INK = 0x24262a, RED = 0xc23a2e, bare = { soup: false, solid: false } as const;
 const bx = (g: Kit, s: SurfaceId, x: number, y: number, z: number, w: number, h: number, d: number, tint: number, bevel = 0, o: { yaw?: number; pitch?: number; roll?: number } = {}) => g.box(s, x, y, z, w, h, d, { solid: false, tint, bevel, ...o });
 
+/** A flat outline of [z, y] made as thick as `x` to either side, as a shape for a round to meet. */
+function prismOf(x: number, line: readonly V2[]) { const n = line.length, pos = [-x, x].flatMap((e) => line.flatMap(([z, y]) => [e, y, z])), idx: number[] = []; for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(i, j, j + n, i, j + n, i + n); if (i > 1) idx.push(0, i - 1, i, n, n + i, n + i - 1); } return { pos, idx }; }
+const joined = (all: readonly { pos: number[]; idx: number[] }[]) => all.reduce((a, b) => ({ pos: [...a.pos, ...b.pos], idx: [...a.idx, ...b.idx.map((i) => i + a.pos.length / 3)] }));
 /** The sides, rails and steps of an escalator that climbs `rise` over `run` along +z. */
 export function escalatorLook(g: Kit, l: Luck, run: number, rise: number, w: number, tint: number) {
   const n = Math.round(rise / 0.21), h = w / 2, slope = rise / run, S = (t: number, up: number): V2 => [t, slope * t + up], sh = rise / n, sr = run / n, dark = blend(tint, 0, 0.35);
-  for (let i = 0; i < n; i++) { const y = sh * i, z = sr * i; flat(g, "tread", [[-h, y + sh, z + sr], [h, y + sh, z + sr], [h, y + sh, z], [-h, y + sh, z]], 0xc4c8cc, false); flat(g, "tread", [[h, y, z], [-h, y, z], [-h, y + sh, z], [h, y + sh, z]], 0x6a6e74, false); flat(g, "paint", [[-h, y + sh + 0.002, z + 0.035], [h, y + sh + 0.002, z + 0.035], [h, y + sh + 0.002, z], [-h, y + sh + 0.002, z]], 0xe0b030, false); }
+  // the steps go round one place when it's hit: all of them up the slope, but the top one, which goes flat under its plate as the next takes its place, and one more that comes up out of the floor
+  const tall = Math.hypot(sh, sr), step = (i: number) => { const y = sh * i, z = sr * i; flat(g, "tread", [[-h, y + sh, z + sr], [h, y + sh, z + sr], [h, y + sh, z], [-h, y + sh, z]], 0xc4c8cc, false); flat(g, "tread", [[h, y, z], [-h, y, z], [-h, y + sh, z], [h, y + sh, z]], 0x6a6e74, false); flat(g, "paint", [[-h, y + sh + 0.002, z + 0.035], [h, y + sh + 0.002, z + 0.035], [h, y + sh + 0.002, z], [-h, y + sh + 0.002, z]], 0xe0b030, false); }, climb: V3 = [0, sh / tall, sr / tall];
+  const under = prismOf(h + 0.15, [[0.9, -0.01], [run, rise - 0.37], [run, rise - 0.92], [2.2, -0.01]]), stops = [[-0.02, 0.5], [run - 0.12, rise + 0.44]] as const;
+  machine(g, ESCALATOR, [grinds(climb, tall, () => { for (let i = 0; i < n - 1; i++) step(i); }), grinds([0, 0, 1], sr, () => step(n - 1)), sprouts([0, 0, 0], climb, tall, () => step(0))], { cue: "escalator_grind", spills: { what: "grit", at: [0, 0.12, 0], way: [0, rise, run] }, hull: joined([prismOf(h, [[0, 0], [run, rise], [run, rise + 0.02], [0, sh + 0.02]]), under, ...stops.flatMap(([z, y]) => [-1, 1].map((e) => hullOf([e * (h + 0.09) - 0.13, y - 0.12, z - 0.12], [e * (h + 0.09) + 0.13, y + 0.12, z + 0.12])))]) });
+  // the red button nobody was ever sure they should press, at each end and on both sides
+  for (const [z, y] of stops) for (const e of [-1, 1]) for (const o of [-1, 1]) { const x = e * (h + 0.09) + o * 0.046; bx(g, "paint", x + o * 0.006, y - 0.085, z, 0.014, 0.17, 0.15, 0xe8c040); lathe(g, "paint", [x + o * 0.012, y + 0.024, z], [[0.032, 0], [0.03, 0.02], [0.047, 0.026], [0.038, 0.042], [0, 0.046]], { seg: 10, roll: (-o * Math.PI) / 2, tint: (_, j) => rgb(j < 2 ? INK : 0xd02a20) }); write(g, "STOP", [x + o * 0.0145, y - 0.055, z], [0, 0, -o], UP, 0.034, INK, { middle: true }); }
   for (const [z, y] of [[-0.55, 0.004], [run, rise + 0.004]] as const) { bx(g, "tread", 0, y - 0.002, z + 0.26, w + 0.12, 0.008, 0.52, 0xd4d8dc); flat(g, "paint", [[-h, y + 0.008, z + (y > 1 ? 0.07 : 0.5)], [h, y + 0.008, z + (y > 1 ? 0.07 : 0.5)], [h, y + 0.008, z + (y > 1 ? 0.02 : 0.45)], [-h, y + 0.008, z + (y > 1 ? 0.02 : 0.45)]], 0xe0b030, false); }
   // one outline for the panel, the trim and the belt: round at both ends
   const nose: V2[] = [], tail: V2[] = []; for (let i = 0; i <= 6; i++) { const a = -Math.PI / 2 - (i / 6) * Math.PI * 0.86; nose.push([-0.16 + Math.cos(a) * 0.34, 0.6 + Math.sin(a) * 0.34]); } for (let i = 0; i <= 6; i++) { const a = Math.PI / 2 - (i / 6) * Math.PI; tail.push([run + 0.04 + Math.cos(a) * 0.3, rise + 0.62 + Math.sin(a) * 0.3]); }

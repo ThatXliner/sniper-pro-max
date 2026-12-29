@@ -37,6 +37,11 @@ export const spins = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Tim
 export const sways = (pivot: V3, axis: V3, by: number, times: number, draw: () => void, o?: Timing) => part("sway", pivot, axis, by, draw, { ...o, times });
 /** Falls flat, `by` of the way round `axis` through `pivot`, away from the hit, lies there, and pops back up just before the machine stops: a target. */
 export const falls = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Timing) => part("fall", pivot, axis, by, draw, o);
+/** What goes round, up and over a dead escalator: it groans, grinds on by one step, which is `pitch` metres along `axis`, shudders and dies. There it has to look as it was built. `ESCALATOR` is how long that takes. */
+export const grinds = (axis: V3, pitch: number, draw: () => void) => part("grind", [0, 0, 0], axis, pitch, draw);
+/** The step that comes up behind those, out of `foot`, and is out of sight till then. Draw it where the first of them is. */
+export const sprouts = (foot: V3, axis: V3, pitch: number, draw: () => void) => part("sprout", foot, axis, pitch, draw);
+export const ESCALATOR = 3.7;
 /** Drawn as it will hang from `pivot`, and out of sight until the machine lets it fall the last `far` metres and swing about `axis`. From then on it's `hung` like anything else. */
 export const drops = (pivot: V3, axis: V3, far: number, draw: () => void, hang: Hang = {}, o?: Timing): Made => ({ ...part("drop", pivot, axis, far, draw, o), hang });
 /** The puck of a strongman's tower. A hit on the `button` shoots it up as far as the round was hard, `by` metres from `at`, where it's drawn, at most, and a hard enough one rings bell `rings` up there. It comes down to `below` metres under where it's drawn. `pad` is where a blast has to reach. */

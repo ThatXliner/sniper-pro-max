@@ -3,6 +3,7 @@ import type { Kit } from "../../kit";
 import { barrier, beam, on, paint, pole, prism, step, unseen, type Dir, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
 import { bush, fern, bigLeaf, ivy } from "../../parts/green";
 import { blend, instead, luck, seen } from "../../parts/hand";
+import { leafy, loose } from "../../parts/loose";
 import { place } from "../../parts/plan";
 import { spread } from "../../parts/ways";
 import { escalatorLook, trolleyLook } from "./fixtures";
@@ -28,10 +29,12 @@ export function escalator(k: Kit, x: number, y: number, z: number, dir: Dir, ris
     const low = 2.1 / (rise / run); prism(k, paint("paint", 0xc8c4bc), "x", -h - 0.1, h + 0.1, [[1.6, 0], [Math.min(low + 0.6, run), 0], [Math.min(low + 0.6, run), (rise * Math.min(low + 0.6, run)) / run - 0.8], [1.6, 0.05]]);
   });
 }
+/** How the shrubs shed when they're shot: a handful at a time. */
+export const SHRUB = { leaf: 0.2, many: 45, times: 3 };
 /** A planter nobody has pruned for years: a box to crouch behind, and what's living in it. */
 export function planter(k: Kit, x: number, y: number, z: number, w: number, d: number, o: { h?: number; tint?: number; tall?: number; n?: number } = {}) {
   const h = o.h ?? 0.95, tint = o.tint ?? CREAM; k.box("limewash", x, y, z, w, h - 0.08, d, { tint, bevel: 0 }); k.box("wood", x, y + h - 0.1, z, w + 0.14, 0.1, d + 0.14, { tint: 0xb88860, bevel: 0.02 }); k.box("soil", x, y + h, z, w - 0.2, 0.02, d - 0.2, { solid: false, bevel: 0 });
-  const n = o.n ?? Math.max(2, Math.round((w * d) / 1.3)); for (let i = 0; i < n; i++) { const a = x + k.rand(-0.5, 0.5) * (w - 0.7), c = z + k.rand(-0.5, 0.5) * (d - 0.7), kind = i % 3; if (kind === 0) bush(k, [a, y + h, c], { r: k.rand(0.4, 0.6), h: k.rand(0.45, 0.75) * (o.tall ?? 1), cell: "broad" }); else if (kind === 1) fern(k, [a, y + h, c], k.rand(0.5, 0.75)); else bigLeaf(k, [a, y + h, c], k.rand(0.5, 0.8) * (o.tall ?? 1)); }
+  const n = o.n ?? Math.max(2, Math.round((w * d) / 1.3)); leafy(k, () => { for (let i = 0; i < n; i++) { const a = x + k.rand(-0.5, 0.5) * (w - 0.7), c = z + k.rand(-0.5, 0.5) * (d - 0.7), kind = i % 3; if (kind === 0) bush(k, [a, y + h, c], { r: k.rand(0.4, 0.6), h: k.rand(0.45, 0.75) * (o.tall ?? 1), cell: "broad" }); else if (kind === 1) fern(k, [a, y + h, c], k.rand(0.5, 0.75)); else bigLeaf(k, [a, y + h, c], k.rand(0.5, 0.8) * (o.tall ?? 1)); } }, SHRUB);
   const long = w > d, p: V3 = long ? [x - w / 2, y + h * 0.95, z + d / 2 - 0.02] : [x + w / 2 - 0.02, y + h * 0.95, z + d / 2], q: V3 = long ? [x + w / 2, y + h * 0.95, z + d / 2 - 0.02] : [x + w / 2 - 0.02, y + h * 0.95, z - d / 2]; drape(k, [p[0], y, p[2]], [q[0], y, q[2]], h, 1);
   const l = luck([x, y, z], 4); seen(k, (g) => { g.box("limewash", x, y, z, w + 0.05, 0.07, d + 0.05, { solid: false, bevel: 0, tint: blend(tint, 0, 0.5) }); if (l.one(3)) g.box("paint", x + (long ? l(-0.3, 0.3) * w : (w / 2 + 0.012)), y + h * 0.42, z + (long ? d / 2 + 0.012 : l(-0.3, 0.3) * d), long ? 0.34 : 0.012, 0.16, long ? 0.012 : 0.34, { solid: false, bevel: 0, tint: 0xb8944a }); });
 }
@@ -65,7 +68,7 @@ export function rack(k: Kit, x: number, y: number, z: number, yaw: number, tints
 /** A shop dummy, still dressed for a summer long gone. */
 export function dummy(k: Kit, x: number, y: number, z: number, yaw: number, tint: number) {
   const was = () => { const t = { solid: false, tint: 0xf4ece0 } as const; k.cyl("zinc", 0, 0, 0, 0.24, 0.24, 0.03, 14, { solid: false }); for (const e of [-0.09, 0.09]) k.cyl("limewash", e, 0.03, 0, 0.05, 0.085, 0.85, 8, t); k.cyl("cloth", 0, 0.62, 0, 0.24, 0.15, 0.42, 10, { solid: false, tint }); k.cyl("cloth", 0, 1.02, 0, 0.14, 0.2, 0.42, 10, { solid: false, tint }); k.cyl("limewash", 0, 1.43, 0, 0.055, 0.05, 0.12, 8, t); k.cyl("limewash", 0, 1.53, 0, 0.085, 0.09, 0.2, 10, t); for (const e of [-1, 1]) pole(k, paint("limewash", 0xf4ece0), [e * 0.2, 1.4, 0], [e * 0.3, 0.85, 0.08], 0.04); };
-  place(k, { x, y, z, yaw }, () => { const l = luck([0, 0, 0], 2); instead(k, was, (g) => mannequin(g, l, tint)); });
+  place(k, { x, y, z, yaw }, () => { const l = luck([0, 0, 0], 2); instead(k, was, (g) => loose(g, "dummy", (q) => mannequin(q, l, tint))); });
 }
 /** A table piled with whatever wouldn't sell. */
 export function bargains(k: Kit, x: number, y: number, z: number, w = 2.2, d = 1.1, cloth = 0xc8402f) {

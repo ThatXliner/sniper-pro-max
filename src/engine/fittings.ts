@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Board, Fixtures, Hit } from "../game/fixtures";
-import { flight, opens } from "../game/fixtures";
+import { flight, FITS, opens } from "../game/fixtures";
 import type { LooseThings } from "../game/loose";
 import type { Part, Work } from "../world/kit";
 import { ECHOES, onLine } from "../world/parts/machine";
@@ -27,6 +27,13 @@ const SAGS = 0.34;
 /** Seconds what falls flat takes to go down, and to pop up and stop wobbling. */
 const FLAT = 0.16;
 export const POPS = 0.8;
+/** Metres an escalator's steps shake by while it strains, and by as it sticks. */
+const STRAINS = 0.006, STICKS = 0.016;
+/** How far a dead escalator's steps have got `s` seconds after it was hit, as a share of one step of `by` metres. It never goes back but for its shaking, and what it does last is lie still. */
+function ground(s: number, secs: number, by: number) {
+  let far = 0, shakes = s < FITS[0][0] ? STRAINS * s : 0; for (const [at, long, to, sticks] of FITS) { if (s < at) break; const k = Math.min(1, (s - at) / long), turns = Math.PI * 2 * sticks; far += (to - far) * (k - (0.9 * Math.sin(turns * k)) / turns); shakes = STICKS * Math.exp((at - s) * 5); }
+  return far + (Math.sin(s * 78) * shakes * clamp((secs - s) * 2, 0, 1)) / by;
+}
 /** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. `lean` is 1 or -1, for what leans whichever way it's pushed. */
 export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way, of = 1 }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
   const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1);
@@ -37,6 +44,7 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, wa
   }
   A.set(...axis);
   if (move === "shed") return null; if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
+  if (move === "sprout") { const big = t % 1 ? Math.max(0, ground(t * secs, secs, by)) : 0, [a, b, c] = axis.map((v) => (Math.abs(v) > 1e-3 ? big : +(big > 0))) as [number, number, number]; return M.makeTranslation(x, y, z).multiply(N.makeScale(a, b, c)).multiply(N.makeTranslation(-x, -y, -z)); }
   const about = (turn: number, up = 0) => M.makeTranslation(x, y + up, z).multiply(N.makeRotationAxis(A, turn)).multiply(N.makeTranslation(-x, -y, -z));
   if (move === "drop") {
     if (!t) return M.makeTranslation(x, y, z).multiply(N.makeScale(0, 0, 0)).multiply(N.makeTranslation(-x, -y, -z)); if (t === 1) return null;
@@ -45,6 +53,7 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, wa
   }
   if (move === "sag") { if (!t) return null; const s = t * secs, on = s - SAGS; return about(by * (on < 0 ? (s / SAGS) ** 2 : 1 - 0.3 * Math.abs(Math.sin(on * 9)) * Math.exp(-3.5 * on) * (1 - t))); }
   if (!t || (t === 1 && move !== "shift" && move !== "ride" && (move !== "turn" || Number.isInteger(by)))) return null;
+  if (move === "grind") return M.makeTranslation(A.multiplyScalar(by * ground(t * secs, secs, by)));
   if (move === "turn") return about(smooth(t) * by * Math.PI * 2); if (move === "snap") { const s = t * secs; return about((s < SNAP ? (s / SNAP) ** 2 : 1 - smooth(clamp((t - 0.45) / 0.55, 0, 1))) * by * Math.PI * 2); }
   if (move === "shake") return about(by * Math.sin(t * times * Math.PI * 2) * Math.sin(t * Math.PI) ** 2);
   if (move === "fall") {
