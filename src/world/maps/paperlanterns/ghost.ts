@@ -34,6 +34,6 @@ export function prepare(k: Kit) {
   k.box = (s, x, y, z, w, h, d, o) => { if (k.batches !== kept) return bare[0](s, x, y, z, w, h, d, o); const b = o?.bevel; if (!b || b > 0.0155) return drawn[0].call(k, s, x, y, z, w, h, d, o); o.bevel = 0; drawn[0].call(k, s, x, y, z, w, h, d, o); o.bevel = b; };
   k.cyl = (s, x, y, z, r0, r1, h, seg, o) => { if (k.batches !== kept) bare[1](s, x, y, z, r0, r1, h, seg, o); else drawn[1].call(k, s, x, y, z, r0, r1, h, seg, o); };
   k.poly = (s, pts, n, uv, tint, solid, soup) => { if (k.batches !== kept) bare[2](s, pts, n, uv, tint, solid, soup); else drawn[2].call(k, s, pts, n, uv, tint, solid, soup); };
-  k.drape = (a, b, c, d, sag, tints, stripes) => { if (k.batches !== kept) bare[3](a, b, c, d, sag, tints, stripes); else drawn[3].call(k, a, b, c, d, sag, tints, stripes); };
+  k.drape = (a, b, c, d, sag, tints, stripes, held) => { if (k.batches !== kept) bare[3](a, b, c, d, sag, tints, stripes); else drawn[3].call(k, a, b, c, d, sag, tints, stripes, held); };
   k.sack = (...a) => { if (k.batches === kept) drawn[4].apply(k, a); };
 }

@@ -82,7 +82,7 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Mate
   const s: Surface = surfaceOf(id), mean = albedo[s.tex] as number[];
   if (s.leaf) {
     m = new THREE.MeshStandardMaterial({ color: s.tint ?? 0xffffff, map: surfaceMap(s.tex, "diff"), alphaMap: surfaceMap(s.tex, "arm"), alphaTest: 0.4, alphaToCoverage: true, roughness: s.rough ?? 1, metalness: 0, vertexColors: true, side: THREE.DoubleSide });
-    m.color.multiplyScalar(s.gain ?? 1); lit(m, "world", { cloth: true, leaf: true }); materials.set(key, m); return m;
+    m.color.multiplyScalar(s.gain ?? 1); lit(m, "world", { cloth: true, leaf: true, gives: "plant" }); materials.set(key, m); return m;
   }
   if (s.decal) {
     m = new THREE.MeshStandardMaterial({ map: surfaceMap(s.tex, "diff"), alphaMap: surfaceMap(s.tex, "arm"), normalMap: s.decal === "relief" ? surfaceMap(s.tex, "nor") : null, roughness: s.rough ?? 1, metalness: 0, vertexColors: true, transparent: true, depthWrite: false });
@@ -106,7 +106,7 @@ function surfaceMaterial(id: SurfaceId, laid = false, rough = false): THREE.Mate
   if (s.even) { m.map = m.metalnessMap = m.aoMap = null; m.metalness = 0; m.color.setRGB(...surfaceAlbedo(id)); m.normalScale.setScalar(s.worn ? 0.26 : 0.12); }
   if (s.emissive !== undefined) { m.map = null; m.color.set(0); m.emissive.set(s.emissive); m.emissiveIntensity = s.glow ?? 1; }
   if (laid) m.alphaToCoverage = true;
-  lit(m, "world", { grime: s.grime, cloth: id === "cloth", laid, extraFragment: [s.dune ? DUNE(mean) : "", s.land ? LAND(mean) : "", laid ? LAID(mean) : ""].join("") || undefined });
+  lit(m, "world", { grime: s.grime, cloth: id === "cloth", gives: id === "cloth" ? "cloth" : undefined, laid, extraFragment: [s.dune ? DUNE(mean) : "", s.land ? LAND(mean) : "", laid ? LAID(mean) : ""].join("") || undefined });
   if (s.deep) relief(m, { deep: s.deep, land: s.land, slopes: s.slopes, tile: s.tile });
   if (s.weathered !== undefined) weathered(m, s.weathered); if (s.dune) damp(m);
   if (s.worn) worn(m, s.worn);
@@ -175,6 +175,7 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
     g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(b.uv, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(b.col, 3));
     if (b.fade) { const fade = new Float32Array(b.pos.length / 3).fill(2); fade.set(b.fade); g.setAttribute("fade", new THREE.BufferAttribute(fade, 1)); }
+    if (b.free) { const free = new Float32Array(b.pos.length / 3); free.set(b.free); g.setAttribute("free", new THREE.BufferAttribute(free, 1)); }
     let most = 0; for (let i = 0; i < b.idx.length; i++) most = Math.max(most, b.idx[i]!); g.setIndex(new THREE.BufferAttribute(new (most < 65535 ? Uint16Array : Uint32Array)(b.idx), 1)); return g;
   };
   for (const [id, b] of kit.batches) {

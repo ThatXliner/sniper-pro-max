@@ -36,8 +36,8 @@ export function quick(k: Kit) {
     if (!G.on) return cyl.call(k, s, x, y, z, r0, r1, h, seg, o); const c = linear(o.tint ?? 0xffffff), hard = o.solid ?? true, R = new Turned(o.yaw, o.pitch, o.roll), ring = (r: number, t: number) => Array.from({ length: seg }, (_, i): V3 => { const a = (i / seg) * Math.PI * 2, u = Math.cos(a) * r, v = Math.sin(a) * r; return [x + R.x(u, t, v), y + R.y(u, t, v), z + R.z(u, t, v)]; }), lo = ring(r0, 0), hi = ring(r1, h);
     for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; k.tri(s, lo[i]!, hi[i]!, hi[j]!, c, hard); k.tri(s, lo[i]!, hi[j]!, lo[j]!, c, hard); if (i > 0 && i < seg - 1) { k.tri(s, hi[0]!, hi[j]!, hi[i]!, c, hard); k.tri(s, lo[0]!, lo[i]!, lo[j]!, c, hard); } }
   };
-  k.drape = function (a, b, c, d, sag, tints, stripes = 1) {
-    if (!G.on) return drape.call(k, a, b, c, d, sag, tints, stripes); const U = Math.max(8, stripes), V = 8, l = (p: number, q: number, t: number) => p + (q - p) * t;
+  k.drape = function (a, b, c, d, sag, tints, stripes = 1, held) {
+    if (!G.on) return drape.call(k, a, b, c, d, sag, tints, stripes, held); const U = Math.max(8, stripes), V = 8, l = (p: number, q: number, t: number) => p + (q - p) * t;
     const at = (u: number, v: number): V3 => { const s = 4 * u * (1 - u) * (0.35 + 0.65 * 4 * v * (1 - v)) * sag, f = Math.sin(u * 21 + v * 5) * 0.02, P = (i: 0 | 1 | 2) => l(l(a[i], b[i], u), l(d[i], c[i], u), v); return [P(0), P(1) - (s + f), P(2)]; }, grid = Array.from({ length: U + 1 }, (_, i) => Array.from({ length: V + 1 }, (_, j) => at(i / U, j / V)));
     for (let i = 0; i < U; i++) for (let j = 0, col = linear(tints[Math.floor((i / U) * stripes) % tints.length]!); j < V; j++) { const p = grid[i]![j]!, q = grid[i + 1]![j]!, r = grid[i + 1]![j + 1]!, t = grid[i]![j + 1]!; k.tri("cloth", p, q, r, col, false, MILK); k.tri("cloth", p, r, t, col, false, MILK); }
   };

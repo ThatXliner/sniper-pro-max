@@ -68,6 +68,6 @@ export function banner(k: Kit, p: V3, tints: number[], high = 4.5, along: [numbe
 /** Cloth hung flat down a wall, with a swallow tail. */
 export function hanging(f: Face, u: number, top: number, w: number, long: number, tints: number[]) {
   const [ox, oz] = step(f.side), X = f.side[0] === "x", P = (v: number, y: number): V3 => X ? [f.at + ox * 0.1, y, v] : [v, y, f.at + oz * 0.1]; on(f, "wood", u, top, 0.1, w + 0.3, 0.07, 0.07, { tint: OAK });
-  f.k.drape(P(u - w / 2, top), P(u + w / 2, top), P(u + w / 2, top - long), P(u - w / 2, top - long), 0.02, tints, tints.length > 1 ? 3 : 1);
+  f.k.drape(P(u - w / 2, top), P(u + w / 2, top), P(u + w / 2, top - long), P(u - w / 2, top - long), 0.02, tints, tints.length > 1 ? 3 : 1, "wall");
   on(f, "cloth", u, top - long * 0.5, 0.05, w * 0.36, w * 0.36, 0.02, { tint: 0xe8c060, ...(X ? { pitch: Math.PI / 4 } : { roll: Math.PI / 4 }) });
 }

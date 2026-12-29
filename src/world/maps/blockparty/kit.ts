@@ -1,3 +1,4 @@
+import { hung } from "../../parts/hand";
 import type { Kit } from "../../kit";
 import { flatRoof, skin as wrap } from "../../parts/buildings";
 import { CREAM, on, opposite, paint, spot, step, STONE, yawOf, type Dir, type Face, type Paint, type Rect, type V3 } from "../../parts/forms";
@@ -123,7 +124,7 @@ function flag(k: Kit, p: V3, d: readonly [number, number], tint: number, sway: n
 /** Little flags on a line. */
 export function bunting(k: Kit, a: V3, b: V3, sag: number, cloth = [0xe0483a, 0xf0c040, 0x3a90a8, 0xf4ece0, 0x58a060, 0xe88ab0]) {
   const at = rope(k, a, b, sag), n = Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 0.62), L = Math.hypot(b[0] - a[0], b[2] - a[2]), d = [(b[0] - a[0]) / L, (b[2] - a[2]) / L] as const;
-  for (let i = 1; i < n; i++) { const p = at(i / n), t = cloth[i % cloth.length]!, sway = k.rand(-0.09, 0.09); later(k, () => flag(k, p, d, t, sway, i));
+  for (let i = 1; i < n; i++) { const p = at(i / n), t = cloth[i % cloth.length]!, sway = k.rand(-0.09, 0.09); later(k, () => hung(k, () => flag(k, p, d, t, sway, i)));
     ghost(k, () => k.poly("cloth", [[p[0] - d[0] * 0.19, p[1], p[2] - d[1] * 0.19], [p[0] - d[1] * sway, p[1] - 0.46, p[2] + d[0] * sway], [p[0] + d[0] * 0.19, p[1], p[2] + d[1] * 0.19]], [-d[1], 0, d[0]], [[0, 0], [0.2, 0.4], [0.4, 0]], t, false, false)); }
 }
 const string = (k: Kit, a: V3, b: V3) => { const e = 0.008; for (const s of [1, -1]) k.poly("cloth", s > 0 ? [[a[0] - e, a[1], a[2]], [a[0] + e, a[1], a[2]], b] : [b, [a[0] + e, a[1], a[2]], [a[0] - e, a[1], a[2]]], [0, 0, s], [[0, 0], [0.01, 0], [0, 1]], 0xf4ece0, false); };

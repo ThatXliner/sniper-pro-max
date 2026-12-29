@@ -2,7 +2,7 @@
  * What makes one of a thing differ from the next, without moving anything that matters. A finished map has its light baked and its bots' jumps worked out, so its solid shapes and the kit's own dice have to come out exactly as they were.
  * Take chances from `luck`, which goes by where on the map a thing stands, and draw with `seen` or `instead`, which only add to the picture.
  */
-import { Kit, Turned, vertex, type Batch } from "../kit";
+import { Kit, Turned, freed, vertex, type Batch } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import { batch, hash, mix, noise, rgb, type V2, type V3 } from "./mesh";
 
@@ -30,10 +30,10 @@ export function instead(k: Kit, was: () => void, now: (g: Kit) => void) { const 
 export const sizes = (k: Kit) => { const was = new Map<SurfaceId, readonly [number, number]>(); for (const [s, b] of k.batches) was.set(s, [b.pos.length / 3, b.idx.length]); return was; };
 /** Closes the gaps where faces went: drops the corners from `v0` on that no triangle from `i0` on still uses. */
 export function squeeze(b: Batch, v0: number, i0: number) {
-  const { pos, nor, col, uv, idx } = b, n = pos.length / 3, move = new Int32Array(n - v0).fill(-1); let w = v0;
+  const { pos, nor, col, uv, idx, free } = b, n = pos.length / 3, move = new Int32Array(n - v0).fill(-1); let w = v0;
   for (let i = i0; i < idx.length; i++) move[idx[i]! - v0] = 1;
-  for (let v = v0; v < n; v++) if (move[v - v0]! > 0) { move[v - v0] = w; if (w !== v) { for (let j = 0; j < 3; j++) { pos[w * 3 + j] = pos[v * 3 + j]!; nor[w * 3 + j] = nor[v * 3 + j]!; col[w * 3 + j] = col[v * 3 + j]!; } uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; } w++; }
-  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; for (let i = i0; i < idx.length; i++) idx[i] = move[idx[i]! - v0]!;
+  for (let v = v0; v < n; v++) if (move[v - v0]! > 0) { move[v - v0] = w; if (w !== v) { for (let j = 0; j < 3; j++) { pos[w * 3 + j] = pos[v * 3 + j]!; nor[w * 3 + j] = nor[v * 3 + j]!; col[w * 3 + j] = col[v * 3 + j]!; } uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (free) free[w] = free[v] ?? 0; } w++; }
+  if (w === n) return; pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (free && free.length > w) free.length = w; for (let i = i0; i < idx.length; i++) idx[i] = move[idx[i]! - v0]!;
 }
 /** Builds, then takes away the faces that point the way `hidden` says, for sides that nobody can get to see. The bake keeps them. */
 export function pare(k: Kit, make: () => void, hidden: (x: number, y: number, z: number) => boolean) {
@@ -48,6 +48,12 @@ export function pare(k: Kit, make: () => void, hidden: (x: number, y: number, z:
 export function stain(k: Kit, make: () => void, f: (p: V3, n: V3) => number | V3) {
   const was = new Map([...k.batches].map(([s, b]) => [s, b.pos.length])); make();
   for (const [s, b] of k.batches) for (let i = was.get(s) ?? 0; i < b.pos.length; i += 3) { const q = f([b.pos[i]!, b.pos[i + 1]!, b.pos[i + 2]!], [b.nor[i]!, b.nor[i + 1]!, b.nor[i + 2]!]), one = typeof q === "number"; for (let j = 0; j < 3; j++) b.col[i + j] = b.col[i + j]! * (one ? q : q[j]!); }
+}
+/** Builds, and lets the cloth or the leaves it drew move, in the wind and as people run by. `free` says how many metres of it there are between a corner and what holds it. Left out, it hangs from the highest of what was drawn. */
+export function hung(k: Kit, make: () => void, free?: (p: V3) => number, what: SurfaceId = "cloth") {
+  const was = k.batches.get(what)?.pos.length ?? 0; make(); const b = k.batches.get(what); if (!b || b.pos.length === was) return;
+  const { pos } = b, loose = freed(b); let top = -Infinity; if (!free) for (let i = was + 1; i < pos.length; i += 3) top = Math.max(top, pos[i]!);
+  for (let i = was; i < pos.length; i += 3) loose[i / 3] = free ? Math.max(0, free([pos[i]!, pos[i + 1]!, pos[i + 2]!])) : top - pos[i + 1]!;
 }
 /** One piece among many like it, cut from its own bit of wood or stone. One in `odd` was put in later and never matched. */
 export function own(k: Kit, l: Luck, make: () => void, by = 0.12, odd = 0) { const f = odd && l.one(odd) ? l.pick([0.55, 1.45, 1.6]) : l(1 - by, 1 + by), w = l(-by, by) * 0.35; stain(k, make, () => [f + w, f, f - w]); }

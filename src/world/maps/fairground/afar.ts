@@ -6,9 +6,9 @@ import { boxed } from "./quick";
 
 /** `squeeze` from parts/hand.ts, for lists where most things stay. */
 function squeeze(b: Batch, v0: number, i0: number) {
-  const { pos, nor, col, uv, idx } = b, n = pos.length / 3, move = new Int32Array(n - v0), E = idx.length; for (let i = i0; i < E; i++) move[idx[i]! - v0] = 1; let v = v0; while (v < n && move[v - v0]) { move[v - v0] = v; v++; } if (v === n) return; let w = v, a = v * 3;
-  for (let c = a; v < n; v++, c += 3) if (move[v - v0]) { move[v - v0] = w; pos[a] = pos[c]!; pos[a + 1] = pos[c + 1]!; pos[a + 2] = pos[c + 2]!; nor[a] = nor[c]!; nor[a + 1] = nor[c + 1]!; nor[a + 2] = nor[c + 2]!; col[a] = col[c]!; col[a + 1] = col[c + 1]!; col[a + 2] = col[c + 2]!; uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; w++; a += 3; }
-  pos.length = nor.length = col.length = w * 3; uv.length = w * 2; for (let i = i0; i < E; i++) idx[i] = move[idx[i]! - v0]!;
+  const { pos, nor, col, uv, idx, free } = b, n = pos.length / 3, move = new Int32Array(n - v0), E = idx.length; for (let i = i0; i < E; i++) move[idx[i]! - v0] = 1; let v = v0; while (v < n && move[v - v0]) { move[v - v0] = v; v++; } if (v === n) return; let w = v, a = v * 3;
+  for (let c = a; v < n; v++, c += 3) if (move[v - v0]) { move[v - v0] = w; pos[a] = pos[c]!; pos[a + 1] = pos[c + 1]!; pos[a + 2] = pos[c + 2]!; nor[a] = nor[c]!; nor[a + 1] = nor[c + 1]!; nor[a + 2] = nor[c + 2]!; col[a] = col[c]!; col[a + 1] = col[c + 1]!; col[a + 2] = col[c + 2]!; uv[w * 2] = uv[v * 2]!; uv[w * 2 + 1] = uv[v * 2 + 1]!; if (free) free[w] = free[v] ?? 0; w++; a += 3; }
+  pos.length = nor.length = col.length = w * 3; uv.length = w * 2; if (free) free.length = Math.min(free.length, w); for (let i = i0; i < E; i++) idx[i] = move[idx[i]! - v0]!;
 }
 /** Where anybody's eyes can be: inside the fence, from lying down to a jump off the top of the helter-skelter. */
 const X = 21, Z = 34, LOW = 0.3, HIGH = 9.5;

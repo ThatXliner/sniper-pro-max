@@ -1,7 +1,7 @@
 import type { Batch, Kit } from "../../kit";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
 import { IRON, paint, pole, type V2, type V3 } from "../../parts/forms";
-import { blend, lathe, luck, near, seen, sizes, turned, type Luck } from "../../parts/hand";
+import { hung, blend, lathe, luck, near, seen, sizes, turned, type Luck } from "../../parts/hand";
 import { add, batch, cross, hash, lerp, limb, mix, noise, rgb, skin, smooth, stick, sub, unit } from "../../parts/mesh";
 
 /*
@@ -151,7 +151,7 @@ export function washing(g: Kit, a: V3, b: V3, things: readonly (readonly [Wash, 
   const line = hang(a, b, 0.14, 14), L = b[0] - a[0], at = (u: number): V3 => { const t = u / L; return [a[0] + u, a[1] - 4 * t * (1 - t) * 0.14, a[2]]; }; rope(g, line, 0.007, 0xd8d0bc);
   for (const p of [a, b]) { board(g, [p[0] - 0.4, p[1] - 0.02, p[2]], [p[0] + 0.4, p[1] - 0.02, p[2]], 0.06, 0.07, OAK); rope(g, Array.from({ length: 7 }, (_, i): V3 => [p[0] + Math.sin(i * 1.6) * 0.062, p[1] - 0.05 + i * 0.012, p[2] + Math.cos(i * 1.6) * 0.062]), 0.007, 0xd8d0bc); }
   const peg = (u: number) => { const p = at(u); stick(g, "woodLight", add(p, [0, 0.035, 0.012]), add(p, [0, -0.06, 0.006]), 0.014, 0.012, 0xe0c898); }, cloth = (u: number, w: number, h: number, tint: (i: number, j: number) => number, o: { n?: number; m?: number; x?: (s: number, t: number) => number; top?: number } = {}) => {
-    const n = o.n ?? 8, m = o.m ?? 5, blow = (s: number, t: number) => 0.24 * t * t + 0.045 * Math.sin(s * 11 + u) * t + 0.03 * Math.sin(t * 6 + s * 4 + u); skin(g, "cloth", Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j): V3 => { const s = i / n, t = 1 - j / m, x = u + (o.x ? o.x(s, t) : s) * w, p = at(Math.max(0, Math.min(L, x))); return [p[0], p[1] - (o.top ?? 0) - t * h + 0.012 * Math.sin(s * 9) * t, p[2] + blow(s, t + (o.top ?? 0) * 0.6)]; })), { ...dress, crease: -1, sharp: true, tint: (i, j) => rgb(tint(i, j), 0.92 + 0.08 * Math.sin(i * 1.9)) });
+    const n = o.n ?? 8, m = o.m ?? 5, blow = (s: number, t: number) => 0.24 * t * t + 0.045 * Math.sin(s * 11 + u) * t + 0.03 * Math.sin(t * 6 + s * 4 + u); hung(g, () => skin(g, "cloth", Array.from({ length: n + 1 }, (_, i) => Array.from({ length: m + 1 }, (_, j): V3 => { const s = i / n, t = 1 - j / m, x = u + (o.x ? o.x(s, t) : s) * w, p = at(Math.max(0, Math.min(L, x))); return [p[0], p[1] - (o.top ?? 0) - t * h + 0.012 * Math.sin(s * 9) * t, p[2] + blow(s, t + (o.top ?? 0) * 0.6)]; })), { ...dress, crease: -1, sharp: true, tint: (i, j) => rgb(tint(i, j), 0.92 + 0.08 * Math.sin(i * 1.9)) }), (p) => a[1] - p[1] - 0.14);
   };
   for (const [what, u, hex] of things) {
     if (what === "sheet") { cloth(u, 1.5, 1.3, (_, j) => (j === 0 ? blend(hex, 0x8a90a8, 0.25) : hex), { n: 11, m: 6 }); for (const q of [0.03, 0.75, 1.47]) peg(u + q); }

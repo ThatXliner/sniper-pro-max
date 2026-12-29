@@ -1,7 +1,7 @@
 /** What the festival put up: paper lanterns and everything they hang from, banners, drying decks and the float. */
 import type { Kit } from "../../kit";
 import { barrier, beam, mix, on, paint, pole, solid, spot, step, unseen, type Dir, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
-import { instead, luck, near, seen } from "../../parts/hand";
+import { hung, instead, luck, near, seen } from "../../parts/hand";
 import { rgb, unit, cross } from "../../parts/mesh";
 import { landing, takeoff } from "../../parts/ways";
 import type { SurfaceId } from "../../surfaces";
@@ -83,8 +83,8 @@ export function dryingDeck(k: Kit, x0: number, x1: number, y: number, z0: number
 }
 /** Washing on a line between two posts. */
 export function washing(k: Kit, a: V3, b: V3, tints: number[]) {
-  const hung: { s: V3; t: V3; h: number; w: number; tint: number }[] = []; const p = wire(k, a, b, 0.14, 0.012), L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.floor(L / 1.25));
-  for (let i = 0; i < n; i++) instead(k, () => { const s = p((i + 0.14) / n), t = p((i + 0.86) / n), h = k.rand(0.8, 1.35), w = k.rand(0.02, 0.16), tint = k.pick(tints); k.drape([s[0], s[1], s[2]], [t[0], t[1], t[2]], [t[0] + w, t[1] - h, t[2] + w], [s[0] + w, s[1] - h, s[2] + w], 0.07, [tint]); hung.push({ s, t, h, w, tint }); }, (g) => dried(g, hung[i]!));
+  const wet: { s: V3; t: V3; h: number; w: number; tint: number }[] = []; const p = wire(k, a, b, 0.14, 0.012), L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.floor(L / 1.25));
+  for (let i = 0; i < n; i++) instead(k, () => { const s = p((i + 0.14) / n), t = p((i + 0.86) / n), h = k.rand(0.8, 1.35), w = k.rand(0.02, 0.16), tint = k.pick(tints); k.drape([s[0], s[1], s[2]], [t[0], t[1], t[2]], [t[0] + w, t[1] - h, t[2] + w], [s[0] + w, s[1] - h, s[2] + w], 0.07, [tint]); wet.push({ s, t, h, w, tint }); }, (g) => hung(g, () => dried(g, wet[i]!)));
 }
 /** One thing on a line: a sheet, two towels, or a cotton robe with its arms out. */
 function dried(g: Kit, { s, t, h, w, tint }: { s: V3; t: V3; h: number; w: number; tint: number }) {

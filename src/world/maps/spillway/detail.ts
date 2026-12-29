@@ -186,7 +186,7 @@ export function bury(k: Kit, floor: (x: number, y: number, z: number) => number 
       if (flatOn || (!big && [...C, at(0.5, 0.5, 0), at(0, 0.5, 0.5), at(0.5, 0, 0.5)].every((c) => deep(...c)))) continue;
       for (let j = 0; j < 3; j++) { const v = idx[i + j]!; move[v] = 1; b.idx.push(v); }
     }
-    for (let v = 0; v < n; v++) if (move[v]! > 0) { move[v] = w; if (b.fade && v < b.fade.length) fade.push(b.fade[v]!); if (w !== v) { for (let j = 0; j < 3; j++) { P[w * 3 + j] = P[v * 3 + j]!; b.nor[w * 3 + j] = b.nor[v * 3 + j]!; b.col[w * 3 + j] = b.col[v * 3 + j]!; } b.uv[w * 2] = b.uv[v * 2]!; b.uv[w * 2 + 1] = b.uv[v * 2 + 1]!; } w++; }
-    if (b.fade) b.fade = fade; P.length = b.nor.length = b.col.length = w * 3; b.uv.length = w * 2; for (let i = 0; i < b.idx.length; i++) b.idx[i] = move[b.idx[i]!]!;
+    for (let v = 0; v < n; v++) if (move[v]! > 0) { move[v] = w; if (b.fade && v < b.fade.length) fade.push(b.fade[v]!); if (b.free) b.free[w] = b.free[v] ?? 0; if (w !== v) { for (let j = 0; j < 3; j++) { P[w * 3 + j] = P[v * 3 + j]!; b.nor[w * 3 + j] = b.nor[v * 3 + j]!; b.col[w * 3 + j] = b.col[v * 3 + j]!; } b.uv[w * 2] = b.uv[v * 2]!; b.uv[w * 2 + 1] = b.uv[v * 2 + 1]!; } w++; }
+    if (b.fade) b.fade = fade; if (b.free) b.free.length = w; P.length = b.nor.length = b.col.length = w * 3; b.uv.length = w * 2; for (let i = 0; i < b.idx.length; i++) b.idx[i] = move[b.idx[i]!]!;
   }
 }

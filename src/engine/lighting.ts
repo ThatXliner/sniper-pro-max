@@ -3,6 +3,7 @@ import { liftPeople } from "./room";
 import { flourished, looks } from "./looks";
 import { RIM, sun } from "./rays";
 import { RICH, air } from "./rich";
+import { GIVE, stirring } from "./stir";
 import { TURN_GLSL, sky, view } from "./turn";
 
 /** Uniforms every lit material shares. Mutate `.value`, never replace the holder. */
@@ -105,7 +106,7 @@ export const BAND_GLSL = /* glsl */ `
         float spmBand( vec3 p ) { return ( p.y - uBand.z ) / 1.85 + ( spmNoise( vec3( p.x * 5.0, p.y * 2.6 - uTime * 2.2, p.z * 5.0 ) ) * 0.62 + spmNoise( vec3( p.x * 15.0, p.y * 8.0 - uTime * 3.5, p.z * 15.0 ) ) * 0.38 - 0.5 ) * 0.5; }`;
 
 export type LitKind = "world" | "prop" | "actor" | "viewmodel" | "studio";
-interface LitOpts { grime?: boolean; cloth?: boolean; /** lit the way its normals say from both sides, and stirring in the wind */ leaf?: boolean; /** ground with a ragged edge, see `Batch.fade` */ laid?: boolean; /** paint and dirt over a wall that's already drawn */ decal?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
+interface LitOpts { grime?: boolean; cloth?: boolean; /** lit the way its normals say from both sides, and stirring in the wind */ leaf?: boolean; /** gives way to people, rounds and blasts, see stir.ts */ gives?: "cloth" | "plant"; /** ground with a ragged edge, see `Batch.fade` */ laid?: boolean; /** paint and dirt over a wall that's already drawn */ decal?: boolean; objectDetail?: { map: THREE.Texture; scale: number; gain: number; mix: number }; extraFragment?: string; uniforms?: Record<string, THREE.IUniform> }
 
 const mirror = THREE.ShaderChunk.envmap_physical_pars_fragment.replace("uniform mat3 envMapRotation;", "").replace(/envMapRotation \* (\w+)/g, "spmSkyward( $1 )");
 const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
@@ -134,18 +135,19 @@ const WHITE = "3.4";
 export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind, o: LitOpts = {}): T {
   const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() }, uFlare: { value: new THREE.Vector2() } });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared, view, sky, looks, sun, air, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
+    Object.assign(s.uniforms, shared, view, sky, looks, sun, air, o.gives ? stirring : {}, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
     if (o.objectDetail) { const { map, scale, gain, mix } = o.objectDetail; s.uniforms.uDetail = { value: map }; /* numbers in the text would make each paint a shader of its own */ s.uniforms.uDetailBy = { value: new THREE.Vector3(scale, gain, mix) }; }
     s.vertexShader = s.vertexShader
       .replace("#include <common>", `#include <common>
         varying vec3 vSpmPos; varying vec3 vSpmN; varying vec3 vSpmObj; varying vec3 vSpmObjN;
-        ${o.laid || o.decal ? "attribute float fade; varying float vFade;" : ""}${o.leaf ? "uniform float uTime;" : ""}
+        ${o.laid || o.decal ? "attribute float fade; varying float vFade;" : ""}${o.leaf || o.gives ? "uniform float uTime;" : ""}${o.gives ? GIVE.head : ""}
         ${body ? "uniform vec2 uFlare;" : ""}${kind === "viewmodel" ? "uniform mat4 uVmProj; uniform vec4 uVmGone;" : ""}`)
-      .replace("#include <begin_vertex>", `#include <begin_vertex>${o.leaf ? `
+      .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>${o.gives ? GIVE[o.gives] : ""}`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>${o.gives ? "\n        transformed += spmMoved;" : ""}${o.leaf ? `
         transformed += vec3( sin( uTime * 1.1 + position.x * 0.31 + position.z * 0.23 ) * 0.035 + sin( uTime * 3.3 + position.x * 1.9 + position.y * 1.3 ) * 0.012, sin( uTime * 2.3 + position.z * 1.7 + position.x ) * 0.012, sin( uTime * 0.9 + position.z * 0.37 ) * 0.03 );` : ""}`)
       .replace("#include <project_vertex>", `${body ? "if ( uFlare.y > 0.0 ) transformed += normalize( objectNormal ) * uFlare.y;" : ""}
         #include <project_vertex>
-        vec4 spmW = vec4( transformed, 1.0 );
+        vec4 spmW = vec4( transformed${o.gives ? /* its light and its shadow are those of where it hangs at rest, since that's where it is on the shadow map */ " - spmMoved" : ""}, 1.0 );
         vec3 spmN = objectNormal;
         vSpmObj = position; vSpmObjN = normal;
         #ifdef USE_INSTANCING
@@ -228,7 +230,7 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
         #include <opaque_fragment>`);
     if (o.cloth) s.fragmentShader = "#define SPM_CLOTH\n" + s.fragmentShader; if (kind === "world" || kind === "prop") s.fragmentShader = `#define ${o.cloth ? "SPM_THIN" : "SPM_RIM"}\n${s.fragmentShader}`;
   };
-  mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, !!o.leaf, !!o.laid, !!o.objectDetail, o.extraFragment ?? "", ...(o.decal ? ["decal"] : [])]);
+  mat.customProgramCacheKey = () => JSON.stringify([kind, !!o.grime, !!o.cloth, !!o.leaf, !!o.laid, !!o.objectDetail, o.extraFragment ?? "", ...(o.decal ? ["decal"] : []), ...(o.gives ? [o.gives] : [])]);
   if (kind === "world" || kind === "prop") flourished(mat); if (kind === "actor") liftPeople(mat);
   return mat;
 }
