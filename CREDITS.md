@@ -80,6 +80,13 @@ Final Call's luggage is cut from these, both CC0 and both at the speed they were
 
 The clapperboard on the film set is [Clapboard sound](https://freesound.org/people/uEffects/sounds/207867/) by uEffects, CC0, only cut and levelled.
 
+The reading room's pages, books and clockwork are recordings from Freesound, all CC0, cut, layered and levelled, at the speed they were recorded:
+
+- [Paper Flutter](https://freesound.org/people/mickdow/sounds/320913/) by mickdow and [Paper Fluttering](https://freesound.org/people/bbrocer/sounds/382654/) by bbrocer: pages coming out of a book
+- [Falling Book](https://freesound.org/people/JGarc/sounds/427290/) by JGarc: a book landing
+- [clockwork](https://freesound.org/people/ChemiCatz/sounds/586150/) by ChemiCatz and [Clockwork motor](https://freesound.org/people/robindouglasjohnson/sounds/698991/) by robindouglasjohnson: the hanging planets winding up and running down
+- [Small clock fast tick tock](https://freesound.org/people/TRP/sounds/574400/) by TRP: the hall clock racing
+
 The rudders and elevators on Boneyard's old planes creak with these, both CC0 and at the speed they were recorded:
 
 - [Metal Creak 1](https://freesound.org/people/ingudios/sounds/119465/) by ingudios

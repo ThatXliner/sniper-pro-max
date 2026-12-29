@@ -90,3 +90,8 @@ test("a front that wobbles stops a round where a plain one does, keeps the mark,
   const a = shoot(front(), V(1, 3, 20), V(1, 3, 0)), bare = shoot(front(false), V(1, 3, 20), V(1, 3, 0)); expect(a.met).toEqual([0]); expect(a.walls.map((p) => p.toArray())).toEqual(bare.walls.map((p) => p.toArray())); expect(a.bells.on(a.walls[0]!)).toBe(false); expect(stamp(front())).toBe(stamp(front(false)));
   const heard: string[] = [], b = new Bells(front().hung, () => {}, ([cue]) => heard.push(cue)); for (let i = 0; i < 4; i++) b.strike(0, V(1, 3, 0), V(0, 0, -0.35)); expect(heard).toEqual(["hit_wood"]);
 });
+test("hit one of a train and all of it runs: each goes round its own whole turns, its own way, and stops exactly where it was", () => {
+  const k = new Kit(); [3, -5, 0].forEach((spins, i) => hung(k, [i * 4, 4, 0], () => k.box("enamel", i * 4, 3, 0, 0.4, 0.4, 0.4, { solid: false }), { most: 0.2, ...(i < 2 ? { spins, train: "sky" } : {}) }));
+  const b = new Bells(k.hung), turned = [0, 0, 0], was = b.state.map((s) => s.turn); b.strike(0, V(0, 3, 0.2), V(0, 0, -0.35)); b.state.forEach((s, i) => (was[i] = s.turn)); let secs = 0; for (; b.moving && secs < 60; secs += 1 / 60) { b.update(1 / 60); b.state.forEach((s, i) => { turned[i]! += s.turn - was[i]!; was[i] = s.turn; }); }
+  expect(turned[0]! / Math.PI / 2).toBeCloseTo(3, 1); expect(turned[1]! / Math.PI / 2).toBeCloseTo(-5, 1); expect(turned[2]).toBe(0); expect(secs).toBeGreaterThan(5); expect(secs).toBeLessThan(40); for (const s of b.state) expect(s).toMatchObject({ x: 0, z: 0, turn: 0 });
+});
