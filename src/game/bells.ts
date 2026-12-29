@@ -11,15 +11,17 @@ interface State extends Swing { vx: number; vz: number; vturn: number; vcx: numb
 /** Where something met a bell. */
 export interface Met { i: number; bell: Bell | Hung; point: THREE.Vector3; normal: THREE.Vector3; distance: number }
 
-const STEP = 1 / 120, G = 9.81, /** a lean this small can't be seen, so it's called still */ STILL = 0.0015, /** how far the clapper is from the metal */ GAP = 0.055;
+const S = new THREE.Vector3(), STEP = 1 / 120, G = 9.81, /** a lean this small can't be seen, so it's called still */ STILL = 0.0015, /** how far the clapper is from the metal */ GAP = 0.055;
 /** Seconds each recording takes to fade to a third. */
-const FADES: Record<Toll, number> = { church: 1.6, chapel: 1, temple: 4, cracked: 0.15, lantern: 0.12, duck: 0.25, tram: 0.25, chair: 0.3 };
+const FADES: Record<Toll, number> = { church: 1.6, chapel: 1, temple: 4, cracked: 0.15, lantern: 0.12, duck: 0.25, tram: 0.25, crystal: 0.9, chair: 0.3 };
 const still = (): State => ({ moving: false, x: 0, z: 0, turn: 0, cx: 0, cz: 0, vx: 0, vz: 0, vturn: 0, vcx: 0, vcz: 0, soft: 0, struck: 0, loud: 0, rung: -99, grip: 0, rider: 0 });
 const FIELDS = ["x", "z", "turn", "cx", "cz", "vx", "vz", "vturn", "vcx", "vcz", "soft", "grip", "rider"] as const;
 /** Somebody who might run past a lamp. */
 export interface Goer { alive: boolean; pos: THREE.Vector3; vel: THREE.Vector3 }
 /** Metres from somebody's chest to the bottom of what they stir, how fast they have to go, and how far it leans at most, in radians. Little enough to show nobody where anybody hides: walking and crouching stir nothing. */
 const REACH = 2, RUN = 4, STIR = 0.05, CELL = 2;
+/** How hard a hard landing knocks what hangs under that floor, and how far under it that can be, in metres. */
+const THUD = 0.12, FLOOR = 0.6;
 /** Metres a second a knock goes along a wire, metres in which a round's dies down to a third and a pair of feet's does, how far the wire dips at most, how fast it bounces and how many seconds until that has died down to a third. */
 const FAST = 24, FAR = 30, FEET = 4, DIP = 0.34, BOUNCE = 7.5, RINGS = 0.75, /** metres from where it's held to where it gives all it can */ GIVES = 7, /** how much of a knock the next one on the wire gets */ PASSES = 0.75, /** how many a wire carries at once */ KNOCKS = 6;
 /** How much of its swing something keeps with somebody on it, and how hard they knock it as they land on it or leave it. */
@@ -33,14 +35,15 @@ export const loudness = (kick: number) => Math.min(1, Math.sqrt(kick / 0.4));
 
 /** The bells of a map and whatever else hangs in it: what meets them, how they swing and when they ring. Every screen works it out for itself from the rounds it already sees fly. A bell's solid shape stays put while the picture of it swings. */
 export class Bells {
-  readonly state: State[]; /** whether the `i`th is packed away, so that nothing can meet it yet */ stowed: (i: number) => boolean = () => false; private wide: number[]; private live = 0; private now = 0; private left = 0; private bells: number; private faces: Faces; /** some of them are met just where they are, and not by their outline */ private shaped: boolean; private paths = new Map<number, number[]>(); private seats = new Map<number, number[]>(); private under = new Set<number>(); /** what somebody stood on a frame ago */ private ridden = new Set<number>(); private wires: Wire[]; /** what hangs from each wire */ private hangers: number[][]; private jolts: Jolt[] = [];
+  readonly state: State[]; /** whether the `i`th is packed away, so that nothing can meet it yet */ stowed: (i: number) => boolean = () => false; private wide: number[]; private live = 0; private now = 0; private left = 0; /** the plain outlines a line can meet: every bell without a shape of its own, and whatever solid thing something else hangs from */ private round: { i: number; at: readonly number[]; outline: Bell["outline"]; wide: number }[]; private faces: Faces; /** some of them are met just where they are, and not by their outline */ private shaped: boolean; private paths = new Map<number, number[]>(); private seats = new Map<number, number[]>(); private under = new Set<number>(); /** what somebody stood on a frame ago */ private ridden = new Set<number>(); private wires: Wire[]; /** what hangs from each wire */ private hangers: number[][]; private jolts: Jolt[] = [];
   /** @param toll one rings, this loud from 0 to 1. `noise` is what the rest make as they're hit */
   constructor(readonly list: readonly (Bell | Hung)[], private toll: (b: Bell, i: number, loud: number) => void = () => {}, private noise: (cry: Cry, at: THREE.Vector3) => void = () => {}) {
-    this.state = list.map(still); this.wide = list.map((b) => Math.max(...b.outline.map(([r]) => r))); const first = list.findIndex((b) => "sway" in b); this.bells = first < 0 ? list.length : first;
+    this.state = list.map(still); this.wide = list.map((b) => Math.max(...b.outline.map(([r]) => r)));
+    this.round = list.flatMap((b, i) => { const o = "sway" in b ? b.mount : b.hull ? null : b; return o ? [{ i, at: o.at, outline: o.outline, wide: Math.max(...o.outline.map(([r]) => r)) }] : []; });
     const own = (b: Bell | Hung) => ("sway" in b ? [...b.drawn.body.values()] : b.hull ? [b.hull] : []); this.shaped = list.some((b) => own(b).length); this.faces = new Faces(list, () => list.flatMap((b, i) => own(b).map(({ pos, idx }) => ({ pos, idx, who: () => i })))); this.faces.grow();
     this.wires = [...new Set(list.flatMap((b) => ("sway" in b && b.strung ? [b.strung.wire] : [])))]; this.hangers = this.wires.map((w) => list.flatMap((b, i) => ("sway" in b && b.strung?.wire === w && b.most ? [i] : [])));
     list.forEach((b, i) => { if (!("sway" in b) || !b.seat) return; const { at: [x, , z], half: [w, d] } = b.seat; for (let u = Math.floor((x - w - EDGE) / CELL); u <= Math.floor((x + w + EDGE) / CELL); u++) for (let v = Math.floor((z - d - EDGE) / CELL); v <= Math.floor((z + d + EDGE) / CELL); v++) { const c = cell(u * CELL, v * CELL), all = this.seats.get(c); if (all) all.push(i); else this.seats.set(c, [i]); } });
-    list.forEach((b, i) => { if (!("sway" in b) || !b.sway.light) return; const [x, , z] = b.at, seen = new Set<number>(); for (const u of [-REACH, 0, REACH]) for (const w of [-REACH, 0, REACH]) seen.add(cell(x + u, z + w)); for (const c of seen) { const all = this.paths.get(c); if (all) all.push(i); else this.paths.set(c, [i]); } });
+    list.forEach((b, i) => { if (!("sway" in b) || !b.sway.light) return; const [x, , z] = b.at, seen = new Set<number>(), [ux, uz] = b.yoke ?? [0, 0], long = b.yoke ? this.wide[i]! : 0; for (let d = -long; d <= long; d += CELL) for (const u of [-REACH, 0, REACH]) for (const w of [-REACH, 0, REACH]) seen.add(cell(x + ux * d + u, z + uz * d + w)); for (const c of seen) { const all = this.paths.get(c); if (all) all.push(i); else this.paths.set(c, [i]); } });
   }
   get moving() { return this.live > 0 || this.jolts.length > 0; }
   clear() { this.live = 0; this.jolts = []; this.ridden.clear(); for (const s of this.state) Object.assign(s, still()); }
@@ -48,13 +51,13 @@ export class Bells {
   /** The first bell between `p` and `reach` metres on, other than the ones in `past`. */
   meet(p: THREE.Vector3, d: THREE.Vector3, reach: number, past?: ReadonlySet<number>): Met | null {
     let best = null as Met | null;
-    for (let i = 0; i < this.bells; i++) {
-      const bell = this.list[i]!; if (bell.hull || past?.has(i)) continue; const [x, y, z] = bell.at, far = best?.distance ?? reach, wide = this.wide[i]!, tall = bell.outline.at(-1)![1], ox = p.x - x, oy = p.y - y, oz = p.z - z;
+    for (const { i, at, outline, wide } of this.round) {
+      if (past?.has(i)) continue; const bell = this.list[i]!, x = at[0]!, y = at[1]!, z = at[2]!, far = best?.distance ?? reach, tall = outline.at(-1)![1], ox = p.x - x, oy = p.y - y, oz = p.z - z;
       const t0 = THREE.MathUtils.clamp(-(ox * d.x + (oy - tall / 2) * d.y + oz * d.z), 0, far); if ((ox + d.x * t0) ** 2 + (oy + d.y * t0 - tall / 2) ** 2 + (oz + d.z * t0) ** 2 > wide * wide + tall * tall / 4) continue;
       const take = (t: number, nx: number, ny: number, nz: number) => { if (t < 0 || t > (best?.distance ?? reach) || nx * d.x + ny * d.y + nz * d.z >= 0) return; best = { i, bell, point: p.clone().addScaledVector(d, t), normal: new THREE.Vector3(nx, ny, nz).normalize(), distance: t }; };
-      const flat = (h: number, r: number, up: number) => { const t = (h - oy) / d.y; if (Number.isFinite(t) && (ox + d.x * t) ** 2 + (oz + d.z * t) ** 2 <= r * r) take(t, 0, up, 0); }; flat(0, bell.outline[0]![0], -1); flat(tall, bell.outline.at(-1)![0], 1);
-      for (let j = 0; j + 1 < bell.outline.length; j++) {
-        const [r0, y0] = bell.outline[j]!, [r1, y1] = bell.outline[j + 1]!; if (y1 - y0 < 1e-6) continue; const s = (r1 - r0) / (y1 - y0), r = r0 + s * (oy - y0), a = d.x * d.x + d.z * d.z - s * s * d.y * d.y, b = ox * d.x + oz * d.z - r * s * d.y, c = ox * ox + oz * oz - r * r, q = b * b - a * c; if (q < 0) continue;
+      const flat = (h: number, r: number, up: number) => { const t = (h - oy) / d.y; if (Number.isFinite(t) && (ox + d.x * t) ** 2 + (oz + d.z * t) ** 2 <= r * r) take(t, 0, up, 0); }; flat(0, outline[0]![0], -1); flat(tall, outline.at(-1)![0], 1);
+      for (let j = 0; j + 1 < outline.length; j++) {
+        const [r0, y0] = outline[j]!, [r1, y1] = outline[j + 1]!; if (y1 - y0 < 1e-6) { flat(y0, Math.max(r0, r1), r1 < r0 ? 1 : -1); continue; } const s = (r1 - r0) / (y1 - y0), r = r0 + s * (oy - y0), a = d.x * d.x + d.z * d.z - s * s * d.y * d.y, b = ox * d.x + oz * d.z - r * s * d.y, c = ox * ox + oz * oz - r * r, q = b * b - a * c; if (q < 0) continue;
         for (const t of Math.abs(a) < 1e-9 ? [-c / (2 * b)] : [(-b - Math.sqrt(q)) / a, (-b + Math.sqrt(q)) / a]) { const h = oy + d.y * t; if (h < y0 || h > y1) continue; const nx = ox + d.x * t, nz = oz + d.z * t; take(t, nx, -s * Math.hypot(nx, nz), nz); }
       }
     }
@@ -132,16 +135,23 @@ export class Bells {
   private wind(i: number) { const b = this.list[i]!, s = this.state[i]!, spins = "sway" in b ? b.sway.spins ?? 0 : 0; if (!spins) return; const way = Math.sign(spins), left = (-s.turn * way) / TAU; s.turn -= way * TAU * (left < 0.5 ? Math.abs(spins) : left < Math.abs(spins) + 1 ? 1 : 0); s.soft = 0; this.wake(s); }
   /** The rest of a train feels a little of what hit one of them. */
   private nudge(i: number, push: THREE.Vector3) { const b = this.list[i]!, s = this.state[i]!, w = beat(b), v = Math.min(0.2, b.most * 0.5) * w; if (!b.most) return; const k = v / Math.max(0.3, push.length()); s.vx += push.x * k; s.vz += push.z * k; this.wake(s); }
+  /** Where on something light somebody passes closest, and which way that pushes it. What rocks on a long foot, like a painted flat, is as long as it's wide, and leans away from them, twice as far. Everything else is as good as a point, goes along with them, and has to be well off the floor. */
+  private pass(i: number, { pos, vel }: Goer) {
+    const { at: [x, y, z], pivot, yoke } = this.list[i]!, chest = pos.clone().setY(pos.y + 1.2), along = new THREE.Vector3(vel.x, 0, vel.z).normalize(); if (!yoke || pivot[1] > y) return y < pos.y + 0.3 ? null : { chest, near: this.face(i, chest), far: chest.distanceTo(S.set(x, y, z)), along };
+    const [ux, uz] = yoke, dx = pos.x - x, dz = pos.z - z, wide = this.wide[i]!, d = THREE.MathUtils.clamp(dx * ux + dz * uz, -wide, wide), side = Math.sign(dz * ux - dx * uz) || 1, tall = this.list[i]!.outline.at(-1)![1], near = new THREE.Vector3(x + ux * d - uz * side * 0.15, y + Math.min(tall * 0.8, 1.2), z + uz * d + ux * side * 0.15);
+    return { chest, near, far: near.distanceTo(chest), along: along.set(uz * side, 0, -ux * side).multiplyScalar(2) };
+  }
   /** Somebody goes by. What's light stirs a little when they run under it or come down beside it, without a sound, and is still again a second later. `sees` says whether there's nothing between two points. */
-  stir({ alive, pos, vel }: Goer, sees: (a: THREE.Vector3, b: THREE.Vector3) => boolean) {
-    const fast = vel.lengthSq(); if (!alive || fast < RUN * RUN) return; const by = this.paths.get(cell(pos.x, pos.z)); if (!by) return;
-    for (const i of by) {
-      const s = this.state[i]!, [x, y, z] = this.list[i]!.at; if (s.moving || this.stowed(i) || y < pos.y + 0.3 || Math.hypot(x - pos.x, y - pos.y - 1.2, z - pos.z) > REACH) continue;
-      const chest = pos.clone().setY(pos.y + 1.2); if (sees(chest, this.face(i, chest))) this.brush(i, new THREE.Vector3(vel.x, 0, vel.z).multiplyScalar(STIR / Math.max(8, Math.sqrt(fast))));
-    }
+  stir(who: Goer, sees: (a: THREE.Vector3, b: THREE.Vector3) => boolean) {
+    const { alive, pos, vel } = who, fast = vel.lengthSq(); if (!alive || fast < RUN * RUN) return; const by = this.paths.get(cell(pos.x, pos.z)); if (!by) return;
+    for (const i of by) { if (this.state[i]!.moving || this.stowed(i)) continue; const met = this.pass(i, who); if (met && met.far <= REACH && sees(met.chest, met.near)) this.brush(i, met.along.multiplyScalar(STIR * Math.min(1, Math.sqrt(fast) / 8))); }
   }
   /** The air of somebody going by moves one that hung still. `push` is which way, as long as it'll lean. */
   brush(i: number, push: THREE.Vector3) { const b = this.list[i], s = this.state[i]; if (!b || !s || s.moving || !b.most) return; const w = beat(b); s.vx = push.x * w; s.vz = push.z * w; s.soft = 1; s.moving = true; this.live++; }
+  /** Somebody lands hard. What hangs right under that floor feels it. */
+  thud(at: THREE.Vector3) {
+    this.list.forEach((b, i) => { if (!("sway" in b) || this.stowed(i)) return; const [x, y, z] = b.at, down = at.y - y - b.outline.at(-1)![1], off = new THREE.Vector3(at.x - x, 0, at.z - z), far = off.length(); if (down < 0 || down > FLOOR || far > this.wide[i]!) return; if (far < 0.01) off.x = 1; this.strike(i, new THREE.Vector3(at.x, y, at.z), off.setLength(THUD)); });
+  }
   /** A grenade goes off. `reaches` says whether anything stands between it and a point. */
   blast(at: THREE.Vector3, hard: number, radius: number, reaches: (p: THREE.Vector3) => boolean) {
     if (!hard) return; this.list.forEach((b, i) => { const mid = new THREE.Vector3(b.at[0], b.at[1] + b.outline.at(-1)![1] * 0.4, b.at[2]), d = mid.clone().sub(at), far = d.length() - b.outline[0]![0]; if (far >= radius) return; d.normalize(); const near = this.face(i, at); if (reaches(near)) this.strike(i, mid, d.multiplyScalar(hard * (1 - Math.max(0, far) / radius))); });

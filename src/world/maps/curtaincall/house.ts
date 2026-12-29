@@ -4,10 +4,12 @@ import { around, beam, mix, on, paint, prism, solid, unseen, type Face, type Pai
 import { skin } from "../../parts/buildings";
 import { hash } from "../../parts/mesh";
 import { place } from "../../parts/plan";
-import { ends, instead, lathe, luck, near, pare, seen, under } from "../../parts/hand";
+import { billows, ends, instead, lathe, luck, near, pare, seen, under } from "../../parts/hand";
+import { hung } from "../../parts/hung";
+import { loose } from "../../parts/loose";
 import { bow } from "../../parts/round";
 import { write } from "../../parts/odds";
-import { rgb, skin as bent } from "../../parts/mesh";
+import { rgb, skin as bent, smooth } from "../../parts/mesh";
 import { candle, cast, doorway, drop, faded, lying, mould, panel, plush, programme, rod, sconce, tassel, topper, type Copy } from "./craft";
 
 export const GILT = 0xe0b458, RED = 0xa83238, CREAM = paint("paint", 0xf4e2c4), WINE = paint("rosePlaster", 0xc06058), BOARD = paint("wood", 0xd8a87c);
@@ -111,14 +113,18 @@ export function chandelier(k: Kit) {
     for (let i = 0; i < N; i++) {
       block(k, paint("tread", 0xf4d8a0), [P(i, 0.45, -0.08), P(i, r, -0.08), P(i + 1, r, -0.08), P(i + 1, 0.45, -0.08)], 0.08); beam(k, gilt, P(i, r + 0.03, 0.06), P(i + 1, r + 0.03, 0.06), 0.09, 0.4); beam(k, gilt, P(i, r * 0.6, -0.17), P(i + 1, r * 0.6, -0.17), 0.06, 0.16);
       seen(k, (g) => {
-        if (i % 2) { candle(g, P(i, r + 0.2, 0.06), 1.5); rod(g, "enamel", P(i, r, -0.16), P(i, r + 0.2, -0.02), 0.016, GILT); } else drop(g, P(i, r + 0.09, -0.14), 0.04, 0.24, 0xffffff, i);
-        // strings of cut glass under it, gathered to a point
-        const line = [P(i, r, -0.3), P(i, r * 0.72, -0.98), P(i, r * 0.36, -1.52), P(i, 0.06, -2.2)], short = i % 2 ? 2 : 3; for (let n = 0; n < short; n++) { const a = line[n]!, b = line[n + 1]!; rod(g, "enamel", a, b, 0.006, 0xd8c890, 3); const beads = n === 2 ? 2 : 3; for (let q = 0; q < beads; q++) { const t = (q + 0.6) / beads, big = q % 2 ? 0.026 : 0.036; drop(g, [mix(a[0], b[0], t), mix(a[1], b[1], t) + big, mix(a[2], b[2], t)], big, big * 3, [0xffffff, 0xfff0d0, 0xe4f0ff][(i + q + n) % 3]!, i + q); } }
-        if (i % 3 === 0) { rod(g, "enamel", P(i, r - 0.05, 0), P(i, 0.4, 2.9), 0.022, GILT); for (let n = 1; n < 6; n++) drop(g, P(i, mix(r - 0.05, 0.4, n / 6), (n / 6) * 2.9 - 0.02), 0.035, 0.16, n % 2 ? 0xffffff : 0xfff0d0, n); }
+        if (i % 2) { candle(g, P(i, r + 0.2, 0.06), 1.5); rod(g, "enamel", P(i, r, -0.16), P(i, r + 0.2, -0.02), 0.016, GILT); } else loose(g, "crystal", (g) => drop(g, P(i, r + 0.09, -0.14), 0.04, 0.24, 0xffffff, i));
+        if (i % 3 === 0) { rod(g, "enamel", P(i, r - 0.05, 0), P(i, 0.4, 2.9), 0.022, GILT); for (let n = 1; n < 6; n++) loose(g, "crystal", (g) => drop(g, P(i, mix(r - 0.05, 0.4, n / 6), (n / 6) * 2.9 - 0.02), 0.035, 0.16, n % 2 ? 0xffffff : 0xfff0d0, n)); }
       });
     }
-    // the stem they all hang from, turned like a table leg, with a crown on top and a glass ball at the bottom
-    instead(k, () => { k.cyl("enamel", 0, -0.2, 0, 0.42, 0.42, 1.3, 18, { tint: GILT }); k.cyl("enamel", 0, 1.26, 0, 0.14, 0.1, 1.7, 12, { tint: GILT }); }, (g) => { lathe(g, "enamel", [0, 0, 0], [[0.2, -0.34], [0.42, -0.2], [0.42, 0.75], [0.36, 0.86], [0.42, 1], [0.26, 1.16], [0.13, 1.3], [0.12, 2.3], [0.2, 2.5], [0.12, 2.75], [0.45, 2.86], [0.42, 3], [0.05, 3.04]], { seg: 14, tint: (_, j) => rgb(j === 3 || j === 8 ? 0xb8863c : GILT) }); lathe(g, "marble", [0, -2.5, 0], [[0, 0], [0.11, 0.07], [0.15, 0.18], [0.1, 0.29], [0, 0.34]], { seg: 9 }); });
+    // strings of cut glass under it, gathered to a point. The hoop is a floor and never moves, so these do the swaying for it, and the glass on them comes off
+    const line = (i: number) => [P(i, r, -0.3), P(i, r * 0.72, -0.98), P(i, r * 0.36, -1.52), P(i, 0.06, -2.2)].slice(0, i % 2 ? 3 : 4), strings = Array.from({ length: N }, (_, i) => line(i));
+    seen(k, (g) => {
+      const on = hung(g, [0, LID - y, 0], () => { for (const s of strings) for (let n = 0; n + 1 < s.length; n++) rod(g, "enamel", s[n]!, s[n + 1]!, 0.006, 0xd8c890, 3); lathe(g, "enamel", [0, -2.5, 0], [[0, 0], [0.11, 0.07], [0.15, 0.18], [0.1, 0.29], [0, 0.34]], { seg: 9 }); }, { toll: "crystal", weight: 9, most: 0.026, dies: 0.16, twist: 1.6, mount: { at: [0, -0.35, 0], outline: [[r + 0.08, 0], [r + 0.08, 0.6], [0.42, 0.6], [0.42, 1.4], [0.14, 1.6], [0.14, 3]] } });
+      strings.forEach((s, i) => { for (let n = 0; n + 1 < s.length; n++) { const a = s[n]!, b = s[n + 1]!, beads = n === 2 ? 2 : 3; for (let q = 0; q < beads; q++) { const t = (q + 0.6) / beads, big = q % 2 ? 0.026 : 0.036; loose(g, "crystal", (g) => drop(g, [mix(a[0], b[0], t), mix(a[1], b[1], t) + big, mix(a[2], b[2], t)], big, big * 3, [0xffffff, 0xfff0d0, 0xe4f0ff][(i + q + n) % 3]!, i + q), { hangs: on }); } } });
+    });
+    // the stem they all hang from, turned like a table leg, with a crown on top
+    instead(k, () => { k.cyl("enamel", 0, -0.2, 0, 0.42, 0.42, 1.3, 18, { tint: GILT }); k.cyl("enamel", 0, 1.26, 0, 0.14, 0.1, 1.7, 12, { tint: GILT }); }, (g) => { lathe(g, "enamel", [0, 0, 0], [[0.2, -0.34], [0.42, -0.2], [0.42, 0.75], [0.36, 0.86], [0.42, 1], [0.26, 1.16], [0.13, 1.3], [0.12, 2.3], [0.2, 2.5], [0.12, 2.75], [0.45, 2.86], [0.42, 3], [0.05, 3.04]], { seg: 14, tint: (_, j) => rgb(j === 3 || j === 8 ? 0xb8863c : GILT) }); });
     k.cyl("rubber", 0, 3, 0, 0.05, 0.05, LID - y - 3, 8, { solid: false, tint: 0x888888 });
     // two hampers of spare candles: the only cover up here
     for (const a of [4, 16]) { const p = P(a, 1.9, 0); k.box("woodLight", p[0], 0, p[2], 0.95, 0.85, 0.6, { yaw: Math.PI / 2 - (a / N) * Math.PI * 2, tint: 0xd0a070 }); k.box("wood", p[0], 0.85, p[2], 1.02, 0.06, 0.66, { yaw: Math.PI / 2 - (a / N) * Math.PI * 2, tint: 0xd49c74 }); }
@@ -139,11 +145,17 @@ export function proscenium(k: Kit) {
   // a shield over the middle
   k.cyl("enamel", 0, TALL + 0.7, 0.05, 1.05, 1.05, 0.16, 24, { pitch: Math.PI / 2, solid: false, tint: GILT }); k.cyl("paint", 0, TALL + 0.7, 0.18, 0.85, 0.85, 0.08, 24, { pitch: Math.PI / 2, solid: false, tint: 0x2f4a78 }); for (const [r, y] of [[0.45, 0], [0.3, 0.1]] as const) k.cyl(r > 0.4 ? "enamel" : "paint", r > 0.4 ? 0 : 0.16, TALL + 0.7 + y, 0.25 + (r < 0.4 ? 0.02 : 0), r, r, 0.03, 20, { pitch: Math.PI / 2, solid: false, tint: r > 0.4 ? 0xf0d890 : 0x2f4a78 });
   // curtains: heavy pleats at the sides with gold at the hem, a swagged border over the top. The deck behind sees the back of them
-  const velvet = (g: Kit, P: V3[][], tint: (i: number, j: number) => V3) => plush(g, () => { for (const flip of [false, true]) bent(g, "carpet", flip ? [...P].reverse() : P, { soup: false, solid: false, crease: 0.2, tint: flip ? (i, j) => tint(P.length - 1 - i, j).map((v) => v * 0.7) as V3 : tint }); }), red = rgb(RED), gold = rgb(GILT);
+  // The velvet is held at both edges and stirs in between
+  const velvet = (g: Kit, P: V3[][], tint: (i: number, j: number) => V3, free: (p: V3) => number) => billows(g, () => bent(g, "cloth", P, { soup: false, solid: false, crease: 0.2, tint }), free), held = (x: number, a: number, b: number, by: number) => smooth(0, by, x - a) * smooth(0, by, b - x), red = rgb(shade(RED, 0.62)), gold = rgb(shade(GILT, 0.85));
   seen(k, (g) => {
-    for (const s of [-1, 1]) { const n = 32, a = s < 0 ? -OPEN - 0.3 : OPEN - 1.78, b = s < 0 ? -OPEN + 1.78 : OPEN + 0.3; velvet(g, Array.from({ length: n + 1 }, (_, i) => { const x = mix(a, b, i / n), w = Math.sin(i * 1.571 + Math.sin(i * 0.7) * 0.5); return [[0.02, 0.11], [0.2, 0.1], [0.22, 0.1], [TALL - 0.1, 0.07]].map(([h, q]): V3 => [x, h!, -0.99 + w * q!]); }), (i, j) => { const w = 0.72 + 0.4 * Math.sin(i * 1.571 + Math.sin(i * 0.7) * 0.5), c = j < 2 ? gold : red; return [c[0] * w, c[1] * w, c[2] * w]; }); }
+    for (const s of [-1, 1]) {
+      const n = 32, a = s < 0 ? -OPEN - 0.3 : OPEN - 1.78, b = s < 0 ? -OPEN + 1.78 : OPEN + 0.3, pleat = (i: number) => Math.sin(i * 1.571 + Math.sin(i * 0.7) * 0.5), hang = (rows: readonly number[], z: (h: number) => number, deep: number, free: (p: V3) => number) => velvet(g, Array.from({ length: n + 1 }, (_, i) => rows.map((h): V3 => [mix(a, b, i / n), h, z(h) + pleat(i) * deep * mix(1, 0.64, h / TALL)])), (i, j) => { const w = 0.72 + 0.4 * pleat(i), c = rows[j]! < 0.2 ? gold : red; return [c[0] * w, c[1] * w, c[2] * w]; }, free);
+      hang([0.02, 0.2, 0.22, 0.9, 1.7, 2.6, 3.6, 5, 6.6, TALL - 0.1], (h) => -0.8 - 0.15 * smooth(4.5, 7, h), 0.11, ([x, y]) => 0.85 * held(x, a, b, 0.7) * smooth(0, 1.8, TALL - 0.1 - y) * mix(0.3, 1, smooth(0, 0.9, y)));
+      // the lining, which never stirs. Whatever blows the velvet about, nobody behind it shows
+      hang([0.02, 0.2, 0.22, TALL - 0.1], () => -1.06, 0.04, () => 0);
+    }
     for (let i = 0; i < 5; i++) { const w = (OPEN * 2) / 5, a = -OPEN + w * i, n = 10, m = 5, P = Array.from({ length: n + 1 }, (_, u) => { const t = u / n, sag = 4 * t * (1 - t); return Array.from({ length: m + 1 }, (_, v): V3 => { const d = 1 - v / m; return [a + w * t, TALL + 0.1 - d * (0.72 + 0.62 * sag), -0.8 + 0.07 * Math.sin(d * 13 + 1) * (0.3 + 0.7 * sag) + 0.05 * sag]; }); });
-      velvet(g, P, (_, j) => { const q = 0.85 + 0.25 * Math.sin((1 - j / m) * 13 + 1); return [red[0] * q, red[1] * q, red[2] * q]; }); velvet(g, P.map((c, u) => { const e = c[0]!; return [[e[0], e[1] - 0.15 - (u % 2) * 0.03, e[2] + 0.01], [e[0], e[1] + 0.03, e[2] + 0.014]] as V3[]; }), (i, j) => { const q = j ? 1 : 0.55 + 0.3 * (i % 2); return [gold[0] * q, gold[1] * q, gold[2] * q]; }); }
+      const free = ([x, y]: V3) => 0.5 * held(x, a, a + w, w / 2) * Math.max(0, TALL + 0.1 - y); velvet(g, P, (_, j) => { const q = 0.85 + 0.25 * Math.sin((1 - j / m) * 13 + 1); return [red[0] * q, red[1] * q, red[2] * q]; }, free); velvet(g, P.map((c, u) => { const e = c[0]!; return [[e[0], e[1] - 0.15 - (u % 2) * 0.03, e[2] + 0.01], [e[0], e[1] + 0.03, e[2] + 0.014]] as V3[]; }), (i, j) => { const q = j ? 1 : 0.55 + 0.3 * (i % 2); return [gold[0] * q, gold[1] * q, gold[2] * q]; }, free); }
     for (let i = 1; i < 5; i++) { const x = -OPEN + ((OPEN * 2) / 5) * i; tassel(g, [x, TALL - 0.42, -0.72], 1.5); lathe(g, "enamel", [x, TALL - 0.45, -0.72], [[0, 0], [0.07, 0.05], [0.05, 0.12], [0, 0.16]], { seg: 7, tint: GILT }); }
   });
   for (const s of [-1, 1]) unseen(k, () => k.slab("cloth", Math.min(s * OPEN, s * (OPEN - 1.75)), Math.max(s * OPEN, s * (OPEN - 1.75)), 0, TALL, -1.1, -0.85, { bevel: 0 }));

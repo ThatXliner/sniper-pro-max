@@ -436,6 +436,8 @@ out("bell_temple", BELL(516052, 843915, 6.163, 13, 60) * decay(13 * SR, 7), -13,
 out("bell_cracked", BELL(554175, 2397507, .234, .9, 150), -15, 80, i=.001, o=.35)
 # the hanging lanterns: knocks on a real one (Percussion on an Old Electric Lantern) by f-r-a-g-i-l-e, CC0
 for i, a in enumerate((23.862, 18.772, 33.122)): out(f"bell_lantern{i + 1}", BELL(506273, 8466114, a, .6, 200), -17, 72, i=.001, o=.2)
+# the chandelier's strings shaken, a real one rattled by hand (Glass Chandelier Rattle) by PhilllChabbb, CC0, with the rumble of the room taken out
+for i, (a, d, o) in enumerate(((12.15, 2.7, .5), (10.7, 2.4, 1), (17, 1.6, .5))): out(f"bell_crystal{i + 1}", BELL(345745, 4205952, a, d, 2000), -18, 80, i=.004, o=o)
 # a chair on a ski lift: timbers rubbing (Two Barges Rubbing Against One-Another In Choppy Water) by ericnorcross81, CC0, without the water under them
 for i, (a, d) in enumerate(((4.02, .75), (11.12, .6), (17.42, .55)), 1): out(f"bell_chair{i}", BELL(555134, 6970469, a, d, 380), -20, 80, i=.02, o=.25)
 # a tram's gong, hammered the way the driver's pedal does it (tram bell.wav, a tram in Edinburgh) by AmazingRolo, CC0: three goes at it, at the speed they were recorded
