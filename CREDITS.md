@@ -95,6 +95,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [soda_can_full](https://freesound.org/s/829239/) by j1987, CC0: its cans rocking and hitting the ground
 - [Fluorescent Light Clicks](https://freesound.org/s/875944/) by loganzsound, CC0: its light flickering
 - [Percussion on an Old Electric Lantern](https://freesound.org/s/506273/) by f-r-a-g-i-l-e, CC0: the hanging lanterns
+- [Glass Chandelier Rattle](https://freesound.org/s/345745/) by PhilllChabbb, CC0: the chandelier in Curtain Call
 
 ## How bodies move
 The strides are recordings of real people, retimed, evened out and cut down to the few numbers a body needs (`tools/motion.ts`):

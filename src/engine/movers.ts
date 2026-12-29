@@ -4,7 +4,7 @@ import { surfaceOf, type SurfaceId } from "../world/surfaces";
 import { Track } from "./panes";
 
 /** Written out, since it's thousands of corners a frame when a lot is swinging. `far` is 1 for places and 0 for directions. */
-function spin(rest: Float32Array, now: Float32Array, from: number, to: number, e: readonly number[], far: number) {
+export function spin(rest: Float32Array, now: Float32Array, from: number, to: number, e: readonly number[], far: number) {
   const a = e[0]!, b = e[1]!, c = e[2]!, d = e[4]!, f = e[5]!, g = e[6]!, h = e[8]!, i = e[9]!, j = e[10]!, tx = e[12]! * far, ty = e[13]! * far, tz = e[14]! * far;
   for (let v = from; v < to; v += 3) { const x = rest[v]!, y = rest[v + 1]!, z = rest[v + 2]!; now[v] = a * x + d * y + h * z + tx; now[v + 1] = b * x + f * y + i * z + ty; now[v + 2] = c * x + g * y + j * z + tz; }
 }
@@ -13,9 +13,9 @@ function spin(rest: Float32Array, now: Float32Array, from: number, to: number, e
  * A piece that moves has its own few corners worked out again and sent. While they're all still nothing is, and the map's own big meshes are never touched.
  */
 export class Movers {
-  private skins: { id: SurfaceId; mesh: THREE.Mesh; pos: Track; nor: Track; /** where each piece's corners are */ at: [from: number, to: number][] }[] = []; private away: boolean[];
+  private skins: { id: SurfaceId; mesh: THREE.Mesh; pos: Track; nor: Track; /** where each piece's corners are */ at: [from: number, to: number][] }[] = []; /** how each piece that has moved lies now */ private now: (THREE.Matrix4 | null)[]; private away: boolean[];
   constructor(readonly pieces: readonly ReadonlyMap<SurfaceId, Batch>[], group: THREE.Group, mesh: (id: SurfaceId, b: Batch) => THREE.Mesh) {
-    this.away = pieces.map(() => false);
+    this.away = pieces.map(() => false); this.now = pieces.map(() => null);
     for (const id of new Set(pieces.flatMap((p) => [...p.keys()]))) {
       const all: Batch = { pos: [], nor: [], uv: [], col: [], idx: [] }, at: [number, number][] = [], fades = pieces.some((p) => p.get(id)?.fade), whole = surfaceOf(id).bound ? 1 : 2; if (fades) all.fade = [];
       for (const p of pieces) {
@@ -27,9 +27,11 @@ export class Movers {
   }
   /** What piece `i` is drawn with in one surface, and which of its corners is the piece's first. */
   shape(i: number, id: SurfaceId) { const s = this.skins.find((q) => q.id === id)!; return { geo: s.mesh.geometry, first: s.at[i]![0], rest: s.pos.rest }; }
+  /** What moves piece `i` from where it was built to where it is, or null while it hasn't moved. */
+  at(i: number) { return this.away[i] ? this.now[i]! : null; }
   /** Moves piece `i` from where it was built by `m`, or puts it back there. */
   pose(i: number, m: THREE.Matrix4 | null) {
-    if (!m && !this.away[i]) return; this.away[i] = !!m;
+    if (!m && !this.away[i]) return; this.away[i] = !!m; if (m) (this.now[i] ??= new THREE.Matrix4()).copy(m);
     for (const { pos, nor, at } of this.skins) {
       const [from, to] = at[i]!; if (from === to) continue;
       if (m) { spin(pos.rest, pos.now, from * 3, to * 3, m.elements, 1); spin(nor.rest, nor.now, from * 3, to * 3, m.elements, 0); }

@@ -436,6 +436,8 @@ out("bell_temple", BELL(516052, 843915, 6.163, 13, 60) * decay(13 * SR, 7), -13,
 out("bell_cracked", BELL(554175, 2397507, .234, .9, 150), -15, 80, i=.001, o=.35)
 # the hanging lanterns: knocks on a real one (Percussion on an Old Electric Lantern) by f-r-a-g-i-l-e, CC0
 for i, a in enumerate((23.862, 18.772, 33.122)): out(f"bell_lantern{i + 1}", BELL(506273, 8466114, a, .6, 200), -17, 72, i=.001, o=.2)
+# the chandelier's strings shaken, a real one rattled by hand (Glass Chandelier Rattle) by PhilllChabbb, CC0, with the rumble of the room taken out
+for i, (a, d, o) in enumerate(((12.15, 2.7, .5), (10.7, 2.4, 1), (17, 1.6, .5))): out(f"bell_crystal{i + 1}", BELL(345745, 4205952, a, d, 2000), -18, 80, i=.004, o=o)
 # a vending machine being shot, recordings at the speed they were made, all CC0. Three real windows going: Window break by 5plus5equalspatata, a hammer through a big pane by samueljustice00, window breaking by RangoAnimations.
 # Full cans of soda set down hard on a counter by j1987, short ones for a knock on the shelf and long ones for the ground. And the clicks of a fluorescent tube by loganzsound
 VEND = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "vending"), a, d), lo))

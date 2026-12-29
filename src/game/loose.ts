@@ -18,6 +18,8 @@ const G = 9.81, DOWN = new THREE.Vector3(0, -1, 0);
 const BUNCH = 16;
 /** As many as one blast or one hard landing brings down, the nearest first. */
 const MOST = 24;
+/** As many as a knock on what they hang on shakes off, from how far round it, and the seconds until the last of them goes. */
+const SHAKEN = 34, ROUND = 3.6, RAINS = 1.6;
 /** Seconds sand runs out of a hole. */
 const RUNS = 2.6;
 /** Seconds after which anything has come to rest. */
@@ -68,6 +70,10 @@ export class LooseThings {
     // on its way down a roof it takes along whatever lies there
     const t = this.list[i]!; if (t.kind.does !== "slides" || t.axes[2][1] > -0.1) return; const [a, n, d] = t.axes; this.list.forEach((o, j) => { if (o.kind.does !== "slides" || this.falls.has(j)) return; const x = o.at[0] - t.at[0], y = o.at[1] - t.at[1], z = o.at[2] - t.at[2], on = x * d[0] + y * d[1] + z * d[2]; if (on > 0.1 && on < t.far && Math.abs(x * a[0] + y * a[1] + z * a[2]) < t.half[0] && Math.abs(x * n[0] + y * n[1] + z * n[2]) < 0.2) this.shed(j, new THREE.Vector3(...o.at), push.clone().multiplyScalar(0.3), wait + 0.05 + on * 0.06); });
   }
+  /** What they hang on is knocked at a point, and some of those near it are shaken off: a few at once, and the rest as it swings. */
+  shake(on: number, at: THREE.Vector3, push: THREE.Vector3) {
+    let left = SHAKEN; const roll = dice(on, 8, at); for (const { i, far } of this.close(at, ROUND)) { if (left <= 0) break; if (this.list[i]!.on !== on || roll() > 0.7) continue; left--; this.shed(i, V(this.list[i]!.at), push.clone().multiplyScalar(0.3), far * 0.08 + roll() ** 2 * RAINS); }
+  }
   /** From a point to the nearest bit of a thing, more or less. */
   private gap(i: number, p: THREE.Vector3) { const { at, axes, half } = this.list[i]!, x = p.x - at[0], y = p.y - at[1], z = p.z - at[2]; let s = 0; for (let k = 0; k < 3; k++) { const a = axes[k]!; s += Math.max(0, Math.abs(x * a[0] + y * a[1] + z * a[2]) - half[k]!) ** 2; } return Math.sqrt(s); }
   /** Whatever is still up within `reach` of a point, nearest first. */
@@ -86,6 +92,7 @@ export class LooseThings {
     if (kind.does === "trickles") { if (!quiet && kind.dust && Math.floor(t * 40) > Math.floor(before * 40)) this.pour(i, f, t); } else if (kind.does === "slides" && t < w.slide && !quiet && kind.dust && Math.floor(t * 20) > Math.floor(before * 20)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.5, 0.5);
     // what will be a heap comes apart as it goes over the edge, and trails after itself
     if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 30) > Math.floor(before * 30)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.6, 0.6); }
+    if (kind.glints && t < w.lands && !quiet && Math.floor(t * 40) > Math.floor(before * 40)) this.glint(this.spot(i, t, S5), t, kind.glints[(i + Math.floor(t * 40)) % kind.glints.length]!);
     if (kind.does !== "bursts" && kind.does !== "trickles" && before < w.lands && t >= w.lands && w.rest && !quiet) this.arrive(i, w);
     if (t < w.ends) return; this.live.delete(i); if (kind.does === "trickles") this.falls.delete(i); else f.done = true;
   }
@@ -132,12 +139,14 @@ export class LooseThings {
   // ---- what flies off it ----------------------------------------------------
   private say(cry: Cry | undefined, at: THREE.Vector3) { if (!cry || this.clock - (this.said.get(cry[0]) ?? -9) < APART) return; this.said.set(cry[0], this.clock); this.noise(cry, at.clone()); }
   private dust(at: THREE.Vector3, n: number, color: number, spread: number, size: number) { const r = () => Math.random() - 0.5; for (let k = 0; k < n; k++) this.fx?.emit({ pos: S1.set(r(), r() * 0.3, r()).multiplyScalar(spread).add(at), vel: S2.set(r() * 3.4, 0.2 + Math.random() * 1.1, r() * 3.4).multiplyScalar(spread), color, life: 0.6 + Math.random() * 0.9, size: 0.1 + 0.12 * size, grow: 0.9 * size, alpha: 0.4, drag: 3, grav: 0.8 }); }
+  /** One flash of light off cut glass that has been falling for `t` seconds. */
+  private glint(at: THREE.Vector3, t: number, color: number) { this.fx?.emit({ pos: at, vel: S2.set(Math.random() - 0.5, -Math.min(6, G * t * 0.6), Math.random() - 0.5), color, life: 0.1 + Math.random() * 0.25, size: 0.018 + Math.random() ** 4 * 0.05, glow: 11, drag: 1, grav: 5, stretch: 0.045 }); }
   private crumbs(i: number, at: THREE.Vector3, fling: number, push?: THREE.Vector3) {
     const { kind, half } = this.list[i]!, r = () => (Math.random() - 0.5) * 2, big = Math.min(0.35, Math.max(...half) * 0.6);
     for (const bits of kind.bits ?? []) for (let k = 0; k < bits.n; k++) { const v = S2.set(r() * fling, 0.5 + Math.random() * fling, r() * fling); if (push) v.addScaledVector(push, 4); const s = bits.size * (0.5 + Math.random()); this.fx?.bit(bits.glass ? 4 : 2, S1.set(r(), Math.abs(r()) * 0.5, r()).multiplyScalar(big).add(at), v, S3.set(s, s * (0.35 + Math.random() * 0.5), s * (0.6 + Math.random() * 0.5)), 2.5 + Math.random(), 0, bits.hex); }
   }
   /** It lets go. */
-  private leave(i: number, f: Fall) { const { kind, at } = this.list[i]!, mid = V(at); this.say(kind.off, mid); if (kind.does === "bursts") { this.crumbs(i, mid, 1.8, f.push); if (kind.dust) this.dust(mid, kind.dust.n, kind.dust.hex, 0.5, 0.6); } else if (kind.dust && kind.does !== "trickles") this.dust(f.point, Math.ceil(kind.dust.n / 4), kind.dust.hex, 0.4, 0.6); }
+  private leave(i: number, f: Fall) { const { kind, at } = this.list[i]!, mid = V(at); this.say(kind.off, mid); if (kind.does === "bursts") { this.crumbs(i, mid, 1.8, f.push); if (kind.dust) this.dust(mid, kind.dust.n, kind.dust.hex, 0.5, 0.6); } else if (kind.glints) this.crumbs(i, mid, 0.7); else if (kind.dust && kind.does !== "trickles") this.dust(f.point, Math.ceil(kind.dust.n / 4), kind.dust.hex, 0.4, 0.6); }
   /** It lands. */
   private arrive(i: number, w: Way) { const { kind } = this.list[i]!, at = w.legs.find((l) => l.t >= w.lands)?.p ?? w.rest!; this.say(kind.land, at); if (kind.leaves !== "whole") this.crumbs(i, at, 1.5); if (kind.dust) this.dust(S4.copy(at).setY(at.y + 0.08), kind.dust.n, kind.dust.hex, 0.75, 1); }
   private pour(i: number, f: Fall, t: number) { const { dust } = this.list[i]!.kind, r = () => Math.random() - 0.5, out = S2.copy(f.push).setY(0).normalize().multiplyScalar(-0.35); for (let k = 0; k < dust!.n * (1 - t / RUNS); k++) this.fx?.emit({ pos: S1.copy(f.point).addScaledVector(out, 0.1), vel: S3.set(out.x + r() * 0.25, r() * 0.2, out.z + r() * 0.25), color: dust!.hex, life: 0.7 + Math.random() * 0.3, size: 0.022, grow: 0.03, alpha: 0.9, drag: 0.2, grav: 9 }); }

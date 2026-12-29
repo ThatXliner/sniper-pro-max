@@ -14,6 +14,7 @@ export const LOOSE = {
   pot: { does: "bursts", bits: [{ n: 13, size: 0.075, hex: 0x8c4a30 }, { n: 7, size: 0.05, hex: 0x4a382c }, { n: 9, size: 0.055, hex: 0x3a5a26 }], dust: { n: 9, hex: 0x5a4434 }, off: ["pot_smash", 1.1] },
   bottle: { does: "bursts", bits: [{ n: 10, size: 0.03, hex: 0xd8f0e0, glass: true }], off: ["bottle_break", 0.7] },
   fruit: { does: "bursts", bits: [{ n: 7, size: 0.028, hex: 0xe8a040 }], dust: { n: 5, hex: 0xf0c070 }, off: ["potato_hit", 0.7, 1.2] },
+  crystal: { does: "drops", bits: [{ n: 2, size: 0.035, hex: 0xffffff }, { n: 1, size: 0.05, hex: 0xf4f8ff, glass: true }], glints: [0xfff0c8, 0xffffff, 0xc8e0ff, 0xffd0d8], shy: 0.7, off: ["hit_ice", 0.35, 1.3], land: ["icicle_smash", 0.5, 1.2] },
   coconut: { does: "drops", leaves: "whole", off: ["hit_wood", 0.5, 1.2], land: ["hit_wood", 0.8, 0.85] },
   fish: { does: "drops", leaves: "whole", shy: 0.2, off: ["hit_cloth", 0.5], land: ["potato_hit", 0.6] },
   plaster: { does: "drops", bits: [{ n: 8, size: 0.045, hex: 0xe8e0d0 }], dust: { n: 8, hex: 0xe8e0d0 }, off: ["hit_stone", 0.4], land: ["hit_stone", 0.7] },
@@ -25,15 +26,16 @@ export const LOOSE = {
 interface Loosely {
   /** for one that slides: which way is down the roof, and how far there is to go from the middle of it until it's over the edge. `either` if it could as well go off the other side */ slope?: { down: V3; far: number; either?: boolean };
   /** the model it's drawn with, the last one put down, say, and how big round and high that is */ prop?: PropPlacement; size?: readonly [r: number, high: number];
+  /** what it hangs on, as `hung` gave it back: it swings along, and a knock on that shakes some of them off */ on?: number;
 }
 /** How much bigger than it looks a thing is to a bullet, all round. Thin ones would be hopeless to hit otherwise. */
 const EASY = 0.03;
 /** Draws something that comes off when it's shot. What `draw` puts down is only looked at. */
-export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, size: [r, high] = [0.2, 0.4] }: Loosely = {}) {
+export function loose(k: Kit, kind: LooseKind | keyof typeof LOOSE, draw: (g: Kit) => void = () => {}, { slope, prop, size: [r, high] = [0.2, 0.4], on }: Loosely = {}) {
   const drawn: LooseThing["drawn"] = new Map(); seen(k, (g) => g.apart(drawn, () => draw(g), true));
   const down = slope && unit(slope.down), along = down && unit(cross([0, 1, 0], down)), axes: LooseThing["axes"] = down && along ? [along, unit(cross(down, along)), down] : [[1, 0, 0], [0, 1, 0], [0, 0, 1]], lo: V3 = [Infinity, Infinity, Infinity], hi: V3 = [-Infinity, -Infinity, -Infinity];
   const reach = (x: number, y: number, z: number) => axes.forEach((a, i) => { const d = a[0] * x + a[1] * y + a[2] * z; lo[i] = Math.min(lo[i]!, d); hi[i] = Math.max(hi[i]!, d); });
   for (const { pos } of drawn.values()) for (let i = 0; i < pos.length; i += 3) reach(pos[i]!, pos[i + 1]!, pos[i + 2]!); if (prop) for (const e of [-1, 1]) reach(prop.pos[0] + e * r, prop.pos[1] + (e > 0 ? high : 0), prop.pos[2] + e * r); if (lo[0] > hi[0]) return;
   const mid = lo.map((v, i) => (v + hi[i]!) / 2), at = [0, 1, 2].map((j) => axes.reduce((s, a, i) => s + a[j]! * mid[i]!, 0)) as V3;
-  k.looseThings.push({ kind: typeof kind === "string" ? LOOSE[kind] : kind, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, drawn });
+  k.looseThings.push({ kind: typeof kind === "string" ? LOOSE[kind] : kind, at, axes, half: lo.map((v, i) => (hi[i]! - v) / 2 + EASY) as V3, far: slope?.far ?? 0, either: slope?.either, prop, on, drawn });
 }

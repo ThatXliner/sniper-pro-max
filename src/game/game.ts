@@ -20,9 +20,9 @@ import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
 import { Watch, hands } from "./watch";
 import { Fx } from "./fx";
-import { Bells } from "./bells";
+import { Bells, type Met } from "./bells";
 import { Fixtures } from "./fixtures";
-import { LooseThings } from "./loose";
+import { LooseThings, type Touch } from "./loose";
 import { Panes, blown } from "./panes";
 import { Stirs } from "./stirs";
 import { Bottle, SWIG, Swing, blunt, canSwing, smashAfter, swigged } from "./melee";
@@ -79,7 +79,7 @@ export interface Result { won: boolean; you: number; them: number; score: Score;
 /** How hard each grenade knocks a bell right beside it, see `kick`. */
 const BELLS: Record<NadeId, number> = { frag: 0.45, impact: 0.35, stun: 0.15, smoke: 0 };
 /** How loud each is when it's hit as hard as can be, and how fast that's lost with distance. Everything else loses 1.1. */
-const CARRY: Record<Toll, { gain: number; lost: number }> = { church: { gain: 1.5, lost: 0.025 }, chapel: { gain: 1.3, lost: 0.04 }, temple: { gain: 1.5, lost: 0.025 }, cracked: { gain: 1.3, lost: 0.15 }, lantern: { gain: 1.25, lost: 0.08 } };
+const CARRY: Record<Toll, { gain: number; lost: number }> = { church: { gain: 1.5, lost: 0.025 }, chapel: { gain: 1.3, lost: 0.04 }, temple: { gain: 1.5, lost: 0.025 }, cracked: { gain: 1.3, lost: 0.15 }, lantern: { gain: 1.25, lost: 0.08 }, crystal: { gain: 1.4, lost: 0.08 } };
 /** Metres off that somebody else's hands are still heard working. */
 const HANDS_HEARD = 30;
 /** The harness venting: its gain with no throw, and what a full throw adds. Even the gentlest release is a bang you hear over your legs, and only 6 dB under the hardest; somebody else's is a little quieter than yours, before the distance takes its share. */
@@ -284,6 +284,10 @@ export class Game {
   }
   /** Which of the things that hang one in the bells' list is, counting from the first of them. */
   private hangs(i: number) { return i - this.world!.belfry.first; }
+  /** Something knocks a bell, or whatever else hangs. The light in it goes out, and what hangs on it is shaken off. */
+  private rap(m: Met, push: THREE.Vector3) { const n = this.hangs(m.i); this.bells.strike(m.i, m.point, push); this.fixtures.jolt(n, m.point, m.normal); this.loose.shake(n, m.point, push); }
+  /** Something knocks off what's loose. If that hung on something, it swings. */
+  private pluck(t: Touch, push: THREE.Vector3) { const on = this.loose.list[t.i]!.on; this.loose.strike(t.i, t.point, push); if (on !== undefined) this.bells.strike(on + this.world!.belfry.first, t.point, push); }
   /** Your hook bites something. If that's a bell, it gets a tug. */
   private snag(at: THREE.Vector3) { const d = at.clone().sub(this.player.eyePos()).normalize(), m = this.bells.meet(at.clone().addScaledVector(d, -0.4), d, 0.8); if (m) this.bells.strike(m.i, m.point, d.multiplyScalar(0.1)); }
   /** Anyone else's shot, as you see and hear it. */
@@ -333,9 +337,9 @@ export class Game {
       onBlock: (b, damage, from) => { if (live && from !== this.self) return; const c = this.gadgets.walls.hurt(b, damage); if (c) live?.chip(c); },
       onFly: (from, to) => this.stirs.round(from, to),
       // everybody's rounds land here as they did on the screen that fired them, so every screen rings the same bells without being told
-      bells: { list: this.bells, onBell: (m, dir, hard) => { this.bells.strike(m.i, m.point, dir.clone().multiplyScalar(hard)); this.fixtures.jolt(this.hangs(m.i), m.point, m.normal); } },
+      bells: { list: this.bells, onBell: (m, dir, hard) => this.rap(m, dir.clone().multiplyScalar(hard)) },
       fixtures: this.fixtures,
-      loose: { list: this.loose, onLoose: (t, dir, hard) => this.loose.strike(t.i, t.point, dir.clone().multiplyScalar(hard)) },
+      loose: { list: this.loose, onLoose: (t, dir, hard) => this.pluck(t, dir.clone().multiplyScalar(hard)) },
       panes: { list: this.panes.list, onPane: (c, dir, hard, from) => this.glass(c.i, c.point, dir.clone().multiplyScalar(hard), from === this.self) },
     });
     const hooks: SquadHooks = {
@@ -584,7 +588,7 @@ export class Game {
   private teach(lines: string[] | null) { this.gliderTip = !!lines; this.hud.tip(lines ?? []); }
   private onMove(e: string, p: number) {
     const a = this.audio; this.hear({ kind: "move", e: e as MoveEvent, power: p }); this.live?.cue(e as MoveEvent);
-    if (e === "land") { this.reel.land(); if (p > 0.4) this.loose.thud(this.player.pos); if (this.gliderTip) this.teach(null); } if (e === "step") { const heft = this.heft; a.play("step", { gain: (0.4 + 0.5 * p) * (1 + 0.4 * heft), vary: 0.08 }); if (p > 0.8 || heft) a.play("rustle", { gain: 0.8 + 0.5 * heft, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
+    if (e === "land") { this.reel.land(); if (p > 0.4) { this.loose.thud(this.player.pos); this.bells.thud(this.player.pos); } if (this.gliderTip) this.teach(null); } if (e === "step") { const heft = this.heft; a.play("step", { gain: (0.4 + 0.5 * p) * (1 + 0.4 * heft), vary: 0.08 }); if (p > 0.8 || heft) a.play("rustle", { gain: 0.8 + 0.5 * heft, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
     else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "tuck") { a.play("dive", { rate: 1.12 }); this.fovKick = Math.max(this.fovKick, 5); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "walljump") this.reel.hop(p > 0); else if (e === "glide" || e === "drop") { learn(e); if (this.gliderTip) this.teach(null); } else if (e === "unhook") { this.vented(p); this.live?.unhook(p); } else if (e === "hook") { if (this.player.move.at === "hook") this.live?.hook(this.player.move.to); } else if (e === "blink") { /* gadget sounds cover this */ } else a.play(e);
   }
   /** Let go of the rope with `k` of a full throw left in it: the harness vents, as loud and as big as the throw, and the view punches out with it as far as the shake setting allows. */
@@ -688,7 +692,7 @@ export class Game {
       this.afterCut(k, b, killed, f);
     }
     // the wall it finds is marked once, a little way in, and not at all if it hit someone
-    if (!s.hits && !s.wall && now >= 0.3) { s.wall = true; const w = this.world!.collision.cast(o, f, k.reach * 0.85); const bell = this.bells.meet(o, f, k.reach * 0.85); if (bell) { this.bells.strike(bell.i, bell.point, f.clone().multiplyScalar(blunt(k) ? 0.14 : 0.05)); this.fixtures.jolt(this.hangs(bell.i), bell.point, bell.normal); } const lit = this.fixtures.meet(o, f, Math.min(k.reach * 0.85, (w?.distance ?? 99) + 0.03)); if (lit) this.fixtures.strike(lit.who, lit.point, lit.normal); const off = this.loose.meet(o, f, Math.min(k.reach * 0.85, (w?.distance ?? 9) + 0.02)); if (off) this.loose.strike(off.i, off.point, f.clone().multiplyScalar(0.1)); const pane = this.panes.meet(o, f, k.reach * 0.85); if (pane && (!w || w.distance > pane.distance - 0.02)) this.glass(pane.i, pane.point, f.clone().multiplyScalar(blunt(k) ? 0.18 : 0.08), true); if (w) { const kind = surfaceOf(w.surface).impact; this.fx.impact(w.point, w.normal, kind, 0.4); this.audio.play(`hit_${kind}`, { at: w.point, gain: 0.8, vary: 0.12 }); this.shake += 0.15; } }
+    if (!s.hits && !s.wall && now >= 0.3) { s.wall = true; const w = this.world!.collision.cast(o, f, k.reach * 0.85); const bell = this.bells.meet(o, f, k.reach * 0.85); if (bell) this.rap(bell, f.clone().multiplyScalar(blunt(k) ? 0.14 : 0.05)); const lit = this.fixtures.meet(o, f, Math.min(k.reach * 0.85, (w?.distance ?? 99) + 0.03)); if (lit) this.fixtures.strike(lit.who, lit.point, lit.normal); const off = this.loose.meet(o, f, Math.min(k.reach * 0.85, (w?.distance ?? 9) + 0.02)); if (off) this.pluck(off, f.clone().multiplyScalar(0.1)); const pane = this.panes.meet(o, f, k.reach * 0.85); if (pane && (!w || w.distance > pane.distance - 0.02)) this.glass(pane.i, pane.point, f.clone().multiplyScalar(blunt(k) ? 0.18 : 0.08), true); if (w) { const kind = surfaceOf(w.surface).impact; this.fx.impact(w.point, w.normal, kind, 0.4); this.audio.play(`hit_${kind}`, { at: w.point, gain: 0.8, vary: 0.12 }); this.shake += 0.15; } }
   }
   /** What a weapon does to somebody it has just hit, besides the damage. The place for a weapon's own trick. */
   private afterCut(k: Knife, b: Bot, killed: boolean, dir: THREE.Vector3) {
