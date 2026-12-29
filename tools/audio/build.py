@@ -452,6 +452,10 @@ for i, (a, d) in enumerate(((5.12, .4), (7.85, .34), (9.16, .32), (10.62, .4)), 
 for i, (a, d) in enumerate(((2.93, .9), (.49, .6), (8.81, .8)), 1): out(f"pot_smash{i}", LOOSE(399080, 2247456, a, d, 90), -14, 96, i=.001, o=.2)
 # a clapperboard, one real one (Clapboard sound) by uEffects, CC0
 out("slate_clap", LOOSE(207867, 2901073, 0, .38, 120), -13, 96, i=.0004, o=.05)
+# an airport's luggage, recordings at the speed they were made, both CC0. A belt running (Industrial Conveyor Belt) by Kinoton, in lengths that fade into each other for as long as it goes, and a suitcase let go on its wheels (Rolling suitcase 5) by Aurelon
+BAG = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "finalcall"), a, d), lo))
+for i, a in enumerate((6, 21, 52), 1): out(f"belt_run{i}", BAG(519027, 2247456, a, 4, 70), -24, 72, i=.9, o=1.1)
+out("bag_roll", BAG(423702, 8455865, .2, 3.3, 90), -18, 80, i=.02, o=.6)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
 out("finale", flt(mix(1.9, (flt(zap, 120), 0, .9), (flt(S(coil, 9.25, 1.7), 150) * lvl(1.7, [0, .03, .9, 1.7], [0, 1, .7, 0]), .04, .8), (flt(S(rung, 1.2, 1.5), 1500) * lvl(1.5, [0, .05, .8, 1.5], [0, 1, .6, 0]), .08, .5)), hi=9000), -21, 112, o=.4)

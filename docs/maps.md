@@ -105,6 +105,13 @@ This one passes every check below as it stands. It lives in `src/world/maps/<id>
 - `loose(k, "hat", draw)` in loose.ts comes off for the round. The kinds are in `LOOSE`, and `bottled(0x7a4a1c)` is a bottle of that colour of glass.
 - `machine(k, secs, [snaps(pivot, axis, by, draw)], { cue })` in machine.ts runs once when it's hit. `turns`, `slides` and `shifts` are its other moves.
 
+**machine.ts.** `machine(k, secs, parts)` is something a hit sets going: a tap, a flap board, a belt. A `button` among its parts is what has to be hit. It's only a picture, so whatever is solid stays where it is.
+- `turns`, `slides`, `shifts` and `runs` each move one part. `hum: "belt_run"` is heard for as long as it goes.
+- `rides(line, from, belt, by, draw, "suitcase")` takes something along a line, corners and all, and it can be shot on the way. Draw it at `onLine(line, from)`. On a line that ends where it began, a whole lap can be set off again.
+- `const t = onLine(line, 4); machine(k, 20, [button([0, 0, 1], knob), rides(line, 4, lengthOf(line), lengthOf(line), () => crate(k, t.at, t.yaw), "suitcase")], { hum: "belt_run" });`
+
+**loose.ts.** `loose(k, "pot", draw)` comes off when it's shot and stays off until the next round. `suitcase` bursts into clothes, `wheelie` rolls off the way it was hit until it meets a wall or an edge. The rest are in `LOOSE`.
+
 **panes.ts.** `pane` puts glass in an opening that breaks once, for everybody in the game. It's only a picture, so put something solid behind it if bullets should stop there. `shine` draws the glass while it's whole. `behind` draws what flickers with its light or falls out, on surfaces that fade like `drinks`. Pass anything that can be knocked off through `ware`, drawn all the way round: the far side is only drawn once that pane is broken. A map with any number of panes pays three draw calls for them, and nothing per frame while nothing moves. `vending` uses it.
 
 **steel.ts.** `lattice`, `trussTower` (stairs inside), `pylon` (returns where its wires hang), `gantry`, `towerCrane`, `scaffold` (a ramp to every lift), `pipes`, `tank`, `silo`, `conveyor`, `hoarding`.

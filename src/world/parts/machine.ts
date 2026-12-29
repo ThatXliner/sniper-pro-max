@@ -1,10 +1,11 @@
-import type { Batch, Kit, Part, Work } from "../kit";
+import type { Batch, Kit, LooseKind, Part, Work } from "../kit";
 import type { SurfaceId } from "../surfaces";
 import type { V3 } from "./forms";
+import { LOOSE, loose } from "./loose";
 
 type Timing = { wait?: number; secs?: number };
 const part = (move: Part["move"], pivot: V3, axis: V3, by: number, draw: () => void, o: Timing & { times?: number } = {}) => ({ move, pivot, axis, by, times: o.times ?? 1, wait: o.wait ?? 0, secs: o.secs, draw });
-type Made = ReturnType<typeof part>;
+type Made = ReturnType<typeof part> & { way?: Part["way"]; bursts?: LooseKind | keyof typeof LOOSE };
 /** Goes round `by` times about `axis` through `pivot`. A half turn stays turned. */
 export const turns = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Timing) => part("turn", pivot, axis, by, draw, o);
 /** Shuts with a snap, `by` of the way round `axis` through `pivot`, and eases open again. */
@@ -13,6 +14,16 @@ export const snaps = (pivot: V3, axis: V3, by: number, draw: () => void, o?: Tim
 export const slides = (axis: V3, pitch: number, times: number, draw: () => void, o?: Timing) => part("slide", [0, 0, 0], axis, pitch, draw, { ...o, times });
 /** Goes `far` metres along `axis` and stays there: what rides on such a belt. */
 export const shifts = (axis: V3, far: number, draw: () => void, o?: Timing) => part("shift", [0, 0, 0], axis, far, draw, o);
+/** Half the length of what rides a line, from one axle to the other: it has one end round a corner before the other. */
+const AXLE = 0.32;
+const point = (line: readonly V3[], far: number, long: number): V3 => {
+  let s = far; if (long) s = ((s % long) + long) % long; for (let i = 1; ; i++) { const a = line[i - 1]!, b = line[i]!, L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), t = s / L; if (s <= L || i === line.length - 1) return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; s -= L; }
+};
+export const lengthOf = (line: readonly V3[]) => line.reduce((n, p, i) => (i ? n + Math.hypot(...p.map((v, j) => v - line[i - 1]![j]!)) : 0), 0);
+/** Where something `far` metres along a line is, and which way it faces, 0 for +z. */
+export function onLine(line: readonly V3[], far: number): { at: V3; yaw: number } { const end = line.at(-1)!, long = line[0]!.every((v, j) => Math.abs(v - end[j]!) < 1e-6) ? lengthOf(line) : 0, a = point(line, far - AXLE, long), b = point(line, far + AXLE, long); return { at: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], yaw: Math.atan2(b[0] - a[0], b[2] - a[2]) }; }
+/** Rides a belt that goes `belt` metres along `line`, from `from` metres along it, and gets no further than `by`. It turns with the line. Draw it where `onLine` says. `bursts` says what it does when it's shot, moving or not. */
+export const rides = (line: V3[], from: number, belt: number, by: number, draw: () => void, bursts?: LooseKind | keyof typeof LOOSE) => ({ ...part("ride", [0, 0, 0], [0, 1, 0], by, draw), way: { line, from, belt }, bursts });
 /** The switch. It goes in along `axis` and comes back out, and only a hit on it sets the machine going. */
 export const button = (axis: V3, draw: () => void, by = 0.008) => part("press", [0, 0, 0], axis, by, draw, { secs: 0.35 });
 /** Only there while the machine runs, and grows from `from`: water out of a tap. */
@@ -22,7 +33,7 @@ export const runs = (from: V3, draw: () => void, o?: Timing) => part("run", from
  * Something a hit sets going for `secs`. A `button` among its parts is what has to be hit, and without one it's any of them.
  * It's only drawn. Whatever stops bullets or gives shade is for its caller to build, and never moves.
  */
-export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean; cue?: Work["cue"] } = {}) {
-  const made = [...parts].sort((a, b) => +(b.move === "press") - +(a.move === "press")).map(({ draw, ...p }): Part => { const drawn = new Map<SurfaceId, Batch>(); k.apart(drawn, draw, true); return { ...p, secs: p.secs ?? secs - p.wait, drawn }; });
-  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue });
+export function machine(k: Kit, secs: number, parts: Made[], o: { once?: boolean; cue?: Work["cue"]; hum?: Work["hum"] } = {}) {
+  const made = [...parts].sort((a, b) => +(b.move === "press") - +(a.move === "press")).map(({ draw, bursts, ...p }): Part => { const drawn = new Map<SurfaceId, Batch>(); k.apart(drawn, draw, true); const it: Part = { ...p, secs: p.secs ?? secs - p.wait, drawn }; if (bursts) loose(k, bursts, undefined, { on: it }); return it; });
+  k.works.push({ parts: made, button: made[0]?.move === "press", secs, once: o.once ?? false, cue: o.cue === undefined ? "tube_click" : o.cue, hum: o.hum ?? null });
 }

@@ -73,6 +73,11 @@ Snow, icicles and flowerpots that come off when they're shot are cut from these,
 - [Breaking icicles 4](https://freesound.org/people/AugustSandberg/sounds/677718/) by AugustSandberg: an icicle smashing
 - [Clay Pottery Drop 'n' Break](https://freesound.org/people/Kinoton/sounds/399080/) by Kinoton: a flowerpot
 
+Final Call's luggage is cut from these, both CC0 and both at the speed they were recorded:
+
+- [Industrial Conveyor Belt](https://freesound.org/people/Kinoton/sounds/519027/) by Kinoton: the baggage belts running
+- [Rolling suitcase 5](https://freesound.org/people/Aurelon/sounds/423702/) by Aurelon: a wheelie bag rolling away
+
 The clapperboard on the film set is [Clapboard sound](https://freesound.org/people/uEffects/sounds/207867/) by uEffects, CC0, only cut and levelled.
 
 The melee weapons are trimmed, filtered and level-matched from these, all at the speed they were recorded. CC0 unless marked:
