@@ -3,7 +3,7 @@ import type { Board, Fixtures, Hit } from "../game/fixtures";
 import { opens } from "../game/fixtures";
 import type { LooseThings } from "../game/loose";
 import type { Part, Work } from "../world/kit";
-import { onLine } from "../world/parts/machine";
+import { ECHOES, onLine } from "../world/parts/machine";
 import type { SurfaceId } from "../world/surfaces";
 import { calm } from "./lens";
 import type { Movers } from "./movers";
@@ -14,16 +14,28 @@ const smooth = (t: number) => t * t * (3 - 2 * t), clamp = THREE.MathUtils.clamp
 /** How far a belt has got, from 0 to 1: up to speed in a second, then steady, then down again. */
 const steady = (t: number, secs: number) => { const r = Math.min(1, secs / 3) / secs, v = 1 / (1 - r); return t < r ? (v * t * t) / (2 * r) : t > 1 - r ? 1 - (v * (1 - t) ** 2) / (2 * r) : v * (t - r / 2); };
 const M = new THREE.Matrix4(), N = new THREE.Matrix4(), A = new THREE.Vector3(), P = new THREE.Vector3();
+/** Out of sight. */
+const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 /** Metres a second a second, and radians of the first swing of something that has just dropped. */
 const G = 9.81, FLUNG = 0.42;
 /** Seconds the stick of a clapperboard takes to come down. */
 const SNAP = 0.05;
+/** How much of a leaf's turn it takes to fall. Then it lies there a moment, or nobody could read it. */
+const FALLS = 0.75;
+/** Seconds a lamp takes to swing down off its hook. */
+const SAGS = 0.34;
 /** Seconds what falls flat takes to go down, and to pop up and stop wobbling. */
 const FLAT = 0.16;
 export const POPS = 0.8;
 /** Where one part of a machine is, `age` seconds after it was set going, or null for where it was built. `lean` is 1 or -1, for what leans whichever way it's pushed. */
-export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
-  const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1); A.set(...axis);
+export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, way, of = 1 }: Part, age: number | null, lean = 1): THREE.Matrix4 | null {
+  const t = age === null ? 0 : clamp((age - wait) / secs, 0, 1);
+  if (move === "flap") { // first, and without a sum it can spare: a board has hundreds
+    const s = t * times, on = Math.min(times, Math.floor(s)), after = (((by - on) % of) + of) % of, fall = Math.min(1, (s - on) / FALLS) ** 2; if (after === 1 ? fall : !after && !fall) return null;
+    // once a leaf has landed, the one it landed on is covered
+    if (after && (after !== of - 1 || fall === 1)) return GONE; M.makeRotationAxis(A.set(axis[0], axis[1], axis[2]), after ? Math.PI : fall * Math.PI); P.set(x, y, z).applyMatrix4(M); return M.setPosition(x - P.x, y - P.y, z - P.z);
+  }
+  A.set(...axis);
   if (move === "shed") return null; if (move === "run") { const big = age === null ? 0 : Math.min(1, t * secs * 8, (1 - t) * secs * 8); return big === 1 ? null : M.makeTranslation(x, y, z).multiply(N.makeScale(big, big, big)).multiply(N.makeTranslation(-x, -y, -z)); }
   const about = (turn: number, up = 0) => M.makeTranslation(x, y + up, z).multiply(N.makeRotationAxis(A, turn)).multiply(N.makeTranslation(-x, -y, -z));
   if (move === "drop") {
@@ -31,8 +43,10 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, wa
     // down to the end of its hose, a couple of bounces on it, and it swings about under them
     const s = t * secs, fall = Math.sqrt((2 * by) / G), up = s < fall ? by - (G * s * s) / 2 : by * 0.34 * Math.abs(Math.sin((s - fall) * 10)) * Math.exp((fall - s) * 4); return about(FLUNG * Math.sin(s * Math.sqrt(G / by)) * Math.exp(-0.75 * s) * (1 - t), up);
   }
+  if (move === "sag") { if (!t) return null; const s = t * secs, on = s - SAGS; return about(by * (on < 0 ? (s / SAGS) ** 2 : 1 - 0.3 * Math.abs(Math.sin(on * 9)) * Math.exp(-3.5 * on) * (1 - t))); }
   if (!t || (t === 1 && move !== "shift" && move !== "ride" && (move !== "turn" || Number.isInteger(by)))) return null;
   if (move === "turn") return about(smooth(t) * by * Math.PI * 2); if (move === "snap") { const s = t * secs; return about((s < SNAP ? (s / SNAP) ** 2 : 1 - smooth(clamp((t - 0.45) / 0.55, 0, 1))) * by * Math.PI * 2); }
+  if (move === "shake") return about(by * Math.sin(t * times * Math.PI * 2) * Math.sin(t * Math.PI) ** 2);
   if (move === "fall") {
     // it slaps down and jumps a little, and springs back up past where it was
     const s = t * secs, up = s - secs + POPS, far = s < FLAT ? (s / FLAT) ** 2 : up < 0 ? 1 - 0.14 * Math.abs(Math.sin((s - FLAT) * 14)) * Math.exp((FLAT - s) * 9) : Math.exp(-7 * up) * Math.cos(up * 15) * (1 - up / POPS); return about(lean * far * by * Math.PI * 2);
@@ -44,8 +58,16 @@ export function stance({ move, pivot: [x, y, z], axis, by, times, wait, secs, wa
 
 /** Which way round its hinge a hit pushes something. */
 const leans = ({ pivot, axis }: Part, { point, out }: Hit) => (A.set(...axis).cross(P.set(point.x - pivot[0], point.y - pivot[1], point.z - pivot[2])).dot(out) > 0 ? -1 : 1);
+/** How fast the ring from a hit runs over loose plates, in metres a second, how far off it throws them a third as high, how far off not at all, how long one is in the air, and how much of that it bounces, and how far it tips, in radians. */
+const WAVE = { speed: 15, fades: 9, far: 24, air: 0.3, bounce: 0.4, tips: 0.028 };
+/** Where a loose plate is, `age` seconds after a hit at `at`: up as the ring gets to it, leading edge first, down, and one bounce. It never goes lower than it lies. */
+function hopped({ pivot: [x, y, z], axis, by }: Part, age: number, at: THREE.Vector3): THREE.Matrix4 | null {
+  const dx = x - at.x, dz = z - at.z, d = Math.hypot(dx, y - at.y, dz); if (d > WAVE.far) return null; const high = Math.exp(-d / WAVE.fades) * (1 - d / WAVE.far); let up = 0, tip = 0;
+  for (let i = -1; i < ECHOES.length; i++) { const e = ECHOES[i], t = (age - (e?.after ?? 0) - d / WAVE.speed) / WAVE.air, loud = (e?.loud ?? 1) * high; if (t <= 0 || t >= 1 + WAVE.bounce) continue; const u = t < 1 ? t : (t - 1) / WAVE.bounce, k = t < 1 ? loud : loud * WAVE.bounce ** 2; up += 4 * u * (1 - u) * k; tip += Math.sin(u * Math.PI * 2) * k * WAVE.tips; }
+  if (!up) return null; const L = Math.hypot(dx, dz) || 1; A.set(-dz / L, 0, dx / L); up *= by; return M.makeTranslation(x + axis[0] * up, y + axis[1] * up, z + axis[2] * up).multiply(N.makeRotationAxis(A, tip)).multiply(N.makeTranslation(-x, -y, -z));
+}
 /** Where one part of a machine is after hit `h` on it, or null for where it was built. */
-export const posed = (w: Work, p: Part, h: Hit | null) => stance(p, h && (h.age < w.secs ? h.age - opens(w, p, h.point) + p.wait : Infinity), h && (p.move === "sway" || p.move === "fall") ? leans(p, h) : 1);
+export const posed = (w: Work, p: Part, h: Hit | null) => p.move === "hop" ? h && hopped(p, h.age, h.point) : stance(p, h && (h.age < w.secs ? h.age - opens(w, p, h.point) + p.wait : Infinity), h && (p.move === "sway" || p.move === "fall") ? leans(p, h) : 1);
 /** Draws a map's lights as they've been shot and its machines as they run. While nothing is hit it does nothing, and only what changed is sent. */
 export class Fittings {
   private spots: Spot[][]; private shown: { hit: Hit | null; gone: number }[]; private who: Fixtures | null = null; private turn = -1; /** loose things that machines carry, by the part that is one */ private riders: Map<Part, number> | null = null; private off = -1; private seed: number[]; /** what each machine was last drawn for */ private ran: { hit: Hit | null; age: number; off: number }[] = [];

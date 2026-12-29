@@ -3,10 +3,13 @@ import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import type { V2, V3 } from "../../parts/forms";
 import { blend, lathe, luck, near, seen, type Luck } from "../../parts/hand";
+import { hung } from "../../parts/hung";
+import { comesOff } from "../../parts/loose";
+import { machine, runs } from "../../parts/machine";
 import { limb, noise, placed } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { flat } from "../../shapes";
-import { bit, disc, front, mug, phones, stand, taper } from "./things";
+import { PAPERS, bit, disc, front, live, mug, phones, spikes, stand, taper } from "./things";
 
 const TAU = Math.PI * 2, RIGHT: V3 = [1, 0, 0], UP: V3 = [0, 1, 0], CREAM = 0xf0e8d0, INK = 0x2a2622, RED = 0xc8382a, NIGHT = 0x22385a, AMBER = 0xf0a83c, WOOD = 0x9a6a48;
 /** A tin, a jar, a tub: round, and nobody sees the bottom. 18 triangles. */
@@ -25,6 +28,8 @@ const line = (g: Kit, pts: readonly V2[], w: number, z: number, tint: number, da
 const say = (g: Kit, text: string, x: number, y: number, z: number, high: number, tint = INK, l?: Luck) => write(g, text, [x, y, z], RIGHT, UP, high, tint, { middle: true, l });
 /** A picture in its frame, with `draw` putting in the rest from z 0.034 on. */
 const framed = (g: Kit, w: number, h: number, ground: number, edge: number, draw: () => void) => { slim(g, "wood", 0, -h / 2 - 0.05, 0, w + 0.1, h + 0.1, 0.026, edge); front(g, "paint", 0.029, [-w / 2, w / 2], [-h / 2, h / 2], ground); draw(); };
+/** The same, on a nail that a hit knocks it off. */
+const hooked: typeof framed = (g, ...o) => comesOff(g, "card", () => framed(g, ...o));
 const label = (g: Kit, text: string, y: number, high = 0.07) => { const half = text.length * high * 0.36 + 0.04; front(g, "paint", 0.012, [-half, half], [y - high, y + high], CREAM); say(g, text, 0, y, 0.016, high); };
 
 /** The bowl, the towers and what hangs between, small, for a photo. */
@@ -34,7 +39,7 @@ const scene = (g: Kit, z: number, bowl: number, mast: number) => {
 };
 type Photo = "ear" | "dig" | "moon" | "crew" | "boss" | "frog";
 function photo(g: Kit, l: Luck, kind: Photo, w: number, h: number, words: string) {
-  const old = kind === "dig" || kind === "boss", c = (hex: number) => (old ? blend(hex, 0xc8a878, 0.45) : hex), Z = 0.031, x = w / 2, y = h / 2, s = h / 1; framed(g, w, h, c({ ear: 0xa8ccd4, dig: 0xc8c0a8, moon: 0x14161e, crew: 0x6f8a58, boss: 0x5a6a68, frog: 0x3f5a34 }[kind]), l.pick([0x4a3a30, 0xb08a58, 0x30343a]), () => {
+  const old = kind === "dig" || kind === "boss", c = (hex: number) => (old ? blend(hex, 0xc8a878, 0.45) : hex), Z = 0.031, x = w / 2, y = h / 2, s = h / 1; hooked(g, w, h, c({ ear: 0xa8ccd4, dig: 0xc8c0a8, moon: 0x14161e, crew: 0x6f8a58, boss: 0x5a6a68, frog: 0x3f5a34 }[kind]), l.pick([0x4a3a30, 0xb08a58, 0x30343a]), () => {
     if (kind === "ear" || kind === "dig") shape(g, [[-x, -y], [x, -y], [x, -y * 0.1], [x * 0.55, y * 0.22], [x * 0.1, -0.02], [-x * 0.4, y * 0.3], [-x, y * 0.05]], Z, c(kind === "ear" ? 0x4f7a42 : 0x8a7050));
     if (kind === "ear") scene(g, Z + 0.003, 0xf0ece0, 0xd8d4c4);
     if (kind === "dig") { shape(g, Array.from({ length: 12 }, (_, i): V2 => [Math.cos((i / 12) * TAU) * x * 0.7, -y * 0.45 + Math.sin((i / 12) * TAU) * y * 0.36]), Z + 0.003, c(0x4a3626)); for (const [u, v] of [[-0.3, -0.12], [-0.14, -0.2], [0.08, -0.18]] as const) { shape(g, [[u - 0.03, v - 0.12], [u + 0.03, v - 0.12], [u + 0.02, v], [u - 0.02, v]], Z + 0.005, INK); disc(g, "paint", u, v + 0.02, Z + 0.005, 0.022, 6, 0xe8c8a0); } shape(g, [[0.24, -0.14], [0.45, -0.14], [0.45, 0.02], [0.24, 0.02]], Z + 0.006, c(0xd8903a)); line(g, [[0.27, 0], [0.12, 0.2], [-0.05, -0.04]], 0.03, Z + 0.007, c(0xd8903a)); }
@@ -57,7 +62,7 @@ function howItHears(g: Kit, l: Luck) {
 }
 /** The sky as they have it so far, `r` across half, on black. */
 function starChart(g: Kit, l: Luck, w: number, h: number, name: string) {
-  framed(g, w, h, 0x1c2c48, 0x4a3a30, () => { const r = h * 0.43, Z = 0.032; for (const f of [1, 0.66, 0.33]) line(g, Array.from({ length: 19 }, (_, i): V2 => [Math.cos((i / 18) * TAU) * r * f, Math.sin((i / 18) * TAU) * r * f]), 0.007, Z, 0x7f98b8); line(g, [[-r, 0], [r, 0]], 0.007, Z, 0x7f98b8); line(g, [[0, -r], [0, r]], 0.007, Z, 0x7f98b8);
+  hooked(g, w, h, 0x1c2c48, 0x4a3a30, () => { const r = h * 0.43, Z = 0.032; for (const f of [1, 0.66, 0.33]) line(g, Array.from({ length: 19 }, (_, i): V2 => [Math.cos((i / 18) * TAU) * r * f, Math.sin((i / 18) * TAU) * r * f]), 0.007, Z, 0x7f98b8); line(g, [[-r, 0], [r, 0]], 0.007, Z, 0x7f98b8); line(g, [[0, -r], [0, r]], 0.007, Z, 0x7f98b8);
     for (let j = 0; j < 4; j++) { const a = j * 1.57 + l(0.2, 0.9); let p: V2 = [Math.cos(a) * r * 0.75, Math.sin(a) * r * 0.75]; const dots: V2[] = [p]; for (let i = 0; i < 4; i++) { p = [p[0] * l(0.55, 1) + l(-0.12, 0.12), p[1] * l(0.6, 1) + l(-0.12, 0.12)]; dots.push(p); } line(g, dots, 0.005, Z + 0.002, 0xc8b878); for (const [x, y] of dots) shape(g, [[x - 0.018, y], [x, y - 0.018], [x + 0.018, y], [x, y + 0.018]], Z + 0.004, 0xfff4d0); }
     const x = r * 0.4, y = r * 0.36; line(g, Array.from({ length: 11 }, (_, i): V2 => [x + Math.cos((i / 10) * TAU) * 0.09, y + Math.sin((i / 10) * TAU) * 0.08]), 0.012, Z + 0.006, RED); say(g, name, x + 0.02, y + 0.17, Z + 0.006, 0.07, 0xf0a890, l); });
 }
@@ -124,12 +129,13 @@ function racks(g: Kit, l: Luck, n: number) {
     let m = unit(0.28); for (let j = 0; j < 4; j++) front(g, "rubber", Q, [x - 0.2, x + 0.2], [m - 0.08 + j * 0.045, m - 0.06 + j * 0.045], INK);
     m = unit(0.24, near(l, tint, 0.14)); for (let j = 0; j < 5; j++) front(g, "rubber", Q, [x - 0.2 + j * 0.09, x - 0.16 + j * 0.09], [m - 0.02, m + 0.02], j === 3 ? 0xa83428 : 0x404448);
     m = unit(0.5); if (kind === "reels") for (const e of [-1, 1]) { disc(g, "paint", x + e * 0.128, m + 0.06, Q, 0.12, 12, l.pick([0xd8dcd8, 0xd8c8b0])); const a = l(0, 2); for (let j = 0; j < 3; j++) { const t = a + j * 2.094; line(g, [[x + e * 0.128 + Math.cos(t) * 0.03, m + 0.06 + Math.sin(t) * 0.03], [x + e * 0.128 + Math.cos(t) * 0.1, m + 0.06 + Math.sin(t) * 0.1]], 0.04, Q + 0.003, 0x5a4638); } line(g, [[x + e * 0.2, m - 0.02], [x + e * 0.05, m - 0.16]], 0.01, Q, 0x5a4638); }
-    else if (kind === "scope") { disc(g, "rubber", x, m, Q, 0.2, 14, 0x303434); disc(g, "paint", x, m, Q + 0.003, 0.17, 14, 0x1f4a38); line(g, Array.from({ length: 9 }, (_, j): V2 => [x - 0.15 + j * 0.0375, m + (j === 5 ? 0.1 : l(-0.02, 0.02))]), 0.01, Q + 0.006, 0x9cf4b8); }
+    else if (kind === "scope") { disc(g, "rubber", x, m, Q, 0.2, 14, 0x303434); disc(g, "paint", x, m, Q + 0.003, 0.17, 14, 0x1f4a38); spikes(g, x, m, Q + 0.012, 0.168); line(g, Array.from({ length: 9 }, (_, j): V2 => [x - 0.15 + j * 0.0375, m + (j === 5 ? 0.1 : l(-0.02, 0.02))]), 0.01, Q + 0.006, 0x9cf4b8); }
     else if (kind === "dials") for (let j = 0; j < 4; j++) { const u = x - 0.12 + (j % 2) * 0.24, v = m + 0.11 - (j >> 1) * 0.22, a = l(-1, 1); disc(g, "paint", u, v, Q, 0.085, 9, CREAM); line(g, [[u, v - 0.03], [u + Math.sin(a) * 0.075, v - 0.03 + Math.cos(a) * 0.075]], 0.01, Q + 0.003, RED); }
     else if (kind === "patch") { for (let j = 0; j < 12; j++) front(g, "rubber", Q, [x - 0.21 + (j % 6) * 0.08, x - 0.19 + (j % 6) * 0.08], [m + 0.12 - Math.floor(j / 6) * 0.26, m + 0.14 - Math.floor(j / 6) * 0.26], INK); for (let j = 0; j < 4; j++) { const a = x - 0.2 + Math.floor(l(0, 6)) * 0.08, b = x - 0.2 + Math.floor(l(0, 6)) * 0.08; limb(g, "rubber", [[a, m + 0.13, Z], [a, m + 0.08, Z + 0.07], [(a + b) / 2, m - 0.1 - j * 0.03, Z + 0.1], [b, m - 0.13, Z]], () => 0.009, 3, { solid: false, soup: false, crease: -1, tint: [0xd8583a, 0xf0c84a, 0x3f7f9c, INK][j]! }); } }
     else for (let j = 0; j < 20; j++) front(g, l.one(5) ? "lampAmber" : "paint", Q, [x - 0.2 + (j % 5) * 0.09, x - 0.165 + (j % 5) * 0.09], [m - 0.17 + Math.floor(j / 5) * 0.1, m - 0.135 + Math.floor(j / 5) * 0.1], 0x55605c);
     m = unit(0.44, near(l, tint, 0.1)); if (i % 2) { disc(g, "paint", x - 0.12, m, Q, 0.09, 9, CREAM); line(g, [[x - 0.12, m - 0.03], [x - 0.08, m + 0.05]], 0.01, Q + 0.003, RED); front(g, "lampAmber", Q, [x + 0.08, x + 0.11], [m - 0.015, m + 0.015], 0xffffff); } else for (let j = 0; j < 3; j++) front(g, "rubber", Q, [x - 0.18, x + 0.18], [m - 0.09 + j * 0.08, m - 0.05 + j * 0.08], 0x303638);
     m = unit(0.3); front(g, "paint", Q, [x - 0.17, x + 0.17], [m - 0.05, m + 0.05], CREAM); say(g, l.pick(["HISS", "HUM", "BEEP", "MOON", "TAXI", "SHH", "FROGS", "MUM"]), x, m, Q + 0.004, 0.07); }
+  live(g, W, 1.95, 0.5);
   // odds and ends that have ended up on top
   bit(g, "cloth", -W * 0.3, 1.95, 0, 0.36, 0.22, 0.3, 0xb89058, { yaw: 0.2 }); bit(g, "cloth", W * 0.22, 1.95, 0.02, 0.44, 0.14, 0.3, 0xc8a068, { yaw: -0.1 });
 }
@@ -188,7 +194,7 @@ export function visitorCentre(k: Kit, y: number, visitors: boolean) {
     dado(g, y, "south", 99.34, [[1.67, 9.66]], second, CREAM); dado(g, y, "north", 111.66, [[1.67, 2.95], [5.05, 9.66]], second, CREAM); dado(g, y, "west", 9.66, [[99.34, 111.66]], second, CREAM); dado(g, y, "east", 1.67, [[99.34, 101.65], [103.15, 111.66]], second, CREAM);
     // a rope to stand behind, though there has never been a queue
     for (let i = 0; i < 4; i++) { const p: V3 = [-4.75, y, 100.3 + i * 1.15]; lathe(g, "zinc", p, [[0.17, 0], [0.15, 0.03], [0.025, 0.05], [0.025, 0.9], [0.05, 0.94], [0, 1]], { seg: 7, tint: 0xf0c060 }); if (i < 3) limb(g, "cloth", [0, 0.25, 0.5, 0.75, 1].map((t): V3 => [p[0], y + 0.86 - 1.1 * t * (1 - t), p[2] + t * 1.15]), () => 0.022, 4, { solid: false, soup: false, crease: -1, tint: 0xa83428 }); }
-    on(g, -6.4, y + 2.75, 102, "east", (g) => { for (const e of [-1, 1]) front(g, "paint", e * 0.02, [-0.95, 0.95], [-0.2, 0.2], main, e); for (const e of [-1, 1]) write(g, or("TICKETS", "PASSES"), [0, 0, e * 0.026], [e, 0, 0], UP, 0.22, CREAM, { middle: true }); for (const x of [-0.8, 0.8]) line(g, [[x, 0.2], [x, 0.72]], 0.02, 0.02, INK); });
+    on(g, -6.4, y + 2.75, 102, "east", (g) => hung(g, [0, 0.72, 0], () => { for (const e of [-1, 1]) front(g, "paint", e * 0.02, [-0.95, 0.95], [-0.2, 0.2], main, e); for (const e of [-1, 1]) write(g, or("TICKETS", "PASSES"), [0, 0, e * 0.026], [e, 0, 0], UP, 0.22, CREAM, { middle: true }); for (const x of [-0.8, 0.8]) line(g, [[x, 0.2], [x, 0.72]], 0.02, 0.02, INK); }, { yoke: [1, 0], weight: 0.5, most: 0.7, cry: ["hit_wood", 0.7] }));
     rug(g, -6.2, y, 105.5, 3.3, 3.3, or(0x8a3a30, 0x2f5a68), or(0xd8a050, 0xc8b080)); rug(g, 5.9, y, 105.5, 3.4, 2.6, or(0x3f6a5a, 0x8a4a30), 0xd8b878); steps(g, y, [[-2, 99.8], [-2.1, 103.4], [-4.7, 105.2]], 0xf0c040); steps(g, y, [[-2.1, 103.4], [1, 102.4], [3.6, 102.9]], 0xf0c040);
     on(g, 1.53, y + 1.92, 107.4, "west", howItHears); on(g, 1.53, y + 1.8, 100.5, "west", (g, l) => photo(g, l, "crew", 1.7, 0.9, or("THE DAY SHIFT", "THE NIGHT SHIFT")));
     on(g, 1.53, y + 2.62, 102.4, "west", (g) => { front(g, "paint", 0.03, [-0.8, 0.8], [-0.14, 0.14], second); say(g, or("GIFTS", "TEA"), -0.12, 0, 0.034, 0.16, CREAM); shape(g, [[0.42, -0.08], [0.66, 0], [0.42, 0.08]], 0.034, CREAM); });
@@ -205,14 +211,16 @@ export function visitorCentre(k: Kit, y: number, visitors: boolean) {
 /** Upstairs, floor at `y`: where they listen, and where it's all kept. */
 export function controlRoom(k: Kit, y: number, visitors: boolean) {
   const { on, put } = about(k), or = <T>(a: T, b: T) => (visitors ? a : b), low = or(0x5a7a6c, 0x7a6a4c), band = 0xe4dcc0;
-  put(-0.33, y, 107.2, "west", [5.4, 1.95, 0.5], (g, l) => racks(g, l, 9), 0x6a7a78, "enamel"); put(-11, y, 105.6, "east", [2.4, 0.9, 1.5], chartTable); put(-3.2, y, 109.4, "south", [1.2, 0.9, 0.8], (g, l) => boxes(g, l, or("UNREAD", "HISS 62"))); put(-3.2, y, 102.6, "south", [1.7, 0.95, 0.75], (g, l) => counter(g, l, 1.7, 0.95, 0.75, low, or("TO POST", "TO FILE"), () => { for (let i = 0; i < 6; i++) bit(g, "paint", l(-0.6, 0.6), 0.95 + i * 0.014, l(-0.2, 0.2), 0.3, 0.014, 0.22, near(l, CREAM, 0.08), { yaw: l(-0.5, 0.5) }); mug(g, [0.7, 0.95, 0.2], 0xd8a03a); }));
+  put(-0.33, y, 107.2, "west", [5.4, 1.95, 0.5], (g, l) => racks(g, l, 9), 0x6a7a78, "enamel"); put(-11, y, 105.6, "east", [2.4, 0.9, 1.5], chartTable); put(-3.2, y, 109.4, "south", [1.2, 0.9, 0.8], (g, l) => boxes(g, l, or("UNREAD", "HISS 62"))); put(-3.2, y, 102.6, "south", [1.7, 0.95, 0.75], (g, l) => counter(g, l, 1.7, 0.95, 0.75, low, or("TO POST", "TO FILE"), () => { comesOff(g, PAPERS, () => { for (let i = 0; i < 6; i++) bit(g, "paint", l(-0.6, 0.6), 0.95 + i * 0.014, l(-0.2, 0.2), 0.3, 0.014, 0.22, near(l, CREAM, 0.08), { yaw: l(-0.5, 0.5) }); }); mug(g, [0.7, 0.95, 0.2], 0xd8a03a); }));
   put(0.3, y, 106.9, "east", [4.2, 1.9, 0.42], (g, l) => shelves(g, l, 4.2, "files"), 0x6a8084, "enamel"); put(8.5, y, 99.85, "south", [1.5, 0.9, 0.8], (g, l) => counter(g, l, 1.5, 0.9, 0.8, 0x6a7a78, "MAPS", () => { leaflets(g, l, -0.4, 0.9, 0.1, 5); taper(g, "paint", [-0.5, 0.95, -0.2], [0.5, 0.95, -0.24], 0.05, 0.05, 0xe4dcc4, 6); })); put(2.9, y, 109.6, "south", [1.2, 0.9, 0.8], (g, l) => boxes(g, l, or("FROGS", "MOON")));
   k.prop("plastic_monobloc_chair_01", -6.3, y, 106.35, 0.3 + Math.PI); k.prop("plastic_monobloc_chair_01", 8.3, y, 101, Math.PI + 0.4);
   seen(k, (g) => {
     const l = luck([-6, y, 105], 12); dado(g, y, "south", 99.34, [[-13.66, -10.8], [-9.2, -0.07]], low, band); dado(g, y, "north", 111.66, [[-13.66, -0.07]], low, band); dado(g, y, "east", -13.66, [[99.34, 111.66]], low, band); dado(g, y, "west", -0.07, [[99.34, 100.85], [102.35, 104.5], [109.9, 111.66]], low, band);
     dado(g, y, "south", 99.34, [[0.07, 9.66]], low, band); dado(g, y, "north", 111.66, [[0.07, 9.66]], low, band); dado(g, y, "west", 9.66, [[99.34, 101.2], [102.8, 111.66]], low, band); dado(g, y, "east", 0.07, [[99.34, 100.85], [102.35, 104.8], [109, 111.66]], low, band);
     // over the racks: what is coming in, and how long it has been
-    on(g, -0.07, y + 2.68, 108.3, "west", (g, l) => waterfall(g, l, 2.6, 0.95)); on(g, -0.07, y + 2.68, 106, "west", (g, l) => { slim(g, "enamel", 0, -0.5, 0, 1.6, 1, 0.07, 0x5a6668); front(g, "paint", 0.073, [-0.74, 0.74], [-0.44, 0.44], 0x1c2a28); say(g, "DAYS SINCE WOW", 0, 0.28, 0.077, 0.1, 0x9cf4b8); say(g, or("17301", "4"), 0, -0.1, 0.077, 0.36, 0xffb04a, l); });
+    on(g, -0.07, y + 2.68, 108.3, "west", (g, l) => waterfall(g, l, 2.6, 0.95)); on(g, -0.07, y + 2.68, 106, "west", (g, l) => { slim(g, "enamel", 0, -0.5, 0, 1.6, 1, 0.07, 0x5a6668); front(g, "paint", 0.073, [-0.74, 0.74], [-0.44, 0.44], 0x1c2a28); say(g, "DAYS SINCE WOW", 0, 0.28, 0.077, 0.1, 0x9cf4b8); say(g, or("17301", "4"), 0, -0.1, 0.077, 0.36, 0xffb04a, l);
+      // it goes back to nothing for as long as the dish rings
+      machine(g, 5.4, [runs([0, -0.1, 0.08], () => { front(g, "paint", 0.082, [-0.72, 0.72], [-0.36, 0.16], 0x1c2a28); say(g, "0", 0, -0.1, 0.087, 0.36, 0xffd890); })], { cue: null, hull: { pos: [], idx: [] }, hears: true }); });
     on(g, -4.4, y + 2.55, 99.34, "south", (g) => { clock(g, -0.62, 0, "HERE", 4, 10); clock(g, 0, 0, "MOON", 9, 41); clock(g, 0.62, 0, "TEA", 4, 0); }); on(g, -4.4, y + 1.35, 99.34, "south", (g, l) => starChart(g, l, 1.5, 1.05, "HMM"));
     on(g, -13.66, y + 1.75, 105.5, "east", (g, l) => whiteboard(g, l, 3.6, 1.6, or(["1 LISTEN", "2 WRITE IT DOWN", "3 NOT FROGS?", "4 TELL MUM"], ["TONIGHT", "MOON - NO REPLY", "MARS - ENGAGED", "BUY TEA"]))); on(g, -4.4, y + 1.75, 111.66, "north", (g, l) => starChart(g, l, 1.7, 1.5, or("WOW", "WHO?")));
     on(g, 9.66, y + 1.75, 106, "west", (g, l) => theory(g, l, 2.7, 1.5)); on(g, 5.2, y + 1.85, 111.66, "north", (g, l) => photo(g, l, "moon", 1.2, 1.2, "SUSPECT")); on(g, 8.5, y + 2, 99.34, "south", (g, l) => photo(g, l, "ear", 1.7, 1, "FROM THE AIR"));
