@@ -9,12 +9,14 @@ import { instead, seen } from "../parts/hand";
 import { prepare } from "./paperlanterns/ghost";
 import { MOODS } from "../parts/moods";
 import { Plan } from "../parts/plan";
+import { dug, pool } from "../parts/pool";
 import { bridge, landing, rail, ramp, stairs, takeoff, wallLamp } from "../parts/ways";
 import { weatherHouse, type Weather } from "../parts/wear";
 import { barrels, bench, crates, stall } from "../parts/yard";
 import { arcade, banner, battens, DARKWOOD, crest, dryingDeck, float, LACQUER, lantern, noren, redBridge, roped, slats, stoneLantern, string, tall, washing, type Glow } from "./paperlanterns/festival";
 import { bay, fireTower, lookout, vent } from "./paperlanterns/fronts";
 import { faraway, finish, laid } from "./paperlanterns/grain";
+import { hollow } from "./paperlanterns/pond";
 import { heap, masks, mountain, planter, taps, teaCounter } from "./paperlanterns/market";
 import { pail, shut, stepping, facing } from "./paperlanterns/craft";
 import { cushions, matted, screen, scroll } from "./paperlanterns/shrine";
@@ -29,6 +31,8 @@ import { basin, boulder, bronze, coping, flags as flagstones, footing, lines, of
  */
 const plan = new Plan("turn"), SIDE = 25, END = 57, TEMPLE = 3, FRONT = 45, SQ = 14;
 const S = 3, OVER = 0.5, T = 0.16;
+/** Where the ground is dug out: under the bath, and for the garden pond. */
+const BATH: Rect = [18.6, 22.2, 20, 25.8], POND = { x: 21.6, z: 35.6, r: 2.3 }, HOLLOW: Rect = [19.2, 24, 33.2, 38];
 /** Height of the tiles, at `d` in from the wall under the eaves. */
 const tiles = (eave: number, pitch: number, d: number) => eave + T + d * pitch;
 
@@ -51,7 +55,7 @@ function half(k: Kit) {
 
 // ---------------------------------------------------------------- ground
 function ground(k: Kit) {
-  k.slab("cobble", -SIDE, SIDE, -0.5, 0, SQ, FRONT, { bevel: 0, tint: 0xd8d0cc }); k.slab("blocks", -SIDE, SIDE, -0.5, 0, 0, SQ, { bevel: 0, tint: 0xc8c0b8 });
+  for (const [a, b, c, d] of around([-SIDE, SIDE, SQ, FRONT], [dug(BATH), HOLLOW])) k.slab("cobble", a, b, -0.5, 0, c, d, { bevel: 0, tint: 0xd8d0cc }); k.slab("blocks", -SIDE, SIDE, -0.5, 0, 0, SQ, { bevel: 0, tint: 0xc8c0b8 });
   // flags down the middle of the street, worn smooth
   instead(k, () => { for (let z = SQ; z < 40; z += 1.3) k.slab("slab", -1.5 + k.rand(-0.1, 0.1), 1.5 + k.rand(-0.1, 0.1), -0.02, 0.012, z + 0.02, z + 1.27, { solid: false, bevel: 0, tint: k.pick([0xe0d8d0, 0xd0c8c4, 0xe8e0d4]) }); }, (g) => flagstones(g, -1.5, 1.5, 0.014, SQ, 40.5, STONES));
   for (const x of [-3.15, 3.15]) { k.slab("blocks", x - 0.14, x + 0.14, -0.02, 0.02, SQ, 40.6, { solid: false, bevel: 0, tint: 0x9a948c }); }
@@ -97,7 +101,7 @@ function houses(k: Kit, st: Style): Houses {
   const nearWest = building(k, { x0: -13, x1: -3.5, z0: 15, z1: 25, floors: 2, style: tavern(st), ridge: "z", doors: [["x+", 18, 0, { w: 2.2 }], ["x-", 23.2], ["z-", -10]], windows: [["x+", 21.6, 1, { w: 1.6 }], ["z-", -10, 1], ["z+", -6, 1]], stairs: [{ side: "x-", from: 16.1, toward: "+" }], dress: ["tavern", "bedroom"], lit: 0.8 });
   const farEast = building(k, { x0: 3.5, x1: 13, z0: 29, z1: 41, floors: 2, style: draper(st), ridge: "z", doors: [["x-", 31.6, 0, { w: 2.2 }], ["x-", 38.2, 0, { w: 2.2 }], ["x+", 31.4], ["z+", 8, 1, { bare: true }], ["z-", 8, 1, { bare: true }]], windows: [["x-", 34, 1, { w: 1.6 }]], stairs: [{ side: "x+", from: 39.9, toward: "-" }], walls: [["x", 35, [8]], ["x", 35, [8], 1]], dress: ["store", "home"], clear: [[7, 9, 29, 41]], lit: 0.8 });
   const tea = building(k, { x0: 3.5, x1: 13, z0: 15, z1: 25, floors: 2, style: teahouse(st), ridge: "x", doors: [["x-", 18, 0, { w: 2.2 }], ["x-", 17.4, 1, { bare: true }], ["z+", 6], ["z-", 10.4], ["z+", 8, 1, { bare: true }], ["z-", 5.4, 1, { bare: true, w: 1.7 }]], windows: [["x-", 21.6, 1, { w: 1.6 }], ["z-", 9.4, 1]], stairs: [{ side: "x+", from: 23.9, toward: "-" }], dress: ["tavern", "tavern"], clear: [[7, 9, 20, 25], [4, 7, 15, 20]], lit: 0.9 });
-  const bath = building(k, { x0: 17.4, x1: SIDE, z0: 16, z1: 31, floors: 1, style: { ...st, wall: paint("limewash", plan.by(0xffe4d0, 0xd8e8ec)), upper: undefined, base: { ...paint("whiteTile", 0xd8f0f0), high: 1.2 }, storey: 5.6, window: { ...st.window, sill: 3.1, h: 1.5, every: 2.8 }, inner: paint("whiteTile", 0xf4faf8), floor: paint("floorTile", 0xd8e4e4), roof: { kind: "flat", m: paint("slab", 0xc8c0b8) }, quoins: true, crown: "coping" }, doors: [["x-", 18.2, 0, { w: 1.8 }], ["x-", 27.6, 0, { w: 1.8 }], ["z+", 19.4, 0, { w: 1.8 }]], stairs: [{ side: "x+", from: 29.9, toward: "-" }], dress: [null], gaps: [["x-", 24.9, 2.6], ["z-", 21, 2.8], ["z+", 19.6, 2.4]], blank: ["x+"], lit: 1 });
+  const bath = building(k, { x0: 17.4, x1: SIDE, z0: 16, z1: 31, floors: 1, style: { ...st, wall: paint("limewash", plan.by(0xffe4d0, 0xd8e8ec)), upper: undefined, base: { ...paint("whiteTile", 0xd8f0f0), high: 1.2 }, storey: 5.6, window: { ...st.window, sill: 3.1, h: 1.5, every: 2.8 }, inner: paint("whiteTile", 0xf4faf8), floor: paint("floorTile", 0xd8e4e4), roof: { kind: "flat", m: paint("slab", 0xc8c0b8) }, quoins: true, crown: "coping" }, doors: [["x-", 18.2, 0, { w: 1.8 }], ["x-", 27.6, 0, { w: 1.8 }], ["z+", 19.4, 0, { w: 1.8 }]], stairs: [{ side: "x+", from: 29.9, toward: "-" }], dress: [null], sunk: [dug(BATH)], gaps: [["x-", 24.9, 2.6], ["z-", 21, 2.8], ["z+", 19.6, 2.4]], blank: ["x+"], lit: 1 });
   const across = (side: Dir): Keep => ({ side, at: 8, w: 3.4, lo: 2.86, hi: 6 });
   age(longWest, ["x+"], { cracks: 0.35, streaks: 0.9, grime: 0.9 }); age(nearWest, ["x+", "z-"], { brick: 0.5, cracks: 0.9, streaks: 0.7 }, [{ side: "x+", at: 17.6, w: 3.9, lo: 2.2, hi: 5.8 }]); age(farEast, ["x-"], { brick: 0.35, cracks: 0.6, streaks: 1, grime: 0.6 }, [across("z+"), across("z-")]);
   age(tea, ["x-", "z-"], { cracks: 0.5, streaks: 0.6, fade: 0.9 }, [across("z+"), { side: "x+", at: 20.4, w: 3.1, lo: 2.2, hi: 5.8 }], 0.5); age(bath, ["z-"], { brick: 0.6, cracks: 0.8, streaks: 1 }, [{ side: "x-", at: 22.9, w: 5, lo: 1.9, hi: 2.9 }, { side: "x-", at: 24.9, w: 3, lo: 4, hi: 5.6 }]);
@@ -135,9 +139,9 @@ function edges(k: Kit, st: Style) {
   k.slab("limewash", SIDE - 0.3, SIDE, 0, 3.2, -1.5, 1.5, { bevel: 0, tint: 0xe8dccc }); k.slab("limewash", -SIDE, -SIDE + 0.3, 0, 3.2, 13, 16, { bevel: 0, tint: 0xe8dccc }); k.slab("limewash", SIDE - 0.3, SIDE, 0, 3.2, 13, 16, { bevel: 0, tint: 0xe8dccc }); k.slab("limewash", -SIDE, -SIDE + 0.3, 0, 3.2, 27, 31, { bevel: 0, tint: 0xe8dccc });
 }
 function garden(k: Kit) {
-  k.slab("meadow", 17.6, SIDE, -0.02, 0.02, 31, FRONT - 4.4, { solid: false, bevel: 0, tint: 0xb8c4a0 }); k.slab("limewash", SIDE - 0.3, SIDE, 0, 3.2, 31, FRONT, { bevel: 0, tint: 0xe8dccc }); instead(k, () => k.slab("slate", SIDE - 0.5, SIDE + 0.1, 3.2, 3.36, 31, FRONT, { bevel: 0, tint: 0x8a96a0 }), (g) => coping(g, "z", 31, FRONT, SIDE - 0.1, 3.2, 0.44, [-1], 0x8a96a0));
+  for (const [a, b, c, d] of around([17.6, SIDE, 31, FRONT - 4.4], [HOLLOW])) k.slab("meadow", a, b, -0.02, 0.02, c, d, { solid: false, bevel: 0, tint: 0xb8c4a0 }); k.slab("limewash", SIDE - 0.3, SIDE, 0, 3.2, 31, FRONT, { bevel: 0, tint: 0xe8dccc }); instead(k, () => k.slab("slate", SIDE - 0.5, SIDE + 0.1, 3.2, 3.36, 31, FRONT, { bevel: 0, tint: 0x8a96a0 }), (g) => coping(g, "z", 31, FRONT, SIDE - 0.1, 3.2, 0.44, [-1], 0x8a96a0));
   // a pond with a path of stones over it
-  k.cyl("water", 21.6, 0.02, 35.6, 2.3, 2.3, 0.02, 22, { solid: false }); for (let i = 0; i < 17; i++) { const a = (i / 17) * Math.PI * 2, r = k.rand(0.3, 0.5), X = 21.6 + Math.cos(a) * 2.35, Z = 35.6 + Math.sin(a) * 2.35; instead(k, () => k.sack("greyRock", X, -0.05, Z, r * 1.5, r * 0.9, r * 1.2, a, 0xc4c4bc), (g) => boulder(g, X, -0.06, Z, r * 1.7, r * 1.05, r * 1.6, 0xf0e8d8, i % 3 ? "greyRock" : "mossRock", 8)); } for (const [x, z] of [[19.4, 32.4], [19.9, 33.7], [20.6, 34.9], [21.4, 36], [21.6, 37.3], [21, 38.5], [20.4, 39.7]] as const) instead(k, () => k.cyl("castle", x, -0.02, z, 0.42, 0.4, 0.1, 9, { solid: false }), (g) => stepping(g, x, 0.08, z, 0.44));
+  hollow(k, POND, HOLLOW, 0.02, 0xb8c4a0); k.cyl("water", POND.x, -0.1, POND.z, 2.3, 2.3, 0.02, 22, { solid: false }); for (let i = 0; i < 17; i++) { const a = (i / 17) * Math.PI * 2, r = k.rand(0.3, 0.5), X = 21.6 + Math.cos(a) * 2.35, Z = 35.6 + Math.sin(a) * 2.35; instead(k, () => k.sack("greyRock", X, -0.05, Z, r * 1.5, r * 0.9, r * 1.2, a, 0xc4c4bc), (g) => boulder(g, X, -0.06, Z, r * 1.7, r * 1.05, r * 1.6, 0xf0e8d8, i % 3 ? "greyRock" : "mossRock", 8)); } for (const [x, z] of [[19.4, 32.4], [19.9, 33.7], [20.6, 34.9], [21.4, 36], [21.6, 37.3], [21, 38.5], [20.4, 39.7]] as const) { const wet = Math.hypot(x - POND.x, z - POND.z) < 2; instead(k, () => (wet ? k.cyl("castle", x, -0.75, z, 0.46, 0.42, 0.83, 9) : k.cyl("castle", x, -0.02, z, 0.42, 0.4, 0.1, 9, { solid: false })), (g) => { stepping(g, x, 0.08, z, 0.44); if (wet) boulder(g, x, -0.8, z, 0.95, 0.82, 0.9, 0xa8a898, "mossRock", 9); }); }
   pine(k, [23.4, 0, 39.4], { h: 5.6, scots: true }); bush(k, [18.9, 0, 36.9], { r: 0.9 }); bush(k, [23.8, 0, 32.4], { r: 0.8, tint: 0xf0b0b8 }); bush(k, [18.7, 0, 40], { r: 0.7 }); stoneLantern(k, 19.2, 0, 34.4, 1.6); instead(k, () => k.box("mossRock", 23.7, -0.2, 34.6, 1.1, 1.3, 1.4, { yaw: 0.5, tint: 0xd8d8d0, bevel: 0.2 }), (g) => boulder(g, 23.7, -0.1, 34.6, 1.5, 1.35, 1.75, 0xf0e8d8, "mossRock", 11));
   for (const [a, b] of [[31.4, 34.4], [37.2, 40.6]] as const) { k.slab("limewash", 17.3, 17.6, 0, 1.9, a, b, { bevel: 0, tint: 0xf0e4d4 }); instead(k, () => k.slab("slate", 17.1, 17.8, 1.9, 2.08, a - 0.1, b + 0.1, { tint: 0x8a96a0 }), (g) => coping(g, "z", a - 0.1, b + 0.1, 17.45, 1.9, 0.38, [1, -1], 0x8a96a0)); }
 }
@@ -206,9 +210,9 @@ function alleys(k: Kit) {
   crates(k, [-16.2, 0, 29.4], 0.2, 5); item(k, "barrels", -13.1, 0, 38.6, -Math.PI / 2); k.prop("wooden_ladder", -16.8, 0, 36, 0.2); stoneWall(k, [-17, 27.6], [-14.9, 27.6]); item(k, "sacks", -16.95, 0, 32.4, Math.PI / 2); k.prop("planter_pot_clay", -13.4, 0, 20.4, 0); k.prop("planter_pot_clay", -16.7, 0, 16.6, 0); washing(k, [-13.2, 4.6, 26], [-17, 4.6, 26.6], SHEETS); k.prop("wooden_crate_02", -16.4, 0, 22, 0.3); string(k, [-13.1, 4.4, 30.6], [-16.9, 4.2, 36], glow(), { gap: 1.2, light: 9 });
   // east
   item(k, "crates", 13.1, 0, 28.4 + 8, Math.PI / 2); stoneWall(k, [15, 27.4], [17.3, 27.4]); k.prop("covered_car", 15.9, 0, 40.2, 0.1, 0.9); item(k, "barrels", 17.3, 0, 21.4, -Math.PI / 2); k.prop("planter_pot_clay", 16.9, 0, 30.4, 0); washing(k, [13.1, 4.8, 31], [17.4, 4.8, 30.2], SHEETS); string(k, [13.1, 4.3, 36], [17.4, 2.9, 38.6], glow(), { gap: 1.2, light: 9 }); k.prop("street_rat", 16.8, 0, 19, 0.7);
-  // the bath house inside: a tiled pool with a step round it, buckets, and a curtain by the door
-  k.slab("whiteTile", 18.6, 22.2, 0, 0.42, 20, 25.8, { tint: 0xa8d8d8 }); k.slab("water", 18.85, 21.95, 0.4, 0.44, 20.25, 25.55, { solid: false, bevel: 0 }); for (const [x, z] of [[18.3, 19.5], [22.6, 21], [22.5, 26.3]] as const) instead(k, () => k.cyl("woodLight", x, 0.01, z, 0.16, 0.2, 0.26, 10, { solid: false }), (g) => pail(g, x, 0.01, z, 0.2, 0.26));
-  seen(k, (g) => { mountain(g, facing([18, 0.62, 16.33], "z+"), 5.3, 2.3, plan.by(false, true)); taps(g, 17.72, 20.2, 24.6, 4); heap(g, 23.1, 26.6, 3); }); noren(k, 17.3, 2.35, 18.2, 1.7, [plan.by(0xb03a30, 0x2f5080)]); noren(k, 17.3, 2.35, 27.6, 1.7, [plan.by(0x2f5080, 0xb03a30)]); k.lamp([20.2, 3.6, 19.4], 0xffd8a8, 26, 10); k.lamp([20.2, 3.6, 27.4], 0xffd8a8, 26, 10); for (const z of [19.4, 27.4]) lantern(k, [20.2, 5.3, z], 0.4, "warm"); signboard({ k, side: "x-", at: 17.4 }, plan.by("HOT WATER", "HOTTER WATER"), 22.9, 2.15, 0.4, { board: paint("wood", 0x34505c) }); k.slab("wood", 18.5, 21.5, 0.01, 0.46, 28.9, 29.3, { tint: 0xc8a888 }); k.prop("rubber_duck_toy", 20.4, 0.45, 23, 0.6);
+  // the bath house inside: a tiled pool sunk in the floor with a ledge to sit on, buckets, and a curtain by the door
+  pool(k, { at: BATH, top: 0.42, water: 0.34, seat: 0.005, floor: -0.41, cap: paint("whiteTile", 0xd8f0ec), side: paint("whiteTile", 0xa8d8d8), bed: paint("whiteTile", 0x78bcc8), line: paint("whiteTile", 0x2f6f94) }); for (const [x, z] of [[18.3, 19.5], [22.6, 21], [22.5, 26.3]] as const) instead(k, () => k.cyl("woodLight", x, 0.01, z, 0.16, 0.2, 0.26, 10, { solid: false }), (g) => pail(g, x, 0.01, z, 0.2, 0.26));
+  seen(k, (g) => { mountain(g, facing([18, 0.62, 16.33], "z+"), 5.3, 2.3, plan.by(false, true)); taps(g, 17.72, 20.2, 24.6, 4); heap(g, 23.1, 26.6, 3); }); noren(k, 17.3, 2.35, 18.2, 1.7, [plan.by(0xb03a30, 0x2f5080)]); noren(k, 17.3, 2.35, 27.6, 1.7, [plan.by(0x2f5080, 0xb03a30)]); k.lamp([20.2, 3.6, 19.4], 0xffd8a8, 26, 10); k.lamp([20.2, 3.6, 27.4], 0xffd8a8, 26, 10); for (const z of [19.4, 27.4]) lantern(k, [20.2, 5.3, z], 0.4, "warm"); signboard({ k, side: "x-", at: 17.4 }, plan.by("HOT WATER", "HOTTER WATER"), 22.9, 2.15, 0.4, { board: paint("wood", 0x34505c) }); k.slab("wood", 18.5, 21.5, 0.01, 0.46, 28.9, 29.3, { tint: 0xc8a888 }); k.prop("rubber_duck_toy", 20.4, 0.32, 23, 0.6);
 }
 
 function middle(k: Kit) {

@@ -6,6 +6,7 @@ import { spirit, standing } from "../parts/drinks";
 import { instead, luck, seen } from "../parts/hand";
 import { hung } from "../parts/hung";
 import { SHADE } from "../parts/inside";
+import { tub as basin } from "../parts/pool";
 import { jar, tubes } from "../parts/lamps";
 import type { SurfaceId } from "../surfaces";
 
@@ -722,7 +723,7 @@ function hotel(k: Kit) {
   neon(k, "PALOMA", 0, RY + 1.35, 0, 1.05, 0.42);
   for (let i = 0; i < 7; i++) { const x = -4.5 + i * 1.5; k.box("enamel", x, RY, -0.02, 0.1, 3.5, 0.1, { tint: 0x4a3f3c }); } for (const y of [1.2, 2.35, 3.45]) k.box("enamel", 0, RY + y, 0, 9.2, 0.07, 0.06, { solid: false, tint: 0x4a3f3c });
   for (const s of [-1, 1]) for (const x of [-4.5, 0, 4.5]) k.box("enamel", x, RY + 0.95, s * 0.95, 0.06, 0.06, 2.6, { pitch: s * 0.8, solid: false, bevel: 0, tint: 0x4a3f3c });
-  k.cyl("enamel", 4.2, RY, 4.8, 1.15, 1.2, 0.34, 26, { tint: 0x6ab4c8, caps: false }); k.cyl("enamel", 4.2, RY, 4.8, 1.12, 1.12, 0.03, 26, { solid: false, tint: 0x8accd8 }); k.cyl("water", 4.2, RY + 0.22, 4.8, 1.12, 1.12, 0.03, 26, { solid: false }); k.prop("rubber_duck_toy", 4.5, RY + 0.2, 4.5, 0.6, 1.3); k.prop("plastic_monobloc_chair_01", 4.9, RY, 6.5, -2.4);
+  basin(k, "enamel", [4.2, RY, 4.8], [[1.15, 0], [1.2, 0.34], [1.15, 0.34], [1.11, 0.025], [0, 0.025]], 26, 0x6ab4c8); k.cyl("enamel", 4.2, RY, 4.8, 1.12, 1.12, 0.03, 26, { solid: false, tint: 0x8accd8 }); k.cyl("water", 4.2, RY + 0.22, 4.8, 1.12, 1.12, 0.03, 26, { solid: false }); k.prop("rubber_duck_toy", 4.5, RY + 0.2, 4.5, 0.6, 1.3); k.prop("plastic_monobloc_chair_01", 4.9, RY, 6.5, -2.4);
   for (const h of H) { hut(h, -3.0, -0.6, RY, 3.0, 5.4, 2.4, P, { side: "x-", at: 4.2 }, false); vent(h, 4.9, RY, 2.4); vent(h, 5.0, RY, 1.6, 0.55); chimney(h, -5.0, RY, 2.2, 1.7, 0.7, 1.1, P); aerial(h, -1.2, RY + 2.54, 4.6, 2.6, h.by(0.5, 1.9)); aircon(h, 5.1, RY + 0.1, 7.8, -Math.PI / 2); }
   skylight(H[1], 2.4, RY, 5.2, 2.0, 1.6);
 }
