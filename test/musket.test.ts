@@ -42,8 +42,8 @@ test("one ball kills anywhere on the body at any range, and nearly kills through
   for (const m of [3, 25, 60, 90]) { const b = stand(m), at = chest(b); at.y += Math.tan(holdover(musket, m)) * m; expect(loose(musket, at, [b]).hits[0]).toMatchObject({ killed: true, weapon: "Brown Bess" }); }
   expect(musket.damage.limb).toBeLessThan(100); expect(musket.damage.limb).toBeGreaterThan(80);
 });
-test("aimed perfectly it's sure inside a room, a fair bet at 25 m and a prayer at 60 m", () => {
-  expect(odds(6)).toBe(1); expect(odds(10)).toBeGreaterThan(0.93); const fair = odds(25); expect(fair).toBeGreaterThan(0.45); expect(fair).toBeLessThan(0.7); const prayer = odds(60); expect(prayer).toBeGreaterThan(0.05); expect(prayer).toBeLessThan(0.25);
+test("aimed perfectly it's sure inside a room, likely at 25 m, a coin toss at 50 m and a prayer at 90 m", () => {
+  expect(odds(6)).toBe(1); expect(odds(10)).toBeGreaterThan(0.97); const likely = odds(25); expect(likely).toBeGreaterThan(0.8); expect(likely).toBeLessThan(0.95); const toss = odds(50); expect(toss).toBeGreaterThan(0.35); expect(toss).toBeLessThan(0.65); const prayer = odds(90); expect(prayer).toBeGreaterThan(0.1); expect(prayer).toBeLessThan(0.3);
 }, 30_000);
 test("the ball wanders as far with the gun at your shoulder as anywhere else", () => {
   let s = 7; const rand = () => (s = (s * 16807) % 2147483647) / 2147483647, off = (aimed: boolean) => Array.from({ length: 300 }, () => { const g = new Range(musket, aimed, rand); g.step(1 / 60, true); const [h] = g.holes; return Math.hypot(h!.up, h!.right); });
