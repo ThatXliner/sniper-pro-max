@@ -237,10 +237,9 @@ export class Game {
   private async bringIn(id: string, after: () => void, menu: boolean) {
     const def = await loadMap(id); this.kept?.(); this.wrap(); this.land();
     if (this.world) { this.scene.remove(this.world.group); for (const r of this.rigs) { this.scene.remove(r.root, r.gun, r.palm); unload(r.root); } for (const { group } of [this.fx, this.mess, this.gadgets, this.shades]) { this.scene.remove(group); unload(group); } this.scene.remove(this.tracker.group); this.rigs = []; }
-    /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear(); const guns = this.stock();
+    /* your gun and the gear its parts come from are only fitted once the world is in, but they download now, beside it (their loaders cache the result) */ void this.vm.ready(this.base, this.paint()); void loadGear();
     const [w, s] = await Promise.all([loadWorld(def, this.scene, this.pipe, this.onStage), this.soldier ?? loadSoldier(), (this.vm.gun ? Promise.resolve() : this.vm.init()).then(() => this.vm.equip(this.base, this.paint(), this.loadout.parts))]);
     this.world = w; this.tuner?.fresh(); this.audio.sees = (a, b) => w.collision.clear(a, b); this.soldier = s; this.player = new Player(w.collision); this.fx = new Fx(w.collision); this.vent = new Vent(this.fx); this.tethers = new Tethers(this.fx); this.punch = new Punch(this.fx); if (this.grand) { this.grand.group.removeFromParent(); unload(this.grand.group); this.grand = null; } this.mess = new Mess(w.collision, this.fx); this.scene.add(this.fx.group, this.mess.group, this.tethers.group, this.tracker.group); this.tracker.clear(); this.powder = new Powder(w.collision, this.pipe.smoke.slice(MAX_SMOKE), this.pipe.thick, MAX_SMOKE);
-    this.nav = w.nav;
     this.shade ??= new Shade(s, characterOf("blink").visor); this.shades = new Shades(s, characterOf("blink").visor, w.collision); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.settings.tool, this.shade); this.scene.add(this.gadgets.group, this.shades.group);
     this.tolled = []; this.bells = new Bells(w.belfry.list, (b, i, loud) => { this.peal(b, i, loud); if (loud > SHAKES) this.tolled.push(i); }, ([cue, gain, rate = 1], at, run) => { /* what runs along a wire can come to you from a long way off */ if (run || at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: run ? 0.02 : 0.08, ...run }); }); this.panes = new Panes(w.glazing.list, w.collision, this.fx, (cue, at, gain) => { if (cue === "pane_break" || at.distanceTo(this.ear) < 30) this.audio.play(cue, { at, gain: cue === "pane_break" ? 1.6 * gain : gain, vary: 0.05 }); }); this.loose = new LooseThings(w.looseDrawn.list, w.collision, this.fx, ([cue, gain, rate = 1], at) => { if (at.distanceTo(this.ear) < 45) this.audio.play(cue, { at, gain, rate, vary: 0.12 }); }, (p) => this.fixtures.where(p), w.looseDrawn.books?.shelf, (at, reach, hard) => this.stirs.blast(at, reach, hard)); this.fx.loose = (p) => this.bells.on(p) || this.panes.on(p) || this.loose.on(p);
     this.fixtures = new Fixtures(w.fittings.board, this.fx, (cue, at, gain, dull) => { const d = at.distanceTo(this.ear); if (dull !== undefined) this.audio.play(cue, { at, gain: gain * carries(d, 0.06), vary: 0, muffle: Math.min(0.9, dull + d / 600) }); else if (d < 40) this.audio.play(cue, { at, gain, vary: 0.06 }); }, (i, hard) => this.bells.dong(i, hard)); this.fixtures.eye = this.cam.position; this.bells.stowed = (i) => this.fixtures.stowed(this.hangs(i));
@@ -249,6 +248,7 @@ export class Game {
     for (let i = 0; i < 17; i++) { const r = new Rig(s); this.rigs.push(r); this.suit(r, "plain"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); }
     this.self = new Self(this.player, (h) => this.onHurt(h));
     await texturesReady(); after();
+    /* ten megabytes the menu can do without, so they don't share the line with the map */ const guns = this.stock();
     let on = true; const still = () => on; this.halt = () => { on = false; };
     if (!menu) return this.others(w, s, guns, still);
     /* the menu has people in it */ const r = this.rigs[0]!; r.setVisible(true); await this.prepare(null, still); r.setVisible(false); const owed = this.others(w, s, guns, still).catch((e) => console.error(e)).finally(() => { if (this.owed === owed) this.owed = null; }); this.owed = owed;
@@ -267,7 +267,7 @@ export class Game {
   }
   /** Gets ready everything a match can show that isn't there yet. */
   private async others(w: World, s: Awaited<ReturnType<typeof loadSoldier>>, guns: Promise<THREE.Object3D[]>, still: () => boolean) {
-    this.onStage("Handing out the guns", "map", 1);
+    this.onStage("Handing out the guns", "map", 1); this.nav = await w.nav;
     // what a fight throws and carries isn't in the scene yet, but nothing should have to be built or sent to the card in the middle of one. On a slow line it goes on without everybody's guns
     const gear = await Promise.all((["viewmodel", "prop", "actor"] as const).map((k) => loadGear(k))), arms = await Promise.race([guns, new Promise<null>((r) => setTimeout(r, SLOW, null))]);
     const more = [...gear.flatMap((g) => [...KNIVES.map((k) => g.take(k.id)), ...(Object.keys(PACKS) as (keyof typeof PACKS)[]).map((k) => g.nade(k))]), ...(arms ?? [])]; for (const c of this.outfit.guns) if (c.gun.model !== this.base.model) more.push((await this.vm.ready(c.gun, c.paint, c.parts)).root);

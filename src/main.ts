@@ -1,6 +1,6 @@
 import { DefaultLoadingManager } from "three";
 import { boot } from "./ui/boot";
-import { install } from "./engine/offline";
+import { install, remember } from "./engine/offline";
 import { Career } from "./game/career";
 import { plus } from "./game/totals";
 import { keyName, keysFrom } from "./engine/keys";
@@ -14,13 +14,14 @@ import { GAP } from "./ui/hold";
 import { levelFor } from "./game/level";
 import { loadMap } from "./world/build";
 import { begin } from "./engine/raise";
+import { fetchLight } from "./engine/world";
 import { CATALOGUE, cardOf } from "./world/catalogue";
 
-install();
+remember();
 const ui = document.querySelector("#ui")!, settings = loadSettings();
 if (!cardOf(settings.map)) settings.map = CATALOGUE[0]!.id;
-// a small file that everything about the map waits for. If it fails, loading the map says so
-loadMap(settings.map).catch(() => {}); begin(settings.map);
+// a small file that everything about the map waits for, and then the biggest ones. If any fails, loading the map says so
+loadMap(settings.map).then(fetchLight).catch(() => {}); begin(settings.map);
 const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
 const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);
@@ -51,6 +52,8 @@ try {
   requestAnimationFrame(loop);
   requestAnimationFrame(() => requestAnimationFrame(() => boot.done()));
   Object.assign(window, { game, menu, ready: true });
+  // everything offline play keeps is half as much again as a map, so on a first visit it waits until there's a match to play
+  void game.load(game.world!.def.id).finally(install);
 } catch (e) {
   boot.fail(`Could not start: ${(e as Error).message}. This needs a browser with WebGL 2.`);
   throw e;

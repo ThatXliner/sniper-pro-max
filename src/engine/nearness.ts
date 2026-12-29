@@ -49,27 +49,44 @@ function roofs(soup: Solids, min: V3, w: number, d: number, e: number) {
 /** The least, the most or the mean of everything within `r` squares, one direction at a time. */
 function sweep(a: Float32Array, w: number, d: number, r: number, how: "min" | "max" | "mean") {
   for (const [n, m, along, over] of [[w, d, 1, w], [d, w, w, 1]] as const) {
-    const line = new Float32Array(n);
-    for (let j = 0; j < m; j++) { for (let i = 0; i < n; i++) line[i] = a[j * over + i * along]!; for (let i = 0; i < n; i++) { let v = how === "min" ? 9 : how === "max" ? -9 : 0; for (let k = -r; k <= r; k++) { const q = line[Math.min(n - 1, Math.max(0, i + k))]!; v = how === "min" ? Math.min(v, q) : how === "max" ? Math.max(v, q) : v + q / (2 * r + 1); } a[j * over + i * along] = v; } }
+    // the ends of a line go on past the edge, so no spot has to ask whether it's near one
+    const line = new Float32Array(n + 2 * r), size = 2 * r + 1;
+    for (let j = 0; j < m; j++) {
+      const at = j * over; let level = true; for (let i = 0, p = at; i < n; i++, p += along) { line[i + r] = a[p]!; if (a[p] !== a[at]) level = false; } if (level && how !== "mean") continue; line.fill(line[r]!, 0, r); line.fill(line[r + n - 1]!, r + n);
+      if (how === "min") for (let i = 0, p = at; i < n; i++, p += along) { let v = 9; for (let k = i; k < i + size; k++) if (line[k]! < v) v = line[k]!; a[p] = v; }
+      else if (how === "max") for (let i = 0, p = at; i < n; i++, p += along) { let v = -9; for (let k = i; k < i + size; k++) if (line[k]! > v) v = line[k]!; a[p] = v; }
+      else for (let i = 0, p = at; i < n; i++, p += along) { let v = 0; for (let k = i; k < i + size; k++) v += line[k]! / size; a[p] = v; }
+    }
   }
 }
 
-export function measure(soup: Solids, bounds: { min: V3; max: V3 }): Room {
+/** Some of the layers of bricks: every `of`th, starting from `nth`. Which bricks there are, three numbers each, what's in them, and which places are under a roof with nothing near. */
+export interface Layers { min: V3; size: V3; where: Int32Array<ArrayBuffer>; bricks: Uint8Array<ArrayBuffer>; empty: Int32Array<ArrayBuffer> }
+/** The whole of it, on this thread. */
+export const measure = (soup: Solids, bounds: { min: V3; max: V3 }): Room => stack([survey(soup, bounds)]);
+
+/** Works out some layers. Each only needs the map, so several threads can share them out. */
+export function survey(soup: Solids, bounds: { min: V3; max: V3 }, nth = 0, of = 1): Layers {
   const span = STEP * CELL, min = bounds.min.map((v) => v - 1) as V3, size = bounds.max.map((v, a) => Math.ceil((v + 1 - min[a]!) / span)) as V3, [nx, ny, nz] = size, e = 0.5;
   const w = Math.ceil((nx * span) / e) + 1, d = Math.ceil((nz * span) / e) + 1, top = roofs(soup, min, w, d, e), floors = ny + 1;
   // how sheltered every spot is, a brick at a time going up
-  const inside = Array.from({ length: floors }, (_, y) => { const a = new Float32Array(w * d); for (let i = 0; i < a.length; i++) a[i] = top[i]! > min[1] + y * span + 1 ? 1 : 0; sweep(a, w, d, 2, "min"); sweep(a, w, d, 2, "max"); sweep(a, w, d, 1, "mean"); return a; });
+  const inside: Float32Array[] = []; let under = -1;
+  for (let y = 0; y < floors; y++) {
+    const a = new Float32Array(w * d); let n = 0; for (let i = 0; i < a.length; i++) if (top[i]! > min[1] + y * span + 1) { a[i] = 1; n++; }
+    // going up, roofs only ever drop out, so as many as last time means the same ones
+    if (n === under) { inside.push(inside[y - 1]!); continue; } under = n; sweep(a, w, d, 2, "min"); sweep(a, w, d, 2, "max"); sweep(a, w, d, 1, "mean"); inside.push(a);
+  }
   const sheltered = (x: number, y: number, z: number) => { const f = Math.min(d - 1, Math.max(0, Math.floor((z - min[2]) / e))) * w + Math.min(w - 1, Math.max(0, Math.floor((x - min[0]) / e))), v = Math.min(floors - 1, Math.max(0, (y - min[1]) / span)), i = Math.floor(v), t = v - i; return inside[i]![f]! * (1 - t) + inside[Math.min(floors - 1, i + 1)]![f]! * t; };
 
   const total = nx * ny * nz, slot = new Int32Array(total).fill(-1), roofed = new Uint8Array(total);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let most = 0; for (const a of [0, 0.5, 1]) for (const b of [0, 0.5, 1]) for (const c of [0, 0.5, 1]) most = Math.max(most, sheltered(min[0] + (i + a) * span, min[1] + (j + b) * span, min[2] + (k + c) * span)); roofed[(k * ny + j) * nx + i] = most > 0 ? 1 : 0; }
+  for (let k = nth; k < nz; k += of) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { let most = 0; for (const a of [0, 0.5, 1]) for (const b of [0, 0.5, 1]) for (const c of [0, 0.5, 1]) most = Math.max(most, sheltered(min[0] + (i + a) * span, min[1] + (j + b) * span, min[2] + (k + c) * span)); roofed[(k * ny + j) * nx + i] = most > 0 ? 1 : 0; }
 
   let count = 0, room = 2048, dist = new Float32Array(room * 512).fill(REACH); const where: number[] = [], half = (span * Math.sqrt(3)) / 2;
   const first = (lo: number, at: number) => Math.max(0, Math.ceil((lo - REACH - at) / CELL)), last = (hi: number, at: number) => Math.min(SIDE - 1, Math.floor((hi + REACH - at) / CELL));
   /** Tells every brick under a roof how near this shape comes. */
   const near = (lo: V3, hi: V3, from: (x: number, y: number, z: number, /** no matter if it's farther than this */ best: number) => number) => {
     const a = [0, 1, 2].map((q) => Math.max(0, Math.floor((lo[q]! - REACH - min[q]!) / span))), b = [0, 1, 2].map((q) => Math.min(size[q]! - 1, Math.floor((hi[q]! + REACH - min[q]!) / span)));
-    for (let k = a[2]!; k <= b[2]!; k++) for (let j = a[1]!; j <= b[1]!; j++) for (let i = a[0]!; i <= b[0]!; i++) {
+    for (let k = a[2]! + ((nth - a[2]!) % of + of) % of; k <= b[2]!; k += of) for (let j = a[1]!; j <= b[1]!; j++) for (let i = a[0]!; i <= b[0]!; i++) {
       const q = (k * ny + j) * nx + i; if (roofed[q] !== 1) continue; const x = min[0] + i * span, y = min[1] + j * span, z = min[2] + k * span; const mid = from(x + span / 2, y + span / 2, z + span / 2, REACH + half + 0.01); if (mid >= REACH + half) continue; if (mid < -half) { roofed[q] = 2; continue; }
       if (slot[q]! < 0) { slot[q] = count++; where.push(i, j, k); if (count > room) { const was = dist; room *= 2; dist = new Float32Array(room * 512).fill(REACH); dist.set(was); } }
       const o = slot[q]! * 512, m0 = first(lo[0], x), m1 = last(hi[0], x), n0 = first(lo[1], y), n1 = last(hi[1], y), o0 = first(lo[2], z), o1 = last(hi[2], z);
@@ -106,13 +123,25 @@ export function measure(soup: Solids, bounds: { min: V3; max: V3 }): Room {
     });
   }
 
-  const deep = Math.max(1, Math.ceil(count / (ACROSS * ACROSS))), row = ACROSS * SIDE, bricks = new Uint8Array(row * row * deep * SIDE * 2), index = new Uint8Array(total * 4);
-  for (let q = 0; q < total; q++) if (slot[q]! < 0 && roofed[q]) index[q * 4 + 3] = 128;
+  const bricks = new Uint8Array(count * 1024), empty: number[] = [];
+  for (let q = 0; q < total; q++) if (slot[q]! < 0 && roofed[q]) empty.push(q);
   for (let n = 0; n < count; n++) {
-    const [i, j, k] = [where[n * 3]!, where[n * 3 + 1]!, where[n * 3 + 2]!], u = n % ACROSS, v = Math.floor(n / ACROSS) % ACROSS, o = Math.floor(n / (ACROSS * ACROSS)), x = min[0] + i * span, y = min[1] + j * span, z = min[2] + k * span;
-    index.set([u, v, o, 255], ((k * ny + j) * nx + i) * 4);
+    const [i, j, k] = [where[n * 3]!, where[n * 3 + 1]!, where[n * 3 + 2]!], x = min[0] + i * span, y = min[1] + j * span, z = min[2] + k * span;
     for (let c = 0, at = n * 512; c < SIDE; c++) for (let b = 0; b < SIDE; b++) for (let a = 0; a < SIDE; a++, at++) {
-      const to = (((o * SIDE + c) * row + v * SIDE + b) * row + u * SIDE + a) * 2; bricks[to] = Math.max(0, Math.round(((dist[at]! + LOW) / (REACH + LOW)) * 255)); bricks[to + 1] = Math.round(sheltered(x + a * CELL, y + b * CELL, z + c * CELL) * 255);
+      const to = at * 2; bricks[to] = Math.max(0, Math.round(((dist[at]! + LOW) / (REACH + LOW)) * 255)); bricks[to + 1] = Math.round(sheltered(x + a * CELL, y + b * CELL, z + c * CELL) * 255);
+    }
+  }
+  return { min, size, where: Int32Array.from(where), bricks, empty: Int32Array.from(empty) };
+}
+/** Puts all the layers together the way the card wants them. */
+export function stack(all: Layers[]): Room {
+  const { min, size } = all[0]!, [nx, ny, nz] = size, count = all.reduce((n, l) => n + l.where.length / 3, 0), deep = Math.max(1, Math.ceil(count / (ACROSS * ACROSS))), row = ACROSS * SIDE, bricks = new Uint8Array(row * row * deep * SIDE * 2), index = new Uint8Array(nx * ny * nz * 4);
+  let n = 0;
+  for (const l of all) {
+    for (const q of l.empty) index[q * 4 + 3] = 128;
+    for (let m = 0; m < l.where.length / 3; m++, n++) {
+      const u = n % ACROSS, v = Math.floor(n / ACROSS) % ACROSS, o = Math.floor(n / (ACROSS * ACROSS)); index.set([u, v, o, 255], ((l.where[m * 3 + 2]! * ny + l.where[m * 3 + 1]!) * nx + l.where[m * 3]!) * 4);
+      for (let c = 0; c < SIDE; c++) for (let b = 0; b < SIDE; b++) { const from = m * 1024 + (c * SIDE + b) * SIDE * 2; bricks.set(l.bricks.subarray(from, from + SIDE * 2), (((o * SIDE + c) * row + v * SIDE + b) * row + u * SIDE) * 2); }
     }
   }
   return { min, size, index, bricks, count };

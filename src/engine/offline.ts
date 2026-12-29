@@ -3,11 +3,11 @@ import { at } from "./files";
 
 const on = () => import.meta.env.PROD && typeof navigator !== "undefined" && "serviceWorker" in navigator;
 
-/** Starts the service worker, in a built game only. */
+/** Makes room to note every file the first visit loads, which is how the worker hears of them. A map loads hundreds. */
+export const remember = () => { if (on()) performance.setResourceTimingBufferSize(5000); };
+/** Starts the service worker, in a built game only. It downloads its own kit right away, so call this once the game has what it needs. */
 export function install() {
   if (!on()) return;
-  // a map loads hundreds of files, and the first visit's are named to the worker from this list
-  performance.setResourceTimingBufferSize(5000);
   navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("No offline play:", e));
 }
 

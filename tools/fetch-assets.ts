@@ -7,6 +7,7 @@ import { marble } from "./marble";
 import { RAISED } from "../src/world/surfaces";
 import { withHeight } from "./height";
 import { duskSky } from "./dusk-sky";
+import { packSky } from "./pack-sky";
 import { signs } from "./signs";
 import { bluehour } from "./bluehour";
 import { books } from "./books";
@@ -119,7 +120,8 @@ for (const [id, o] of Object.entries(MODELS)) {
   try { await model(id, o); } catch (e: any) { console.warn(`  ${id}: ${e.message} ${e.stderr ?? ""}`); rmSync(`public/models/${id}.glb`, { force: true }); }
 }
 console.log("models done");
-for (const s of SKIES) await get((await files(s)).hdri["2k"].hdr.url, `public/tex/${s}.hdr`);
+const keepSky = async (hdr: string, id: string) => writeFileSync(`public/tex/${id}.bin`, await packSky(await Bun.file(hdr).bytes()));
+for (const s of SKIES) { const raw = join(RAW, s, "2k.hdr"); await get((await files(s)).hdri["2k"].hdr.url, raw); await keepSky(raw, s); }
 const dusk = join(RAW, "belfast_sunset_puresky", "2k.hdr"); // Blue Hour
-await get((await files("belfast_sunset_puresky")).hdri["2k"].hdr.url, dusk); duskSky(dusk, "public/tex/blue_hour.hdr");
+await get((await files("belfast_sunset_puresky")).hdri["2k"].hdr.url, dusk); const blue = join(RAW, "blue_hour.hdr"); duskSky(dusk, blue); await keepSky(blue, "blue_hour");
 await $`du -sh public/tex public/models`;

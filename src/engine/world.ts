@@ -6,8 +6,9 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { raise, type Drawn } from "./raise";
 import type { Hollow, MapDef } from "../world/kit";
-import { RAISED, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
-import { propOf, type PropId } from "../world/props";
+import { RAISED, SURFACES, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
+import type { Needs } from "../world/needs";
+import { PROPS, propOf, type PropId } from "../world/props";
 import { Belfry } from "./bells";
 import { Fittings } from "./fittings";
 import { Movers } from "./movers";
@@ -127,7 +128,7 @@ let shade: THREE.MeshBasicMaterial | null = null;
 /** Leaves cast the shadow of a leaf and not of the card it's on. */
 const leafShade = () => (shade ??= Object.assign(new THREE.MeshBasicMaterial({ alphaMap: surfaceMap("leaves", "arm"), alphaTest: 0.4, colorWrite: false, side: THREE.DoubleSide }), { allowOverride: false }));
 
-export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it */ nav: Nav; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings; looseDrawn: LooseDrawn; cracksDrawn: CracksDrawn; /** the steel boxes that boom */ hollows: readonly Hollow[] }
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it. Big maps take seconds, and only a match needs it */ nav: Promise<Nav>; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings; looseDrawn: LooseDrawn; cracksDrawn: CracksDrawn; /** the steel boxes that boom */ hollows: readonly Hollow[] }
 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
@@ -174,9 +175,19 @@ async function swap(next: NonNullable<typeof shown>) {
   for (const t of [...texCache.values(), ...(await Promise.all(propCache.values())).flat().flatMap(texturesOf)]) if (!textures.has(t)) t.dispose();
 }
 
+/** What a map needs that doesn't have to wait for its walls: its sky, its baked light, and the pictures and models kept in its list. */
+function lightOf(def: MapDef) {
+  const sky = loadSky(file(`/tex/${def.sky.hdr}.bin`)), meta = counted(file(`/bake/${def.id}.json`), (r) => r.json()), baked = Promise.all([meta, counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]);
+  // making what a surface is painted with asks for its pictures. Water and lamps are made in more ways than one, and have next to none
+  meta.then(({ needs }: { needs?: Needs }) => { for (const id of needs?.surfaces ?? []) if (id in SURFACES && !isWet(id)) surfaceMaterial(id); for (const id of needs?.props ?? []) if (id in PROPS) propMeshes(id).catch(() => {}); }).catch(() => {});
+  sky.catch(() => {}); baked.catch(() => {}); return { id: def.id, sky, baked };
+}
+let ahead: ReturnType<typeof lightOf> | null = null;
+/** Starts downloading them for a map that'll be wanted in a moment. */
+export const fetchLight = (def: MapDef) => { ahead = lightOf(def); };
+
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, part?: Part) => void = () => {}): Promise<World> {
-  /* the sky is the biggest file and needs nothing from the map or the bake, so it downloads beside them and not after */ const skyFile = loadSky(file(`/tex/${def.sky.hdr}.hdr`)); skyFile.catch(() => {});
-  const baked = Promise.all([counted(file(`/bake/${def.id}.json`), (r) => r.json()), counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]); baked.catch(() => {});
+  const { sky: skyFile, baked } = ahead?.id === def.id ? ahead : lightOf(def); ahead = null;
   const kit = await raise(def), turn = turns(), group = new THREE.Group(), room = findRoom(kit.soup, def.bounds), floor = layFloor(kit.soup, def), rough = isRough(def), shore = kit.shore && shoreOf(kit.shore); setShore(shore);
   const shape = (b: Drawn) => {
     const g = new THREE.BufferGeometry();
@@ -245,6 +256,6 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   const shade = () => pipe.shadows.renderStatic(scene, bounds); await ready(pipe.renderer, rehearse(pipe.renderer, shade)); shade();
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
-  const nav = (await floor)(collision);
+  const nav = floor.then((on) => on(collision));
   return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn, cracksDrawn: new CracksDrawn(def.ice ?? [], group), hollows: kit.hollows };
 }

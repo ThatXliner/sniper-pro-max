@@ -1,15 +1,18 @@
 /**
  * Offline light bake. Traces sun, sky and lamp light with colour bounces into a grid of L1 spherical-harmonic probes.
  *   bun tools/bake.ts [map,map] [--rays 160] [--step 0.75]
+ * With --needs it only writes down what each map has to download.
  * Without --step the probes stand 0.75 m apart, or as far as it takes to keep a big map to PROBES of them. One bake runs at a time, whoever asks.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import * as THREE from "three";
 import { MeshBVH } from "three-mesh-bvh";
 import { HDRLoader } from "three/examples/jsm/loaders/HDRLoader.js";
 import { buildKit, loadMap } from "../src/world/build";
 import { pick } from "./pick";
+import { unpackSky } from "../src/engine/skyfile";
 import { alone } from "./alone";
+import { needsOf } from "../src/world/needs";
 import { SURFACES, SURFACE_IDS, hexLinear } from "../src/world/surfaces";
 
 declare const self: Worker;
@@ -21,11 +24,11 @@ const arg = (n: string, d: number) => { const i = process.argv.indexOf(`--${n}`)
 
 interface Job { map: string; step: number; rays: number; shared: SharedArrayBuffer; prev: SharedArrayBuffer; valid: SharedArrayBuffer; seen: SharedArrayBuffer }
 
-function sky(file: string, azimuth: number, skyScale: number) {
-  const buf = readFileSync(`public/tex/${file}.hdr`);
+async function sky(file: string, azimuth: number, skyScale: number) {
+  const buf = await unpackSky(await Bun.file(`public/tex/${file}.bin`).arrayBuffer());
   const loader = new HDRLoader();
   loader.setDataType(THREE.FloatType);
-  const t = loader.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer) as unknown as { data: Float32Array; width: number; height: number };
+  const t = loader.parse(buf) as unknown as { data: Float32Array; width: number; height: number };
   let best = 0, bi = 0;
   for (let i = 0; i < t.data.length; i += 4) { const l = t.data[i]! + t.data[i + 1]! + t.data[i + 2]!; if (l > best) { best = l; bi = i / 4; } }
   const row = Math.floor(bi / t.width), col = bi % t.width;
@@ -95,10 +98,10 @@ function sampler(data: Float32Array, dim: number[], min: readonly number[], step
 }
 
 if (isWorker) {
-  let ctx: Awaited<ReturnType<typeof scene>> | null = null, sk: ReturnType<typeof sky>;
+  let ctx: Awaited<ReturnType<typeof scene>> | null = null, sk: Awaited<ReturnType<typeof sky>>;
   self.onmessage = async (e: MessageEvent<Job & { from: number; to: number; bounce: number }>) => {
     const j = e.data;
-    if (!ctx) { ctx = await scene(j.map, j.step); sk = sky(ctx.def.sky.hdr, ctx.def.sky.sunAzimuth, ctx.def.sky.skyScale); }
+    if (!ctx) { ctx = await scene(j.map, j.step); sk = await sky(ctx.def.sky.hdr, ctx.def.sky.sunAzimuth, ctx.def.sky.skyScale); }
     const { bvh, albedo, glow, nrm, cloth, leaf, dim, min, kit, def } = ctx;
     const out = new Float32Array(j.shared), prev = new Float32Array(j.prev), valid = new Uint8Array(j.valid), seen = new Uint8Array(j.seen);
     const probe = sampler(prev, dim, min, j.step);
@@ -178,15 +181,17 @@ if (isWorker) {
   };
 } else {
   await alone(process.argv.includes("--step") ? "bake a draft" : "bake", process.argv.includes("--step") ? 3 : 1);
+  // what each map needs, without baking it again
+  if (process.argv.includes("--needs")) { for (const def of await pick()) { const f = `public/bake/${def.id}.json`; writeFileSync(f, JSON.stringify({ ...await Bun.file(f).json(), needs: needsOf(buildKit(def)) })); } process.exit(0); }
   const only = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : undefined;
   const threads = Math.max(2, navigator.hardwareConcurrency - 1);
   for (const def of await pick(only)) {
     const t0 = performance.now();
     const [w, h, d] = [0, 1, 2].map((i) => def.bounds.max[i]! - def.bounds.min[i]!) as [number, number, number], step = arg("step", Math.max(0.75, Math.round(Math.cbrt((w * h * d) / PROBES) * 20) / 20)), rays = arg("rays", 160);
-    const { dim } = await scene(def.id, step), n = dim[0] * dim[1] * dim[2];
+    const { dim, kit } = await scene(def.id, step), n = dim[0] * dim[1] * dim[2];
     const workers = Array.from({ length: threads }, () => new Worker(import.meta.url));
     let cur = new SharedArrayBuffer(n * 48), prev = new SharedArrayBuffer(n * 48);
-    const valid = new SharedArrayBuffer(n), seen = new SharedArrayBuffer(n), sk = sky(def.sky.hdr, def.sky.sunAzimuth, def.sky.skyScale), open = new Float32Array(3), tmp = new Float32Array(3);
+    const valid = new SharedArrayBuffer(n), seen = new SharedArrayBuffer(n), sk = await sky(def.sky.hdr, def.sky.sunAzimuth, def.sky.skyScale), open = new Float32Array(3), tmp = new Float32Array(3);
     for (let i = 0; i < 400; i++) { const y = (i + 0.5) / 400, r = Math.sqrt(1 - y * y), a = i * 2.39996; sk.sample(Math.cos(a) * r, y, Math.sin(a) * r, tmp); for (let k = 0; k < 3; k++) open[k]! += (tmp[k]! * y * 2 * Math.PI) / 400; }
     for (let b = 0; b < BOUNCES; b++) {
       let next = 0; const chunk = 512;
@@ -206,7 +211,7 @@ if (isWorker) {
     const planar = new Uint16Array(n * 12);
     for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) for (let k = 0; k < 4; k++) planar[(c * n + i) * 4 + k] = half[i * 12 + c * 4 + k]!;
     writeFileSync(`public/bake/${def.id}.bin`, Bun.gzipSync(new Uint8Array(planar.buffer)));
-    writeFileSync(`public/bake/${def.id}.json`, JSON.stringify({ dim, step, min: def.bounds.min, sun: sk.sun, skyTurn: sk.turn, openSky: [...open] }));
+    writeFileSync(`public/bake/${def.id}.json`, JSON.stringify({ dim, step, min: def.bounds.min, sun: sk.sun, skyTurn: sk.turn, openSky: [...open], needs: needsOf(kit) }));
     console.log(def.id, { dim, probes: n, sunElevationDeg: +((sk.elev * 180) / Math.PI).toFixed(1), openSky: [...open].map((x) => +x.toFixed(2)), seconds: +((performance.now() - t0) / 1000).toFixed(1) });
   }
   process.exit(0);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { ACROSS, CELL, LOW, REACH, SIDE, STEP, measure, type Room, type Solids } from "./nearness";
+import { ACROSS, CELL, LOW, REACH, SIDE, STEP, stack, survey, type Layers, type Room, type Solids } from "./nearness";
+import type { Share } from "./nearness.worker";
 import type { V3 } from "../world/parts/forms";
 
 const blank = (n: number, f: THREE.PixelFormat) => { const t = new THREE.Data3DTexture(new Uint8Array(n), 1, 1, 1); t.format = f; t.needsUpdate = true; return t; };
@@ -10,13 +11,17 @@ const room = {
 };
 /** 0 or 1, from the graphics settings, which can change while a map is up. */
 export const setRoomDetail = (level: number) => { room.uRmLevel.value = level; };
-/** Works it out on another thread, or here when there's no other to be had. */
-export function findRoom({ pos, surface, solid }: Solids, { min, max }: { min: V3; max: V3 }): Promise<Room> {
-  const bounds = { min, max }, soup = { pos: Float64Array.from(pos), surface: Uint8Array.from(surface), solid: Uint8Array.from(solid) };
-  return new Promise<Room>((done) => {
-    const here = () => done(measure({ pos, surface, solid }, bounds)); let w: Worker; try { w = new Worker(new URL("./nearness.worker.ts", import.meta.url), { type: "module" }); } catch { here(); return; }
-    w.onmessage = (e: MessageEvent<Room>) => { w.terminate(); done(e.data); }; w.onerror = () => { w.terminate(); here(); }; w.postMessage({ soup, bounds }, [soup.pos.buffer, soup.surface.buffer, soup.solid.buffer]);
-  });
+/** At most this many threads work it out, and never more than half of what the computer has, since the map is being put together too. */
+const THREADS = 4;
+/** Works it out on other threads, or here when there are none to be had. */
+export async function findRoom({ pos, surface, solid }: Solids, { min, max }: { min: V3; max: V3 }): Promise<Room> {
+  const bounds = { min, max }, of = Math.max(1, Math.min(THREADS, (navigator.hardwareConcurrency || 2) >> 1));
+  const layers = await Promise.all(Array.from({ length: of }, (_, nth) => new Promise<Layers | null>((done) => {
+    let w: Worker; try { w = new Worker(new URL("./nearness.worker.ts", import.meta.url), { type: "module" }); } catch { done(null); return; }
+    const soup = { pos: Float64Array.from(pos), surface: Uint8Array.from(surface), solid: Uint8Array.from(solid) }, share: Share = { soup, bounds, nth, of };
+    w.onmessage = (e: MessageEvent<Layers>) => { w.terminate(); done(e.data); }; w.onerror = () => { w.terminate(); done(null); }; w.postMessage(share, [soup.pos.buffer, soup.surface.buffer, soup.solid.buffer]);
+  })));
+  return stack(layers.map((l, nth) => l ?? survey({ pos, surface, solid }, bounds, nth, of)));
 }
 export function setRoom(r: Room) {
   room.uRmIndex.value.dispose(); room.uRmBricks.value.dispose(); const row = ACROSS * SIDE, deep = r.bricks.length / (row * row * 2);
