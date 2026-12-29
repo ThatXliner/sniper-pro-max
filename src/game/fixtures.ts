@@ -9,9 +9,9 @@ import { splinters } from "./splinters";
 
 type Drawn = { pos: ArrayLike<number>; idx: ArrayLike<number> };
 /** Everything on a map that a hit switches off or on: its lights first, then its machines. */
-export interface Board { lights: readonly Light[]; works: readonly Work[]; /** what the lights that stand still are drawn with, and what each that hangs is */ batches: ReadonlyMap<SurfaceId, Drawn>; hung: readonly ReadonlyMap<SurfaceId, Batch>[] }
+export interface Board { lights: readonly Light[]; works: readonly Work[]; /** what the lights that stand still are drawn with, and what each that hangs is */ batches: ReadonlyMap<SurfaceId, Drawn>; hung: readonly ReadonlyMap<SurfaceId, Batch>[]; /** which of those are paper or cloth, so that the light in one is a flame, and not glass */ paper?: ReadonlySet<number> }
 /** What it sounds like, how loud, and where. */
-export type Noise = (cue: "neon_buzz" | "tube_click" | "bottle_break" | "hairspray" | "hit_stone" | NonNullable<Work["cue"]> | NonNullable<Work["hum"]>, at: THREE.Vector3, gain: number) => void;
+export type Noise = (cue: "neon_buzz" | "tube_click" | "bottle_break" | "page_burst" | "hairspray" | "hit_stone" | NonNullable<Work["cue"]> | NonNullable<Work["hum"]>, at: THREE.Vector3, gain: number) => void;
 /** A hit on something: where, which way that side faces, and how long ago. A letter that goes because its sign was hit wasn't hit itself: `out` is nothing at all, and `age` is under 0 until its turn comes. */
 export interface Hit { point: THREE.Vector3; out: THREE.Vector3; age: number }
 
@@ -74,7 +74,7 @@ export class Fixtures {
   strike(i: number, point: THREE.Vector3, out: THREE.Vector3): boolean {
     const { lights, works } = this.board, pane = lights[i]?.pane ?? false; if (i >= this.hits.length || this.out(i)) return pane; const work = works[i - lights.length]; this.hits[i] = { point: point.clone(), out: out.clone(), age: 0 }; this.live.add(i); this.turn++;
     if (work) { if (work.cue) this.say(work.cue, point, 0.9); if (work.sparks) this.spark(point, out, 26, true); if (work.cue === "hit_wood" && this.fx && !this.mute) splinters(this.fx, point, out, 1); return pane; }
-    this.fail(i, point); const now = this.fresh; if (now <= SPARKS) { this.spark(point, out, pane ? 4 : 14); if (pane) this.shards(point, out); } if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, pane ? 0.9 : 0.45); } return pane;
+    this.fail(i, point); const now = this.fresh; if (this.board.paper?.has(lights[i]!.on)) { if (now <= SPARKS) this.snuff(lights[i]!); if (now <= NOISES) this.say("page_burst", point, 0.7); return pane; } if (now <= SPARKS) { this.spark(point, out, pane ? 4 : 14); if (pane) this.shards(point, out); } if (now <= NOISES) { this.say("tube_click", point, 1); this.say("bottle_break", point, pane ? 0.9 : 0.45); } return pane;
   }
   /** Whether `i` has been hit, or its turn has come. */
   private out(i: number) { const h = this.hits[i]; return !!h && h.age >= 0; }
@@ -123,7 +123,7 @@ export class Fixtures {
   update(dt: number) {
     if (!this.live.size) return; const { lights, works } = this.board; this.turn++;
     for (const i of this.live) {
-      const h = this.hits[i]!, was = h.age, work = works[i - lights.length]; h.age += dt; if (!work) { if (was < 0 && h.age >= 0) { this.say("tube_click", h.point, 0.6); this.spark(h.point, h.out, 3); } if (was < LAST && h.age >= LAST && this.going <= SPARKS) this.spark(h.point, h.out, 6); if (h.age > DYING * 1.2) this.live.delete(i); continue; }
+      const h = this.hits[i]!, was = h.age, work = works[i - lights.length]; h.age += dt; if (!work) { if (was < 0 && h.age >= 0) { this.say("tube_click", h.point, 0.6); this.spark(h.point, h.out, 3); } if (was < LAST && h.age >= LAST && this.going <= SPARKS && !this.board.paper?.has(lights[i]!.on)) this.spark(h.point, h.out, 6); if (h.age > DYING * 1.2) this.live.delete(i); continue; }
       if (work.hum && h.age < work.secs - HUM / 2 && Math.ceil(h.age / HUM) > Math.ceil(was / HUM)) this.say(work.hum, h.point, 0.9);
       if (work.sparks) for (const at of SPITS) if (was < at && h.age >= at) this.spark(h.point, h.out, 9, true);
       if (work.steam) this.hiss(h, Math.min(was, work.secs), Math.min(h.age, work.secs), work.secs);
@@ -167,6 +167,11 @@ export class Fixtures {
   private spark(at: THREE.Vector3, out: THREE.Vector3, n: number, live = false) {
     if (this.mute || !this.fx) return; const r = () => Math.random() - 0.5, pos = at.clone().addScaledVector(out, 0.02); if (live) this.fx.emit({ pos, color: 0xc8e0ff, life: 0.12, size: 0.25 + 0.012 * n, glow: 16 });
     for (let i = 0; i < n; i++) this.fx.emit({ pos, vel: new THREE.Vector3(r() * 2.4, r() * 1.6, r() * 2.4).addScaledVector(out, 0.5 + Math.random() * 1.6), color: live ? (i % 3 ? 0xa8d0ff : 0xffffff) : i % 3 ? 0xffb45a : 0xfff0d0, life: (0.35 + Math.random() * 0.5) * (live ? 1.5 : 1), size: live ? 0.022 : 0.007, glow: 9, drag: 0.8, grav: 9, stretch: 0.014 });
+  }
+  /** What's left of a flame: a wisp of smoke out of the top. */
+  private snuff({ at: [x, y, z], r }: Light) {
+    if (this.mute || !this.fx) return; const n = () => Math.random() - 0.5;
+    for (let i = 0; i < 9; i++) this.fx.emit({ pos: new THREE.Vector3(x + n() * 0.08, y + r * 0.5 + i * 0.035, z + n() * 0.08), vel: new THREE.Vector3(n() * 0.22, 0.35 + Math.random() * 0.4, n() * 0.22), color: 0xb8b0b4, life: 0.9 + Math.random() * 1.1, size: 0.05, grow: 0.24, alpha: 0.3, drag: 0.9, grav: -0.12 });
   }
 
   /** Glass out of a window, falling down the front of the house. */
