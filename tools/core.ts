@@ -219,6 +219,14 @@ export function bump(physics: Physics, how: "sprint" | "slide", into: "box" | "p
   const past = go(BUMPS), open = go(FLAT); return { was: past.was, kept: past.kept / open.kept, sliding: past.sliding };
 }
 
+/** Sprint, slide holding `keys`, and turn the view `sweep` radians to the left over the slide's first `over` seconds. How far the slide turned left, in degrees, and its speed every tenth of a second until it ends. */
+export function slideLook(physics: Physics, keys: Action[], sweep = 0, over = 0.3) {
+  const { p, down, tap, step } = rig(physics); down.add("forward").add("sprint"); step(HZ); const heading = () => Math.atan2(-p.vel.x, -p.vel.z);
+  tap("slide"); step(); down.clear(); for (const k of keys) down.add(k); const from = heading(), speeds: number[] = []; let turned = 0;
+  for (let n = 0; p.sliding && n < 3 * HZ; n++) { if (n < over * HZ) p.yaw += sweep / (over * HZ); if (n % 6 === 0) speeds.push(p.speed); turned = heading() - from; step(); }
+  return { turned: (Math.atan2(Math.sin(turned), Math.cos(turned)) * 180) / Math.PI, speeds };
+}
+
 if (import.meta.main) {
   const f = (n: number) => n.toFixed(1), both = ["current", "core"] as const;
   console.log("Flow legs. Speeds in m/s, heights and distances in metres.\n");
