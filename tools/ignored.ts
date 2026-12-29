@@ -1,4 +1,4 @@
-/** How often a bot ignores you when it shouldn't: bun tools/ignored.ts [levels] [trials]. Each row is the share of tries in which it did nothing in time. "in view" stands you still 25 m off, 10° from where it looks, upright then crouched, and gives it 2 s to pick you out. "hit from behind" gives it 1 s after a hit to turn, duck or move. "mate dropped, in view" and "mate dropped, unseen" kill one of its side with you 25 m off and give the ones within 30 m, split by whether the body was within 15 m and in their view with nothing between at the time, 2 s to look your way or move; the unseen ones have only the shot and their side's word to go on. The last column is the in-view case with every callout cut, so it's the death alone. */
+/** How often a bot ignores you when it shouldn't: bun tools/ignored.ts [levels] [trials]. Each row is the share of tries in which it did nothing in time. "in view" stands you still 25 m off, 10° from where it looks, upright then crouched, and gives it 2 s to pick you out. "hit from behind" gives it 1 s after a hit to turn, duck or move, or as long as its level takes to look round behind it if that is longer. "mate dropped, in view" and "mate dropped, unseen" kill one of its side with you 25 m off and give the ones within 30 m, split by whether the body was within 15 m and in their view with nothing between at the time, 2 s to look your way or move; the unseen ones have only the shot and their side's word to go on. The last column is the in-view case with every callout cut, so it's the death alone. */
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Collision } from "../src/engine/world";
@@ -23,6 +23,8 @@ function setup(id: string, skill: BotSkill, sizes: [number, number]) {
   const squad = new Squad(map, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), sizes), run = (s: number) => { for (let t = 0; t < s; t += STEP) squad.update(STEP); };
   return { map, world, nav, me, tall, squad, run };
 }
+/** Seconds a bot of this skill takes to look round behind it: its pause, then the swing. */
+const round = (s: BotSkill) => Math.max(1, s.flick + Math.max(s.flick * Math.SQRT2, Math.PI / s.turn));
 const kill = (b: Bot, me: Person, from: THREE.Vector3, damage = 999) => { const was = me.pos.clone(); me.pos.copy(from); b.hurt({ zone: "torso", point: b.pos.clone(), dir: b.pos.clone().sub(from).normalize(), damage, from: me, weapon: "Intervention", distance: 25, tags: null! }); me.pos.copy(was); };
 const rows: Record<string, unknown>[] = [];
 for (const level of levels.split(",")) {
@@ -39,7 +41,7 @@ for (const level of levels.split(",")) {
   let hit = 0, numb = 0, beside = 0, blank = 0, told = 0, deaf = 0; const cone = Math.atan(Math.tan(THREE.MathUtils.degToRad(VIEW / 2)) * 16 / 9) + THREE.MathUtils.degToRad(20);
   for (let k = 0; k < N; k++) {
     const s = setup("souk", skill, [0, 8]); s.run(6); const b = s.squad.bots.find((x) => x.alive && !x.target && !x.mind); if (!b) continue;
-    const back = b.pos.clone().add(v(Math.sin(b.yaw) * 15, 1, Math.cos(b.yaw) * 15)), was = b.pos.clone(), brain = b.brain; kill(b, s.me, back, 30); s.run(1); hit++;
+    const back = b.pos.clone().add(v(Math.sin(b.yaw) * 15, 1, Math.cos(b.yaw) * 15)), was = b.pos.clone(), brain = b.brain; kill(b, s.me, back, 30); s.run(round(skill)); hit++;
     if (!(off(b, back) < 1 || b.brain !== brain && (b.brain.do === "hide" || (b.brain.do === "travel" && b.brain.bolt)) || b.pos.distanceTo(was) > 3.5 && b.brain !== brain)) numb++;
   }
   let alone = 0, lone = 0;
