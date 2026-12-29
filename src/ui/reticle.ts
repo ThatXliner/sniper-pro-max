@@ -14,9 +14,9 @@ export const RETICLE: Record<Rifle["scope"], string> = {
 /** How solid the scope picture is, from how far the view has gone into it. */
 export const scopeShown = (scope: number) => Math.min(1, Math.max(0, (scope - 0.6) / 0.4));
 const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** How solid the crosshair's four ticks and its middle dot are, with the sight `ads` of the way up. The ticks close in and fade as it comes up. From AIMED, when a shot goes true, a solid dot holds the middle until the sight takes over: the scope picture, or the gun's own sights. `dot` is the setting, which only rules the hip. */
-export function crossShown(sight: Rifle["scope"], ads: number, scope: number, dot: boolean) {
-  const ticks = Math.max(0, 1 - ads / AIMED);
-  if (ads < AIMED) return { ticks, pin: dot ? ticks : 0 };
+/** How solid the crosshair's four ticks and its middle dot are, with the sight `ads` of the way up. The ticks close in and fade as it comes up. From `from` (AIMED, or nothing with a bipod braced), when a shot goes true, a solid dot holds the middle until the sight takes over: the scope picture, or the gun's own sights. `dot` is the setting, which only rules the hip. */
+export function crossShown(sight: Rifle["scope"], ads: number, scope: number, dot: boolean, from = AIMED) {
+  const ticks = from > 0 ? Math.max(0, 1 - ads / from) : ads > 0 ? 0 : 1;
+  if (ads <= 0 || ads < from) return { ticks, pin: dot ? ticks : 0 };
   return { ticks: 0, pin: 1 - (picture({ scope: sight }) ? scopeShown(scope) : ease(0.6, 0.94, ads)) };
 }

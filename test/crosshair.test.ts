@@ -10,5 +10,5 @@ test("from the hip the dot follows the setting", () => {
 });
 test("the dot hands over to a scope picture as it fades in, and to bare sights as they come up", () => {
   expect(crossShown("mildot", 0.8, 0.8, true).pin).toBeCloseTo(0.5); expect(crossShown("mildot", 1, 1, true).pin).toBe(0);
-  expect(crossShown("none", 0.5, 0, true).pin).toBe(1); expect(crossShown("dot", 1, 0, true).pin).toBe(0);
+  expect(crossShown("none", 0.5, 0, true, 0).pin).toBe(1); expect(crossShown("none", 0.5, 0, true).pin).toBe(1); expect(crossShown("dot", 1, 0, true).pin).toBe(0);
 });

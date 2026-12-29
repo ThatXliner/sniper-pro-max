@@ -8,7 +8,7 @@ import type { Thrown } from "./bullets";
 import { dice } from "./panes";
 import { r2 } from "../net/protocol";
 
-const N = 1400, TRAILS = 90, HOLES = 160, BITS = 220, RODS = 6, /** seconds a ramrod stays where it landed */ STUCK = 9;
+const N = 1400, /** the one particle kept for a laser's dot, out of the round everything else takes turns in */ DOT = N - 1, TRAILS = 90, HOLES = 160, BITS = 220, RODS = 6, /** seconds a ramrod stays where it landed */ STUCK = 9;
 /** Seconds something thrown off a hit flies before it hangs, and how long what comes off a headshot does. */
 const AWAY = 0.03, POP = 0.083;
 /** Used again for every hit. */
@@ -23,7 +23,7 @@ export class Fx {
   readonly group = new THREE.Group();
   readonly flash = new THREE.PointLight(0xffb066, 0, 14, 1.6);
   private ps: P[] = Array.from({ length: N }, () => ({ life: 0, max: 1, pos: new THREE.Vector3(), vel: new THREE.Vector3(), size: 1, grow: 0, color: new THREE.Color(), alpha: 1, drag: 0, grav: 0, glow: 0, stretch: 0, rot: 0, hang: 0, heat: 0, cool: 1, rise: 0, from: new THREE.Vector3(), roll: new THREE.Vector3(), bare: 0 }));
-  private pi = 0; private geo = new THREE.InstancedBufferGeometry();
+  private pi = 0; private lit = false; private geo = new THREE.InstancedBufferGeometry();
   private a = { pos: new Float32Array(N * 4), vel: new Float32Array(N * 4), col: new Float32Array(N * 4), misc: new Float32Array(N * 2) };
   private trails: THREE.InstancedBufferGeometry; private ti = 0; private ta = new Float32Array(TRAILS * 3); private tb = new Float32Array(TRAILS * 3); private tc = new Float32Array(TRAILS * 4); private tt = new Float32Array(TRAILS * 2);
   private holes: THREE.InstancedMesh; private hi = 0;
@@ -92,13 +92,13 @@ export class Fx {
   }
 
   emit(o: Partial<Omit<P, "color" | "pos" | "vel" | "life">> & { pos: THREE.Vector3; vel?: THREE.Vector3; color: number; life: number }) {
-    const p = this.ps[this.pi]!; this.pi = (this.pi + 1) % N;
+    const p = this.ps[this.pi]!; this.pi = (this.pi + 1) % DOT;
     p.pos.copy(o.pos); if (o.vel) p.vel.copy(o.vel); else p.vel.set(0, 0, 0);
     p.life = p.max = o.life; p.size = o.size ?? 0.2; p.grow = o.grow ?? 0; p.color.set(o.color); p.alpha = o.alpha ?? 1; p.drag = o.drag ?? 1; p.grav = o.grav ?? 0; p.glow = o.glow ?? 0; p.stretch = o.stretch ?? 0; p.rot = Math.random() * 6.28; p.hang = o.hang ?? 0; p.heat = 0;
   }
   /** A ball of fire at `from`, setting off at `v`. Where it is depends only on how old it is, so it goes the same way at any frame rate. */
   private flame(from: THREE.Vector3, v: THREE.Vector3, o: { size: number; /** metres it swells by */ grow: number; life: number; heat: number; cool: number; alpha: number; bare: number; drag?: number; rise?: number; seed?: number }, roll?: THREE.Vector3) {
-    const p = this.ps[this.pi]!; this.pi = (this.pi + 1) % N; p.from.copy(from); p.pos.copy(from); p.vel.copy(v); p.life = p.max = o.life; p.size = o.size; p.grow = o.grow; p.alpha = o.alpha; p.drag = o.drag ?? 1; p.rise = o.rise ?? 0; p.heat = o.heat; p.cool = o.cool; p.bare = o.bare; p.rot = o.seed ?? Math.random() * 6.28; if (roll) p.roll.copy(roll); else p.roll.set(0, 0, 0); p.glow = -1; p.stretch = p.hang = 0;
+    const p = this.ps[this.pi]!; this.pi = (this.pi + 1) % DOT; p.from.copy(from); p.pos.copy(from); p.vel.copy(v); p.life = p.max = o.life; p.size = o.size; p.grow = o.grow; p.alpha = o.alpha; p.drag = o.drag ?? 1; p.rise = o.rise ?? 0; p.heat = o.heat; p.cool = o.cool; p.bare = o.bare; p.rot = o.seed ?? Math.random() * 6.28; if (roll) p.roll.copy(roll); else p.roll.set(0, 0, 0); p.glow = -1; p.stretch = p.hang = 0;
   }
   /** Fire that boils up out of a blast, rolls over itself, goes out and leaves its smoke. `k` is 1 for a grenade. The same blast looks the same to everybody, since its own place throws the dice. */
   fireball(p: THREE.Vector3, k: number, roll: ReturnType<typeof dice>, room = 9) {
@@ -227,8 +227,14 @@ export class Fx {
     vel[j] = p.roll.x * over; vel[j + 1] = p.roll.y * over; vel[j + 2] = p.roll.z * over; vel[j + 3] = 0; const thin = 1 - THREE.MathUtils.smoothstep(worn, 0.3, 1);
     col[j] = p.heat * Math.exp(-t / p.cool); col[j + 1] = worn; col[j + 2] = p.bare; col[j + 3] = p.life <= 0 ? 0 : Math.max(0.0001, p.alpha * thin); misc[i * 2] = -1; misc[i * 2 + 1] = p.rot;
   }
+  /** Where a laser lands this frame. One dot that moves with you, gone the first frame nobody points it. */
+  laser(at: THREE.Vector3, size: number) {
+    const p = this.ps[DOT]!; this.lit = true;
+    p.pos.copy(at); p.vel.set(0, 0, 0); p.life = p.max = 1; p.size = size; p.grow = 0; p.color.set(0xff2030); p.alpha = 1; p.drag = 1; p.grav = 0; p.glow = 9; p.stretch = 0; p.hang = 0; p.heat = 0;
+  }
   update(dt: number) {
     const { pos, vel, col, misc } = this.a; let any = false;
+    if (!this.lit) this.ps[DOT]!.life = 0; this.lit = false;
     for (let i = 0; i < N; i++) {
       const p = this.ps[i]!, j = i * 4; if (p.life <= 0) { if (col[j + 3]) { col[j + 3] = 0; any = true; } continue; } any = true;
       if (p.heat > 0) { this.burn(p, i, dt); continue; }

@@ -8,7 +8,7 @@ import { choose, drillOf, scoped, type Drill } from "./arsenal";
 import { allows, ruled, strike, type Rules } from "../net/rules";
 import { FINAL, NADES, aims, earshot, blastAt, drawTime, fightOf, fitted, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Physics, type Rifle } from "./config";
 import { Focus, Past } from "./focus";
-import { AIMED, Recoil, kickOf, ledged, scatter, spreadOf, swayOf, swayed, zeroed, type Gait } from "./recoil";
+import { Recoil, aimed, bracing, kickOf, ledged, scatter, spreadOf, swayOf, swayed, zeroed, type Gait } from "./recoil";
 import { SPRINT, WALK } from "./player";
 import { Feet, Ground, TURN, type Exit, type MoveName, type Order } from "./footwork";
 import { Haunts, type Haunt } from "./haunts";
@@ -663,9 +663,10 @@ export class Squad implements Cast {
   private fire(b: Bot) {
     const g = b.gun, o = b.rig.j.head.clone(), gait = b.gait, d = b.view(new THREE.Vector3(), this.now), deg = Math.PI / 180;
     // the gun's own round, as if a person had fired it from where its eyes are, along its view
-    zeroed(scatter(d, spreadOf(g, gait, b.ads, b.kick.heat)), this.u.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), g);
+    const braced = bracing(g, gait, b.crouch > 0.5, () => ledged(this.world, o, d, b.pos.y));
+    zeroed(scatter(d, spreadOf(g, gait, b.ads, b.kick.heat, braced)), this.u.set(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), g);
     this.bullets.fire({ origin: o, muzzle: b.rig.breech, dir: d, speed: g.velocity, drop: g.drop, power: g.power, from: b, gun: g, slack: 0, tags: noTags(), ...tracer(b) });
-    const m = b.kick.shot(g, kickOf(g, !!g.bipod && !gait.airborne && gait.speed < 0.7 && (b.crouch > 0.5 || ledged(this.world, o, d, b.pos.y))), b.ads >= AIMED); b.pitch = Math.min(1.54, b.pitch + m.up * deg); b.yaw -= m.right * deg;
+    const m = b.kick.shot(g, kickOf(g, braced), aimed(b.ads, braced)); b.pitch = Math.min(1.54, b.pitch + m.up * deg); b.yaw -= m.right * deg;
     b.cool = g.cycle + (g.auto ? THREE.MathUtils.clamp(b.cool, -0.017, 0) : 0); b.recoil = 1; b.mag--; this.hooks.shot(b, { origin: o, dir: d, speed: g.velocity }); if (this.unmanned) this.heard(b, o, d, earshot(g, g.suppressed), g.cycle);
   }
 }

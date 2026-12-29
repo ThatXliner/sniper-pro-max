@@ -142,7 +142,7 @@ export class Replay {
       case "mess.cough": a = [a[0], this.mine(a[1] as THREE.Vector3), a[2]]; break;
       case "fx.bit": if (film && this.mine(a[1] as THREE.Vector3) !== a[1]) a = [a[0], this.self.gun.position, ...a.slice(2)]; break;
       // the dot a laser throws, and anything else drawn for your eyes only
-      case "fx.emit": { const o = a[0] as { pos: THREE.Vector3; life: number }; if (film && o.life <= 0.031) return; break; }
+      case "fx.laser": if (film) return; break;
       case "mess.glitter": { const b = this.body(a[0] as number); if (!b) return; a = [b, a[1], a[2]]; break; }
       case "mess.splat": a = [a[0], a[1], a[2], this.body(a[3] as number)]; break; case "mess.mash": a = [a[0], a[1], this.body(a[2] as number)]; break;
     }

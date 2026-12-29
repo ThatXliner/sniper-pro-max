@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { type Rifle, RIFLES } from "../src/game/config";
 import * as THREE from "three";
-import { ledged, pattern, Range, Recoil } from "../src/game/recoil";
+import { aimed, bracing, kickOf, ledged, pattern, Range, Recoil, spreadOf } from "../src/game/recoil";
 import { flip } from "../src/ui/recoil";
 
 const ak = RIFLES.find((r) => r.name === "AK-47")!, burst = RIFLES.find((r) => r.name === "M16")!, bolt = RIFLES.find((r) => r.action === "bolt")!, height = (h: { up: number }[]) => Math.max(...h.map((q) => q.up));
@@ -30,4 +30,18 @@ test("a bipod rests on a ledge in front of you, and only a ledge", () => {
   expect(ledged(wall(2.5), eye, north, 0)).toBe(false);
   expect(ledged(wall(1.1), eye, north.clone().negate(), 0)).toBe(false);
   expect(ledged(box(new THREE.Vector3(-9, -1, -9), new THREE.Vector3(9, 0, 9)), new THREE.Vector3(0, 0.6, 0), north, 0)).toBe(false);
+  // the end of a wall just beside the barrel, a sill a little lower than before, and one a little farther out
+  expect(ledged(box(new THREE.Vector3(0.1, 0, -0.9), new THREE.Vector3(2, 1.1, -0.4)), eye, north, 0)).toBe(true);
+  expect(ledged(wall(0.7), eye, north, 0)).toBe(true);
+  expect(ledged(box(new THREE.Vector3(-2, 0, -1.1), new THREE.Vector3(2, 1.1, -0.85)), eye, north, 0)).toBe(true);
+});
+
+test("a braced bipod lines the shot up from the moment the sight moves, and the ground takes nearly all of a single round's kick, though a planted automatic still climbs", () => {
+  const r = RIFLES.find((g) => g.id === "barrett")!, still = { airborne: false, sliding: false, speed: 0 };
+  expect(aimed(0.05)).toBe(false); expect(aimed(0.05, true)).toBe(true); expect(aimed(0, true)).toBe(false);
+  expect(spreadOf(r, still, 0.05, 0, true)).toBe(0); expect(spreadOf(r, still, 0.05, 0)).toBeGreaterThan(0);
+  expect(kickOf(r, true)).toBeLessThan(r.kick * 0.1); expect(kickOf(ak, true)).toBeGreaterThan(ak.kick * 0.3); expect(kickOf(burst, true)).toBeGreaterThan(burst.kick * 0.3);
+  const gun = { bipod: true }, ledge = () => true;
+  expect(bracing(gun, still, true, () => false)).toBe(true); expect(bracing(gun, still, false, ledge)).toBe(true); expect(bracing(gun, still, false, () => false)).toBe(false);
+  expect(bracing({}, still, true, ledge)).toBe(false); expect(bracing(gun, { ...still, speed: 3 }, true, ledge)).toBe(false); expect(bracing(gun, { ...still, airborne: true }, true, ledge)).toBe(false); expect(bracing(gun, { ...still, sliding: true }, true, ledge)).toBe(false);
 });
