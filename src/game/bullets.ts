@@ -3,6 +3,7 @@ import type { Block, Collision, RayHit } from "../engine/world";
 import { surfaceOf } from "../world/surfaces";
 import type { Actor, Hit, ShotTags } from "./actor";
 import { kick, type Bells, type Met } from "./bells";
+import type { Fixtures } from "./fixtures";
 import { meets, type Crossing, type Sheet } from "./panes";
 import type { Fx } from "./fx";
 import { HEADFUL, fade, through, type Flight, type Rifle } from "./config";
@@ -16,7 +17,7 @@ interface Shell { from: Actor; gun: Gun; blows: Map<Actor, Blow[]>; /** people h
 /** Something solid enough to see in the air, and to stay where it lands. */
 export interface Thrown { at(p: THREE.Vector3, d: THREE.Vector3): void; stick(p: THREE.Vector3, d: THREE.Vector3, /** the way the wall faces, or back the way it came, and whoever it landed on */ on: { n: THREE.Vector3; who: Actor | null }): void }
 
-interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; /** how much of that went on walls */ spent: number; from: Actor; gun: Gun; /** the shell this pellet came out of */ shell: Shell | null; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; /** bells it has rung */ rung: Set<number>; /** panes it has been through */ glazed: Set<number>; /** its own side's ice it has been through */ thawed: Set<Block>; start: THREE.Vector3; color: number; near: boolean; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3; /** how far the muzzle is from the eye that aimed it */ aside: THREE.Vector3; /** drawn instead of a trail. Goes through people, unless the gun `throws` it, and stops at the first wall */ thrown: Thrown | null; /** seconds in the air */ age: number; /** it moves the cloth it goes through */ stirs: boolean; /** which way it was sent, for one that wanders */ aim: THREE.Vector3; seed: number; /** a tracker writing down where it goes */ trace: { path: THREE.Vector3[]; done(): void } | null }
+interface Bullet { p: THREE.Vector3; /** direction of the current step */ d: THREE.Vector3; v: THREE.Vector3; drop: number; power: number; /** how much of that went on walls */ spent: number; from: Actor; gun: Gun; /** the shell this pellet came out of */ shell: Shell | null; hitSlack: number; travelled: number; tags: ShotTags; seen: Set<number>; /** bells it has rung */ rung: Set<number>; /** panes it has been through */ glazed: Set<number>; /** lights and switches it has hit */ lit: Set<number>; /** its own side's ice it has been through */ thawed: Set<Block>; start: THREE.Vector3; color: number; near: boolean; /** a person's rifle round: leaves a trail and goes through things */ rifle: boolean; /** one of many, so it leaves only a glint */ light: boolean; /** trails smoke behind its streak */ wake: boolean; /** who it can hurt here, when not everyone */ only: ((a: Actor) => boolean) | null; visual: THREE.Vector3; /** how far the muzzle is from the eye that aimed it */ aside: THREE.Vector3; /** drawn instead of a trail. Goes through people, unless the gun `throws` it, and stops at the first wall */ thrown: Thrown | null; /** seconds in the air */ age: number; /** it moves the cloth it goes through */ stirs: boolean; /** which way it was sent, for one that wanders */ aim: THREE.Vector3; seed: number; /** a tracker writing down where it goes */ trace: { path: THREE.Vector3[]; done(): void } | null }
 
 /** Moves a ball's velocity `v` on by `dt` seconds of drop, and sets `d` to the way the chord of that step points. Returns its speed along the chord. */
 export function glide(v: THREE.Vector3, d: THREE.Vector3, drop: number, dt: number) { d.copy(v); d.y -= (drop * dt) / 2; v.y -= drop * dt; const pace = d.length(); d.divideScalar(pace || 1); return pace; }
@@ -60,6 +61,7 @@ export interface BulletHooks {
   /** a round has flown this far this frame. A shell's pellets go as one */ onFly?(from: THREE.Vector3, to: THREE.Vector3): void;
   /** the bells it can ring, and what to do when one is hit, `hard` as `kick` has it */ bells?: { list: Bells; onBell(m: Met, dir: THREE.Vector3, hard: number): void };
   /** the panes it can go through, whole or broken, and what to do when it does */ panes?: { list: readonly Sheet[]; onPane(c: Crossing, dir: THREE.Vector3, hard: number, from: Actor): void };
+  /** the lights it can put out and the switches it can press */ fixtures?: Pick<Fixtures, "meet" | "strike">;
 }
 
 export class Bullets {
@@ -73,7 +75,7 @@ export class Bullets {
   fire(o: { origin: THREE.Vector3; muzzle: THREE.Vector3; dir: THREE.Vector3; speed: number; power: number; from: Actor; gun: Gun; slack: number; tags: ShotTags; color: number; drop?: number; rifle?: boolean; light?: boolean; wake?: boolean; thrown?: Thrown; only?: (a: Actor) => boolean; trace?: { path: THREE.Vector3[]; done(): void } }) {
     // rounded the way it goes over the wire, or two screens would send a firework two ways
     const aim = o.dir.clone().normalize(), mils = (n: number) => Math.round(n * 1000), seed = (Math.abs(mils(o.dir.x) * 7919 + mils(o.dir.y) * 6101 + mils(o.dir.z) * 4447) % 6283) / 1000, shell: Shell | null = o.gun.pellets ? { from: o.from, gun: o.gun, blows: new Map(), bodies: 0, knocks: 0, cracked: false, near: false } : null; if (shell) this.shells.push(shell);
-    for (const [i, d] of (o.gun.pellets ? fan(aim, o.gun.pellets) : [aim]).entries()) this.live.push({ stirs: !i && !o.thrown, p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, spent: 0, from: o.from, gun: o.gun, shell, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), rung: new Set(), glazed: new Set(), thawed: new Set(), start: o.muzzle.clone(), color: o.color, near: false, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone(), aside: o.muzzle.clone().sub(o.origin), thrown: o.thrown ?? null, age: 0, aim: d.clone(), seed, trace: o.trace ?? null });
+    for (const [i, d] of (o.gun.pellets ? fan(aim, o.gun.pellets) : [aim]).entries()) this.live.push({ stirs: !i && !o.thrown, p: o.origin.clone(), d, v: d.clone().multiplyScalar(o.speed), drop: o.drop ?? 0, power: o.power, spent: 0, from: o.from, gun: o.gun, shell, hitSlack: o.slack, travelled: 0, tags: o.tags, seen: new Set([o.from.id]), rung: new Set(), glazed: new Set(), lit: new Set(), thawed: new Set(), start: o.muzzle.clone(), color: o.color, near: false, rifle: o.rifle ?? o.from.human, light: o.light ?? false, wake: o.wake ?? false, only: o.only ?? null, visual: o.muzzle.clone(), aside: o.muzzle.clone().sub(o.origin), thrown: o.thrown ?? null, age: 0, aim: d.clone(), seed, trace: o.trace ?? null });
   }
 
   update(dt: number) {
@@ -157,6 +159,7 @@ export class Bullets {
         if (!met.bell.solid && !(b.shell && b.shell.knocks++ > 3)) { this.fx.impact(met.point, met.normal, "metal", 0.5, false); this.hooks.onImpact(met.point, "metal", b.from.human); }
       }
       if (this.hooks.panes?.list.length) for (let met; (met = meets(this.hooks.panes.list, b.p, b.d, reach + 0.02, b.glazed)); ) { b.glazed.add(met.i); this.hooks.panes.onPane(met, b.d, kick(b.gun, fade(b.gun, b.start.distanceTo(met.point)) * through(b.spent, b.gun.power)), b.from); }
+      if (this.hooks.fixtures) for (let met; (met = this.hooks.fixtures.meet(b.p, b.d, reach + 0.03, b.lit)); ) { b.lit.add(met.who); this.hooks.fixtures.strike(met.who, met.point, met.normal); }
       this.thaw(b, reach);
       if (!wall) { b.p.copy(end); b.travelled += reach; left = 0; break; }
       if (wall.block) this.hooks.onBlock?.(wall.block, this.bite(b, wall.point), b.from);

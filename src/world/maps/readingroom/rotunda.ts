@@ -1,6 +1,7 @@
 import type { Kit } from "../../kit";
 import { beam, mix, paint, solid, type Face, type Paint, type V3 } from "../../parts/forms";
 import { luck, seen } from "../../parts/hand";
+import { hung } from "../../parts/hung";
 import { bow } from "../../parts/round";
 import { place } from "../../parts/plan";
 import { rail } from "../../parts/ways";
@@ -66,12 +67,14 @@ export function orrery(k: Kit, top: number) {
   for (let i = 0; i < 4; i++) { const a = i * 90 + 45; beam(k, brass, polar(0.5, a, y + 0.02), polar(r0 + 0.05, a, y + 0.02), 0.62, 0.14, true); }
   k.cyl("enamel", 0, y - 0.5, 0, 0.25, 0.95, 0.5, 20, { tint: BRASS }); k.cyl("enamel", 0, y, 0, 0.16, 0.3, 0.5, 14, { tint: BRASS }); k.cyl("enamel", 0, y - 1.1, 0, 0.04, 0.25, 0.62, 14, { solid: false, tint: BRASS });
   globe(k, [0, y + 1.5, 0], 1.12, (g) => orb(g, "lampWarm", [0, y + 1.5, 0], 1.12, () => [1, 1, 1], 36, 18)); k.cyl("enamel", 0, y + 2.5, 0, 0.07, 0.07, top - y - 2.6, 8, { solid: false, tint: BRASS });
-  for (const tilt of [0.5, -0.4]) seen(k, (g) => { const r = tilt > 0 ? 2.1 : 1.75, out = (t: number): V3 => [Math.cos(t), Math.sin(t) * Math.sin(tilt), Math.sin(t) * Math.cos(tilt)]; hoopBar(g, "enamel", (t) => { const d = out(t); return [d[0] * r, y + 1.5 + d[1] * r, d[2] * r]; }, () => [0, Math.cos(tilt), -Math.sin(tilt)], out, 0.09, 0.05, 64, BRASS); });
+  // the hoops round the sun turn about it when they're hit
+  for (const tilt of [0.5, -0.4]) seen(k, (g) => hung(g, [0, y + 1.5, 0], () => { const r = tilt > 0 ? 2.1 : 1.75, out = (t: number): V3 => [Math.cos(t), Math.sin(t) * Math.sin(tilt), Math.sin(t) * Math.cos(tilt)]; hoopBar(g, "enamel", (t) => { const d = out(t); return [d[0] * r, y + 1.5 + d[1] * r, d[2] * r]; }, () => [0, Math.cos(tilt), -Math.sin(tilt)], out, 0.09, 0.05, 64, BRASS); }, { toll: "lantern", weight: 0.7, most: 0.35, beat: 1.9, dies: 0.12, twist: 2 }));
   felt(k, (k) => { for (const tilt of [0.5, -0.4]) for (let i = 0; i < 32; i++) { const P = (q: number): V3 => { const a = (q / 32) * Math.PI * 2, r = tilt > 0 ? 2.1 : 1.75, z = Math.sin(a) * r; return [Math.cos(a) * r, y + 1.5 + z * Math.sin(tilt), z * Math.cos(tilt)]; }; beam(k, brass, P(i), P(i + 1), 0.07, 0.07); } });
   for (const a of [0, 90, 180, 270]) { k.lamp(polar(2.9, a, y + 2.1), 0xffe0b8, 22, 16); k.lamp(polar(8, a + 45, y + 2.4), 0xffe0b8, 26, 12); } for (const a of [45, 225]) k.lamp(polar(3, a, y - 1.6), 0xffe0b8, 22, 11);
-  // planets, one to a corner, standing on their axles
+  // planets, one to a corner, standing on their axles, where they rock and turn
   ([[42, 0.86], [138, 0.74], [222, 0.8], [318, 0.78]] as const).forEach(([a, r], i) => {
-    const p = polar((r0 + r1) / 2, a, y + r + 0.12); k.cyl("enamel", p[0], y, p[2], 0.3, 0.16, 0.24, 14, { solid: false, tint: BRASS }); globe(k, p, r, (g) => { orb(g, "paint", p, r, PLANETS[i]!, 32, 16); if (i === 3) rings(g, p); }); k.cyl("enamel", p[0], p[1] + r, p[2], 0.05, 0.03, 0.3, 8, { solid: false, tint: BRASS });
+    const p = polar((r0 + r1) / 2, a, y + r + 0.12); k.cyl("enamel", p[0], y, p[2], 0.3, 0.16, 0.24, 14, { solid: false, tint: BRASS });
+    hung(k, [p[0], y + 0.2, p[2]], () => { globe(k, p, r, (g) => { orb(g, "paint", p, r, PLANETS[i]!, 32, 16); if (i === 3) rings(g, p); }); k.cyl("enamel", p[0], p[1] + r, p[2], 0.05, 0.03, 0.3, 8, { solid: false, tint: BRASS }); }, { weight: 0.9, most: 0.2, beat: 2.6, dies: 0.16, twist: 2.2, solid: true });
   });
 }
 

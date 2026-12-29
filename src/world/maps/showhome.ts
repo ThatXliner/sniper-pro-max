@@ -2,7 +2,7 @@ import type { Kit, MapPlan } from "../kit";
 import { building, chimney, mass, STYLES, type Built, type Style } from "../parts/buildings";
 import { around, beam, paint, pole, unseen, type Rect, type V2, type V3 } from "../parts/forms";
 import { broadleaf, bush, clump, core, hedge } from "../parts/green";
-import { hung as loose, instead, pare } from "../parts/hand";
+import { billows as loose, instead, pare } from "../parts/hand";
 import { horizon } from "../parts/ground";
 import { item, pendant, signboard, tubeLight } from "../parts/inside";
 import { lit } from "../parts/moods";
@@ -160,7 +160,7 @@ function middle(k: Kit) {
   k.slab("gravel", -SIDE, -15.2, -0.02, 0.03, -6.6, 6.6, { solid: false, bevel: 0, tint: 0xe4e4e4 });
   busSides(k, () => bus(k, [0, 0, 0], Math.PI / 2, { tint: 0xf2c85a })); unseen(k, () => k.slab("panel", -5.2, 5.2, 2.8, 3, -1.24, 1.24, { bevel: 0 })); for (const s of [-1, 1]) takeoff(k, [-4.6, s * 1.16], [4.6, s * 1.16], 3);
   signboard({ k, side: "z-", at: -1.26 }, "THE NEW ESTATE", 1.4, 2.62, 0.22, { board: paint("paint", 0xf2c85a), ink: 0x8a3a2c });
-  crane(k); hung(k); outlet(k); world(k);
+  crane(k); billows(k); outlet(k); world(k);
 }
 /** The crane at the dead end. You run up its jib. */
 const FOOT: V3 = [-18.2, 2.25, 0], TIP: V3 = [-1.2, 12.6, 0];
@@ -179,7 +179,7 @@ function crane(k: Kit) {
 }
 /** Number three. It has a roof, a sofa and nowhere to be. */
 const HANG = 6.6;
-function hung(k: Kit) {
+function billows(k: Kit) {
   const st: Style = { ...home, wall: paint("siding", BUTTER), upper: undefined, base: undefined, storey: 2.7, thick: 0.18, window: { ...home.window, w: 1.4, h: 1.2, shutters: [CORAL] }, roof: { kind: "gable", m: paint("slate", 0x9ad0c8), pitch: 0.42, over: 0.3 } };
   place(k, { x: 0, z: 0, yaw: 0.32 }, () => {
     hangingRoom(k, HANG, () => building(k, { x0: -3.4, x1: 3.4, z0: -2.5, z1: 2.5, y: HANG, floors: 1, style: st, ridge: "x", doors: [["z-", -1.2], ["z+", 1.2]], windows: [["x-", 0], ["x+", 0]], blank: ["z-", "z+"], dress: [null] }));

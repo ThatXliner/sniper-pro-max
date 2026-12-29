@@ -1,6 +1,6 @@
 import type { Kit } from "../../kit";
 import { on, spot, type Dir, type Face, type V3 } from "../../parts/forms";
-import { lathe, luck, seen } from "../../parts/hand";
+import { aglow, lathe, luck, seen } from "../../parts/hand";
 import { bulbs, signboard } from "../../parts/inside";
 import { against, can, CAN_IDS, moved, spirit, standing } from "../../parts/drinks";
 import { mark } from "../../parts/wear";
@@ -45,7 +45,7 @@ export const joiner = (k: Kit, by: Pick) => seen(k, (g) => {
 });
 
 /** A stove that burns wood, in what `building` thinks is a fireplace: an iron top with pots, embers, and the wall over it black. */
-function stove(f: Face, u: number, y: number, by: Pick) { const { k } = f; on(f, "rubber", u, y + 1.23, 0.3, 1.1, 0.02, 0.44, { tint: 0x6a6a70 }); for (const [a, r, t] of by([[-0.3, 0.15, 0xb8bec4], [0.22, 0.12, 0xc84a3a]] as const, [[-0.24, 0.12, 0x3f7a9c], [0.26, 0.16, 0xb8bec4]] as const)) pot(k, spot(f, u + a, y + 1.25, 0.3), r, t); mark(f, "blotch", u, y + 1.95, { wide: 1.8, tint: 0x201812, strength: 0.7, out: 0.004 }); mark(f, "streakB", u + 0.1, y + 1.9, { wide: 0.7, tint: 0x201812, strength: 0.5, out: 0.005, flip: true }); for (let i = 0; i < 7; i++) { const l = luck(spot(f, u, y, 0), 80 + i), p = spot(f, u + l(-0.24, 0.24), y + 0.03 + l(0, 0.05), l(0.14, 0.36)); k.box("lampAmber", ...p, l(0.03, 0.07), 0.035, l(0.03, 0.06), { yaw: l(0, 3), solid: false, bevel: 0 }); } plank(f, u, y + 2.2, 1.3, 0.18); for (let i = 0; i < 4; i++) rod(k, spot(f, u - 0.45 + i * 0.3, y + 2.17, 0.1), spot(f, u - 0.45 + i * 0.3, y + 1.92, 0.1), 0.009, 0xb8bec4, "shipPaint", 4); for (let i = 0; i < 4; i++) lathe(k, "paint", spot(f, u - 0.45 + i * 0.3, y + 1.9, 0.09), [[0, 0], [0.045 + i * 0.008, 0.01], [0.05 + i * 0.008, 0.02], [0, 0.03]], { seg: 8, pitch: Math.PI / 2, yaw: f.side[0] === "x" ? Math.PI / 2 : 0, tint: 0xb87850 }); }
+function stove(f: Face, u: number, y: number, by: Pick) { const { k } = f; on(f, "rubber", u, y + 1.23, 0.3, 1.1, 0.02, 0.44, { tint: 0x6a6a70 }); for (const [a, r, t] of by([[-0.3, 0.15, 0xb8bec4], [0.22, 0.12, 0xc84a3a]] as const, [[-0.24, 0.12, 0x3f7a9c], [0.26, 0.16, 0xb8bec4]] as const)) pot(k, spot(f, u + a, y + 1.25, 0.3), r, t); mark(f, "blotch", u, y + 1.95, { wide: 1.8, tint: 0x201812, strength: 0.7, out: 0.004 }); mark(f, "streakB", u + 0.1, y + 1.9, { wide: 0.7, tint: 0x201812, strength: 0.5, out: 0.005, flip: true }); for (let i = 0; i < 7; i++) { const l = luck(spot(f, u, y, 0), 80 + i), p = spot(f, u + l(-0.24, 0.24), y + 0.03 + l(0, 0.05), l(0.14, 0.36)); aglow(k, () => k.box("lampAmber", ...p, l(0.03, 0.07), 0.035, l(0.03, 0.06), { yaw: l(0, 3), solid: false, bevel: 0 })); } plank(f, u, y + 2.2, 1.3, 0.18); for (let i = 0; i < 4; i++) rod(k, spot(f, u - 0.45 + i * 0.3, y + 2.17, 0.1), spot(f, u - 0.45 + i * 0.3, y + 1.92, 0.1), 0.009, 0xb8bec4, "shipPaint", 4); for (let i = 0; i < 4; i++) lathe(k, "paint", spot(f, u - 0.45 + i * 0.3, y + 1.9, 0.09), [[0, 0], [0.045 + i * 0.008, 0.01], [0.05 + i * 0.008, 0.02], [0, 0.03]], { seg: 8, pitch: Math.PI / 2, yaw: f.side[0] === "x" ? Math.PI / 2 : 0, tint: 0xb87850 }); }
 
 /** Three generations: photographs, saints, somebody's drawing of a cat. */
 export const family = (k: Kit, by: Pick) => seen(k, (g) => {

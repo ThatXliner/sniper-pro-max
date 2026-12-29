@@ -1,7 +1,7 @@
 /** What two monasteries own: things turned, painted, carved and worn by hand. Everything small is only drawn; what you can hide behind gets a plain solid shape inside it. */
 import type { Kit } from "../../kit";
 import { paint, sign, spot, step, unseen, type Dir, type Face, type Paint } from "../../parts/forms";
-import { lathe, lump, luck, near, pare, seen, turned, uneven, type Luck } from "../../parts/hand";
+import { aglow, lathe, type Luck, luck, lump, near, pare, seen, turned, uneven } from "../../parts/hand";
 import { add, cross, hash, noise, rgb, type V2, type V3 } from "../../parts/mesh";
 import { place } from "../../parts/plan";
 import type { SurfaceId } from "../../surfaces";
@@ -65,7 +65,7 @@ export function thing(g: Kit, kind: Turning, p: V3, r: number, h: number, tint: 
 }
 const bar = (g: Kit, s: SurfaceId, a: V3, b: V3, w: number, tint: number, h = w) => { const d: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...d); g.box(s, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - h / 2, (a[2] + b[2]) / 2, w, h, L, { ...bare, yaw: Math.atan2(d[0], d[2]), pitch: -Math.asin(d[1] / L), tint }); };
 /** Butter burning in a brass cup. */
-export function flame(g: Kit, p: V3, s = 1) { lathe(g, "paint", p, [[0.044 * s, 0], [0.014 * s, 0.035 * s], [0.052 * s, 0.09 * s], [0, 0.085 * s]], { seg: 6, tint: GILT }); lathe(g, "lampAmber", p, [[0.004, 0.09 * s], [0.013 * s, 0.115 * s], [0, 0.165 * s]], { seg: 4 }); }
+export function flame(g: Kit, p: V3, s = 1) { lathe(g, "paint", p, [[0.044 * s, 0], [0.014 * s, 0.035 * s], [0.052 * s, 0.09 * s], [0, 0.085 * s]], { seg: 6, tint: GILT }); aglow(g, () => lathe(g, "lampAmber", p, [[0.004, 0.09 * s], [0.013 * s, 0.115 * s], [0, 0.165 * s]], { seg: 4 })); }
 /** A round cushion that somebody has sat on. */
 export function cushion(g: Kit, p: V3, r: number, tint: number, h = 0.14) { const l = luck(p, 8), c = rgb(near(l, tint, 0.1)), s = l(0, 90); lathe(g, "cloth", p, [[r * 0.86, 0], [r, h * 0.4], [r * 0.9, h * 0.86], [r * 0.45, h], [0, h * l(0.62, 0.9)]], { seg: 10, yaw: l(0, 1), dent: uneven(l, 0.035), tint: (u, j) => { const v = (j === 4 ? 0.7 : 0.86) + 0.2 * noise(u * 8 + s, j); return [c[0] * v, c[1] * v, c[2] * v]; } }); }
 /** Lotus, vase, bell and spire: what finishes a post, a roof or a gate. */

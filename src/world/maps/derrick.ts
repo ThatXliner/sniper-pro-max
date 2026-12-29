@@ -10,7 +10,7 @@ import { Plan } from "../parts/plan";
 import { lattice, tank } from "../parts/steel";
 import { car, van } from "../parts/vehicles";
 import { catwalk, landing, rail, ramp, stairs, takeoff } from "../parts/ways";
-import { instead, luck, seen } from "../parts/hand";
+import { aglow, instead, luck, seen } from "../parts/hand";
 import { tubes } from "../parts/lamps";
 import { limb } from "../parts/mesh";
 import { notice } from "../parts/street";
@@ -183,7 +183,7 @@ function outside(k: Kit) {
   for (const [x, z, h] of [[96, -60, 26], [-110, 70, 30], [30, -130, 28], [-60, -140, 26]] as const) { const n = k.soup.solid.length; bars(k, () => lattice(k, x, land.y(x, z), z, h, 7, 1.6, { tint: 0x8a7a6c, leg: 0.4 }), true); k.soup.solid.fill(0, n); }
   wires(k, () => poles(k, land, [[-34, -70], [-33, -35], [-34, 0], [-32, 36], [-34, 72]], { h: 8 })); const y = (x: number, z: number) => land.y(x, z);
   // the flare
-  k.cyl("shipPaint", 33, y(33, 30) - 0.3, 30, 0.35, 0.28, 17, 12, { solid: false, tint: 0x6a5a50 }); instead(k, () => { k.cyl("lampAmber", 33, y(33, 30) + 16.7, 30, 0.35, 0.75, 1.1, 9, { solid: false }); k.cyl("lampAmber", 33.1, y(33, 30) + 17.8, 30.1, 0.75, 0.05, 2.4, 9, { solid: false }); }, (g) => flame(g, 33, y(33, 30) + 16.8, 30)); for (let i = 0; i < 3; i++) rod(k, [33, y(33, 30) + 12, 30], [33 + Math.cos(i * 2.1) * 8, y(33 + Math.cos(i * 2.1) * 8, 30 + Math.sin(i * 2.1) * 8), 30 + Math.sin(i * 2.1) * 8], 0.03, 0x4a4a4a);
+  k.cyl("shipPaint", 33, y(33, 30) - 0.3, 30, 0.35, 0.28, 17, 12, { solid: false, tint: 0x6a5a50 }); instead(k, () => { aglow(k, () => k.cyl("lampAmber", 33, y(33, 30) + 16.7, 30, 0.35, 0.75, 1.1, 9, { solid: false })); aglow(k, () => k.cyl("lampAmber", 33.1, y(33, 30) + 17.8, 30.1, 0.75, 0.05, 2.4, 9, { solid: false })); }, (g) => flame(g, 33, y(33, 30) + 16.8, 30)); for (let i = 0; i < 3; i++) rod(k, [33, y(33, 30) + 12, 30], [33 + Math.cos(i * 2.1) * 8, y(33 + Math.cos(i * 2.1) * 8, 30 + Math.sin(i * 2.1) * 8), 30 + Math.sin(i * 2.1) * 8], 0.03, 0x4a4a4a);
   pole(k, steel(0x9a6a50), [30, 1.6, -70], [30, 1.6, 26], 0.4, false, 12);
   for (const e of [-1, 1]) for (let i = 0; i < 5; i++) pebbles(k, close, () => stones(k, land, e * (25 + i), -28 + i * 14, 3, 9, "cliff", 0xf0d8c0));
   scatter(k, land, [-60, 60], [-70, 70], 240, 5, (p, i) => (i % 3 ? k.prop("wild_rooibos_bush", ...p, i, k.rand(0.7, 1.4)) : pebbles(k, close, () => stones(k, land, p[0], p[2], 1.6, 6, "cliff", 0xf0d8c0))), (x, z) => Math.abs(x) > SIDE + 2 || Math.abs(z) > END + 2);

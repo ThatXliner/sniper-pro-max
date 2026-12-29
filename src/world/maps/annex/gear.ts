@@ -2,6 +2,7 @@
 import type { Kit } from "../../kit";
 import { blend, lathe, luck, near, type Luck } from "../../parts/hand";
 import type { V2, V3 } from "../../parts/mesh";
+import { button, machine, runs } from "../../parts/machine";
 import { mug } from "../../parts/odds";
 import { shade, textWidth } from "../../steelwork";
 import { arrow, box, CREAM, dotAt, INK, line, picture, placed, plate, print, say, STEEL, SUN, TEAL, type Rect } from "./bits";
@@ -109,6 +110,9 @@ export function lockers(g: Kit, p: V3, yaw: number, n: number) {
   });
 }
 
+/** A tap that runs for a few seconds when it's hit: `draw` draws the tap, and the water comes out at `from` and falls `drop`. */
+function tap(g: Kit, from: V3, drop: number, draw: () => void) { machine(g, 5, [button([0, -1, 0], draw, 0.006), runs(from, () => lathe(g, "paint", [from[0], from[1] - drop, from[2]], [[0.011, 0], [0.0055, 0.03], [0.007, drop]], { seg: 6, tint: 0xd4eef6 }))]); }
+
 // ---------------------------------------------------------------- the break room
 
 /** Kitchen units 3.2 long, 1.05 high, and shelves over them. The counter runs back to the wall, `back` behind its middle. */
@@ -120,7 +124,7 @@ export function kitchen(g: Kit, p: V3, yaw: number, back: number) {
     // the sink: a steel tray with a bowl let into it, and a tap that swings
     const sx = 0.55, y = 1.0455; plate3(g, sx - 0.5, sx + 0.36, y, 0.02, 0.46, 0xb4bcbe); plate3(g, sx - 0.06, sx + 0.32, y + 0.001, 0.02, 0.38, 0x4a5256); plate3(g, sx - 0.02, sx + 0.28, y + 0.002, 0.03, 0.3, 0x6e787c); plate3(g, sx + 0.1, sx + 0.16, y + 0.003, 0.03, 0.06, 0x1a1e20); for (let i = 0; i < 5; i++) plate3(g, sx - 0.45, sx - 0.12, y + 0.001, -0.12 + i * 0.07, 0.014, 0x7c868a);
     for (const [a, b, z0, z1] of [[-0.5, 0.36, 0.245, 0.255], [-0.5, 0.36, -0.215, -0.205]] as const) box(g, "paint", sx + (a + b) / 2, 1.045, (z0 + z1) / 2, b - a, 0.008, 0.012, 0xc8d0d2);
-    lathe(g, "paint", [sx + 0.13, 1.045, -0.27], [[0.026, 0], [0.018, 0.03], [0.013, 0.24], [0, 0.25]], { seg: 6, tint: 0xc8d0d2 }); placed(g, [sx + 0.13, 1.265, -0.27], 0.35, () => { box(g, "paint", 0, 0, 0.09, 0.02, 0.02, 0.2, 0xc8d0d2); box(g, "paint", 0, -0.04, 0.18, 0.018, 0.045, 0.018, 0xc8d0d2); }); for (const e of [-1, 1]) box(g, "paint", sx + 0.13 + e * 0.08, 1.045, -0.27, 0.03, 0.05, 0.03, e > 0 ? 0x3a6ab0 : 0xb04038);
+    tap(g, [sx + 0.13 + Math.sin(0.35) * 0.18, 1.225, -0.27 + Math.cos(0.35) * 0.18], 0.175, () => { lathe(g, "paint", [sx + 0.13, 1.045, -0.27], [[0.026, 0], [0.018, 0.03], [0.013, 0.24], [0, 0.25]], { seg: 6, tint: 0xc8d0d2 }); placed(g, [sx + 0.13, 1.265, -0.27], 0.35, () => { box(g, "paint", 0, 0, 0.09, 0.02, 0.02, 0.2, 0xc8d0d2); box(g, "paint", 0, -0.04, 0.18, 0.018, 0.045, 0.018, 0xc8d0d2); }); for (const e of [-1, 1]) box(g, "paint", sx + 0.13 + e * 0.08, 1.045, -0.27, 0.03, 0.05, 0.03, e > 0 ? 0x3a6ab0 : 0xb04038); });
     for (const [x, z] of [[sx - 0.38, 0.02], [sx - 0.26, 0.1], [sx - 0.3, -0.08]] as const) mug(g, [x, 1.047, z], l);
     // kettle, microwave
     lathe(g, "paint", [-1.2, 1.045, -0.1], [[0.085, 0], [0.09, 0.03], [0.075, 0.17], [0.05, 0.2], [0.012, 0.205], [0.012, 0.225], [0, 0.225]], { seg: 10, tint: (_, j) => (j < 2 ? [0.02, 0.02, 0.025] : [0.5, 0.52, 0.53]) }); placed(g, [-1.2, 1.045, -0.1], 0.7, () => { box(g, "paint", 0.115, 0.05, 0, 0.018, 0.14, 0.025, DARK); box(g, "paint", 0.09, 0.18, 0, 0.06, 0.018, 0.025, DARK); box(g, "paint", -0.09, 0.13, 0, 0.05, 0.03, 0.03, 0x9aa2a5); });
@@ -185,7 +189,7 @@ export function bench(g: Kit, p: V3, yaw: number, back: number) {
 /** Along the top of the wash island, 3.4 long: three bowls to share between both sides, and their taps. */
 export function basins(g: Kit, p: V3) {
   const l = luck(p); placed(g, p, Math.PI / 2, () => {
-    for (let i = -1; i < 2; i++) { const x = i * 1.08; lathe(g, "paint", [x, 0, 0], [[0.15, 0], [0.235, 0.12], [0.25, 0.135], [0.232, 0.135], [0.13, 0.03], [0, 0.02]], { seg: 22, tint: (_, j) => (j < 4 ? [1.15, 1.2, 1.25] : [0.8, 0.85, 0.88]) }); dotAt3(g, x, 0.0235, 0, 0.028, 0x3a4044); lathe(g, "paint", [x + 0.32, 0, 0], [[0.03, 0], [0.02, 0.02], [0.015, 0.25], [0, 0.262]], { seg: 6, tint: 0xe2e8ea }); box(g, "paint", x + 0.23, 0.235, 0, 0.2, 0.02, 0.024, 0xe2e8ea); box(g, "paint", x + 0.14, 0.2, 0, 0.02, 0.04, 0.02, 0xe2e8ea); box(g, "paint", x + 0.32, 0.262, 0, 0.018, 0.014, 0.09, 0xe2e8ea); }
+    for (let i = -1; i < 2; i++) { const x = i * 1.08; lathe(g, "paint", [x, 0, 0], [[0.15, 0], [0.235, 0.12], [0.25, 0.135], [0.232, 0.135], [0.13, 0.03], [0, 0.02]], { seg: 22, tint: (_, j) => (j < 4 ? [1.15, 1.2, 1.25] : [0.8, 0.85, 0.88]) }); dotAt3(g, x, 0.0235, 0, 0.028, 0x3a4044); tap(g, [x + 0.14, 0.2, 0], 0.17, () => { lathe(g, "paint", [x + 0.32, 0, 0], [[0.03, 0], [0.02, 0.02], [0.015, 0.25], [0, 0.262]], { seg: 6, tint: 0xe2e8ea }); box(g, "paint", x + 0.23, 0.235, 0, 0.2, 0.02, 0.024, 0xe2e8ea); box(g, "paint", x + 0.14, 0.2, 0, 0.02, 0.04, 0.02, 0xe2e8ea); box(g, "paint", x + 0.32, 0.262, 0, 0.018, 0.014, 0.09, 0xe2e8ea); }); }
     for (const x of [-0.53, 0.55]) { const t = l.pick([0xe07a5a, 0x5aa08a, 0xe0c060]); lathe(g, "paint", [x, 0, 0.16], [[0.035, 0], [0.035, 0.12], [0.012, 0.145], [0.012, 0.17], [0, 0.17]], { seg: 7, tint: t }); box(g, "paint", x + 0.015, 0.17, 0.16, 0.05, 0.012, 0.016, 0xe8e4d8); } placed(g, [-0.5, 0, -0.2], 0.4, () => { box(g, "cloth", 0, 0, 0, 0.24, 0.05, 0.16, 0xd8d4c4, 0.015); box(g, "cloth", 0.01, 0.05, 0, 0.23, 0.045, 0.15, 0x7ab0a8, 0.015); });
   });
 }

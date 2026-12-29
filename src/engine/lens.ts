@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import { lit, shared } from "./lighting";
+import { shootable } from "./shot";
 
 /** 1 for people who ask their computer for less movement: nothing flickers and the moths stay away. */
 const uCalm = { value: 0 };
 let asked = false;
+/** Whether they do. */
+export const calm = () => uCalm.value > 0;
 function listen() {
   if (asked || typeof matchMedia === "undefined") return; asked = true;
   const q = matchMedia("(prefers-reduced-motion: reduce)"), set = () => { uCalm.value = q.matches ? 1 : 0; }; set(); q.addEventListener("change", set);
@@ -30,7 +33,7 @@ export function lensMaterial() {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     base.call(m, s, r);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vLens;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLens = uv;");
+    shootable(s); s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vLens;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLens = uv;");
     s.fragmentShader = s.fragmentShader
       .replace("#include <lights_pars_begin>", `#include <lights_pars_begin>\n${BUZZ}`)
       .replace("#include <common>", "#include <common>\nvarying vec2 vLens; uniform float uTime; uniform float uCalm;")
@@ -95,8 +98,9 @@ export function lensMaterial() {
         if ( lOn ) {
           vec3 hot = mix( lHue, vec3( 1.0, 0.93, 0.82 ), 0.55 );
           lGlow = lStreet || lPane ? lHue * ( 1.7 + 7.0 * lSoft + 3.5 * lGraze ) + hot * 26.0 * lCore : lTubes ? lHue * ( 2.6 + 5.0 * lSoft + 2.0 * lGraze ) + hot * 5.0 * lCore : lHue * ( 1.6 + 8.0 * lSoft + 3.0 * lGraze ) + hot * 30.0 * lCore;
-          lGlow *= lTint * ( 1.0 + 0.45 * ( lBump.x + lBump.y ) ) * ( 1.0 - 0.6 * lDirt ) * ( 1.0 - 0.88 * lFly ) * lampBuzz( lSeed );
-        }`)
+          lGlow *= lTint * ( 1.0 + 0.45 * ( lBump.x + lBump.y ) ) * ( 1.0 - 0.6 * lDirt ) * ( 1.0 - 0.88 * lFly ) * lampBuzz( lSeed ) * shotLeft();
+        }
+        diffuseColor.rgb = shotGlass( diffuseColor.rgb );`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp( roughness + 0.55 * lDirt + 0.6 * lFly, 0.05, 1.0 );")
       .replace("#include <normal_fragment_maps>", "normal = normalize( normal - ( lT * lBump.x + lW * lBump.y ) * 0.45 );")
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += lGlow;");
@@ -113,10 +117,10 @@ export function lampAirMaterial() {
   listen();
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexColors: true, uniforms: { uTime: shared.uTime, uOpenSky: shared.uOpenSky, uCalm },
-    vertexShader: /* glsl */ `varying vec2 vQ; varying vec3 vC; uniform float uTime; uniform float uOpenSky; uniform float uCalm;
+    vertexShader: /* glsl */ `attribute vec4 shot; varying vec2 vQ; varying vec3 vC; uniform float uTime; uniform float uOpenSky; uniform float uCalm;
       void main() {
         vQ = uv; float dark = 1.0 - smoothstep( 0.45, 0.8, uOpenSky ), moth = color.g; vec3 p = position; float n = floor( color.b ), seed = fract( color.b );
-        if ( dark <= 0.0 || moth * uCalm > 0.5 ) { gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); return; }
+        if ( dark <= 0.0 || moth * uCalm > 0.5 || shot.x >= 1.0 ) { gl_Position = vec4( 0.0, 0.0, 2.0, 1.0 ); return; }
         if ( moth > 0.5 ) {
           float a = seed * 40.0 + n * 2.4, t = uTime * ( 1.3 + 0.35 * sin( n * 5.1 ) ) * ( mod( n, 2.0 ) * 2.0 - 1.0 ), r = 0.2 + 0.13 * sin( t * 0.7 + a ) + 0.05 * sin( t * 5.3 + n );
           p += vec3( cos( t + a ) * r, - 0.1 + 0.16 * sin( t * 1.6 + a * 2.0 ) + 0.03 * sin( t * 9.0 ), sin( t + a ) * r );
@@ -125,7 +129,7 @@ export function lampAirMaterial() {
         float size = color.r * ( moth > 0.5 ? smoothstep( 26.0, 14.0, d ) : 1.0 ); vec2 q = uv * size; if ( moth > 0.5 ) q.x *= 0.35 + 0.65 * abs( sin( uTime * 23.0 + n * 9.0 ) );
         /* the glow stands a little nearer than the lamp, or the lamp would cut it in half */
         if ( moth < 0.5 ) v.xyz *= 1.0 - min( 0.3, d * 0.4 ) / max( d, 0.1 );
-        v.xy += q; vC = vec3( dark * ( moth > 0.5 ? 1.0 : smoothstep( 0.7, 2.5, d ) ), moth, seed ); gl_Position = projectionMatrix * v;
+        v.xy += q; vC = vec3( dark * ( moth > 0.5 ? 1.0 : smoothstep( 0.7, 2.5, d ) ) * ( 1.0 - max( shot.x, 0.0 ) ), moth, seed ); gl_Position = projectionMatrix * v;
       }`,
     fragmentShader: /* glsl */ `varying vec2 vQ; varying vec3 vC; uniform float uTime; uniform float uCalm;
       float spmHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }

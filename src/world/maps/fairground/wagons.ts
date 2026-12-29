@@ -1,5 +1,5 @@
 import type { Kit } from "../../kit";
-import { hung, blend, luck, near, turned, type Luck } from "../../parts/hand";
+import { billows, blend, luck, near, turned, type Luck } from "../../parts/hand";
 import { add, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { potPlant, scrap, write } from "../../parts/odds";
 import { TAU, dim } from "./bends";
@@ -62,7 +62,7 @@ export function trim(g: Kit, W: number, L: number, F: number, E: number, c1: num
 /** The week's washing along a line from `a` to `b`: a striped towel, a shirt, long johns, a sock and the other sock. Each hangs in folds that open towards the hem. 420 triangles. */
 export function washing(g: Kit, a: V3, b: V3, sag: number, c1: number, c2: number) {
   const L = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / L, uz = (b[2] - a[2]) / L, l = luck(a, 104), on = (m: number, down: number, out: number): V3 => { const t = m / L; return [a[0] + ux * m + uz * out, a[1] + (b[1] - a[1]) * t - 4 * t * (1 - t) * sag - down, a[2] + uz * m - ux * out]; };
-  const hang = (m: number, w: number, high: number, tint: (i: number, j: number) => V3, o: { top?: number; slide?: number; taper?: number; n?: number } = {}) => { const n = o.n ?? 8, s = l(0, 6), top = o.top ?? 0, line = on(m, 0, 0)[1]; hung(g, () => skin(g, "cloth", Array.from({ length: n + 1 }, (_, i) => Array.from({ length: 5 }, (_, j): V3 => { const u = i / n - 0.5, v = 1 - j / 4, wide = w * (1 + (o.taper ?? 0) * v); return on(m + u * wide + (o.slide ?? 0) * v, top + high * v + (i % n ? 0.012 * Math.sin(u * 19 + s) * v : 0), (top + high * v) * 0.1 + Math.sin(u * 17 + s) * 0.034 * v ** 0.7 + 0.02 * v * Math.sin(v * 5 + s)); })), { ...loose, crease: 0, tint: (i, j) => { const c = tint(i, 4 - j), f = 0.86 + 0.16 * Math.sin((i / n) * 17 + s); return [c[0] * f, c[1] * f, c[2] * f]; } }), (p) => line - p[1]); };
+  const hang = (m: number, w: number, high: number, tint: (i: number, j: number) => V3, o: { top?: number; slide?: number; taper?: number; n?: number } = {}) => { const n = o.n ?? 8, s = l(0, 6), top = o.top ?? 0, line = on(m, 0, 0)[1]; billows(g, () => skin(g, "cloth", Array.from({ length: n + 1 }, (_, i) => Array.from({ length: 5 }, (_, j): V3 => { const u = i / n - 0.5, v = 1 - j / 4, wide = w * (1 + (o.taper ?? 0) * v); return on(m + u * wide + (o.slide ?? 0) * v, top + high * v + (i % n ? 0.012 * Math.sin(u * 19 + s) * v : 0), (top + high * v) * 0.1 + Math.sin(u * 17 + s) * 0.034 * v ** 0.7 + 0.02 * v * Math.sin(v * 5 + s)); })), { ...loose, crease: 0, tint: (i, j) => { const c = tint(i, 4 - j), f = 0.86 + 0.16 * Math.sin((i / n) * 17 + s); return [c[0] * f, c[1] * f, c[2] * f]; } }), (p) => line - p[1]); };
   // a hook on the corner of the wagon for the near end
   tube(g, "enamel", [add(a, [0.52, -0.16, -0.2]), add(a, [0.1, 0.02, -0.04]), a, add(a, [-0.03, 0.07, 0.012])], () => 0.014, 5, { cap: true, tint: 0x3a3634 });
   const peg = (m: number) => { const p = on(m, 0.035, 0.012), q = on(m, -0.03, 0.006); stick(g, "wood", p, q, 0.014, 0.02, 0xd8b078); }, one = (c: number) => { const v = rgb(c); return () => v; }, A = rgb(c1), B = rgb(c2);

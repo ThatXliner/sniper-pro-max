@@ -6,6 +6,7 @@ import { boulder, ground, horizon } from "../parts/ground";
 import { item, pendant, signboard } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
 import { instead, luck, lump, seen } from "../parts/hand";
+import { hung } from "../parts/hung";
 import { noise } from "../parts/mesh";
 import { MOODS } from "../parts/moods";
 import { Plan } from "../parts/plan";
@@ -68,7 +69,7 @@ function gallery(k: Kit) {
   for (const [x, z] of [[-5.4, 7.7], [6.6, 7.7], [-8.7, -4.6]] as const) hanging(k, x, G - 0.2, z - 0.6);
 }
 /** A basket of ferns on a chain. */
-function hanging(k: Kit, x: number, top: number, z: number) { pole(k, paint("rubber"), [x, top - 0.7, z], [x, top + 0.1, z], 0.012); basket(k, x, top - 0.72, z, 0.55); }
+function hanging(k: Kit, x: number, top: number, z: number) { hung(k, [x, top + 0.1, z], () => { pole(k, paint("rubber"), [x, top - 0.7, z], [x, top + 0.1, z], 0.012); basket(k, x, top - 0.72, z, 0.55); }, { light: true, weight: 0.4 }); }
 function basket(k: Kit, x: number, y: number, z: number, r: number) { k.cyl("bark", x, y - 0.22, z, r * 0.24, r * 0.46, 0.24, 10, { solid: false, tint: 0xb89a78 }); fern(k, [x, y - 0.02, z], r); fern(k, [x, y - 0.08, z], r * 0.8); }
 
 // ---------------------------------------------------------------- the dome

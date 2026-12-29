@@ -1,7 +1,7 @@
 import { Kit, linear, vertex } from "../../kit";
 import type { PropId } from "../../props";
 import { paint, prism, type Paint, type V2, type V3 } from "../../parts/forms";
-import { blend, lathe, luck, near, seen, there, type Luck } from "../../parts/hand";
+import { blend, aglow, lathe, luck, type Luck, near, seen, there } from "../../parts/hand";
 import { batch, placed, rgb } from "../../parts/mesh";
 import { letters, textWidth, write } from "../../steelwork";
 import { surfaceOf, type SurfaceId } from "../../surfaces";
@@ -58,7 +58,7 @@ export function fondue(g: Kit, X: number, Y: number, Z: number, L: Luck) {
 }
 export function bread(g: Kit, x: number, y: number, z: number, l: Luck) { const a = l(-0.4, 0.4); bit(g, "wood", x, y, z, 0.26, 0.018, 0.36, 0xd8a868, a); for (let i = 0; i < 4; i++) g.box("cloth", x + l(-0.02, 0.02), y + 0.018, z - 0.13 + i * 0.045 + (i > 2 ? 0.04 : 0), 0.13, 0.085, i > 2 ? 0.12 : 0.028, { solid: false, bevel: 0, yaw: a, pitch: i > 2 ? 0 : 0.18, tint: i > 2 ? 0xa8683a : 0xe8c890 }); }
 /** A candle stuck in a bottle, wax down its neck. */
-export function candle(g: Kit, X: number, Y: number, Z: number) { stamp(g, "candle", X, Y, Z, 0, (g) => { const x = 0, y = 0, z = 0; lathe(g, "enamel", [x, y, z], [[0.04, 0], [0.04, 0.13], [0.014, 0.18], [0.016, 0.23], [0.02, 0.2], [0.012, 0.3], [0, 0.3]], { seg: 7, tint: (_u, j) => rgb(j < 3 ? 0x2f5a3a : 0xf8ecd0) }); bit(g, "lampAmber", x, y + 0.3, z, 0.01, 0.035, 0.01, 0xffffff); }); }
+export function candle(g: Kit, X: number, Y: number, Z: number) { stamp(g, "candle", X, Y, Z, 0, (g) => { const x = 0, y = 0, z = 0; lathe(g, "enamel", [x, y, z], [[0.04, 0], [0.04, 0.13], [0.014, 0.18], [0.016, 0.23], [0.02, 0.2], [0.012, 0.3], [0, 0.3]], { seg: 7, tint: (_u, j) => rgb(j < 3 ? 0x2f5a3a : 0xf8ecd0) }); aglow(g, () => bit(g, "lampAmber", x, y + 0.3, z, 0.01, 0.035, 0.01, 0xffffff)); }); }
 // a boot from the side, and the way round its top: heel, back, cuff, shin, instep and toe
 const BOOT: V2[][] = [[[-0.12, 0.03], [0.16, 0.03], [0.17, 0.08], [0.06, 0.14], [-0.115, 0.14]], [[-0.115, 0.14], [0.06, 0.14], [0.05, 0.32], [-0.1, 0.34]]], UPPER = [[-0.12, 0.03, -0.115, 0.14, 0.05, -1], [-0.115, 0.14, -0.1, 0.34, 0.07, -1], [-0.1, 0.34, 0.05, 0.32, 0.99, 0.13], [0.05, 0.32, 0.06, 0.14, 0.055, 1], [0.06, 0.14, 0.17, 0.08, 0.88, 0.48], [0.17, 0.08, 0.16, 0.03, -0.2, 0.98]] as const;
 const boot = (g: Kit, x: number, y: number, z: number, yaw: number, tint: number, dark = 0x24282e) => stamp(g, `boot ${tint} ${dark}`, x, y, z, yaw, (g) => { for (const e of [-0.05, 0.05]) for (const q of BOOT) face(g, "paint", q.map(([z, y]): V3 => [e, y, z]), [Math.sign(e), 0, 0], tint); for (const [z0, y0, z1, y1, ny, nz] of UPPER) face(g, "paint", [[-0.05, y0, z0], [0.05, y0, z0], [0.05, y1, z1], [-0.05, y1, z1]], [0, ny, nz], tint); bit(g, "paint", 0, 0, 0.02, 0.1, 0.03, 0.32, dark); for (const y1 of [0.13, 0.25]) bit(g, "plating", 0.01, y1, 0.058 - (y1 > 0.15 ? 0 : -0.02), 0.115, 0.018, 0.03, 0xc8ccd0); });

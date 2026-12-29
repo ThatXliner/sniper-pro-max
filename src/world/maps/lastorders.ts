@@ -2,7 +2,8 @@ import type { Kit, MapPlan } from "../kit";
 import { aerial, building, mass, skyline, STYLES, type Built, type Style } from "../parts/buildings";
 import { around, beam, on, paint, pole, type Dir, type Face, type Gap, type Rect, type V3 } from "../parts/forms";
 import { luck, seen } from "../parts/hand";
-import { item, poster, tubeLight } from "../parts/inside";
+import { hung } from "../parts/hung";
+import { item, poster, SHADE, tubeLight } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
 import { MOODS } from "../parts/moods";
 import { Plan } from "../parts/plan";
@@ -150,7 +151,7 @@ function clutter(k: Kit) {
 function insides(k: Kit) {
   const one = (x0: number, x1: number, z: number, back: -1 | 1, hue: number, /* which stool somebody got up from */ odd = -1, /* how far the shelves have to stand out from the side of a stair */ off = 0) => { let n = 0; const f = z + back * 1.15, F = f - back * off; k.slab("wood", x0, x1, 0.012, 1.02, z - 0.24, z + 0.24, { tint: 0x9a6248 }); k.slab("woodLight", x0 - 0.05, x1 + 0.05, 1.02, 1.08, z - 0.3, z + 0.3, { tint: 0xb88060, bevel: 0.015 }); for (let x = x0 + 0.4; x < x1; x += 0.75) stool(k, x, 0.012, z - back * 0.62, hue, odd === n++ ? { shift: [0.12, -back * 0.26] } : {});
     for (const y of [1.2, 1.62, 2.04]) { const plank = (k: Kit, f: number) => k.slab("wood", x0, x1, y, y + 0.04, f - 0.14, f + 0.14, { solid: false, bevel: 0, tint: 0x8a5a44 }); instead(k, () => plank(k, f), (g) => plank(g, F)); for (let x = x0 + 0.12; x < x1 - 0.05; x += 0.17) { const h = k.rand(0.2, 0.3); instead(k, () => k.cyl("glass", x, y + 0.04, f, 0.038, 0.03, h, 7, { solid: false }), (g) => bottleAt(g, [x, y + 0.04, F], back > 0 ? Math.PI : 0, h)); } } const yaw = back > 0 ? Math.PI : 0, mid = (x0 + x1) / 2; instead(k, () => k.slab("winDim", x0, x1, 1.16, 2.4, f + back * 0.15, f + back * 0.17, { solid: false, bevel: 0 }), (g) => { backbar(g, at([mid, 0.012, F], yaw), x1 - x0, [1.2, 1.62, 2.04], luck([mid, 0, f], 21)); counter(g, at([mid, 0, z], yaw), x1 - x0, luck([mid, 0, z], 22)); });
-    for (const x of [x0 + 0.8, x1 - 0.8]) instead(k, () => { k.cyl("enamel", x, 1.9, z, 0.2, 0.06, 0.16, 12, { solid: false, tint: hue }); k.cyl("lampWarm", x, 1.88, z, 0.07, 0.06, 0.05, 8, { solid: false }); k.cyl("rubber", x, 2.05, z, 0.01, 0.01, 0.5, 5, { solid: false }); }, (g) => pendant(g, [x, 1.86, z], 0.69, hue)); k.lamp([(x0 + x1) / 2, 1.5, z - back * 1.2], 0xffb070, 20, 8); };
+    for (const x of [x0 + 0.8, x1 - 0.8]) instead(k, () => { k.cyl("enamel", x, 1.9, z, 0.2, 0.06, 0.16, 12, { solid: false, tint: hue }); k.cyl("lampWarm", x, 1.88, z, 0.07, 0.06, 0.05, 8, { solid: false }); k.cyl("rubber", x, 2.05, z, 0.01, 0.01, 0.5, 5, { solid: false }); }, (g) => hung(g, [x, 2.55, z], () => pendant(g, [x, 1.86, z], 0.69, hue), SHADE)); k.lamp([(x0 + x1) / 2, 1.5, z - back * 1.2], 0xffb070, 20, 8); };
   const red = plan.by(0xc83c34, 0x2f7f8c); one(-8.2, -4.6, 9.2, 1, red, -1, 0.13); one(-8.2, -4.6, 17, -1, red); one(3.9, 7.4, 9.4, 1, red); one(4, 8, 17, 1, red, 1);
   seen(k, (g) => rooms(g, F, DECK, (a, b) => plan.by(a, b)));
 }

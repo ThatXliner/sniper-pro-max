@@ -1,7 +1,7 @@
 /** What makes a room somebody's: a fire that burns, a table in use, things on the walls. Only looked at, all of it. */
 import { WALLED, type Kit } from "../../kit";
 import { on, spot, step, type Face } from "../../parts/forms";
-import { hung, blend, lathe, luck, lump, near, pare, seen, uneven, type Luck } from "../../parts/hand";
+import { billows, blend, lathe, luck, lump, near, pare, seen, uneven, type Luck } from "../../parts/hand";
 import { against } from "../../parts/fronts";
 import { mix, noise, placed, rgb, skin, stick, type V2, type V3 } from "../../parts/mesh";
 import { bottle, crock, fruit, mug, posy, scrap, write } from "../../parts/odds";
@@ -82,7 +82,7 @@ export function rod(g: Kit, a: V3, b: V3, out: readonly [number, number]) { stic
 /** A curtain pushed to one side of an open window, `wide` from `a` toward `b`, gathered on its rod and hanging in folds. */
 export function curtain(g: Kit, a: V3, b: V3, wide: number, drop: number, out: readonly [number, number], tint: number) {
   const l = luck(a, 39), L = Math.hypot(b[0] - a[0], b[2] - a[2]), ux = (b[0] - a[0]) / L, uz = (b[2] - a[2]) / L, c = rgb(near(l, tint, 0.08)), U = 8, s = l(0, 6), P = Array.from({ length: U + 1 }, (_, i) => [1, 0.55, 0].map((v): V3 => { const d = (i / U) * wide * (v ? 1 + v * 0.18 : 1) + 0.03, f = (i % 2 ? 0.045 : -0.01) + Math.sin(i * 1.7 + s) * 0.008 * v; return [a[0] + ux * d - out[0] * f, a[1] - 0.01 - v * drop - Math.sin(i + s) * 0.008 * v, a[2] + uz * d - out[1] * f]; }));
-  hung(g, () => skin(g, "cloth", P, { solid: false, crease: 0.2, tint: (i, j) => { const t = (i % 2 ? 1.06 : 0.62) * (0.88 + j * 0.06); return [c[0] * t, c[1] * t, c[2] * t]; } }), (p) => WALLED * (a[1] - p[1]));
+  billows(g, () => skin(g, "cloth", P, { solid: false, crease: 0.2, tint: (i, j) => { const t = (i % 2 ? 1.06 : 0.62) * (0.88 + j * 0.06); return [c[0] * t, c[1] * t, c[2] * t]; } }), (p) => WALLED * (a[1] - p[1]));
 }
 /** Something somebody chalked up. */
 export function chalk(f: Face, text: string, u: number, y: number, high: number, tint = 0xe8e4d8) { const [x, z] = step(f.side); write(f.k, text, spot(f, u, y, 0.006), [z, 0, -x], [0, 1, 0], high, tint, { l: luck(spot(f, u, y, 0), 38), middle: true }); }

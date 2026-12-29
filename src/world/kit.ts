@@ -24,6 +24,19 @@ export interface Bell {
   /** what's drawn, as it hangs still */ drawn: { body: Map<SurfaceId, Batch>; clapper: Map<SurfaceId, Batch> };
 }
 
+/** Something light that hangs from its pivot, or stands on it like an aerial, and swings when it's hit: a lamp on its flex, a shop sign, a planet on its axle. It's a bell that's drawn together with all the others like it, and met just where it's drawn. `src/world/parts/hung.ts` makes them. */
+export interface Hung extends Omit<Bell, "toll"> {
+  toll: Toll | null; sway: { /** it stirs when somebody runs by */ light: boolean; /** how fast it dies down, where a bell is 0.32 */ dies: number; /** how loosely it turns about its pivot, from 1 up */ twist: number };
+}
+
+/**
+ * How one part of a machine moves once it has been set going. All of it follows from the seconds since, so it can be put at any moment without playing up to it.
+ * `turn` goes round `by` times, and ends as it began if that's a whole number. `slide` moves on by `by` metres `times` over, for a belt that looks the same one slat on. `shift` goes `by` metres and stays there, like what lies on the belt. `press` goes in by `by` metres and comes back out. `run` is only there while the machine runs, and grows from its pivot.
+ */
+export interface Part { move: "turn" | "slide" | "shift" | "press" | "run"; pivot: V3; axis: V3; by: number; times: number; /** seconds before it starts, and how long it takes */ wait: number; secs: number; drawn: Map<SurfaceId, Batch> }
+/** Something with a switch: a hit on its switch, or on any of it when it has none, sets it going for a while. */
+export interface Work { parts: Part[]; /** its first part is the switch */ button: boolean; secs: number; /** once is all, until the next round */ once: boolean; /** what's heard as it starts */ cue: "tube_click" | "can_clank" | null }
+
 /** Something that stands behind a pane and can be knocked over: a can on a shelf. */
 export interface Good {
   /** the middle of it */ at: V3; /** which way its top points */ up: V3; r: number; high: number;
@@ -166,6 +179,8 @@ export class Kit {
   props: PropPlacement[] = [];
   lamps: PointLamp[] = [];
   bells: Bell[] = [];
+  hung: Hung[] = [];
+  works: Work[] = [];
   /** Every stair and gangway, from the middle of its foot to the middle of its head, so a test can walk them. */
   flights: { foot: V3; head: V3; w: number }[] = [];
   panes: Pane[] = [];
@@ -173,6 +188,8 @@ export class Kit {
   mirrored = false;
   /** true for a kit whose things are only looked at: feet, bullets and the bake never hear of them */
   drawnOnly = false;
+  /** true for a map that goes over everything it drew once it's all there, lamps too. Nothing on it is hung so it can swing, or it would be passed over */
+  still = false;
   private seed = 7;
 
   rand(a = 0, b = 1) {
@@ -193,15 +210,16 @@ export class Kit {
     try { draw(); } finally { this.batches = batches; this.soup = soup; }
   }
   /** How many things that move by themselves there are so far, for `carry`. */
-  get loose() { return { bells: this.bells.length, panes: this.panes.length }; }
-  /** Takes the bells and panes made since `from` along with whatever else was just drawn and is being moved. */
+  get loose() { return { bells: this.bells.length, hung: this.hung.length, works: this.works.length, panes: this.panes.length }; }
+  /** Takes the bells, panes, machines and whatever hangs made since `from` along with whatever else was just drawn and is being moved. */
   carry(from: Kit["loose"], put: (p: V3) => V3, turn: (p: V3) => V3, o: { flip?: boolean; scale?: number } = {}) {
     const g = o.scale ?? 1, each = (a: number[], f: (p: V3) => V3) => { for (let i = 0; i < a.length; i += 3) { const p = f([a[i]!, a[i + 1]!, a[i + 2]!]); a[i] = p[0]; a[i + 1] = p[1]; a[i + 2] = p[2]; } };
     const drawn = (all: Iterable<Batch>) => { for (const q of all) { each(q.pos, put); each(q.nor, turn); if (o.flip) for (let i = 0; i < q.idx.length; i += 3) [q.idx[i + 1], q.idx[i + 2]] = [q.idx[i + 2]!, q.idx[i + 1]!]; } };
-    for (const b of this.bells.slice(from.bells)) {
+    for (const b of [...this.bells.slice(from.bells), ...this.hung.slice(from.hung)]) {
       b.at = put(b.at); b.pivot = put(b.pivot); b.outline = b.outline.map(([r, y]) => [r * g, y * g]); if (b.yoke) { const t = turn([b.yoke[0], 0, b.yoke[1]]); b.yoke = [t[0], t[2]]; } if (b.clapper) b.clapper = { pivot: put(b.clapper.pivot), long: b.clapper.long * g };
       drawn([...b.drawn.body.values(), ...b.drawn.clapper.values()]);
     }
+    for (const p of this.works.slice(from.works).flatMap((w) => w.parts)) { p.pivot = put(p.pivot); p.axis = turn(p.axis); if (p.move !== "turn" && p.move !== "run") p.by *= g; drawn(p.drawn.values()); }
     for (const p of this.panes.slice(from.panes)) {
       p.at = put(p.at); p.right = turn(p.right); p.up = turn(p.up); p.out = turn(p.out); p.half = [p.half[0] * g, p.half[1] * g]; p.deep *= g; for (const q of p.goods) { q.at = put(q.at); q.up = turn(q.up); q.r *= g; q.high *= g; }
       drawn([...p.drawn.glass.values(), ...p.drawn.behind.values()]);

@@ -1,6 +1,6 @@
 import { vertex, type Kit } from "../../kit";
 import { beam, paint, solid, type Face, type V2, type V3, on, spot } from "../../parts/forms";
-import { hung, lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
+import { billows, lathe, luck, near, seen, turned, type Luck } from "../../parts/hand";
 import { batch, clamp, limb, loft, mix, noise, rgb, smooth } from "../../parts/mesh";
 import { MARKS, MARK_SHEET } from "../../marks";
 import { surfaceAlbedo } from "../../surfaces";
@@ -124,7 +124,7 @@ export const cap = (f: Face, a: number, b: number, y: number, o: number, deep: n
 /** A strip of colour pegged between two spots, in little triangles. */
 export function bunting(k: Kit, a: V3, b: V3, tints: number[], sag = 0.5) {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.round(L / 0.55), p = k.cable(a, b, sag, 0.009), d = [(b[0] - a[0]) / L, 0, (b[2] - a[2]) / L];
-  for (let i = 1; i < n; i++) { const q = p(i / n), t: V3[] = [[q[0] - d[0]! * 0.17, q[1], q[2] - d[2]! * 0.17], [q[0] + d[0]! * 0.17, q[1], q[2] + d[2]! * 0.17], [q[0], q[1] - 0.36, q[2]]]; hung(k, () => k.poly("cloth", t, [-d[2]!, 0, d[0]!], [[0, 0], [0.3, 0], [0.15, 0.36]], tints[i % tints.length]!, false, false)); }
+  for (let i = 1; i < n; i++) { const q = p(i / n), t: V3[] = [[q[0] - d[0]! * 0.17, q[1], q[2] - d[2]! * 0.17], [q[0] + d[0]! * 0.17, q[1], q[2] + d[2]! * 0.17], [q[0], q[1] - 0.36, q[2]]]; billows(k, () => k.poly("cloth", t, [-d[2]!, 0, d[0]!], [[0, 0], [0.3, 0], [0.15, 0.36]], tints[i % tints.length]!, false, false)); }
 }
 /** A sledge with something tied on it. */
 export function sledge(k: Kit, x: number, y: number, z: number, yaw: number, load: "wood" | "sacks" | null = "wood") {

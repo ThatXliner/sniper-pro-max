@@ -24,7 +24,7 @@ const ROUND = [[5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4], [4, 5, 7,
 
 const pens = new WeakMap<Map<SurfaceId, unknown>, Kit>();
 /** `seen` from the hand kit with one drawing kit for a whole batch map, since this map has two thousand small things to draw. */
-export function seen(k: Kit, make: (g: Kit) => void) { let g = pens.get(k.batches); if (!g) { g = new Kit(); g.drawnOnly = true; g.batches = k.batches; pens.set(k.batches, g); } g.mirrored = k.mirrored; g.panes = k.panes; make(g); }
+export function seen(k: Kit, make: (g: Kit) => void) { let g = pens.get(k.batches); if (!g) { g = new Kit(); g.drawnOnly = true; g.batches = k.batches; g.hung = k.hung; g.works = k.works; pens.set(k.batches, g); } g.mirrored = k.mirrored; g.panes = k.panes; make(g); }
 /** Builds a solid stair without the backs and undersides of its lips, which lie against the next step, or its ends where `walled` says a wall stands against them. `way` is where it climbs. */
 export const steps = (k: Kit, way: V2, make: () => void, walled: (z: number) => boolean = () => false) => shed(k, make, (_x, _y, z, nx, ny, nz) => { const on = nx * way[0] + nz * way[1], side = Math.abs(nx * way[1] + nz * way[0]); return side > 0.6 ? walled(z) : ny < 0.3 && on > -0.3; });
 

@@ -2,6 +2,8 @@
 import type { Kit, Opening } from "../../kit";
 import { paint, prism, type Face } from "../../parts/forms";
 import { lathe, luck, lump, near } from "../../parts/hand";
+import { hung } from "../../parts/hung";
+import { machine, turns } from "../../parts/machine";
 import { limb, noise, rgb, type V2, type V3 } from "../../parts/mesh";
 import { litter } from "../../parts/drinks";
 import { shade, textWidth } from "../../steelwork";
@@ -11,6 +13,16 @@ import { clock } from "./gear";
 const NAME = "LATE STREET";
 /** Words painted on the floor, to be read looking along `d`. */
 function floorSay(g: Kit, text: string, x: number, y: number, z: number, d: V2, size: number, tint: number) { const r: V2 = [-d[1], d[0]], w = textWidth(text, size); for (const s of strokes(text, 0.17)) { const q = s.map(([u, v]): V2 => [u * size - w / 2, (v - 0.5) * size]); g.poly("paint", q.map(([u, v]): V3 => [x + r[0] * u + d[0] * v, y, z + r[1] * u + d[1] * v]), [0, 1, 0], q, tint, false, false); } }
+
+/** What the board says, and what it says once somebody has shot it. */
+const TRAINS = [["LATE STREET", "NOW", "THE SEA", "YES"], ["DEPOT", "4 MIN", "SOUP", "SOON"], ["HARBOUR", "19 MIN", "RHUBARB", "88 MIN"], ["NOWHERE", "NEVER", "BEHIND YOU", "NOW"]] as const;
+/** A board of flaps that hangs over the platform, read from both ends, its underside at 0. A hit sends the rows clattering round one after another, and they stop on something else. */
+function departures(g: Kit) {
+  const W = 2.5, H = 1.08, D = 0.44, FACE = 0x1d2529; box(g, "paint", 0, 0.06, 0, W - 0.1, H - 0.1, 0.03, 0x0c1012); for (const e of [-1, 1]) { g.box("paint", e * (W / 2 - 0.03), 0, 0, 0.06, H, D, { solid: false, bevel: 0.01, tint: FACE }); box(g, "paint", e * 0.95, H, 0, 0.03, 6.8 - 3.1 - H, 0.03, 0x5a6266); box(g, "paint", e * 0.95, 3.62, 0, 0.12, 0.06, 0.12, 0x5a6266); }
+  g.box("paint", 0, 0, 0, W - 0.12, 0.06, D, { solid: false, bevel: 0.01, tint: FACE }); g.box("paint", 0, H - 0.2, 0, W - 0.12, 0.2, D, { solid: false, bevel: 0.01, tint: FACE });
+  const rows = [0, 1].flatMap((b) => TRAINS.map(([to, when, odd, never], i) => { const y = 0.785 - i * 0.2, way = b ? -1 : 1, z = way * 0.125; return turns([0, y, z], [way, 0, 0], 2.5, () => placed(g, [0, y, z], b * Math.PI, () => { for (const [a, c, turned] of [[to, when, 0], [odd, never, Math.PI]] as const) placed(g, [0, 0, 0], 0, () => { plate(g, [-1.17, 1.17, -0.092, 0.092], 0.007, 0x14191c, 1, "matt"); say(g, a, -1.1, -0.055, 0.0095, 0.11, i ? 0xffb040 : 0xffe0a0, { lit: 2.4 }); say(g, c, 0.42, -0.055, 0.0095, 0.11, 0xffb040, { lit: 2.4 }); }, { pitch: turned }); }), { wait: i * 0.24 + b * 0.09, secs: 1.5 }); }));
+  machine(g, 2.6, rows, { once: true, cue: "can_clank" }); for (const b of [0, Math.PI]) placed(g, [0, 0, 0], b, () => say(g, "DEPARTURES", 0, H - 0.145, D / 2 + 0.003, 0.09, 0xf0ebda, { mid: true, s: "paint" }));
+}
 
 // ---------------------------------------------------------------- along the walls
 
@@ -59,7 +71,8 @@ export function dress(g: Kit) {
   for (const x of [-19.7, -18.3]) { box(g, "paint", x, -1.13, 0, 0.13, 0.03, 56, 0x4a3a30); box(g, "paint", x, -1.1, 0, 0.035, 0.09, 56, 0x5a4434); box(g, "paint", x, -1.02, 0, 0.075, 0.035, 56, 0x6a5648); print(g, [[x - 0.028, -0.979, 28], [x + 0.028, -0.979, 28], [x + 0.028, -0.979, -28], [x - 0.028, -0.979, -28]], 0xb0a898, 1, "matt"); }
   for (const [x, y, t] of [[-20.62, -0.35, 0x3a3c40], [-20.62, -0.45, 0x8a3428], [-17.38, -0.4, 0x3a3c40]] as const) { g.cyl("rubber", x, y, -28, 0.028, 0.028, 56, 5, { pitch: Math.PI / 2, solid: false, caps: false, tint: t }); for (let z = -26; z < 28; z += 4) box(g, "paint", x, y - 0.05, z, 0.12, 0.1, 0.05, 0x6a7276); }
   for (const [x, z, y] of [[-19.1, 22.4, -1.15], [-18.7, 16.2, -1.15], [-19.4, 13.1, -1.15], [-19.2, -15.4, -1.15], [-18.6, -20.8, -1.15], [-13.3, 21.9, 0.02], [-25.9, -20, 0.02], [-16.1, -11.2, 0.02]] as const) litter(g, [x, y, z], luck([x, y, z])); rat(g, [-18.8, -1.15, 19], 1);
-  for (const z of [30, 12, -12, -30]) placed(g, [-14.05, 3.05, z], 0, () => { box(g, "paint", 0, 0, 0, 2.2, 0.5, 0.14, 0x1d2529, 0.012); for (const s of [-0.95, 0.95]) { box(g, "paint", s, 0.5, 0, 0.03, 3.3, 0.03, 0x5a6266); box(g, "paint", s, 3.74, 0, 0.12, 0.06, 0.12, 0x5a6266); } for (const b of [0, Math.PI]) placed(g, [0, 0, 0], b, () => { const back = b > 0, exit = (z > 0) !== back ? 1 : -1; plate(g, [-1.07, 1.07, 0.04, 0.46], 0.076, 0x0e2a30, [1.4, 1.4, 1.9, 1.9]); plate(g, [-1.07, 1.07, 0.04, 0.075], 0.082, 0x38d8c0, 2); const way = exit as 1 | -1; arrow(g, way * 0.9, 0.27, 0.087, 0.2, way, 0xffc850, { lit: 2.4 }); say(g, "WAY OUT", -way * 0.18, 0.18, 0.087, 0.18, 0xe8fffa, { lit: 2.4, mid: true }); }); });
+  for (const z of [30, 12, -12, -30]) hung(g, [-14.05, 6.8, z], () => placed(g, [-14.05, 3.05, z], 0, () => { box(g, "paint", 0, 0, 0, 2.2, 0.5, 0.14, 0x1d2529, 0.012); for (const s of [-0.95, 0.95]) { box(g, "paint", s, 0.5, 0, 0.03, 3.3, 0.03, 0x5a6266); box(g, "paint", s, 3.74, 0, 0.12, 0.06, 0.12, 0x5a6266); } for (const b of [0, Math.PI]) placed(g, [0, 0, 0], b, () => { const back = b > 0, exit = (z > 0) !== back ? 1 : -1; plate(g, [-1.07, 1.07, 0.04, 0.46], 0.076, 0x0e2a30, [1.4, 1.4, 1.9, 1.9]); plate(g, [-1.07, 1.07, 0.04, 0.075], 0.082, 0x38d8c0, 2); const way = exit as 1 | -1; arrow(g, way * 0.9, 0.27, 0.087, 0.2, way, 0xffc850, { lit: 2.4 }); say(g, "WAY OUT", -way * 0.18, 0.18, 0.087, 0.18, 0xe8fffa, { lit: 2.4, mid: true }); }); }), { yoke: [1, 0], weight: 0.9, most: 0.35 });
+  for (const z of [6, -6]) placed(g, [-14.05, 3.1, z], 0, () => departures(g));
   placed(g, [-14.05, 3.2, 0], 0, () => { box(g, "paint", 0, 0.36, 0, 0.05, 3.3, 0.05, 0x5a6266); for (const b of [0, Math.PI]) placed(g, [0, 0, 0], b, () => clock(g, 0.38)); });
 }
 /** A big one, and it isn't scared of you. */

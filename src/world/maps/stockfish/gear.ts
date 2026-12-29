@@ -1,6 +1,7 @@
 import type { Kit } from "../../kit";
 import { gravestone } from "../../parts/yard";
 import { blend, instead, lathe, luck, lump, near, seen, turned, uneven, type Luck } from "../../parts/hand";
+import { hung } from "../../parts/hung";
 import { add, batch, cross, mix, rgb, stick, sub, unit, type V2, type V3 } from "../../parts/mesh";
 import { write } from "../../parts/odds";
 import { place } from "../../parts/plan";
@@ -79,10 +80,11 @@ export function oilskin(g: Kit, p: V3, yaw: number, l: Luck, floor?: number) {
 /** One rubber boot. 40 triangles. */
 export function boot(g: Kit, p: V3, yaw: number, over = false) { const tint = 0x3a5a44, r = turned(p, yaw, over ? Math.PI / 2 : 0); lathe(g, "rubber", over ? add(p, [0, 0.07, 0]) : p, [[0.062, 0], [0.058, 0.12], [0.07, 0.34], [0.058, 0.34], [0, 0.2]], { seg: 7, yaw, pitch: over ? Math.PI / 2 : 0, tint: (_, j) => (j > 2 ? [0.02, 0.02, 0.02] : rgb(blend(tint, 0xffffff, j === 2 ? 0.25 : 0.06))) }); if (!over) lump(g, "rubber", r.put([0, 0.02, 0.09]), [0.052, 0.06, 0.11], tint, { seg: 7, rows: 2, yaw }); }
 /** A dial scale hung from a beam, with its pan. `p` is the hook. */
-export function scale(g: Kit, p: V3, yaw: number) {
+export function scale(g: Kit, p: V3, yaw: number) { hung(g, p, () => {
   const { put } = turned(p, yaw); stick(g, "zinc", p, add(p, [0, -0.5, 0]), 0.02, 0.02, 0x9a9a94); const m = add(p, [0, -0.66, 0]); lathe(g, "enamel", add(m, sub(put([0, 0, -0.05]), p)), [[0, 0], [0.17, 0], [0.17, 0.1], [0.15, 0.115], [0, 0.105]], { seg: 14, yaw, pitch: Math.PI / 2, tint: (_, j) => (j > 3 ? [0.9, 0.88, 0.8] : j > 2 ? [0.05, 0.05, 0.05] : [0.5, 0.06, 0.04]) });
   stick(g, "rubber", put([0, -0.66, 0.064]), put([0.06, -0.57, 0.064]), 0.014, 0.004, 0xd03020); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; stick(g, "rubber", put([Math.cos(a) * 0.115, -0.66 + Math.sin(a) * 0.115, 0.062]), put([Math.cos(a) * 0.14, -0.66 + Math.sin(a) * 0.14, 0.062]), 0.01, 0.003, 0x222222); }
   for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU; stick(g, "zinc", add(m, [0, -0.16, 0]), add(m, [Math.cos(a) * 0.24, -0.62, Math.sin(a) * 0.24]), 0.01, 0.01, 0x9a9a94); } lathe(g, "enamel", add(m, [0, -0.7, 0]), [[0, 0], [0.18, 0.02], [0.27, 0.1], [0.25, 0.1], [0.16, 0.035], [0, 0.03]], { seg: 12, tint: 0xd8dcdc });
+}, { light: true, weight: 0.3, twist: 2 });
 }
 /** A bundle of dried fish roped up to go: tails out at both ends. `p` is the middle of its underside, `r` half its size. */
 export function bale(g: Kit, p: V3, r: V3, yaw: number, l: Luck) {

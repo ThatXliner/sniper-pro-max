@@ -3,7 +3,7 @@
  * Take chances from `luck`, which goes by where on the map a thing stands, and draw with `seen` or `instead`, which only add to the picture.
  */
 import { Kit, Turned, freed, vertex, type Batch } from "../kit";
-import type { SurfaceId } from "../surfaces";
+import { surfaceOf, type SurfaceId } from "../surfaces";
 import { batch, hash, mix, noise, rgb, type V2, type V3 } from "./mesh";
 
 export type Turn = (p: V3) => V3;
@@ -22,8 +22,10 @@ export function luck(p: readonly [number, number, number], salt = 0): Luck {
   const roll = () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), s | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   return Object.assign((a = 0, b = 1) => a + (b - a) * roll(), { pick: <T>(xs: readonly T[]): T => xs[Math.floor(roll() * xs.length)]!, one: (n: number) => roll() * n < 1 });
 }
-/** Draws what's only looked at. Feet, bullets, the bake, the lamps and the kit's dice never hear of it. A pane in it still breaks. */
-export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; make(g); }
+/** Draws what's only looked at. Feet, bullets, the bake, the lamps and the kit's dice never hear of it. A pane in it still breaks, and what hangs in it still swings. */
+export function seen(k: Kit, make: (g: Kit) => void) { const g = new Kit(); g.drawnOnly = true; g.batches = k.batches; g.mirrored = k.mirrored; g.panes = k.panes; g.hung = k.hung; g.works = k.works; g.still = k.still; make(g); }
+/** Draws something that glows from heat: a flame, coals, hot iron. A bullet doesn't put it out, the way it does a lamp. */
+export function aglow(k: Kit, draw: () => void) { const was = sizes(k); draw(); for (const [s, b] of k.batches) if (surfaceOf(s).emissive !== undefined) b.col.fill(-1, (was.get(s)?.[0] ?? 0) * 3); }
 /** Keeps `was` for feet, bullets, the bake and the dice, and shows `now` in its place. */
 export function instead(k: Kit, was: () => void, now: (g: Kit) => void) { const drawn = k.batches; k.batches = new Map(); try { was(); } finally { k.batches = drawn; } seen(k, now); }
 /** How much every batch holds so far, in corners and in triangle ends, to tell later what was added. */
@@ -50,7 +52,7 @@ export function stain(k: Kit, make: () => void, f: (p: V3, n: V3) => number | V3
   for (const [s, b] of k.batches) for (let i = was.get(s) ?? 0; i < b.pos.length; i += 3) { const q = f([b.pos[i]!, b.pos[i + 1]!, b.pos[i + 2]!], [b.nor[i]!, b.nor[i + 1]!, b.nor[i + 2]!]), one = typeof q === "number"; for (let j = 0; j < 3; j++) b.col[i + j] = b.col[i + j]! * (one ? q : q[j]!); }
 }
 /** Builds, and lets the cloth or the leaves it drew move, in the wind and as people run by. `free` says how many metres of it there are between a corner and what holds it. Left out, it hangs from the highest of what was drawn. */
-export function hung(k: Kit, make: () => void, free?: (p: V3) => number, what: SurfaceId = "cloth") {
+export function billows(k: Kit, make: () => void, free?: (p: V3) => number, what: SurfaceId = "cloth") {
   const was = k.batches.get(what)?.pos.length ?? 0; make(); const b = k.batches.get(what); if (!b || b.pos.length === was) return;
   const { pos } = b, loose = freed(b); let top = -Infinity; if (!free) for (let i = was + 1; i < pos.length; i += 3) top = Math.max(top, pos[i]!);
   for (let i = was; i < pos.length; i += 3) loose[i / 3] = free ? Math.max(0, free([pos[i]!, pos[i + 1]!, pos[i + 2]!])) : top - pos[i + 1]!;

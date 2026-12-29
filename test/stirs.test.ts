@@ -12,7 +12,7 @@ import { Tape, read } from "../src/game/tape";
 import { buildKit, loadMap } from "../src/world/build";
 import { CATALOGUE } from "../src/world/catalogue";
 import { Kit } from "../src/world/kit";
-import { hung, pare } from "../src/world/parts/hand";
+import { billows, pare } from "../src/world/parts/hand";
 import { LEAF, card } from "../src/world/parts/mesh";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), DT = 1 / 60, RUN = WALK * 1.4;
@@ -89,8 +89,8 @@ test("cloth is loose where it hangs and held where it's held: washing, a flag, a
   const mill = new Kit(); mill.drape([0, 3, 0], [2, 3, 0], [2, 1.8, 0], [0, 1.8, 0], 0, [0xffffff], 1, "stiff"); mill.box("cloth", 5, 0, 0, 1, 1, 1); expect(drawn(mill).every((c) => !c.free)).toBe(true);
 });
 test("what's hung keeps its own looseness when faces round it are taken away", () => {
-  const k = new Kit(); pare(k, () => { k.box("cloth", 5, 0, 0, 1, 1, 1); hung(k, () => k.poly("cloth", [[0, 3, 0], [0, 2, 0], [1, 2, 0], [1, 3, 0]], [0, 0, 1], [[0, 0], [0, 1], [1, 1], [1, 0]], 0xffffff, false, false)); k.box("cloth", 9, 0, 0, 1, 1, 1); }, (_x, y) => y < -0.9); for (const { p, free } of drawn(k)) expect(free).toBeCloseTo(p[0]! <= 1 ? 3 - p[1]! : 0, 5);
-  const leaf = new Kit(); hung(leaf, () => card(leaf, { cell: "wheat", at: [0, 1, 0], dir: [0, 1, 0], side: [1, 0, 0], long: 1, wide: 1 }), (p) => p[1], "leaves"); const b = leaf.batches.get("leaves")!; b.free!.forEach((f, i) => expect(f).toBeCloseTo(b.pos[i * 3 + 1]!, 5));
+  const k = new Kit(); pare(k, () => { k.box("cloth", 5, 0, 0, 1, 1, 1); billows(k, () => k.poly("cloth", [[0, 3, 0], [0, 2, 0], [1, 2, 0], [1, 3, 0]], [0, 0, 1], [[0, 0], [0, 1], [1, 1], [1, 0]], 0xffffff, false, false)); k.box("cloth", 9, 0, 0, 1, 1, 1); }, (_x, y) => y < -0.9); for (const { p, free } of drawn(k)) expect(free).toBeCloseTo(p[0]! <= 1 ? 3 - p[1]! : 0, 5);
+  const leaf = new Kit(); billows(leaf, () => card(leaf, { cell: "wheat", at: [0, 1, 0], dir: [0, 1, 0], side: [1, 0, 0], long: 1, wide: 1 }), (p) => p[1], "leaves"); const b = leaf.batches.get("leaves")!; b.free!.forEach((f, i) => expect(f).toBeCloseTo(b.pos[i * 3 + 1]!, 5));
 });
 for (const { id } of CATALOGUE) test(`${id} never tears its cloth or its plants: two corners of a face are no further apart in looseness than in metres`, async () => {
   for (const [s, b] of buildKit(await loadMap(id)).batches) {

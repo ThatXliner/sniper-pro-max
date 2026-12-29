@@ -4,6 +4,7 @@ import type { SurfaceId } from "../../surfaces";
 import { on, spot, type Face, type V2, type V3 } from "../../parts/forms";
 import type { Built } from "../../parts/buildings";
 import { luck, lump, near, sizes, squeeze, stain, uneven } from "../../parts/hand";
+import { hung } from "../../parts/hung";
 import { mix, noise, placed, rgb, skin, smooth } from "../../parts/mesh";
 import { mug, write } from "../../parts/odds";
 import { notice } from "../../parts/street";
@@ -106,7 +107,7 @@ export function engine(g: Kit, tint: number) {
 export function chainHoist(g: Kit, a: number, b: number, y: number, z: number, at: number) {
   const s: SurfaceId = "shipPaint", c = 0xd0a030; for (const [h0, h1, w] of [[-0.03, 0, 0.09], [-0.2, -0.03, 0.012], [-0.23, -0.2, 0.09]] as const) cut(g, s, a, b, y + h0, y + h1, z - w, z + w, c, w < 0.05 ? "y+ y- x+ x-" : ""); for (const x of [a + 0.3, (a + b) / 2, b - 0.3]) cut(g, s, x - 0.05, x + 0.05, y, y + 0.12, z - 0.05, z + 0.05, IRON, "y+ y-");
   cut(g, "paint", at - 0.2, at + 0.2, y - 0.55, y - 0.28, z - 0.13, z + 0.13, 0xc03a28); for (const e of [-1, 1]) for (const q of [-0.11, 0.11]) along(g, "paint", "z", [at + q, y - 0.17, z + (e > 0 ? 0.02 : -0.06)], [[0, 0], [0.05, 0], [0.05, 0.04], [0, 0.04]], 8, 0x4a4c4c); for (const e of [-1, 1]) cut(g, "zinc", at - 0.14, at + 0.14, y - 0.3, y - 0.12, z + e * 0.075 - 0.008, z + e * 0.075 + 0.008, 0x6a6c6a);
-  rod(g, "paint", [at, y - 0.55, z], [at, y - 1.0, z], 0.016, STEEL, 4); cut(g, "paint", at - 0.07, at + 0.07, y - 1.14, y - 1.0, z - 0.05, z + 0.05, GOLD); const hook = Array.from({ length: 7 }, (_, i): V3 => { const t = 1.57 - i * 0.72; return [at + Math.cos(t) * 0.09, y - 1.29 + Math.sin(t) * 0.09, z]; }); hook[0]![1] = y - 1.13; for (let i = 0; i < 6; i++) rod(g, "paint", hook[i]!, hook[i + 1]!, 0.02, 0x6a6c6a, 4);
+  hung(g, [at, y - 0.55, z], () => { rod(g, "paint", [at, y - 0.55, z], [at, y - 1.0, z], 0.016, STEEL, 4); cut(g, "paint", at - 0.07, at + 0.07, y - 1.14, y - 1.0, z - 0.05, z + 0.05, GOLD); const hook = Array.from({ length: 7 }, (_, i): V3 => { const t = 1.57 - i * 0.72; return [at + Math.cos(t) * 0.09, y - 1.29 + Math.sin(t) * 0.09, z]; }); hook[0]![1] = y - 1.13; for (let i = 0; i < 6; i++) rod(g, "paint", hook[i]!, hook[i + 1]!, 0.02, 0x6a6c6a, 4); }, { weight: 0.5 });
   // the pendant with its two buttons
   rod(g, "tyre", [at + 0.16, y - 0.55, z + 0.1], [at + 0.5, y - 1.7, z + 0.1], 0.012, BLACK, 3); cut(g, "paint", at + 0.44, at + 0.56, y - 1.96, y - 1.7, z + 0.06, z + 0.14, GOLD); for (const [i, t] of [0x3aa84a, 0xc03a28].entries()) cut(g, "paint", at + 0.475, at + 0.525, y - 1.8 - i * 0.09, y - 1.75 - i * 0.09, z + 0.14, z + 0.155, t, "z-");
 }

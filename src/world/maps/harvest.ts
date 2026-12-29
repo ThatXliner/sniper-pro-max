@@ -4,7 +4,8 @@ import { building, hipRoof, STYLES, surround, type Built, type Style } from "../
 import { around, beam, on, paint, pole, prism, STONE, type Face, type Rect, type V2, type V3 } from "../parts/forms";
 import { boulder, ground, hemIn, horizon, mix, noise, scatter, smooth, stones as rubble, type Land } from "../parts/ground";
 import { broadleaf, bush, core, cypress, flowers, olive, tufts } from "../parts/green";
-import { item, pendant, seating, type Under } from "../parts/inside";
+import { hung } from "../parts/hung";
+import { item, pendant, seating, SHADE, type Under } from "../parts/inside";
 import { curtainWall, lowWall as parapet, roundTower } from "../parts/masonry";
 import { lit } from "../parts/moods";
 import { Plan, type Spot } from "../parts/plan";
@@ -149,7 +150,7 @@ function cellar(k: Kit, under: Under) {
   const y = CELLAR; tunnel(k, [TUNNEL, y, 44], [TUNNEL, y, T1 + 2], 4, 3); k.slab("concrete", TUNNEL - 2, TUNNEL + 2, y - 0.4, y, T1 - 0.6, T1 + 2, { bevel: 0, tint: 0xc8bca8 });
   for (const z of [47.2, 50.6, 54]) cask(k, -30.1, y, z, 1.45, 2.8, -1); cask(k, -33.4, y, 58, 1.25, 2.4, -1); cask(k, -36.8, y, 58, 1.25, 2.4, 1);
   for (const [x, z] of [[-35, 48.6], [-35, 55]] as const) { k.box("sandstone", x, y, z, 0.7, 5.36, 0.7, { tint: 0xf4e8d4 }); k.box("limewash", x, y + 5, z, 1.1, 0.36, 1.1, { tint: STONE, solid: false }); }
-  for (const [x, z] of [[-33, 51.8], [-37.6, 51.8]] as const) { k.cyl("enamel", x, y + 3.5, z, 0.26, 0.07, 0.22, 14, { solid: false, tint: 0x3a4a40 }); k.cyl("rubber", x, y + 3.7, z, 0.012, 0.012, 1.66, 5, { solid: false }); k.cyl("lampWarm", x, y + 3.44, z, 0.08, 0.06, 0.1, 10, { solid: false }); k.lamp([x, y + 2.6, z], 0xffe2bc, 60, 12); }
+  for (const [x, z] of [[-33, 51.8], [-37.6, 51.8]] as const) { hung(k, [x, y + 5.36, z], () => { k.cyl("enamel", x, y + 3.5, z, 0.26, 0.07, 0.22, 14, { solid: false, tint: 0x3a4a40 }); k.cyl("rubber", x, y + 3.7, z, 0.012, 0.012, 1.66, 5, { solid: false }); k.cyl("lampWarm", x, y + 3.44, z, 0.08, 0.06, 0.1, 10, { solid: false }); }, SHADE); k.lamp([x, y + 2.6, z], 0xffe2bc, 60, 12); }
   // barrels stand down one side of the passage and then the other
   for (const [z, s, n] of [[39.5, 1, 3], [32.5, -1, 4], [25.5, 1, 3], [20.6, -1, 2]] as const) for (let i = 0; i < n; i++) { k.prop("wine_barrel_01", TUNNEL + s * 1.55, y, z - i * 0.74, i * 1.7); if (i % 2) k.prop("wine_barrel_01", TUNNEL + s * 1.58, y + 0.87, z - i * 0.74 + 0.36, i); }
   for (const z of [41, 34, 27, 20]) k.lamp([TUNNEL, y + 2.1, z], 0xffe0b8, 12, 8);

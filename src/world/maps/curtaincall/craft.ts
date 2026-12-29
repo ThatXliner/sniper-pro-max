@@ -2,7 +2,7 @@ import { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { flat } from "../../shapes";
 import { beam, on, paint, spot, type Face, type Paint, type V2, type V3 } from "../../parts/forms";
-import { blend, instead, lathe, near, pare, seen, type Luck } from "../../parts/hand";
+import { blend, aglow, instead, lathe, type Luck, near, pare, seen } from "../../parts/hand";
 import { batch, mix, rgb, skin } from "../../parts/mesh";
 import { surround } from "../../parts/buildings";
 import { pendant } from "../../parts/inside";
@@ -122,7 +122,7 @@ export function portrait(f: Face, u: number, y: number, l: Luck, s = 1) {
 // ---------------------------------------------------------------- lights
 
 /** A candle flame, or a bulb pretending to be one. */
-export const flame = (g: Kit, p: V3, s = 1) => lathe(g, "lampWarm", p, [[0, 0], [0.03 * s, 0.05 * s], [0, 0.17 * s]], { seg: 6 });
+export const flame = (g: Kit, p: V3, s = 1) => aglow(g, () => lathe(g, "lampWarm", p, [[0, 0], [0.03 * s, 0.05 * s], [0, 0.17 * s]], { seg: 6 }));
 /** A candle in its cup. 34 triangles. */
 export function candle(g: Kit, p: V3, s = 1) { lathe(g, "enamel", [p[0], p[1] - 0.05 * s, p[2]], [[0.012 * s, 0], [0.05 * s, 0.05 * s]], { seg: 6, tint: GOLD }); g.cyl("limewash", ...p, 0.02 * s, 0.018 * s, 0.13 * s, 5, { solid: false, caps: false, tint: 0xfff4e0 }); flame(g, [p[0], p[1] + 0.13 * s, p[2]], s); }
 /** Two candles on curled gilt arms, off a plate on something that faces `out`. `p` is on its face. 120 triangles. */

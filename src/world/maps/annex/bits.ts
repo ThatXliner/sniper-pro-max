@@ -76,12 +76,13 @@ export function placed(k: Kit, p: V3, yaw: number, make: () => void, o: { pitch?
   if (!k.drawnOnly) throw new Error("only for what's looked at");
   const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(o.pitch ?? 0), sp = Math.sin(o.pitch ?? 0), cr = Math.cos(o.roll ?? 0), sr = Math.sin(o.roll ?? 0), [px, py, pz] = p;
   const a = cy * cr + sy * sp * sr, b = -cy * sr + sy * sp * cr, c = sy * cp, d = cp * sr, e = cp * cr, f = -sp, g = -sy * cr + cy * sp * sr, h = sy * sr + cy * sp * cr, i = cy * cp;
-  const was: number[] = [], low = feet, hung = onWall; for (const q of k.batches.values()) was.push(q.pos.length); let at = 0;
+  const was: number[] = [], loose = k.loose, low = feet, hung = onWall; for (const q of k.batches.values()) was.push(q.pos.length); let at = 0;
   feet += py; onWall = false; try { within(([x, y, z]) => [px + a * x + b * y + c * z, py + d * x + e * y + f * z, pz + g * x + h * y + i * z], make); } finally { feet = low; onWall = hung; }
   for (const q of k.batches.values()) {
     const { pos, nor } = q, n = pos.length;
     for (let j = was[at++] ?? 0; j < n; j += 3) { const x = pos[j]!, y = pos[j + 1]!, z = pos[j + 2]!, u = nor[j]!, v = nor[j + 1]!, w = nor[j + 2]!; pos[j] = px + a * x + b * y + c * z; pos[j + 1] = py + d * x + e * y + f * z; pos[j + 2] = pz + g * x + h * y + i * z; nor[j] = a * u + b * v + c * w; nor[j + 1] = d * u + e * v + f * w; nor[j + 2] = g * u + h * v + i * w; }
   }
+  k.carry(loose, ([x, y, z]) => [px + a * x + b * y + c * z, py + d * x + e * y + f * z, pz + g * x + h * y + i * z], ([u, v, w]) => [a * u + b * v + c * w, d * u + e * v + f * w, g * u + h * v + i * w]);
 }
 /** Something flat in any colour, off the drinks sheet's plain patches. `lit` is 1 for paint, and past that it shines by itself. */
 export function print(g: Kit, pts: readonly V3[], tint: number | Readonly<V3>, lit: number | number[] = 1, cell: DrinkCell | DrinkPart = "plain", at?: V2[]) {

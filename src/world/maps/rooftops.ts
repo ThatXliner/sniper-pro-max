@@ -3,7 +3,9 @@ import type { PropId } from "../props";
 import { SIGNS, SIGN_SHEET, type SignId } from "../signs";
 import { unseen } from "../parts/forms";
 import { spirit, standing } from "../parts/drinks";
-import { instead, luck } from "../parts/hand";
+import { instead, luck, seen } from "../parts/hand";
+import { hung } from "../parts/hung";
+import { SHADE } from "../parts/inside";
 import { jar, tubes } from "../parts/lamps";
 import type { SurfaceId } from "../surfaces";
 
@@ -230,10 +232,19 @@ function chimney(h: Half, x: number, y: number, z: number, high: number, w = 0.7
   h.box(paint.surf, x, y, z, w, high, d, { tint: paint.tint, bevel: 0.01 }); h.box("concrete", x, y + high, z, w + 0.14, 0.09, d + 0.14, { tint: STONE });
   for (const e of [-0.28, 0.28]) { h.cyl("terracotta", x, y + high + 0.09, z + e * d, 0.13, 0.1, 0.42, 10, { tint: 0xffe2d0 }); h.cyl("rubber", x, y + high + 0.5, z + e * d, 0.07, 0.07, 0.02, 8, { solid: false }); }
 }
+/** Its stays hold it two thirds of the way up, and above them it twangs when it's hit. */
 function aerial(h: Half, x: number, y: number, z: number, high: number, yaw = 0.4) {
-  h.cyl("enamel", x, y, z, 0.03, 0.022, high, 6, { solid: false, tint: 0x9aa0a6 }); const c = Math.cos(yaw), s = Math.sin(yaw);
+  const stay = high * 0.7, r = 0.03 - 0.008 * 0.7; unseen(h.k, () => mast(h, x, y, z, high, yaw));
+  seen(h.k, (g) => { const q = new Half(g, h.s); q.cyl("enamel", x, y, z, 0.03, r, stay, 6, { solid: false, tint: 0x9aa0a6 }); guys(q, x, y, z, high); hung(g, q.at([x, y + stay, z]), () => { q.cyl("enamel", x, y + stay, z, r, 0.022, high - stay, 6, { solid: false, tint: 0x9aa0a6 }); comb(q, x, y, z, high, yaw); }, { weight: 0.5, most: 0.3, beat: 17, dies: 0.05 }); });
+}
+/** What the bake knows of one. */
+function mast(h: Half, x: number, y: number, z: number, high: number, yaw: number) { h.cyl("enamel", x, y, z, 0.03, 0.022, high, 6, { solid: false, tint: 0x9aa0a6 }); comb(h, x, y, z, high, yaw); guys(h, x, y, z, high); }
+function comb(h: Half, x: number, y: number, z: number, high: number, yaw: number) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
   h.box("enamel", x, y + high - 0.25, z, 0.025, 0.025, 1.5, { yaw, solid: false, bevel: 0, tint: 0x9aa0a6 });
   for (let i = 0; i < 7; i++) { const t = -0.68 + i * 0.22; h.box("enamel", x + s * t, y + high - 0.24, z + c * t, 0.95 - i * 0.08, 0.014, 0.014, { yaw, solid: false, bevel: 0, tint: 0xb8bec4 }); }
+}
+function guys(h: Half, x: number, y: number, z: number, high: number) {
   for (const a of [0.5, 2.6, 4.7]) h.cable([x, y + high * 0.7, z], [x + Math.cos(a) * high * 0.34, y, z + Math.sin(a) * high * 0.34], 0.02, 0.006);
 }
 function dish(h: Half, x: number, y: number, z: number, yaw: number) {
@@ -436,7 +447,7 @@ function tubeLight(h: Half, x: number, y: number, z: number, len: number, axis: 
   const w = axis === "x" ? len : 0.16, d = axis === "x" ? 0.16 : len; h.box("enamel", x, y - 0.07, z, w + 0.08, 0.07, d + 0.06, { solid: false }); { const q = h.at([x, y - 0.1, z]); tubes(h.k, ...q, w - 0.06, 0.04, d === 0.16 ? 0.07 : d - 0.06, "cool"); } h.lamp([x, y - 0.35, z], hex, power, 8);
 }
 /** Shade on a flex. */
-function pendant(h: Half, x: number, top: number, z: number, drop: number, power = 18, tint = 0x9c3f34) { h.cyl("rubber", x, top - drop, z, 0.01, 0.01, drop, 5, { solid: false }); h.cyl("enamel", x, top - drop - 0.2, z, 0.26, 0.07, 0.22, 16, { solid: false, tint }); h.cyl("lampWarm", x, top - drop - 0.2, z, 0.08, 0.06, 0.1, 10, { solid: false }); h.lamp([x, top - drop - 0.42, z], 0xffb878, power, 8); }
+function pendant(h: Half, x: number, top: number, z: number, drop: number, power = 18, tint = 0x9c3f34) { hung(h.k, h.at([x, top, z]), () => { h.cyl("rubber", x, top - drop, z, 0.01, 0.01, drop, 5, { solid: false }); h.cyl("enamel", x, top - drop - 0.2, z, 0.26, 0.07, 0.22, 16, { solid: false, tint }); h.cyl("lampWarm", x, top - drop - 0.2, z, 0.08, 0.06, 0.1, 10, { solid: false }); }, SHADE); h.lamp([x, top - drop - 0.42, z], 0xffb878, power, 8); }
 
 /** Spawn roof, the walk-up with the laundromat, and the terrace bar. */
 function middle(h: Half) {

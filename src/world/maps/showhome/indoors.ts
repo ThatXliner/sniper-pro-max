@@ -1,6 +1,6 @@
 import { WALLED, type Kit } from "../../kit";
 import { on, spot, unseen, yawOf, type Face, type V2, type V3 } from "../../parts/forms";
-import { hung, lathe, luck, lump, near, own, pare, seen, under } from "../../parts/hand";
+import { billows, lathe, luck, lump, near, own, pare, seen, under } from "../../parts/hand";
 import { placed, stick } from "../../parts/mesh";
 import { crock, duck, football, fruit, mug, posy, potPlant, priceCard, scrap, write } from "../../parts/odds";
 import { rod, shade } from "../../steelwork";
@@ -24,7 +24,7 @@ export function curtains(f: Face, u: number, y: number, w: number, h: number, ti
   rod(k, spot(f, u - w / 2 - 0.3, top + 0.02, 0.07 + off), spot(f, u + w / 2 + 0.3, top + 0.02, 0.07 + off), 0.016, 0xc8a060, "enamel", 5);
   for (const e of [-1, 1]) {
     const from = open ? u + e * (w / 2 + 0.2) : u + e * 0.005, way = open ? -e : e, tie = low + (top - low) * 0.42, P = (i: number, y: number, pinch: number): V3 => { const t = (i / n) * W; return spot(f, from + way * (open && pinch ? t * 0.45 : t), y, off + (i % 2 ? 0.105 : 0.045)); };
-    /* one that's tied back is held there too */ hung(k, () => { for (let i = 0; i < n; i++) for (const [a, b, pa, pb] of open ? ([[low, tie, 0, 1], [tie, top, 1, 0]] as const) : ([[low, top, 0, 0]] as const)) scrap(k, [P(i, a, pa), P(i + 1, a, pa), P(i + 1, b, pb), P(i, b, pb)], shade(hex, i % 2 ? 0.86 : 1.04)); }, ([, y]) => WALLED * (open ? tie - y : top - y));
+    /* one that's tied back is held there too */ billows(k, () => { for (let i = 0; i < n; i++) for (const [a, b, pa, pb] of open ? ([[low, tie, 0, 1], [tie, top, 1, 0]] as const) : ([[low, top, 0, 0]] as const)) scrap(k, [P(i, a, pa), P(i + 1, a, pa), P(i + 1, b, pb), P(i, b, pb)], shade(hex, i % 2 ? 0.86 : 1.04)); }, ([, y]) => WALLED * (open ? tie - y : top - y));
     if (open) on(f, "cloth", from + way * W * 0.22, tie - 0.03, 0.08 + off, W * 0.5, 0.06, 0.09, { tint: shade(hex, 0.7) });
   }
 }

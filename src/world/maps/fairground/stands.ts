@@ -2,7 +2,7 @@ import type { Kit } from "../../kit";
 import { bell } from "../../parts/bells";
 import { paint, pole, prism, type V2, type V3 } from "../../parts/forms";
 import { limb, mix, rgb, stick } from "../../parts/mesh";
-import { hung, blend, luck, near, seen, stain, turned, type Luck } from "../../parts/hand";
+import { billows, blend, luck, near, seen, stain, turned, type Luck } from "../../parts/hand";
 import { write } from "../../parts/odds";
 import { cabinet } from "./cabinets";
 import { hoops, strength } from "./games";
@@ -25,7 +25,7 @@ export function roped(k: Kit, make: () => void, to = (b: V3) => b) { const { cab
 /** Little flags on a string. The wind has had one or two. `from` is where the string is seen to start, if that isn't `a`. */
 export function bunting(k: Kit, a: V3, b: V3, sag = 0.5, tints = [RED, CREAM, TEAL, MUSTARD], from = a) { const L0 = Math.hypot(b[0] - a[0], b[2] - a[2]); instead(k, () => { const at = k.cable(a, b, sag, 0.008), L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.round(L / 0.42); for (let i = 1; i < n; i++) { const p = at((i - 0.32) / n), q = at((i + 0.32) / n), m = at(i / n), f: V3[] = [p, [m[0], m[1] - 0.36, m[2]], q]; flat(k, "cloth", f, tints[i % tints.length]!, false); } }, (g) => {
     const at = cord(g, from, b, sag, 0.008), n = Math.round(L0 / 0.42), l = luck(a, 31), sx = -(b[2] - a[2]) / L0, sz = (b[0] - a[0]) / L0;
-    for (let i = 1; i < n; i++) { if (l.one(16)) continue; const p = at((i - 0.32) / n), q = at((i + 0.32) / n), m = at(i / n), blow = l(-0.09, 0.09), curl = l(-0.04, 0.04), long = l(0.33, 0.38), tint = near(l, tints[i % tints.length]!, 0.13), low: V3 = [m[0] + sx * blow, m[1] - long, m[2] + sz * blow], half = (e: V3, w: number): V3 => [mix(e[0], low[0], 0.5) + sx * w, mix(e[1], low[1], 0.5), mix(e[2], low[2], 0.5) + sz * w], u = half(p, curl), v = half(q, curl); hung(g, () => { flat(g, "cloth", [p, u, v, q], tint, false); flat(g, "cloth", [u, low, v], blend(tint, 0x30201c, 0.1), false); }); }
+    for (let i = 1; i < n; i++) { if (l.one(16)) continue; const p = at((i - 0.32) / n), q = at((i + 0.32) / n), m = at(i / n), blow = l(-0.09, 0.09), curl = l(-0.04, 0.04), long = l(0.33, 0.38), tint = near(l, tints[i % tints.length]!, 0.13), low: V3 = [m[0] + sx * blow, m[1] - long, m[2] + sz * blow], half = (e: V3, w: number): V3 => [mix(e[0], low[0], 0.5) + sx * w, mix(e[1], low[1], 0.5), mix(e[2], low[2], 0.5) + sz * w], u = half(p, curl), v = half(q, curl); billows(g, () => { flat(g, "cloth", [p, u, v, q], tint, false); flat(g, "cloth", [u, low, v], blend(tint, 0x30201c, 0.1), false); }); }
   }); }
 /** Bulbs on a sagging wire, in the places `bulbs` puts them. */
 export function festoon(k: Kit, a: V3, b: V3, n = 14, sag = 0.4, power = 7) { instead(k, () => void bulbs(k, a, b, n, sag, power), (g) => { const at = cord(g, a, b, sag, 0.008), l = luck(a, 32); for (let i = 1; i < n; i++) { const q = at(i / n), p: V3 = [q[0], q[1] - 0.125, q[2]]; lathe(g, "rubber", p, [[0.024, 0.02], [0.022, 0.09], [0, 0.125]], { seg: 4, tint: 0x9a9088 }); lathe(g, "lampWarm", p, [[0, -0.05], [0.036, -0.022], [0.038, 0.004], [0.02, 0.032]], { seg: 5, yaw: l(0, 1) }); } }); }

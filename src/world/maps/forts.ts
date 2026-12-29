@@ -210,6 +210,6 @@ const forts: MapPlan = {
   spawns: plan.spawns([[-14, 0, 52], [-9, 0, 53], [-4, 0, 52], [1, 0, 53], [6, 0, 51.6], [-11.6, 0, 49.4], [10.6, 0, 52.6], [-1.4, 0, 49.6]]),
   posts: plan.posts, menu: { pos: [16, 9.6, 12.5], look: [-6, 2.2, -14] },
   ambience: [{ cue: "fountain", at: [0, BED, 0], radius: 18, gain: 0.35 }, { cue: "creak", at: [0, 3, 12], radius: 12, gain: 0.6 }, { cue: "creak", at: [0, 3, -12], radius: 12, gain: 0.6 }, { cue: "wind", at: [0, 11, 0], radius: 50, gain: 0.4 }],
-  build: (k) => { quick(k, () => plan.build(k, half, middle)); hidden(k); grain(k); },
+  build: (k) => { k.still = true; quick(k, () => plan.build(k, half, middle)); hidden(k); grain(k); },
 };
 export default forts;

@@ -5,7 +5,8 @@ import { building, mass, skin, skyline, STYLES, type Built, type Style } from ".
 import { beam, IRON, mix, paint, pole, prism, unseen, type Face, type V3 } from "../parts/forms";
 import { clump } from "../parts/green";
 import { hemIn } from "../parts/ground";
-import { item, signboard, tubeLight } from "../parts/inside";
+import { hung } from "../parts/hung";
+import { item, SHADE, signboard, tubeLight } from "../parts/inside";
 import { lowWall } from "../parts/masonry";
 import { lit } from "../parts/moods";
 import { Plan } from "../parts/plan";
@@ -18,7 +19,7 @@ import { catcher, CATCHER, CROWN, DRUM, furnace, gasholder, HOLDER, ladle, RING,
 import { buckets, clock, FACES, goal, pegs, slate, spanners, switchgear } from "./rustbelt/walls";
 import { ringOfHills } from "./rustbelt/horizon";
 import { dish } from "../parts/lamps";
-import { instead, luck, seen, turned } from "../parts/hand";
+import { aglow, instead, luck, seen, turned } from "../parts/hand";
 import { forget, side, stand } from "./rustbelt/copies";
 import { cab, cabinet, cabWords, coil, hoist, hoistWords, ingot, louvres, melt, mended, mound, pipe, post, rocks, runner as channel, spill, spin, timber, turbine, wheels, type Box } from "./rustbelt/made";
 
@@ -89,13 +90,13 @@ function hall(k: Kit, own: number) {
   takeoff(k, [-0.9, 9.14], [0.9, 9.14], RIDGE + 0.02);
 
   // ---- the floor: iron runs from the taphole down the middle, and off to the pots at the sides
-  const runner = (x0: number, z0: number, x1: number, z1: number, w: number) => { const X = Math.abs(x1 - x0) > Math.abs(z1 - z0), a = (o: number, wide: number, h: number, s: "lampAmber" | "soil", t: number) => (X ? k.slab(s, x0, x1, 0.002, h, z0 + o - wide / 2, z0 + o + wide / 2, { solid: false, bevel: 0, tint: t }) : k.slab(s, x0 + o - wide / 2, x0 + o + wide / 2, 0.002, h, z0, z1, { solid: false, bevel: 0, tint: t })); a(0, w, 0.03, "lampAmber", 0xffffff); for (const e of [-1, 1]) a(e * (w / 2 + 0.16), 0.32, 0.1, "soil", 0x6a5a50); };
+  const runner = (x0: number, z0: number, x1: number, z1: number, w: number) => { const X = Math.abs(x1 - x0) > Math.abs(z1 - z0), a = (o: number, wide: number, h: number, s: "lampAmber" | "soil", t: number) => (X ? k.slab(s, x0, x1, 0.002, h, z0 + o - wide / 2, z0 + o + wide / 2, { solid: false, bevel: 0, tint: t }) : k.slab(s, x0 + o - wide / 2, x0 + o + wide / 2, 0.002, h, z0, z1, { solid: false, bevel: 0, tint: t })); aglow(k, () => a(0, w, 0.03, "lampAmber", 0xffffff)); for (const e of [-1, 1]) a(e * (w / 2 + 0.16), 0.32, 0.1, "soil", 0x6a5a50); };
   stand(k, "runners", [0, 0, 5.2], () => { runner(0, 5.2, 0, 20.4, 0.34); runner(0.2, 17.4, 5.4, 17.4, 0.26); runner(-5.4, 13, -0.2, 13, 0.26); }, (g) => { channel(g, [0, 5.25], [0, 20.6], 0.32, [[-1, 11.8, 12.5], [1, 7.4, 8.1]]); channel(g, [0.16, 17.4], [5.2, 17.4], 0.24); channel(g, [-0.16, 13], [-5.2, 13], 0.24); for (const [x, z, r, c] of [[5.3, 17.4, 0.42, 0.5], [-5.3, 13, 0.42, 0.5], [0, 21.2, 0.95, 0.9]] as const) melt(g, luck([x, 0, z]), [x, 0.056, z], r, c); }); k.slab("rubble", -1.4, 1.4, -0.02, 0.05, 20.4, 23.6, { solid: false, bevel: 0, tint: 0x5a4c46 });
   k.lamp([0, 2.6, 13], 0xff8a3c, 46, 13); k.lamp([0, 2.8, 19.6], 0xff8a3c, 34, 11);
   for (const [x, z, a] of [[6.8, 17.4, 0], [-6.8, 13, 0], [-7.6, 26, 0.5]] as const) ladle(k, x, 0, z, { full: a === 0, yaw: a + Math.PI / 2 });
-  for (const [x, z] of [[-7, 16.6], [7, 12.6], [-7, 29.4], [7, 29.4], [0, 33]] as const) { k.cyl("rubber", x, 8.1, z, 0.012, 0.012, 0.8, 5, { solid: false }); k.cyl("enamel", x, 7.8, z, 0.5, 0.12, 0.34, 14, { solid: false, tint: 0x4f6a6a }); unseen(k, () => k.cyl("lampWarm", x, 7.76, z, 0.2, 0.2, 0.05, 10, { solid: false })); dish(k, x, 7.76, z, 0.3); k.lamp([x, 6.4, z], 0xffd8a8, 150, 17); }
+  for (const [x, z] of [[-7, 16.6], [7, 12.6], [-7, 29.4], [7, 29.4], [0, 33]] as const) { hung(k, [x, 8.9, z], () => { k.cyl("rubber", x, 8.1, z, 0.012, 0.012, 0.8, 5, { solid: false }); k.cyl("enamel", x, 7.8, z, 0.5, 0.12, 0.34, 14, { solid: false, tint: 0x4f6a6a }); unseen(k, () => k.cyl("lampWarm", x, 7.76, z, 0.2, 0.2, 0.05, 10, { solid: false })); dish(k, x, 7.76, z, 0.3); }, SHADE); k.lamp([x, 6.4, z], 0xffd8a8, 150, 17); }
   // sand beds with pigs of iron cooling in them
-  for (const z of [22, 24.6]) { k.slab("wood", 3.6, 9.4, 0, 0.42, z - 0.9, z + 0.9, { tint: 0x8a7464, bevel: 0.03 }); k.slab("soil", 3.7, 9.3, 0.4, 0.45, z - 0.8, z + 0.8, { solid: false, bevel: 0, tint: 0x9a8474 }); stand(k, "pigs", [6, 0, z], () => { for (let i = 0; i < 9; i++) k.box(i % 4 === 1 ? "lampAmber" : "rust", 4.1 + i * 0.6, 0.45, z, 0.26, 0.09, 1.3, { solid: false, bevel: 0.02, tint: 0xa89088 }); }, (g) => { const l = luck([6, 0, z]); for (let i = 0; i < 9; i++) { const x = 4.1 + i * 0.6, hot = i % 4 === 1, e = l(-0.05, 0.05); if (hot) g.box("lampAmber", x, 0.43, z + e, 0.22, 0.05, 1.1, { bevel: 0 }); for (const q of hot ? [-0.46, 0, 0.46] : [0]) ingot(g, x + l(-0.01, 0.01), 0.45, z + e + q, 0.27, l(0.08, 0.11), hot ? 0.42 : l(1.2, 1.36), hot ? 0x6a3c2c : l.pick([0xa89088, 0x8a7870, 0x98807a])); } }); }
+  for (const z of [22, 24.6]) { k.slab("wood", 3.6, 9.4, 0, 0.42, z - 0.9, z + 0.9, { tint: 0x8a7464, bevel: 0.03 }); k.slab("soil", 3.7, 9.3, 0.4, 0.45, z - 0.8, z + 0.8, { solid: false, bevel: 0, tint: 0x9a8474 }); stand(k, "pigs", [6, 0, z], () => { for (let i = 0; i < 9; i++) aglow(k, () => k.box(i % 4 === 1 ? "lampAmber" : "rust", 4.1 + i * 0.6, 0.45, z, 0.26, 0.09, 1.3, { solid: false, bevel: 0.02, tint: 0xa89088 })); }, (g) => { const l = luck([6, 0, z]); for (let i = 0; i < 9; i++) { const x = 4.1 + i * 0.6, hot = i % 4 === 1, e = l(-0.05, 0.05); if (hot) aglow(g, () => g.box("lampAmber", x, 0.43, z + e, 0.22, 0.05, 1.1, { bevel: 0 })); for (const q of hot ? [-0.46, 0, 0.46] : [0]) ingot(g, x + l(-0.01, 0.01), 0.45, z + e + q, 0.27, l(0.08, 0.11), hot ? 0.42 : l(1.2, 1.36), hot ? 0x6a3c2c : l.pick([0xa89088, 0x8a7870, 0x98807a])); } }); }
   stand(k, "pile", [-9.4, 0, 20.6], () => { for (let i = 0; i < 3; i++) for (let j = 0; j < 4 - i; j++) k.box("rust", -9.4 + i * 0.1, 0.36 * i, 20.6 + j * 0.62 + i * 0.3, 1.5, 0.34, 0.54, { tint: 0xa08a80, bevel: 0.04 }); }, (g) => { const l = luck([-9.4, 0, 20.6]); for (let i = 0; i < 3; i++) for (let j = 0; j < 4 - i; j++) for (const h of [0, 0.18]) ingot(g, -9.4 + i * 0.1 + l(-0.05, 0.05), 0.36 * i + h, 20.6 + j * 0.62 + i * 0.3 + l(-0.02, 0.02), l(1.4, 1.54), 0.172, l(0.5, 0.56), l.pick([0xa08a80, 0x8a7870, 0xb09488])); });
   lowWall(k, [2.6, 28.6], [6.6, 28.6], 0); lowWall(k, [-4.4, 31.8], [-1.2, 31.8], 0); item(k, "machine", 6.1, 0, 35.7, Math.PI); item(k, "lockers", -8.6, 0, 35.7, Math.PI); item(k, "toolcart", -4.8, 0, 35.6, Math.PI); k.prop("portable_welding_cart", 10.2, 0, 19.9, 1); k.prop("Barrel_01", -10.6, 0, 18.4, 0); k.prop("Barrel_01", -10.2, 0, 19, 1.2); crates(k, [9.4, 0, 9.4], 0.2, 4); k.prop("tool_cart", 4.2, 0, 11.4, 0.7);
   // up to the crane rail, and the crane across it

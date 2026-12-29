@@ -1,6 +1,6 @@
 import type { Kit } from "../../kit";
 import { on, spot, type Face, type Front, type V2, type V3 } from "../../parts/forms";
-import { hung, lathe, luck, lump, near, pare, seen, under } from "../../parts/hand";
+import { billows, lathe, luck, lump, near, pare, seen, under } from "../../parts/hand";
 import { limb, placed, rgb, stick } from "../../parts/mesh";
 import { bird, crock, duck, scrap, write } from "../../parts/odds";
 import { rod, shade } from "../../steelwork";
@@ -83,7 +83,7 @@ export function swing(g: Kit, x: number, z: number, top: number, seat: number, t
 const scrapSteel = (g: Kit, p: V3[]) => scrap(g, p, 0xb0b4b8);
 /** The rest of the wash: a shirt, socks that don't pair up, and pegs along the line. It hangs along z at `x`. */
 export function washing(k: Kit, x: number, by: By) {
-  seen(k, (g) => { const y = (z: number) => 1.99 - 0.06 * (1 - ((z - 20.8) / 1.4) ** 2), hang = (z: number, pts: V2[], tint: number) => hung(g, () => scrap(g, pts.map(([a, b]): V3 => [x + 0.02 + 0.03 * Math.sin(b * 5 + z), y(z) + b, z + a]), tint), (p) => y(z) - p[1]), peg = (z: number) => bit(g, "wood", x, y(z) - 0.05, z, 0.016, 0.09, 0.022, 0xd8b078);
+  seen(k, (g) => { const y = (z: number) => 1.99 - 0.06 * (1 - ((z - 20.8) / 1.4) ** 2), hang = (z: number, pts: V2[], tint: number) => billows(g, () => scrap(g, pts.map(([a, b]): V3 => [x + 0.02 + 0.03 * Math.sin(b * 5 + z), y(z) + b, z + a]), tint), (p) => y(z) - p[1]), peg = (z: number) => bit(g, "wood", x, y(z) - 0.05, z, 0.016, 0.09, 0.022, 0xd8b078);
     hang(21.36, [[-0.17, 0], [0.17, 0], [0.19, -0.62], [-0.19, -0.6]], by(0x5fb4b0, 0xe88a72)); hang(21.36, [[-0.17, 0], [-0.19, -0.16], [-0.31, -0.3], [-0.36, -0.21]], by(0x54a4a0, 0xd87c66)); hang(21.36, [[0.17, 0], [0.36, -0.21], [0.31, -0.3], [0.19, -0.16]], by(0x54a4a0, 0xd87c66)); for (const [z, t] of [[21.86, 0xf4ece0], [22.02, 0xf0c040]] as V2[]) { hang(z, [[-0.045, 0], [0.045, 0], [0.045, -0.24], [-0.045, -0.26]], t); hang(z, [[0.045, -0.17], [0.13, -0.21], [0.12, -0.28], [-0.045, -0.27]], t); peg(z); } for (const z of [19.72, 20.3, 20.96, 21.22, 21.5]) peg(z);
     for (const z of [19.4, 22.2]) { bit(g, "wood", x, 2.02, z, 0.6, 0.07, 0.07, WHITE); lathe(g, "enamel", [x, 2.09, z], [[0.03, 0], [0.04, 0.03], [0, 0.06]], { seg: 7, tint: STEEL }); } crock(g, "bowl", [x + 0.5, 0, 21.5], 0.27, 0.26, luck([x, 0, 21], 84), { tint: 0xd8b078 }); lump(g, "cloth", [x + 0.5, 0.18, 21.5], [0.22, 0.14, 0.22], (u) => lin(u > 0.6 ? 0xf4ece0 : u > 0.3 ? by(0x9ad0c8, 0xf4b8a4) : 0x8ab0d0), { seg: 9, rows: 3 }); });
 }
