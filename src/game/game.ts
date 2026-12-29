@@ -294,7 +294,7 @@ export class Game {
   /** Something knocks a bell, or whatever else hangs. The light in it goes out, and what hangs on it is shaken off. */
   private rap(m: Met, push: THREE.Vector3) { const n = this.hangs(m.i); this.bells.strike(m.i, m.point, push); this.fixtures.jolt(n, m.point, m.normal); this.loose.shake(n, m.point, push); }
   /** Something knocks off what's loose. If that hung on something, it swings. */
-  private pluck(t: Touch, push: THREE.Vector3) { const on = this.loose.list[t.i]!.hangs; this.loose.strike(t.i, t.point, push); if (on !== undefined) this.bells.strike(on + this.world!.belfry.first, t.point, push); }
+  private pluck(t: Touch, push: THREE.Vector3) { const on = this.loose.hangs(t.i); this.loose.strike(t.i, t.point, push); if (on !== undefined) this.bells.strike(on + this.world!.belfry.first, t.point, push); }
   /** A round into a big steel box booms, or thuds if it's full. Feet on one sound as they do anywhere. */
   private boom(p: THREE.Vector3, hard: number, own: boolean) { if (!own && p.distanceTo(this.ear) > 45) return; const { hollows } = this.world!, i = struck(hollows, p); if (i >= 0) this.audio.play(hollows[i]!.full ? "box_full" : "box_empty", { at: p, gain: (own ? 1 : 0.8) * (0.25 + 0.75 * loudness(hard)), vary: 0.06, over: `box${i}` }); }
   /** Your hook bites something. If that's a bell, it gets a tug. */
