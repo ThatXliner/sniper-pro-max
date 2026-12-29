@@ -1,5 +1,6 @@
 import type { Kit, MapPlan } from "../kit";
 import { building, STYLES, type Built, type Style } from "../parts/buildings";
+import { comesOff } from "../parts/loose";
 import { beam, paint, pole, prism, unseen, type V2, type V3 } from "../parts/forms";
 import { boulder, hemIn, scatter, stones } from "../parts/ground";
 import { bigLeaf, bush, fern, ivy, jungleTree, palm, tufts } from "../parts/green";
@@ -119,7 +120,7 @@ function lodge(k: Kit, y: number) {
     underLamp(g, -46, y + 2.8, 101, y + 2.05); const l = luck([-46, y, 101]);
     // a chart by the door with every day crossed off, and a shelf of tins
     front(g, "paint", 104.3, [-46.4, -45], [y + 1.1, y + 2.1], 0xf0e8d0, -1); for (let i = 0; i < 24; i++) { const x = -45.15 - (i % 8) * 0.155, h = y + 1.72 - Math.floor(i / 8) * 0.2; if (i < 22) for (const e of [-1, 1]) flat(g, "paint", ([[-0.045, -0.045 * e], [0.045, 0.045 * e], [0.045, 0.045 * e + 0.014], [-0.045, -0.045 * e + 0.014]] as V2[]).map(([a, b]): V3 => [x + a, h + b, 104.294]).reverse(), l.one(5) ? 0xb8402c : 0x3a3a3c, false); } write(g, plan.by("FROGS", "BATS"), [-45.7, y + 1.96, 104.29], [-1, 0, 0], [0, 1, 0], 0.13, 0x2a2622, { middle: true, l });
-    bit(g, "wood", -43.6, y + 1.5, 104.18, 1.5, 0.04, 0.24, 0xb08a60); for (const x of [-44.2, -43]) bit(g, "wood", x, y + 1.36, 104.22, 0.05, 0.14, 0.16, 0x8a6040); for (let i = 0; i < 7; i++) { const h = l(0.09, 0.2); lathe(g, "paint", [-44.2 + i * 0.19 + l(-0.03, 0.03), y + 1.54, 104.18], [[0.045, 0], [0.045, h], [0, h]], { seg: 7, tint: l.pick([0xc85a38, 0xd8b45a, 0x3f6f88, 0xe4dcc8, 0x5a7a4a]) }); }
+    bit(g, "wood", -43.6, y + 1.5, 104.18, 1.5, 0.04, 0.24, 0xb08a60); for (const x of [-44.2, -43]) bit(g, "wood", x, y + 1.36, 104.22, 0.05, 0.14, 0.16, 0x8a6040); for (let i = 0; i < 7; i++) { const h = l(0.09, 0.2); comesOff(g, "brass", () => lathe(g, "paint", [-44.2 + i * 0.19 + l(-0.03, 0.03), y + 1.54, 104.18], [[0.045, 0], [0.045, h], [0, h]], { seg: 7, tint: l.pick([0xc85a38, 0xd8b45a, 0x3f6f88, 0xe4dcc8, 0x5a7a4a]) })); }
   });
 }
 
