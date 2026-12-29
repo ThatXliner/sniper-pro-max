@@ -1,6 +1,7 @@
 import type { Kit } from "../../kit";
 import { on, paint, solid, unseen, type Face, type V2, type V3 } from "../../parts/forms";
 import { clump, fern, ivy, VINE } from "../../parts/green";
+import { ware } from "../../parts/loose";
 import { lathe, luck } from "../../parts/hand";
 import { rgb } from "../../parts/mesh";
 import { hung } from "../../parts/hung";
@@ -24,7 +25,7 @@ export function house(k: Kit, q: Quarry): { doors: Spot[]; gaps: Spot[] } {
   for (const at of fronts) for (const e of [-1, 1]) on(f, q.trim.surf, at + e * 0.9, 0, 0.06, 0.28, 2.4, 0.16, { tint: q.trim.tint }); steps(k, [0, -1], () => stairs(k, 24.6, -0.3, z1 + 0.3 + (roof + 0.3) * 1.42, "z-", 1.9, roof + 0.3, { m: q.wall }));
   for (const [a, b] of [[17.9, 19.6], [21, 23.2], [24.8, 27.2]] as V2[]) { ghost(k, () => k.slab(q.wall.surf, x0 - 0.1, x0 + 0.4, roof, roof + 0.95, a, b, { tint: q.wall.tint, bevel: 0.04 })); parapet(k, q, [x0 + 0.15, a], [x0 + 0.15, b], roof, 0.95, 0.5); } for (const [a, b] of [[18.4, 20.2], [21.8, 24], [25.2, 27]] as V2[]) { ghost(k, () => k.slab(q.wall.surf, a, b, roof, roof + 0.95, z0 - 0.1, z0 + 0.4, { tint: q.wall.tint, bevel: 0.04 })); parapet(k, q, [a, z0 + 0.15], [b, z0 + 0.15], roof, 0.95, 0.5); }
   gaps.push({ at: [x0, roof, 20.3], out: [-1, 0], kind: "gap" }, { at: [x0, roof, 24], out: [-1, 0], kind: "gap" }, { at: [21, roof, z0], out: [0, -1], kind: "gap" }); ghost(k, () => { k.slab(q.wall.surf, 22, 23.6, roof, roof + 1.7, 21.6, 23.4, { tint: q.wall.tint, bevel: 0.06 }); k.slab(q.dye.surf, 21.95, 23.65, roof + 1.2, roof + 1.45, 21.55, 23.45, { solid: false, tint: q.dye.tint }); }); altar(k, q, 22.8, roof, 22.5, 1.6, 1.7, 1.8); roofing(k, q, x1 + 0.25, roof, z0 - 0.25, x1 - x0 + 0.5, z1 - z0 + 0.5, (x, z) => Math.abs(x - 22.8) < 0.9 && Math.abs(z - 22.5) < 1); inHouse(k, q);
-  k.lamp([20.6, 2.6, 22.5], 0xffc890, 9, 8); k.lamp([24.8, 2.6, 23], 0xffc890, 9, 8); for (const [x, z] of [[19.4, 26], [25.6, 18.9]] as V2[]) { ghost(k, () => k.box(q.trim.surf, x, 0.05, z, 1.1, 0.6, 0.9, { tint: q.trim.tint })); altar(k, q, x, 0.05, z, 1.1, 0.6, 0.9); k.prop("antique_ceramic_vase_01", x, 0.65, z); } k.prop("jug_01", 25.4, 0.06, 26); k.prop("brass_vase_03", 19.3, 0.06, 18.8);
+  k.lamp([20.6, 2.6, 22.5], 0xffc890, 9, 8); k.lamp([24.8, 2.6, 23], 0xffc890, 9, 8); for (const [x, z] of [[19.4, 26], [25.6, 18.9]] as V2[]) { ghost(k, () => k.box(q.trim.surf, x, 0.05, z, 1.1, 0.6, 0.9, { tint: q.trim.tint })); altar(k, q, x, 0.05, z, 1.1, 0.6, 0.9); ware(k, "antique_ceramic_vase_01", x, 0.65, z); } ware(k, "jug_01", 25.4, 0.06, 26); ware(k, "brass_vase_03", 19.3, 0.06, 18.8);
   ivy(k, [x1 + 0.02, 0, z1 - 1], [x1 + 0.02, 0, z0 + 5], 3, { thick: 0.7 }); return { doors, gaps };
 }
 

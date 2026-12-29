@@ -1,7 +1,7 @@
 import type { Kit } from "../../kit";
 import { around, on, paint, prism, sign, spot, type Face, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
 import { lathe, luck } from "../../parts/hand";
-import { crumbles } from "../../parts/loose";
+import { crumbles, ware } from "../../parts/loose";
 import { rgb } from "../../parts/mesh";
 import { weeds } from "../../parts/used";
 import type { Spot } from "../../parts/plan";
@@ -53,7 +53,7 @@ export function pyramid(k: Kit, q: Quarry): { doors: Spot[]; gaps: Spot[] } {
   const B = MID + HALF; for (const e of [-1, 1]) { k.slab(q.wall.surf, e * 1.15, e * 2.5, -0.3, 4, B, B + 1.5, { tint: q.wall.tint, bevel: 0.04 }); k.slab(q.wall.surf, e * 1.15, e * 2.5, 2, 4, B - STEP, B, { tint: q.wall.tint, bevel: 0 }); } k.slab(q.trim.surf, -2.7, 2.7, 2.55, 3.05, B - STEP, B + 1.7, { tint: q.trim.tint, bevel: 0.03 }); k.slab(q.wall.surf, -2.5, 2.5, 3.05, 4, B - STEP, B + 1.5, { tint: q.wall.tint, bevel: 0 }); for (const e of [-1, 1]) tablet({ k, side: "z+", at: B + 1.5 }, e * 1.2, 3.12, 0.82, q.dye, e as 1 | -1, 1.3, 3.07, 0.92, q.dye, q.trim, 1);
   for (const [y, z] of [[2.9, foot + 1.2], [5.2, foot - 4], [9, foot - 9.5]] as const) { k.lamp([0, y, z], 0xffdcb4, 14, 11); }
   for (const e of [-1, 1]) for (const z of [foot + 0.4, foot - 5.6, foot - 11.2]) { const y = Math.max(0, (foot - z) / G) + 1.55; k.box("rust", e * (z > foot ? 3.9 : 1.22), y, z, 0.12, 0.08, 0.26, { solid: false, bevel: 0 }); k.cyl("lampAmber", e * (z > foot ? 3.78 : 1.14), y + 0.08, z, 0.05, 0.02, 0.16, 7, { solid: false }); }
-  ghost(k, () => k.box(q.trim.surf, -2.9, 0, foot + 1.3, 1.1, 0.8, 1.6, { tint: q.trim.tint })); altar(k, q, -2.9, 0, foot + 1.3, 1.1, 0.8, 1.6); seen(k, (g) => { const l = luck([-2.9, 0, foot], 8); basket(g, [-3.6, 0, foot + 0.4], 0.24, 0.3, l); jar(g, "jar", [3.5, 0, foot + 0.5], 0.2, 0.46, l, { tint: 0xb0603c, seg: 10 }); jar(g, "jar", [3.1, 0, foot + 0.35], 0.15, 0.32, l, { tint: 0xc88a58, seg: 9 }); offerings(g, [-2.55, 0.81, foot + 1.3], Math.PI / 2, 1.4, l, true); mat(g, lying([2.9, 0.012, foot + 1.2], 0.2), 1.1, 1.5, l); }); k.prop("antique_ceramic_vase_01", -2.9, 0.8, foot + 1.0); k.prop("jug_01", -2.8, 0.8, foot + 1.6, 1);
+  ghost(k, () => k.box(q.trim.surf, -2.9, 0, foot + 1.3, 1.1, 0.8, 1.6, { tint: q.trim.tint })); altar(k, q, -2.9, 0, foot + 1.3, 1.1, 0.8, 1.6); seen(k, (g) => { const l = luck([-2.9, 0, foot], 8); basket(g, [-3.6, 0, foot + 0.4], 0.24, 0.3, l); jar(g, "jar", [3.5, 0, foot + 0.5], 0.2, 0.46, l, { tint: 0xb0603c, seg: 10 }); jar(g, "jar", [3.1, 0, foot + 0.35], 0.15, 0.32, l, { tint: 0xc88a58, seg: 9 }); offerings(g, [-2.55, 0.81, foot + 1.3], Math.PI / 2, 1.4, l, true); mat(g, lying([2.9, 0.012, foot + 1.2], 0.2), 1.1, 1.5, l); }); ware(k, "antique_ceramic_vase_01", -2.9, 0.8, foot + 1.0); ware(k, "jug_01", -2.8, 0.8, foot + 1.6, 1);
   return temple(k, q);
 }
 
@@ -70,7 +70,7 @@ function temple(k: Kit, q: Quarry) {
   inTemple(k, q, y, roof);
   // blocks to climb onto the roof by, and low walls round the hole the inner stair comes up
   for (const e of [-1, 1]) { k.slab(q.wall.surf, e * W, e * (W + 1.3), y, y + 1.3, 49.7, 51.2, { tint: q.wall.tint, bevel: 0.04 }); k.slab(q.wall.surf, e * W, e * (W + 1.3), y, y + 2.6, 48.2, 49.7, { tint: q.wall.tint, bevel: 0.04 }); k.slab(q.trim.surf, e * 1.3, e * 1.62, y, y + 0.9, 45.2, 49, { tint: q.trim.tint, bevel: 0.03 }); } k.slab(q.trim.surf, -1.62, 1.62, y, y + 0.9, 48.9, 49.2, { tint: q.trim.tint, bevel: 0.03 });
-  k.lamp([0, y + 2.3, 46.9], 0xffecd8, 7, 8); for (const e of [-1, 1]) { ghost(k, () => k.box(q.trim.surf, e * 3.6, y, 49.4, 1, 0.7, 1, { tint: q.trim.tint })); altar(k, q, e * 3.6, y, 49.4, 1, 0.7, 1); k.prop(e > 0 ? "brass_vase_03" : "antique_ceramic_vase_01", e * 3.6, y + 0.7, 49.4); }
+  k.lamp([0, y + 2.3, 46.9], 0xffecd8, 7, 8); for (const e of [-1, 1]) { ghost(k, () => k.box(q.trim.surf, e * 3.6, y, 49.4, 1, 0.7, 1, { tint: q.trim.tint })); altar(k, q, e * 3.6, y, 49.4, 1, 0.7, 1); ware(k, e > 0 ? "brass_vase_03" : "antique_ceramic_vase_01", e * 3.6, y + 0.7, 49.4); }
   return { doors, gaps };
 }
 
