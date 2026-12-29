@@ -369,11 +369,11 @@ export function seasoned(s: BotSkill, level: number): BotSkill {
 }
 /** How much fight one bot has, from its own `nerve`, 0 to 1, which it keeps for the match. */
 export const fightOf = (s: BotSkill, nerve: number) => { const m = s.mixed; if (!m || nerve < m.sweaty) return s.fight; const n = nerve - m.sweaty; return n < m.calm ? 0 : m.low + (m.high - m.low) * (n - m.calm) / (1 - m.sweaty - m.calm); };
-/** One bot's own skill, from its `nerve`: at a level where bots differ, whether it's one of the sweaty ones, one of the calm ones, or in between. */
 /** How often the sweats among a mixed level quickscope. */
 const SWEAT_QUICK = 0.6;
 /** How much likelier than the rest of its level the calm ones are to miss a teammate going down, and how much less the sweats. */
 const CALM_HEEDLESS = 1.4, SWEAT_HEEDLESS = 0.3;
+/** One bot's own skill, from its `nerve`: at a level where bots differ, whether it's one of the sweaty ones, one of the calm ones, or in between. */
 export function own(s: BotSkill, nerve: number): BotSkill {
   const m = s.mixed; if (!m) return s; const sweat = nerve < m.sweaty, fight = fightOf(s, nerve);
   return { ...s, mixed: undefined, fight, moves: sweat ? EVERYTHING : s.moves, quick: sweat ? Math.max(s.quick, SWEAT_QUICK) : s.quick, heedless: s.heedless * (sweat ? SWEAT_HEEDLESS : fight === 0 ? CALM_HEEDLESS : 1) };
