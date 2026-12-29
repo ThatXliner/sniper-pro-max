@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import * as THREE from "three";
 import { Collision } from "../src/engine/world";
 import type { Action, Input } from "../src/engine/input";
-import { Player, SPRINT } from "../src/game/player";
+import { JUMP, Player, SPRINT } from "../src/game/player";
 import { buildKit } from "../src/world/build";
 import { MAPS } from "./originals";
 import { Kit } from "../src/world/kit";
@@ -274,6 +274,18 @@ describe("the end of a grapple", () => {
     const far = strength(30, true), near = strength(5, true), end = strength(8, false);
     expect(far).toBeGreaterThan(0.8); expect(far).toBeLessThanOrEqual(1); expect(near).toBeLessThan(far - 0.4); expect(end).toBe(0);
   });
+  test("the throw is set when the hook bites: jumping off early or late in the reel throws the same", () => {
+    const strength = (wait: number) => { const { p, i } = place(30, 10); let said = -1; p.onEvent = (e, k) => { if (e === "unhook") said = k; }; run(p, i, wait); i.tap("jump"); run(p, i, 1 / 60); return said; };
+    expect(strength(0.6)).toBeCloseTo(strength(0.05), 5);
+  });
+  test("jumping off a short rope is about a jump's hop, a long one far more", () => {
+    // hook a wall straight ahead at eye height and jump off right away: how high you rise above where you let go
+    const rise = (far: number) => {
+      const k = new Kit(); k.slab("cobble", -100, 100, -1, 0, -100, 100); k.slab("cobble", -10, 10, 0, 40, -far - 5, -far); const p = new Player(new Collision(k.soup)), i = pad(); p.legs = "flow"; p.place(new THREE.Vector3(0, 0, 0), 0, 0); run(p, i, 0.5);
+      p.hook(new THREE.Vector3(0, p.eyePos().y, -far + 0.05)); run(p, i, 2 / 60); i.tap("jump"); run(p, i, 1 / 60); const y = p.pos.y; let top = y; run(p, i, 3, () => { top = Math.max(top, p.pos.y); }); return top - y;
+    };
+    const jump = (JUMP * JUMP) / (2 * 196.2 * 1.78 / 5); expect(rise(3)).toBeGreaterThan(jump * 0.7); expect(rise(3)).toBeLessThan(jump * 1.4); expect(rise(30)).toBeGreaterThan(rise(3) * 3);
+  });
   describe("letting go early on open ground", () => {
     // sprint, hook a point 20 m ahead and 8 m up, let go with jump after `reel` s looking `pitch` up: how far and how high the throw carries you from where you let go
     const open = (() => { const k = new Kit(); k.slab("cobble", -200, 200, -1, 0, -200, 200); return new Collision(k.soup); })();
@@ -285,7 +297,7 @@ describe("the end of a grapple", () => {
     test("throws you well up and a long way, more than the old throw did (3 m up, 26 m along), even with a sprint's worth of speed already", () => {
       const s = sling(0.2, 0.25); expect(s.peak).toBeGreaterThan(4); expect(s.flown).toBeGreaterThan(35);
     });
-    test("waiting out the reel earns a throw too: a late release flings you about as far as an early one", () => {
+    test("waiting out the reel throws you as far as letting go early: the hook's distance sets the throw", () => {
       const early = sling(0.2, 0.25), late = sling(0.8, 0.25); expect(late.flown).toBeGreaterThan(early.flown - 5);
     });
     test("looking higher as you let go throws you higher", () => {
