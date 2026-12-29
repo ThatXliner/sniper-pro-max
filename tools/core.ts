@@ -161,10 +161,30 @@ export function superJump(physics: Physics, shift: number | null, { dive = 0.17,
   return { landed, second: z - p.pos.z, speed: p.speed };
 }
 
+/**
+ * Sprint, slide, and turn the view `deg` degrees: at once with `sweep` null, or at `sweep` degrees a second. Forward stays held and sprint is let go, so the slide lasts the whole turn; Current steers only with sprint held, so it keeps it.
+ * How fast the slide's path turns in the tenth of a second after the snap (°/s), where it points 0.45 s on, and the speed lost then next to a slide that doesn't turn.
+ */
+export function slideTurn(physics: Physics, deg: number, sweep: number | null) {
+  const go = (turn: number) => {
+    const { p, down, tap, step } = rig(physics); down.add("forward").add("sprint"); step(HZ); tap("slide"); step(2); if (physics === "core") down.delete("sprint");
+    const at = () => (Math.atan2(-p.vel.x, -p.vel.z) * 180) / Math.PI, from = at(), end = (turn * Math.PI) / 180; let rate = 0;
+    for (let f = 0; f < 0.45 * HZ; f++) {
+      p.yaw = sweep === null ? end : Math.sign(end) * Math.min(Math.abs(end), (sweep * Math.PI / 180) * (f + 1) * DT); step();
+      if (f + 1 === Math.round(0.1 * HZ)) rate = (at() - from) / 0.1;
+    }
+    return { rate, heading: at() - from, speed: p.speed, at: p.move.at };
+  };
+  const straight = go(0), turned = go(deg);
+  return { rate: turned.rate, heading: turned.heading, lost: straight.speed - turned.speed, at: turned.at };
+}
+
 if (import.meta.main) {
   const f = (n: number) => n.toFixed(1), both = ["current", "core"] as const;
   console.log("Flow legs. Speeds in m/s, heights and distances in metres.\n");
   for (const ph of both) { const s = slide(ph); console.log(`${ph.padEnd(7)} sprint ${f(s.run)}, slide starts ${f(s.start)}, lasts ${s.seconds.toFixed(2)} s over ${f(s.metres)} m`); }
+  console.log("Slide turned with forward held: path turn rate °/s in the first 0.1 s, heading and speed lost 0.45 s on, snapped | swept at 200 °/s");
+  for (const deg of [45, 90]) for (const ph of both) { const a = slideTurn(ph, deg, null), b = slideTurn(ph, deg, 200); console.log(`${deg}° ${ph.padEnd(7)} snap ${a.rate.toFixed(0)} °/s, ${a.heading.toFixed(0)}°, -${f(a.lost)} | sweep ${b.rate.toFixed(0)} °/s, ${b.heading.toFixed(0)}°, -${f(b.lost)}`); }
   const c = chain(6); console.log(`current hop.ts chain (sprint, jump, slide-push, land, sprint, again): best link ${f(Math.max(...c.links))}, ${f(c.metres / c.seconds)} average`);
   console.log("\nHopping for 8 s after a slide-jump: speed at each second, top, and average over the ground");
   for (const style of ["skilled", "sloppy", "strafe, no turning", "forward only"] as Style[]) for (const ph of both) {

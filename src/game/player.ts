@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Input } from "../engine/input";
 import { newContact, type Collision, type RayHit } from "../engine/world";
 import type { Legs, Physics } from "./config";
-import { ACCEL, AIR, AIR_CAP, AIR_TOP, LAND_TOP, PRONE_GRIP, SLIDE_RUB, SLIDE_START, SLIDE_STEER, SLIDE_STEER_CAP, accelerate, carryLanding, drag, rub } from "./core";
+import { ACCEL, AIR, AIR_CAP, AIR_TOP, LAND_TOP, PRONE_GRIP, SLIDE_RUB, SLIDE_SKID, SLIDE_START, SLIDE_TURN, accelerate, carryLanding, drag, rub, steer } from "./core";
 
 /** Speeds and heights are written in Roblox studs so they can be checked against Phantom Forces. An R6 character is 5 studs tall, which is 1.78 m here. `bun tools/hop.ts` prints how the chain plays out. */
 const STUD = 1.78 / 5;
@@ -369,7 +369,7 @@ export class Player {
         vel.z += c.groundN.z * g;
         this.limit(Math.max(coasting, slideTop));
       }
-      accelerate(vel, wish, SLIDE_STEER_CAP * mob, SLIDE_STEER * this.agile, slideTop, dt); this.hug(dt); this.pace = Math.min(this.speed, SPRINT * mob);
+      steer(vel, wish, SLIDE_TURN * this.agile, SLIDE_SKID, dt); this.hug(dt); this.pace = Math.min(this.speed, SPRINT * mob);
       if (this.buffered > 0) { if (climbs()) return true; this.jump(); }
       else if (this.speed < (sprint ? SPRINT : WALK) * mob) this.move = { at: "ground" };
       return false;

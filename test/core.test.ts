@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { SLIDE_START } from "../src/game/core";
+import { SLIDE_START, SLIDE_TURN } from "../src/game/core";
 import { SPRINT } from "../src/game/player";
 import { chain } from "../tools/hop";
-import { airSlide, carveHop, downhill, hops, pfChain, rig, slide, spend, superJump } from "../tools/core";
+import { airSlide, carveHop, downhill, hops, pfChain, rig, slide, slideTurn, spend, superJump } from "../tools/core";
 
 describe("Core physics", () => {
   test("only contact slows you: the air keeps your speed, a slide rubs a little off, the ground a lot", () => {
@@ -33,6 +33,27 @@ describe("Core physics", () => {
   test("a slide starts you at slide speed from a sprint, fades, and gains going downhill", () => {
     const s = slide("core"); expect(s.start).toBeGreaterThan(11); expect(s.seconds).toBeGreaterThan(0.5); expect(s.seconds).toBeLessThan(2);
     const d = downhill("core", 10); expect(d.at).toBe("slide"); expect(d.end).toBeGreaterThan(d.start);
+  });
+  test("a slide turns toward where you hold as fast as Current's does, and snapping round skids off more speed than sweeping", () => {
+    for (const deg of [45, 90]) {
+      const snap = slideTurn("core", deg, null), sweep = slideTurn("core", deg, 200);
+      expect(snap.rate).toBeCloseTo(slideTurn("current", deg, null).rate, 0); expect(snap.heading).toBeCloseTo(deg, 0); expect(sweep.heading).toBeCloseTo(deg, 0);
+      expect(snap.lost).toBeGreaterThan(3 * sweep.lost); expect(snap.at).toBe("slide");
+    }
+  });
+  test("any movement key steers a slide without sprint: D bends it right at the full turn rate, S turns it round and the skid brakes it", () => {
+    const go = (key: "right" | "back", frames: number) => {
+      const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); tap("slide"); step(2); down.clear(); down.add(key);
+      const from = Math.atan2(-p.vel.x, -p.vel.z), s = p.speed; step(frames); return { p, turned: Math.atan2(-p.vel.x, -p.vel.z) - from, lost: s - p.speed };
+    };
+    const d = go("right", 18); expect(d.p.move.at).toBe("slide"); expect(d.turned).toBeCloseTo(-SLIDE_TURN * 0.3, 2);
+    const back = go("back", 18); expect(Math.abs(back.turned)).toBeCloseTo(SLIDE_TURN * 0.3, 2); expect(back.lost).toBeGreaterThan(d.lost);
+  });
+  test("with no keys held a slide goes straight while you look round", () => {
+    const { p, down, tap, step } = rig("core"); down.add("forward").add("sprint"); step(60); tap("slide"); step(2); down.clear();
+    const heading = () => Math.atan2(-p.vel.x, -p.vel.z), from = heading();
+    for (let f = 0; f < 24; f++) { p.yaw += Math.PI / 2 / 24; step(); }
+    expect(p.move.at).toBe("slide"); expect(Math.abs(heading() - from)).toBeLessThan(Math.PI / 180);
   });
   test("tucking above slide speed redirects the fall on contact, with more speed from a harder landing", () => {
     const fast = SLIDE_START + 0.3;

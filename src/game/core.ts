@@ -3,6 +3,7 @@
  * - The ground grips at running speed and lets faster movement coast. Sliding trades grip for momentum, and slopes can carry a slide as fast as normal slide speed.
  * - The air only adds speed along your input and up to a cap, so turning through a strafe builds speed.
  * - A slide starts you at slide speed wherever you press it, the air included, so the sooner in a jump the further it carries. Pressed in the air it also tucks you for a low landing, which redirects some of the fall along the ground, with less room to gain as you approach the cap.
+ * - A slide turns toward the way you're holding at a fixed rate and skids while it lags behind, so snapping round costs more speed than sweeping round.
  * - A slide rubs harder than running coasts, so standing up out of one sooner keeps more speed.
  * - Each stance has its own grip. Lying flat grips hardest, so a dive puts you down and stops you, and only a slide turns a fall into speed. A dive in the air turns your speed the way you're holding.
  * It's a trial against the current rules: Player uses it when `physics` is "core". `bun tools/core.ts` measures it.
@@ -24,8 +25,8 @@ export const SLIDE_RUB = 7.5;
 export const SLIDE_START = 11.7, LAND_TOP = 13.5;
 /** How quickly the redirected impact fills the available speed, per m/s of fall. */
 const LAND_TRANSFER = 0.14;
-/** A slide steers by adding a small amount of speed across its current path. */
-export const SLIDE_STEER = 16, SLIDE_STEER_CAP = 0.9;
+/** How fast a slide's path turns toward the way you're holding, in rad/s. A slide skids while its path and that way part, losing this share of its speed per second when fully sideways. */
+export const SLIDE_TURN = 4, SLIDE_SKID = 1.2;
 /** Air acceleration redirects you quickly. The cap along the input limits the speed that redirection can add. */
 export const AIR = 54, AIR_CAP = 0.82, AIR_TOP = 13.95;
 
@@ -61,4 +62,11 @@ export function accelerate(vel: THREE.Vector3, wish: THREE.Vector3, cap: number,
   const was = Math.hypot(vel.x, vel.z), add = cap - (vel.x * wish.x + vel.z * wish.z); if (add <= 0) return;
   const a = Math.min(add, accel * dt); vel.x += wish.x * a; vel.z += wish.z * a;
   const s = Math.hypot(vel.x, vel.z), most = Math.max(was, top); if (s > most) { vel.x *= most / s; vel.z *= most / s; }
+}
+/** Turns the path toward `wish` (a unit vector or zero) by up to `turn * dt` radians, and rubs off speed for as long as the path is across it: `skid` per second at fully sideways. */
+export function steer(vel: THREE.Vector3, wish: THREE.Vector3, turn: number, skid: number, dt: number) {
+  if (wish.lengthSq() === 0 || Math.hypot(vel.x, vel.z) < 1e-4) return;
+  const a = Math.atan2(vel.x * wish.z - vel.z * wish.x, vel.x * wish.x + vel.z * wish.z), r = Math.max(-turn * dt, Math.min(turn * dt, a)), x = vel.x;
+  const k = Math.exp(-skid * Math.sin(Math.min(Math.abs(a), Math.PI / 2)) * dt);
+  vel.x = (x * Math.cos(r) - vel.z * Math.sin(r)) * k; vel.z = (x * Math.sin(r) + vel.z * Math.cos(r)) * k;
 }
