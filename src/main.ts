@@ -1,6 +1,7 @@
 import { DefaultLoadingManager } from "three";
 import { boot } from "./ui/boot";
 import { connected, heard, install, kept, remember } from "./engine/offline";
+import { tend } from "./engine/depot";
 import { Career } from "./game/career";
 import { plus } from "./game/totals";
 import { keyName, keysFrom } from "./engine/keys";
@@ -65,7 +66,7 @@ try {
   requestAnimationFrame(() => requestAnimationFrame(() => boot.done()));
   Object.assign(window, { game, menu, ready: true });
   // everything offline play keeps is half as much again as a map, so on a first visit it waits until there's a match to play
-  void game.load(game.world!.def.id).finally(install);
+  void game.load(game.world!.def.id).finally(() => { install(); tend(); });
 } catch (e) {
   boot.fail(`Could not start: ${(e as Error).message}. This needs a browser with WebGL 2.`);
   throw e;
