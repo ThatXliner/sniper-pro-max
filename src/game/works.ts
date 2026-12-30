@@ -18,8 +18,13 @@ export const WORKS: Record<WorkKind, Work> = {
   sentry: { size: [0.5, 2.2], tiers: [{ name: "Turret", price: 300, hp: 600, gain: "Shoots by itself" }, { name: "Twin turret", price: 550, hp: 1000, gain: "Two barrels" }, { name: "Quad turret", price: 1100, hp: 1600, gain: "Four barrels" }] },
   gun: { size: [0.7, 2.4], tiers: [{ name: "Mounted gun", price: 400, hp: 900, gain: "Climb up and fire it" }, { name: "Heavy mounted gun", price: 1000, hp: 1700, gain: "Hits harder, runs cooler" }] },
   bench: { size: [0.9, 1.2], tiers: [{ name: "Ammo bench", price: 150, hp: 500, gain: "Full magazine, grenades and power" }, { name: "Hot loads", price: 450, hp: 800, gain: "Your rounds hit harder for a while" }, { name: "Armoury", price: 1000, hp: 1300, gain: "Harder still, for longer, and patches you up" }] },
+  flag: { size: [0.4, 6], tiers: [{ name: "Held", price: 250, hp: 1, gain: "Opens the second step of everything" }, { name: "Fortified", price: 900, hp: 1, gain: "Opens the last step of everything" }, { name: "Stronghold", price: 2400, hp: 1, gain: "All you've built stands up to twice as much" }] },
   radio: { size: [0.8, 3], tiers: [{ name: "Radio", price: 900, hp: 700, gain: "Call down orbital strikes" }, { name: "Uplink", price: 1800, hp: 1200, gain: "Bigger strikes, more often" }] },
 };
+/** What the whole castle is called at each step of its flag. */
+export const STAGES = ["Ruined", ...WORKS.flag.tiers.map((t) => t.name)] as const;
+/** How much less a stronghold's works lose to whatever hits them. */
+const STOUT = 0.5;
 /** What's in the pot at the start of a run. */
 export const POT = 100;
 /** What one of each is worth dead, and the share of that on top for a kill where it's soft. A kind with no price goes by what it takes to bring down. */
@@ -37,11 +42,13 @@ export const REACH = 3.2;
 /** Metres farther than that the server lets somebody be: they've walked on since. */
 const LOOSE = 2.5;
 /** What a turret that looks after itself does at each step: damage a round, rounds a second, metres it reaches. */
-export const SENTRY = [{ damage: 24, rate: 2.2, reach: 38 }, { damage: 26, rate: 4, reach: 42 }, { damage: 30, rate: 7, reach: 48 }] as const;
+export const SENTRY = [{ damage: 24, rate: 1.8, reach: 38 }, { damage: 24, rate: 2.6, reach: 42 }, { damage: 24, rate: 3.6, reach: 46 }] as const;
 /** The height its barrels are at, and a mounted gun's, and how high whoever fires one stands. */
-export const HEIGHT = { sentry: 2.4, gun: 2.35, seat: 1.15 };
-/** How far each step of a mounted gun multiplies its damage, seconds of fire that overheat it, and seconds until it's cold again. */
-export const MOUNT = [{ damage: 1, heat: 6, cool: 3 }, { damage: 1.5, heat: 11, cool: 2.6 }] as const;
+export const HEIGHT = { sentry: 2.4, gun: 2.35 };
+/** What a gun does for whoever sits at it: how far it multiplies `MOUNTED`'s damage, seconds between rounds, seconds of fire that overheat it, and seconds until it's cold again. */
+export interface Mount { damage: number; cycle: number; heat: number; cool: number }
+/** At each step. A turret does more with somebody at it than it does alone, and less than a gun made for it. */
+export const MOUNT: Record<"gun" | "sentry", readonly Mount[]> = { gun: [{ damage: 1, cycle: 0.065, heat: 6, cool: 3 }, { damage: 1.5, cycle: 0.065, heat: 11, cool: 2.6 }], sentry: [{ damage: 0.7, cycle: 0.17, heat: 7, cool: 3 }, { damage: 0.75, cycle: 0.11, heat: 8, cool: 3 }, { damage: 0.85, cycle: 0.08, heat: 9, cool: 2.8 }] };
 /** What a bench does at each step: how many times harder your rounds hit, for how many seconds. */
 export const BENCH = [{ times: 1, secs: 0 }, { times: 2.3, secs: 40 }, { times: 3, secs: 75 }] as const;
 /** Seconds before the same person can use a bench again. */
@@ -55,7 +62,7 @@ export const FALL = { first: 2.4, gap: 0.14 };
 /** A spot where something can go up. Its place in the list is its ward's in `Defenses` too. */
 export interface Plot { kind: WorkKind; name: string; at: THREE.Vector3; yaw: number }
 /** What the key would do at a plot just now. */
-export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: number };
+export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: number; /** the flag has to be this far up first */ needs?: number };
 /** How a base stands, as the server sends it. */
 export interface WorksNow { money: number; levels: number[]; /** plot, then who's on it */ seats: [number, number][]; /** seconds until another strike, or 0 */ rest: number; /** plot, then what it's shooting at */ aims: [number, number][]; /** who, then seconds their rounds stay hot, and at which step of a bench */ hot: [number, number, number][] }
 export type WorkEvent = { e: "built" | "upgraded" | "repaired" | "bench"; i: number; by: number } | { e: "strike"; at: THREE.Vector3; by: number } | { e: "shell"; at: THREE.Vector3; by: number };
@@ -75,33 +82,37 @@ export function shellsOf(at: THREE.Vector3, level: number): THREE.Vector3[] {
 export class Works {
   money = POT; readonly plots: Plot[]; readonly levels: number[]; readonly seats = new Map<number, number>(); /** what each turret is shooting at, by plot */ readonly aims = new Map<number, number>(); /** whose rounds are hot, for how much longer and from which step */ readonly hot = new Map<number, { left: number; level: number }>(); rest = 0;
   /** seconds until each may use a bench again */ private benched = new Map<number, number>(); private falling: { at: THREE.Vector3; t: number; by: Actor }[] = []; private guns = new Map<number, { z: Bot | null; look: number; cool: number }>();
-  /** who a turret's kills are down to */ private crew: Actor;
+  /** who a turret's kills are down to */ private crew: Actor; private flag: number;
   constructor(base: Base, readonly wards: Defenses, private horde: Horde | null = null, private tell: (e: WorkEvent) => void = () => {}, /** makes good the ground a strike is called on */ private roof: (p: THREE.Vector3) => THREE.Vector3 = (p) => p) {
     this.plots = plotsOf(base); this.levels = this.plots.map(() => 0);
-    wards.strip(); for (const f of base.fixtures) { const [wide, tall] = WORKS[f.kind].size; wards.add({ id: f.id, name: f.name, at: f.at, yaw: f.yaw, wide, tall, hp: WORKS[f.kind].tiers[0]!.hp }); }
+    wards.strip(); for (const f of base.fixtures) { const [wide, tall] = WORKS[f.kind].size; wards.add({ id: f.id, name: f.name, at: f.at, yaw: f.yaw, wide, tall, hp: WORKS[f.kind].tiers[0]!.hp }, f.kind === "flag"); } this.flag = this.plots.findIndex((p) => p.kind === "flag");
     this.crew = { id: 190, name: "Turret", team: 0, human: false, alive: true, life: 0, kills: 0, deaths: 0, heads: 0, assists: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), hurt: () => false, trace: () => null, head: (o: THREE.Vector3) => o.set(0, -99, 0), chest: (o: THREE.Vector3) => o.set(0, -99, 0) } as unknown as Actor;
   }
   tier(i: number): Tier | undefined { return WORKS[this.plots[i]!.kind].tiers[this.levels[i]! - 1]; }
+  /** How far the castle as a whole has come, 0 for the ruin it starts as. */
+  get stage() { return this.levels[this.flag] ?? 0; }
+  /** What seat a plot has, or nothing if there's nowhere on it to sit. */
+  mount(i: number): Mount | undefined { const { kind } = this.plots[i]!; return kind === "gun" || kind === "sentry" ? MOUNT[kind][this.levels[i]! - 1] : undefined; }
   /** Whether it's up and in one piece enough to use. */
   works(i: number) { return this.levels[i]! > 0 && this.wards.standing(i); }
   /** What money can do for this plot now, or null when it's as good as it gets. */
   job(i: number): Job | null {
     const w = this.wards.list[i]!, l = this.levels[i]!, { tiers } = WORKS[this.plots[i]!.kind], here = tiers[l - 1], next = tiers[l], share = here ? w.hp / w.full : 1;
     const mend = (): Job => ({ what: "repair", tier: here!, price: Math.max(5, Math.round((here!.price * MENDING * (1 - share)) / 5) * 5) });
-    if (!here) return { what: "build", tier: next!, price: next!.price }; if (share < SHABBY) return mend(); if (next) return { what: "upgrade", tier: next, price: next.price }; return share < 0.99 ? mend() : null;
+    if (!here) return { what: "build", tier: next!, price: next!.price }; if (share < SHABBY) return mend(); if (next && (i === this.flag || l <= this.stage)) return { what: "upgrade", tier: next, price: next.price }; if (share < 0.99) return mend(); return next ? { what: "upgrade", tier: next, price: next.price, needs: l } : null;
   }
   /** Spends it. `level` is what whoever asked saw there, so asking twice never pays twice. */
   build(i: number, level: number, what: Job["what"], by: number): boolean {
-    const plot = this.plots[i]; if (!plot || this.levels[i] !== level) return false; const j = this.job(i); if (!j || j.what !== what || j.price > this.money) return false;
-    this.money -= j.price; if (what !== "repair") this.levels[i]!++; this.wards.build(i, j.tier.hp); this.wards.set(i, j.tier.hp); this.tell({ e: what === "build" ? "built" : what === "upgrade" ? "upgraded" : "repaired", i, by }); return true;
+    const plot = this.plots[i]; if (!plot || this.levels[i] !== level) return false; const j = this.job(i); if (!j || j.needs || j.what !== what || j.price > this.money) return false;
+    this.money -= j.price; if (what !== "repair") this.levels[i]!++; if (i === this.flag) this.wards.stout = this.stage > 2 ? STOUT : 1; this.wards.build(i, j.tier.hp); this.wards.set(i, j.tier.hp); this.tell({ e: what === "build" ? "built" : what === "upgrade" ? "upgraded" : "repaired", i, by }); return true;
   }
   /** The plot nearest to somebody that's in reach, or -1. */
   near(p: THREE.Vector3, spare = 0) { let best = -1, bd = REACH + spare; this.plots.forEach((q, i) => { if (Math.abs(q.at.y - p.y) > 2.2) return; const d = Math.min(Math.hypot(q.at.x - p.x, q.at.z - p.z), this.wards.gap(i, p)); if (d < bd) { bd = d; best = i; } }); return best; }
   /** Whether somebody at `p` could have a hand on plot `i`. */
   reaches(i: number, p: THREE.Vector3) { const q = this.plots[i]; return !!q && Math.abs(q.at.y - p.y) < 4 && Math.min(q.at.distanceTo(p), this.wards.gap(i, p)) < REACH + LOOSE; }
   seatOf(id: number) { for (const [i, who] of this.seats) if (who === id) return i; return -1; }
-  /** Gets onto a mounted gun. One of you at a time. */
-  sit(i: number, id: number) { if (this.plots[i]?.kind !== "gun" || !this.works(i) || this.seats.has(i) || this.seatOf(id) >= 0) return false; this.seats.set(i, id); return true; }
+  /** Gets onto a mounted gun, or takes over a turret, which stops looking after itself until you're off it again. One of you at a time. */
+  sit(i: number, id: number) { if (!this.plots[i] || !this.mount(i) || !this.works(i) || this.seats.has(i) || this.seatOf(id) >= 0) return false; this.seats.set(i, id); return true; }
   leave(id: number) { const i = this.seatOf(id); if (i >= 0) this.seats.delete(i); }
   /** Uses a bench. Whoever shows it fills their pockets. */
   bench(i: number, id: number) { if (this.plots[i]?.kind !== "bench" || !this.works(i) || (this.benched.get(id) ?? 0) > 0) return false; const level = this.levels[i]!, { secs } = BENCH[level - 1]!; this.benched.set(id, BENCH_REST); if (secs) this.hot.set(id, { left: secs, level }); this.tell({ e: "bench", i, by: id }); return true; }
@@ -129,7 +140,7 @@ export class Works {
   }
   /** One turret: it looks for the nearest it can see, stays on it until it's down, and shoots. */
   private watch(i: number, dt: number, roll: () => number) {
-    if (!this.works(i)) { this.aims.delete(i); return; } const h = this.horde!, s = SENTRY[this.levels[i]! - 1]!; let g = this.guns.get(i); if (!g) this.guns.set(i, (g = { z: null, look: 0, cool: 0 }));
+    if (!this.works(i) || this.seats.has(i)) { this.aims.delete(i); this.guns.delete(i); return; } const h = this.horde!, s = SENTRY[this.levels[i]! - 1]!; let g = this.guns.get(i); if (!g) this.guns.set(i, (g = { z: null, look: 0, cool: 0 }));
     const from = V.copy(this.plots[i]!.at); from.y += HEIGHT.sentry; g.cool = Math.max(g.cool - dt, -dt);
     if ((g.look -= dt) <= 0 || (g.z && !g.z.alive)) {
       g.look = 0.3 + roll() * 0.1; const near = h.bots.filter((z) => z.alive && z.pos.distanceTo(from) < s.reach).sort((a, b) => a.pos.distanceToSquared(from) - b.pos.distanceToSquared(from)); g.z = near.find((z) => h.sees(from, z)) ?? null; if (g.z) this.aims.set(i, g.z.id); else this.aims.delete(i);

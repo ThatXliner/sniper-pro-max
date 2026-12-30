@@ -27,8 +27,8 @@ export async function field(map = HOME): Promise<Field> { const def = await load
 const STEP = 1 / 40, LOOK = 0.1;
 /** Seconds before the first of them gets anywhere from which there is no more waiting for a better round. */
 const HURRY = 10;
-/** What a builder puts up, in order, one step of everything before the next of any. The bench is left out, and so are the guns, which want somebody on them. */
-const ORDER = ["gate", "breach-w", "breach-e", "sentry-yard", "sentry-breach", "sentry-gate", "tower", "radio", "sentry-west", "postern", "drain", "watergate"];
+/** What a builder puts up, in order, one step of everything before the next of any, and the flag whenever the next step wants it. The bench is left out, and so are the guns, which want somebody on them. */
+const ORDER = ["gate", "breach-w", "breach-e", "sentry-yard", "sentry-breach", "sentry-gate", "tower", "radio", "sentry-west", "postern", "drain", "watergate", "flag"];
 /** Plays `seconds` of it, or until the sniper is dead. */
 export function survive({ base, world: map, nav }: Field, gun: Rifle, hand: Hand, seconds: number, seed = 1): Outcome {
   const roll = seeded(seed), world = map.apart(), pos = nav.footing(new THREE.Vector3(...base.perch), 3), eye = pos.clone().setY(pos.y + 1.62), o: Outcome = { lasted: 0, held: true, wave: 0, kills: 0, shots: 0, peak: 0, busy: 0, wards: 1, fell: 0, nearest: Infinity, took: 0, spent: 0, strikes: 0, spare: Infinity };
@@ -40,7 +40,7 @@ export function survive({ base, world: map, nav }: Field, gun: Rifle, hand: Hand
   const horde = new Horde(base, world, nav, () => [me], () => NOBODY, { came() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, step() {}, ward: (_i, w, was) => { if (was > 0 && w.hp <= 0) o.fell++; }, paid: (z, kind, by, soft) => works?.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1) }, roll, false);
   works = new Works(base, horde.wards, horde); const site = works;
   /** Where the money goes next: the first of these that's wanted. */
-  const plan = () => { const at = (id: string) => site.plots.findIndex((_, i) => horde.wards.list[i]!.plan.id === id), jobs = ORDER.map((id) => at(id)).filter((i) => i >= 0); for (const step of [1, 2, 3]) for (const i of jobs) { const j = site.job(i); if (j && (j.what === "repair" || site.levels[i]! < step)) return { i, j }; } return null; };
+  const plan = () => { const at = (id: string) => site.plots.findIndex((_, i) => horde.wards.list[i]!.plan.id === id), jobs = ORDER.map((id) => at(id)).filter((i) => i >= 0); for (const step of [1, 2, 3]) for (const i of jobs) { const j = site.job(i); if (!j || (j.what !== "repair" && site.levels[i]! >= step)) continue; const k = j.needs ? at("flag") : i; return { i: k, j: site.job(k)! }; } return null; };
   const spend = () => { const p = plan(); if (!p || p.j.price > site.money) return; const cost = p.j.price; if (site.build(p.i, site.levels[p.i]!, p.j.what, 1)) { o.spent += cost; walk = 4; } };
   const hail = () => { if (!site.radio || site.rest > 0) return; const s = STRIKE[site.radio - 1]!; let best: THREE.Vector3 | null = null, most = 5; for (const z of horde.bots) { if (!z.alive || !horde.sees(eye, z)) continue; const n = horde.bots.filter((q) => q.alive && q.pos.distanceTo(z.pos) < s.spread).length; if (n > most) { most = n; best = z.pos; } } if (best && site.call(best, me)) o.strikes++; };
   const key = (z: Bot) => z.id * 1e4 + z.life, seen = new Map<number, { since: number; at: number; clear: boolean }>(), owed = new Map<number, number>(), flying: { z: Bot; life: number; t: number; h: Hit }[] = [], aim = new THREE.Vector3();

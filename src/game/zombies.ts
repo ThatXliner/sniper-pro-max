@@ -45,21 +45,22 @@ export { BASES, HOME, baseOf, type Base, type Fixture, type WardPlan } from "./b
 export type Wear = "whole" | "cracked" | "failing" | "gone";
 export const wearOf = (hp: number, full: number): Wear => (hp <= 0 ? "gone" : hp < full * 0.34 ? "failing" : hp < full * 0.67 ? "cracked" : "whole");
 /** One defence as it stands. */
-export interface Ward { plan: WardPlan; hp: number; /** the most it can have as it's built now: nothing for one that isn't up yet */ full: number; /** it's only a thing to break, and stands in nobody's way */ slight: boolean; /** what makes it solid while it stands */ block: Block; at: THREE.Vector3 }
+export interface Ward { plan: WardPlan; hp: number; /** the most it can have as it's built now: nothing for one that isn't up yet */ full: number; /** it's only a thing to break, and stands in nobody's way */ slight: boolean; /** nothing they do can touch it */ safe: boolean; /** what makes it solid while it stands */ block: Block; at: THREE.Vector3 }
 /** The share of its health a defence gets back in the lull between waves, standing or not. */
 export const MEND = 0.35;
 
 /** Every breakable part of a base. Anything that hurts one, a bomber now, a strike or a turret's own health later, goes through `hurt` or `blast`. */
 export class Defenses {
   readonly list: Ward[];
+  /** the share of any damage that gets through to them */ stout = 1;
   /** goes up whenever one falls or stands again, so routes are found afresh */ version = 0;
   /** @param world what they stand in: a standing one is a block there. Without one they only keep count */
   constructor(plans: readonly WardPlan[], private world: Collision | null = null, private changed: (i: number, w: Ward, was: number) => void = () => {}) {
-    this.list = plans.map((plan) => { const ux = Math.cos(plan.yaw), uz = -Math.sin(plan.yaw), [x, y, z] = plan.at; return { plan, hp: plan.hp, full: plan.hp, slight: false, at: vec(plan.at), block: { x, y, z, ux, uz, wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "wood", team: 0 } }; });
+    this.list = plans.map((plan) => { const ux = Math.cos(plan.yaw), uz = -Math.sin(plan.yaw), [x, y, z] = plan.at; return { plan, hp: plan.hp, full: plan.hp, slight: false, safe: false, at: vec(plan.at), block: { x, y, z, ux, uz, wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "wood", team: 0 } }; });
     for (const w of this.list) this.world?.blocks.push(w.block); this.world?.stir();
   }
   /** One more thing to break that isn't a barricade, not up yet. */
-  add(plan: WardPlan) { const [x, y, z] = plan.at; this.list.push({ plan, hp: 0, full: 0, slight: true, at: vec(plan.at), block: { x, y, z, ux: Math.cos(plan.yaw), uz: -Math.sin(plan.yaw), wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "panel", team: 0 } }); }
+  add(plan: WardPlan, safe = false) { const [x, y, z] = plan.at; this.list.push({ plan, hp: 0, full: 0, slight: true, safe, at: vec(plan.at), block: { x, y, z, ux: Math.cos(plan.yaw), uz: -Math.sin(plan.yaw), wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "panel", team: 0 } }); }
   /** Nothing is up yet, and nothing has been lost. */
   strip() { this.clear(); for (const w of this.list) w.hp = w.full = 0; this.version++; }
   /** How much one can take from now on. Less than it has, and it loses the rest. */
@@ -72,7 +73,7 @@ export class Defenses {
     if (was > 0 !== next > 0) this.version++; this.changed(i, w, was);
   }
   /** Takes `damage` off one. True when that brought it down. */
-  hurt(i: number, damage: number) { const w = this.list[i]; if (!w || w.hp <= 0 || damage <= 0) return false; this.set(i, w.hp - damage); return w.hp <= 0; }
+  hurt(i: number, damage: number) { const w = this.list[i]; if (!w || w.safe || w.hp <= 0 || damage <= 0) return false; this.set(i, w.hp - damage * this.stout); return w.hp <= 0; }
   /** Something went off at `at`: every defence in reach loses up to `breach`, less the farther off it is. */
   blast(at: THREE.Vector3, radius: number, breach: number) { this.list.forEach((w, i) => { const d = this.gap(i, at); if (d < radius) this.hurt(i, breach * (1 - d / radius)); }); }
   /** The lull between waves: each gets back a share of what it's made of. */
@@ -80,9 +81,9 @@ export class Defenses {
   /** Metres from `p` to the nearest part of one, flat. */
   gap(i: number, p: THREE.Vector3) { const { block: b, at } = this.list[i]!, along = THREE.MathUtils.clamp((p.x - at.x) * b.ux + (p.z - at.z) * b.uz, -b.wide, b.wide); return Math.hypot(p.x - at.x - along * b.ux, p.z - at.z - along * b.uz, Math.max(0, at.y - 1 - p.y, p.y - at.y - b.tall)); }
   /** The standing one that `p` is right up against, or -1. */
-  against(p: THREE.Vector3, reach: number) { for (let i = 0; i < this.list.length; i++) if (this.standing(i) && this.gap(i, p) < reach) return i; return -1; }
+  against(p: THREE.Vector3, reach: number) { for (let i = 0; i < this.list.length; i++) if (this.standing(i) && !this.list[i]!.safe && this.gap(i, p) < reach) return i; return -1; }
   /** The standing one nearest to `p`, which is what a bomber goes for, or null with nothing up. */
-  nearest(p: THREE.Vector3): { at: THREE.Vector3; gap: number } | null { let best: { at: THREE.Vector3; gap: number } | null = null; this.list.forEach((w, i) => { if (w.hp <= 0) return; const gap = this.gap(i, p); if (!best || gap < best.gap) best = { at: w.at, gap }; }); return best; }
+  nearest(p: THREE.Vector3): { at: THREE.Vector3; gap: number } | null { let best: { at: THREE.Vector3; gap: number } | null = null; this.list.forEach((w, i) => { if (w.hp <= 0 || w.safe) return; const gap = this.gap(i, p); if (!best || gap < best.gap) best = { at: w.at, gap }; }); return best; }
   /** How much worse than open ground a step at x,z is: standing defences are in the way, so the way round through a gap is taken when there is one. */
   toll = (x: number, z: number) => { for (const w of this.list) if (w.hp > 0 && Math.hypot(x - w.at.x, z - w.at.z) < w.plan.wide + 0.6) return TOLL; return 1; };
   /** Takes them out of the world they stood in. */

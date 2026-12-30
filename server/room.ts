@@ -18,7 +18,7 @@ import { AGAIN, BREAK, EVERY, GRACE, IDLE, MOST, QUIET, most, RULES, r2, r3, set
 import { LIVE, botsFor, fresh, mend, playable, strike, type Rules } from "../src/net/rules";
 import { BETWEEN, stepAt } from "../src/net/poll";
 import { BREEDS, Downs, Horde, REVIVE, ZOMBIES, baseOf } from "../src/game/zombies";
-import { MOUNT, Works, skyward, type Job } from "../src/game/works";
+import { Works, skyward, type Job } from "../src/game/works";
 import { cardOf } from "../src/world/catalogue";
 import type { MapDef } from "../src/world/kit";
 import type { Rated } from "../src/net/glicko";
@@ -393,5 +393,5 @@ export class Room {
     if (m.t === "build") w.build(m.i, m.level, m.what as Job["what"], g.id); else if (m.t === "sit") w.sit(m.i, g.id); else w.bench(m.i, g.id);
   }
   /** The most a hit of theirs can take in a run: a mounted gun's needs them on it, and hot rounds count for more. */
-  private armed(g: Guest, gun: string, zone: Zone, metres: number) { const w = this.works, i = w ? w.seatOf(g.id) : -1; if (gun === MOUNTED.name) return i < 0 ? 0 : MOUNTED.damage[zone] * MOUNT[w!.levels[i]! - 1]!.damage; return most(gun, zone, metres) * (w?.times(g.id) ?? 1); }
+  private armed(g: Guest, gun: string, zone: Zone, metres: number) { const w = this.works, i = w ? w.seatOf(g.id) : -1; if (gun === MOUNTED.name) return i < 0 ? 0 : MOUNTED.damage[zone] * (w!.mount(i)?.damage ?? 0); return most(gun, zone, metres) * (w?.times(g.id) ?? 1); }
 }
