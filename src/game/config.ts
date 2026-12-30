@@ -363,6 +363,8 @@ export const LOBBY: readonly { level: Difficulty; share: number }[] = [{ level: 
 export const GROWN = 30;
 /** How far from where they start to `GROWN`, 0 to 1, bots are for somebody at `level`. */
 export const grownBy = (level: number) => Math.min(1, Math.max(0, (level - 1) / (GROWN - 1)));
+/** The one level that stands for a room of people. Nobody counts for more than `GROWN`, so one veteran doesn't make it hard for a room of beginners. */
+export const typicalLevel = (levels: readonly number[]) => (levels.length ? 1 + ((GROWN - 1) * levels.reduce((n, l) => n + grownBy(l), 0)) / levels.length : 1);
 /** Bots of this skill against somebody at `level`: they keep up with you until `GROWN`. */
 export function seasoned(s: BotSkill, level: number): BotSkill {
   const t = grownBy(level); if (!s.grown || !t) return s;

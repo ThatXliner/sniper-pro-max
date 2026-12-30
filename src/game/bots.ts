@@ -246,6 +246,9 @@ export class Squad implements Cast {
   put(team: 0 | 1, at: THREE.Vector3, yaw: number) { const b = this.add(team); b.home = { at: at.clone(), yaw }; this.spawn(b); animate(b, 0, () => {}); return b; }
   /** Makes them all this good from now on. What they'd worked out about anyone is forgotten. */
   train(skill: BotSkill) { this.skills = [skill, skill]; this.lobby = []; for (const b of this.bots) b.skill = this.deal(b.nerve, b.team); this.haunts[0] = new Haunts(skill.camp); this.haunts[1] = new Haunts(skill.camp); this.duo = [null, null]; for (const b of this.bots) if (b.brain.do === "bait") b.brain = { do: "think" }; }
+  /** Makes them this good from their next life, so nobody changes in the middle of a fight. Who they are and what they know stays. */
+  season(skill: BotSkill) { this.skills = [skill, skill]; for (const b of this.bots) this.stale.add(b); }
+  private stale = new WeakSet<Bot>();
   /** How often its legs did each thing, for the reports. */
   get tally() { return this.ground.tally; }
   /** The way there, with the jumps and climbs in it if it knows them. */
@@ -281,7 +284,7 @@ export class Squad implements Cast {
       for (const p of this.people()) if (p !== who && p.alive && p.team !== b.team && p.pos.distanceTo(s) < 14) v -= 5;
       if (v > bs) { bs = v; best = s; }
     }
-    const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return;
+    const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return; if (this.stale.delete(b)) b.skill = this.deal(b.nerve, b.team);
     b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.focus.reset(this.wide(b)); b.flinch = 0; b.blind = -9; b.flee = null; b.steady = Math.random() < b.skill.steady;
     b.wound = b.felt = b.mind = b.burnt = b.lost = b.fog = b.flick = b.nerved = b.shrug = b.steeled = null; b.snap = Math.random() < b.skill.quick; b.spot.clear(); b.quarry = undefined; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.cook = null; b.manner = new Manner();
     const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, last: b.life > 1 ? was : null })); if (b.held !== was || b.life === 1) this.hooks.arm(b);

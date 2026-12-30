@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { Room, type Ground, type Guest } from "../server/room";
 import { Collision } from "../src/engine/world";
-import { HEAL, NADES, PAINTS, RIFLES, fade } from "../src/game/config";
+import { DIFFICULTY, GROWN, HEAL, NADES, PAINTS, RIFLES, fade, seasoned } from "../src/game/config";
 import { DEEDS } from "../src/game/manner";
 import { Nav } from "../src/game/nav";
 import { BREAK, GOAL, IDLE, RULES, SEATS, TICKS, cleanName, readUp, type Down } from "../src/net/protocol";
@@ -205,6 +205,26 @@ test("a level is told to everyone, clamped at the door, and a browser that sends
   const heard = b.got.length; room.hear(a.g, readUp(JSON.stringify({ t: "lv", n: 77 }))!); expect(b.got.length).toBe(heard);
   room.hear(a.g, readUp(JSON.stringify({ t: "lv", n: 2.5 }))!); expect(a.g.level).toBe(0); expect(readUp(JSON.stringify({ t: "lv", n: 1e9 }))).toBeNull(); expect(readUp(JSON.stringify({ t: "lv", n: "high" }))).toBeNull(); expect(readUp(JSON.stringify({ t: "lv" }))).toBeNull();
   const c = enter(room, "c"); expect(seatsOf(c).find((x) => x.name === "b")!.level).toBe(42); expect(seatsOf(c).find((x) => x.name === "a")!.level).toBeUndefined();
+});
+
+describe("bots keep up with the people in the room", () => {
+  const sweat = DIFFICULTY.sweaty.react, best = seasoned(DIFFICULTY.normal, GROWN).react, start = DIFFICULTY.normal.react;
+  /** How quickly the room's Normal bots react, leaving its sweats out. Everyone is given a new life first. */
+  const react = (room: Room) => { for (const b of room.squad.bots) { b.alive = false; b.brain = { do: "dead", at: -99 }; } run(room, 0.2); const all = room.squad.bots.filter((b) => b.skill.react !== sweat).map((b) => b.skill.react); expect(all.length).toBeGreaterThan(0); expect(new Set(all).size).toBe(1); return all[0]!; };
+  const join = (room: Room, level: number, rank: number | null = null) => room.join("p", () => {}, undefined, level, rank);
+  test("they go by the average, and by a rank before a level", () => {
+    const room = new Room("t", ground), a = join(room, 1); expect(react(room)).toBe(start);
+    const b = join(room, 200); expect(react(room)).toBeCloseTo((start + best) / 2);
+    room.leave(a); expect(react(room)).toBeCloseTo(best); room.leave(b);
+    join(room, 200, 1); expect(react(room)).toBe(start); join(room, 1, GROWN); expect(react(room)).toBeCloseTo((start + best) / 2);
+  });
+  test("levelling up in the room counts, but nobody changes in the middle of a life", () => {
+    const room = new Room("t", ground), g = join(room, 1); react(room); const up = room.squad.bots.filter((b) => b.alive), was = up.map((b) => b.skill); expect(up.length).toBeGreaterThan(0);
+    room.hear(g, { t: "lv", n: GROWN }); expect(up.map((b) => b.skill)).toEqual(was); expect(react(room)).toBeCloseTo(best);
+  });
+  test("a room set to another level stays at it, sweats and all", () => {
+    const room = new Room("t", ground, "chill"); join(room, 200); expect(react(room)).toBe(DIFFICULTY.chill.react); expect(room.squad.bots.some((b) => b.skill.react === sweat)).toBe(true);
+  });
 });
 
 describe("coming back", () => {

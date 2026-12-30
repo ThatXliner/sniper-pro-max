@@ -5,7 +5,7 @@ import { Credit } from "../src/game/credit";
 import { cleanLevel } from "../src/game/level";
 import { Bot, Squad } from "../src/game/bots";
 import { Bullets } from "../src/game/bullets";
-import { DIFFICULTY, FINAL, LOBBY, HEAL, NADES, RIFLES, earshot, healed, weaponOf, type Difficulty, type Held, type NadeId, type Tool } from "../src/game/config";
+import { DIFFICULTY, FINAL, LOBBY, HEAL, NADES, RIFLES, earshot, healed, seasoned, typicalLevel, weaponOf, type Difficulty, type Held, type NadeId, type Tool } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import type { Nav } from "../src/game/nav";
 import { blown, nearest, type Sheet } from "../src/game/panes";
@@ -57,7 +57,7 @@ export class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); 
 
 /** A person in a room. Where they are is their word; whether they live is the room's. */
 export class Guest implements Person {
-  readonly human = true; level = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); life = 0; notice = 0; decoy: Person["decoy"] = null;
+  readonly human = true; level = 0; /** the level their rank is worth, or null if they have none. The bots go by this before `level` */ rank: number | null = null; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); life = 0; notice = 0; decoy: Person["decoy"] = null;
   pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; /** when somebody last killed them in this match */ diedAt = -Infinity; /** they paused in the middle of a life, which they may still give up */ paused = false; /** when they last raised a wall */ walled = -9; /** when they were last told to come back */ told = -9; /** what they've thrown that hasn't landed yet */ thrown: { w: string; at: number; o: THREE.Vector3 }[] = []; /** shots and blasts of theirs that could still break a pane, and when they last broke some */ sent: { at: number; o: V; d: V }[] = []; blasts: { at: number; p: V; kind: NadeId }[] = []; broke: number[] = []; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; /** whose clothes they have on, once they've said */ tool?: Tool;
   /** what this room makes of a hit on them */ strike: (h: Hit) => number = (h) => h.damage;
   /** cues they may still send, and when that was worked out */ private cues = CUES; private cued = 0;
@@ -98,7 +98,7 @@ export class Room {
       panes: { list: this.ground.panes ?? [], onPane: (c, dir, hard) => this.smash(c.i, c.point, dir.clone().multiplyScalar(hard)) },
     });
     const levels = this.botLevels;
-    this.squad = new Squad(def, collision, nav, levels ? [DIFFICULTY[levels[0]], DIFFICULTY[levels[1]]] : DIFFICULTY[this.rules.skill], () => this.people, this.bullets, {
+    this.squad = new Squad(def, collision, nav, levels ? [DIFFICULTY[levels[0]], DIFFICULTY[levels[1]]] : this.skill, () => this.people, this.bullets, {
       shot: (b, round) => { this.quiet = 0; this.tell({ t: "shot", id: b.id, o: flat(round.origin), d: unit(round.dir), speed: r2(round.speed), drop: b.gun.drop, w: b.gun.id, left: b.mag, ...(b.gun.suppressed ? { quiet: true } : {}) }); },
       arm: (b) => this.tell({ t: "hold", id: b.id, held: b.held }),
       nade: (b, n, kind, p, v) => this.tell({ t: "nade", id: b.id, n, kind, p: flat(p), v: flat(v) }),
@@ -110,6 +110,10 @@ export class Room {
     }, () => new Bones(soldier), [botsFor(this.rules, 0, this.count(0)), botsFor(this.rules, 1, this.count(1))], levels ? "nobody" : "both sides", this.open ? LOBBY.map(({ level, share }) => ({ skill: DIFFICULTY[level], share })) : []);
     this.squad.rule(this.rules);
   }
+  /** How good the room's bots are: its own level, grown as far as the people in it have. */
+  private get skill() { return seasoned(DIFFICULTY[this.rules.skill], typicalLevel(this.people.map((p) => p.rank ?? p.level))); }
+  /** Somebody came, went or got better, so the bots keep up. */
+  private reseason() { if (!this.lobby && !this.botLevels) this.squad.season(this.skill); }
   /** Seats nobody has yet on this team. */
   private free(team: Team) { return this.rules.sides[team].seats - this.count(team); }
   get full() { return this.free(0) <= 0 && this.free(1) <= 0; }
@@ -140,10 +144,10 @@ export class Room {
     while (have > want && this.squad.drop(team)) have--; while (have < want) { this.squad.add(team); have++; }
   }
 
-  join(name: string, send: (m: Down) => void, want?: Team, level = 0): Guest {
+  join(name: string, send: (m: Down) => void, want?: Team, level = 0, rank: number | null = null): Guest {
     const a = this.count(0), b = this.count(1), open = [this.free(0) > 0, this.free(1) > 0], even: Team = open[0] && (!open[1] || a <= b) ? 0 : 1, team = want !== undefined && open[want] ? want : even;
     const taken = new Set(this.seats().map((s) => s.name)); let n = name || "Guest"; for (let i = 2; taken.has(n); i++) n = `${name || "Guest"} ${i}`;
-    const g = new Guest(this.nextId++, n, team, send); g.strike = (h) => strike(this.rules, h.zone, h.weapon, h.damage); g.level = cleanLevel(level); g.heard = g.played = this.now; this.people.push(g); this.owner ??= g; this.fill(team);
+    const g = new Guest(this.nextId++, n, team, send); g.strike = (h) => strike(this.rules, h.zone, h.weapon, h.damage); g.level = cleanLevel(level); g.rank = rank; g.heard = g.played = this.now; this.people.push(g); this.owner ??= g; this.reseason(); this.fill(team);
     this.welcome(g); this.tell({ t: "seats", seats: this.seats() }, g);
     if (this.ranked && this.full && !this.begun) { this.begun = true; this.fresh(); }
     return g;
@@ -154,7 +158,7 @@ export class Room {
     const i = this.people.indexOf(g); if (i < 0) return;
     // somebody in a ranked match who drops out keeps their seat for a while
     if (this.match && !this.done) { g.gone = this.now; g.send = () => {}; this.away(g); return; }
-    this.people.splice(i, 1); this.ballots?.drop(g.id); if (!this.lobby) for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.fill(g.team); this.tell({ t: "seats", seats: this.seats() });
+    this.people.splice(i, 1); this.reseason(); this.ballots?.drop(g.id); if (!this.lobby) for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.fill(g.team); this.tell({ t: "seats", seats: this.seats() });
     if (g === this.owner) { this.owner = this.people[0] ?? null; if (this.grounds) this.post(); }
   }
   /** Tells everyone how a private room stands. */
@@ -272,7 +276,7 @@ export class Room {
     else if (m.t === "shot") { if (this.ranked && !record(g, this.now, m)) return; this.quiet = 0; g.sent = [...g.sent.filter((s) => this.now - s.at < FLY), { at: this.now, o: m.o, d: m.d }].slice(-60); if (weaponOf(m.w)?.throws) { g.thrown.push({ w: m.w, at: this.now, o: vec(m.o) }); if (g.thrown.length > 60) g.thrown.shift(); } this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, left: m.left, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), earshot(weaponOf(m.w), m.quiet), weaponOf(m.w)?.cycle ?? 0); }
     else if (m.t === "act") { if (!g.alive) return; if (m.a === "reload") this.squad.reloading(g); this.tell({ t: "act", id: g.id, a: m.a, had: m.had, from: m.from }, g); }
     else if (m.t === "splat") this.splat(g, m);
-    else if (m.t === "lv") { const n = cleanLevel(m.n); if (n !== g.level) { g.level = n; this.tell({ t: "level", id: g.id, n }); } }
+    else if (m.t === "lv") { const n = cleanLevel(m.n); if (n !== g.level) { g.level = n; this.reseason(); this.tell({ t: "level", id: g.id, n }); } }
     else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }
     else if (m.t === "wear") { if (m.tool === g.tool) return; g.tool = m.tool; this.tell({ t: "wear", id: g.id, tool: m.tool }, g); }
     else if (m.t === "fade") { g.ledger.leap(this.now); if (g.alive) this.tell({ t: "fade", id: g.id }, g); }

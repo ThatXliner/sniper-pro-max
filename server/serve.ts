@@ -1,7 +1,9 @@
 import { statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { ratingAsLevel } from "../src/game/botrank";
 import { cleanLevel } from "../src/game/level";
+import { PLACED } from "../src/net/glicko";
 import { TICKS, cleanCode, cleanName, isDifficulty, isKind, readUp, type Down, type Kind } from "../src/net/protocol";
 import type { Hail } from "../src/net/queue";
 import { CATALOGUE, cardOf } from "../src/world/catalogue";
@@ -16,7 +18,7 @@ import { Room, type Ground, type Guest } from "./room";
 
 /** Enough for friends and strangers, not enough to melt the machine. */
 const ROOMS: Record<Kind, number> = { live: 8, ranked: 64 }, SOCKETS = 80, TALK = 150;
-interface Talk { kind: Kind | "queue"; map: string; code: string; /** the public room asked for by its number, or "" for the fullest */ at: string; name: string; level: number; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number; /** the account, for a ranked match or the queue for one */ user: number; seeker: Seeker | null }
+interface Talk { kind: Kind | "queue"; map: string; code: string; /** the public room asked for by its number, or "" for the fullest */ at: string; name: string; level: number; /** the level their rank is worth, or null without one */ rank: number | null; bots: string | null; room: Room | null; guest: Guest | null; said: number; since: number; /** the account, for a ranked match or the queue for one */ user: number; seeker: Seeker | null }
 const TYPES: Record<string, string> = { js: "text/javascript", glb: "model/gltf-binary", wav: "audio/wav", webm: "audio/webm", webp: "image/webp", woff2: "font/woff2", json: "application/json", css: "text/css", html: "text/html; charset=utf-8", bin: "application/octet-stream", svg: "image/svg+xml", png: "image/png", webmanifest: "application/manifest+json" };
 
 /** Serves the built game and runs its live matches, until it's stopped. */
@@ -88,8 +90,8 @@ export async function serve() {
         const host = URL.parse(req.headers.get("origin") ?? "")?.host ?? ""; if (host !== req.headers.get("host") && !/^(localhost|127\.0\.0\.1)(:|$)/.test(host)) return new Response("Wrong site", { status: 403 });
         if (srv.pendingWebSockets >= SOCKETS) return new Response("Full", { status: 503 });
         // ranked is for accounts, and goes by the account's name
-        const kind = url.pathname === "/ranked" ? "queue" : q.get("kind"), me = kind === "queue" || kind === "ranked" ? accounts.userOf(req) : null; if ((kind === "queue" || kind === "ranked") && !me) return new Response("Sign in", { status: 401 });
-        const data: Talk = { kind: kind === "queue" ? kind : isKind(kind) ? kind : "live", map: q.get("map") ?? "", code: cleanCode(q.get("room")) || "open", at: cleanCode(q.get("at")), name: me?.name ?? cleanName(q.get("name")), level: cleanLevel(q.get("lv")), bots: q.get("bots"), room: null, guest: null, said: 0, since: 0, user: me?.id ?? 0, seeker: null };
+        const kind = url.pathname === "/ranked" ? "queue" : q.get("kind"), signed = accounts.userOf(req), me = kind === "queue" || kind === "ranked" ? signed : null, stands = signed && accounts.ratings.standing(signed.id); if ((kind === "queue" || kind === "ranked") && !me) return new Response("Sign in", { status: 401 });
+        const data: Talk = { kind: kind === "queue" ? kind : isKind(kind) ? kind : "live", map: q.get("map") ?? "", code: cleanCode(q.get("room")) || "open", at: cleanCode(q.get("at")), name: me?.name ?? cleanName(q.get("name")), level: cleanLevel(q.get("lv")), rank: stands && stands.rd <= PLACED ? ratingAsLevel(stands.r) : null, bots: q.get("bots"), room: null, guest: null, said: 0, since: 0, user: me?.id ?? 0, seeker: null };
         return srv.upgrade(req, { data }) ? undefined : new Response("Expected a WebSocket", { status: 426 });
       }
       // everyone arrives through the tunnel, which says where from
@@ -117,7 +119,7 @@ export async function serve() {
             if (!still()) return;
           }
           d.room = seat(d.kind, d.code, d.bots, ground); if (!d.room) return full();
-        } d.guest = d.kind === "ranked" ? d.room.arrive(d.user, d.name, send, d.level) : d.room.join(d.name, send, undefined, d.level); if (!d.guest) { d.room = null; full(); }
+        } d.guest = d.kind === "ranked" ? d.room.arrive(d.user, d.name, send, d.level) : d.room.join(d.name, send, undefined, d.level, d.rank); if (!d.guest) { d.room = null; full(); }
       },
       message(ws, raw) {
         const d = ws.data, now = performance.now(); if (now - d.since > 1000) { d.since = now; d.said = 0; } if (++d.said > TALK) { ws.close(1008, "Too much"); return; }
