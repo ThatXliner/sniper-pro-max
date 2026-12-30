@@ -47,7 +47,9 @@ import { gallery, paused as held } from "./tutorial";
 type Opt<T> = { v: T; label: string; note?: string };
 /** What each kind of legs can do, under its button. */
 const LEGS = { classic: "Sprint, slide, dive, hop, climb.", flow: "Adds wall running, jumping off walls and a double jump." };
-type Page = "none" | "controls" | "settings" | "credits" | "howto" | "stats" | "account" | "highlights" | "loadout" | "character" | "tutorial" | Drawer;
+/** The parts of the Settings page. */
+const PARTS = { game: "Game", controls: "Controls", graphics: "Graphics", sound: "Sound" } as const; type Part = keyof typeof PARTS;
+type Page = "none" | "settings" | "credits" | "howto" | "stats" | "account" | "highlights" | "loadout" | "character" | "tutorial" | Drawer;
 /** The pages that open beside the loadout card, over the home screen. */
 const DRAWERS = ["bots", "ranked", "friends", "rooms"] as const; type Drawer = (typeof DRAWERS)[number];
 const drawn = (p: Page): p is Drawer => (DRAWERS as readonly string[]).includes(p);
@@ -137,7 +139,7 @@ export class Menu {
     if (e.code.startsWith("Arrow") && (e.target as HTMLElement).closest(".wall")) return;
     if (e.code === "Escape" && this.panel !== "none") { if (this.panel !== "loadout" || !this.bench.back()) this.go("none"); return; }
     if (e.code === "Escape" && this.watching && this.reel?.root.isConnected) { this.skip(); return; }
-    if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel === "tutorial") { if (this.picked.size && this.phase === "menu") this.learn([...this.picked]); } else if (!e.repeat && this.panel !== "controls") this.primary(); return; }
+    if (e.code === "Space") { e.preventDefault(); if (!e.repeat && this.panel === "tutorial") { if (this.picked.size && this.phase === "menu") this.learn([...this.picked]); } else if (!e.repeat && this.panel !== "settings") this.primary(); return; }
     if (this.panel === "loadout") { this.bench.key(e); return; } if (this.panel === "character") { this.cast.key(e); return; }
     // a gun is only picked from the card's loadout screen at home, where there's no row of them
     if (this.panel === "none" && this.phase !== "menu") { const n = this.s.loadouts.length, d = gunOn(e.code), by = e.code === "ArrowRight" ? 1 : e.code === "ArrowLeft" ? n - 1 : 0; if (this.s.loadouts[d]) this.pick(d); else if (by) { this.pick((this.s.pick + by) % n); e.preventDefault(); } }
@@ -276,13 +278,25 @@ export class Menu {
       if (box) { const g = this.grounds ??= new MapPicker((id) => this.resettle(id)); g.show(s.sandboxMap); k.append(opts, g.root); return k; } }
     k.append(opts); return k;
   }
+  /** Which part of Settings is open. */ private part: Part = "game";
   private settings() {
-    const s = this.s, g = this.game, d = h("section", "sheet", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`;
-    d.append(this.choice("Legs", [{ v: "flow", label: "Flow", note: LEGS.flow }, { v: "classic", label: "Classic", note: LEGS.classic }], s.legs, (v) => { s.legs = v; }), this.named(), this.slider("Mouse sensitivity", Math.log(s.sens), Math.log(SENS.min), Math.log(SENS.max), 0.005, (v) => (s.sens = +Math.exp(v).toPrecision(3)), (v) => `${Math.exp(v).toFixed(2)}, ${((TURN * Math.exp(v) * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct), this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
-      this.graphics(),
-      this.choice("Mouse wheel", [{ v: "kinetic", label: "Kinetic" }, { v: "discrete", label: "Discrete" }], s.wheel, (v) => { s.wheel = v; g.input.wheelMode = v; }, "Kinetic: one roll of the wheel swaps guns once, however many clicks it has. Let it rest a moment to swap back.\nDiscrete: every click of the wheel is a swap."),
-      this.toggle("Enemy markers", s.markers, (v) => (s.markers = v), "A mark over enemies you can see, offline only."), this.toggle("Centre dot", s.dot, (v) => (s.dot = v), "A dot in the middle of the screen when you aren't scoped."), this.toggle("Speed effects", s.speedFx, (v) => (s.speedFx = v), "Colour fringe, a wider view and action lines in slides and big jumps."), this.toggle("FPS counter", s.fps, (v) => (s.fps = v)), this.toggle("Toggle scope", s.toggleAds, (v) => (s.toggleAds = v), "Right click scopes in and out, so you don't have to hold it."), this.toggle("System pointer speed", s.systemMouse, (v) => { s.systemMouse = v; g.input.raw = !v; }, "Uses the pointer speed and acceleration set in your computer's settings. Off, the game reads your mouse directly."), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)), this.toggle("Keep highlights", s.clips, (v) => (s.clips = v), "Keeps your best moments after a match."), this.sounds());
-    return d;
+    const s = this.s, g = this.game, d = h("section", "sheet settings", "<h2>Settings</h2>"), vol = () => g.audio.setVolume(s.volume, s.music), pct = (v: number) => `${Math.round(v * 100)}%`, tabs = h("div", "opts parts"); tabs.role = "group"; tabs.ariaLabel = "Settings"; d.append(tabs);
+    for (const id of Object.keys(PARTS) as Part[]) {
+      const b = button(id === this.part ? "on" : "", PARTS[id], () => { this.part = id; this.asking = null; this.said = ""; d.scrollTop = 0; this.click(); this.render(); this.root.querySelector<HTMLElement>(`[data-part="${id}"]`)?.focus(); }); b.dataset.part = id; b.ariaPressed = String(id === this.part); tabs.append(b);
+    }
+    const parts: Record<Part, () => HTMLElement[]> = {
+      game: () => [
+        this.choice("Legs", [{ v: "flow", label: "Flow", note: LEGS.flow }, { v: "classic", label: "Classic", note: LEGS.classic }], s.legs, (v) => { s.legs = v; }), this.named(),
+        this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
+        this.toggle("Enemy markers", s.markers, (v) => (s.markers = v), "A mark over enemies you can see, offline only."), this.toggle("Centre dot", s.dot, (v) => (s.dot = v), "A dot in the middle of the screen when you aren't scoped."), this.toggle("Speed effects", s.speedFx, (v) => (s.speedFx = v), "Colour fringe, a wider view and action lines in slides and big jumps."), this.toggle("Keep highlights", s.clips, (v) => (s.clips = v), "Keeps your best moments after a match.")],
+      controls: () => [
+        this.slider("Mouse sensitivity", Math.log(s.sens), Math.log(SENS.min), Math.log(SENS.max), 0.005, (v) => (s.sens = +Math.exp(v).toPrecision(3)), (v) => `${Math.exp(v).toFixed(2)}, ${((TURN * Math.exp(v) * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct),
+        this.choice("Mouse wheel", [{ v: "kinetic", label: "Kinetic" }, { v: "discrete", label: "Discrete" }], s.wheel, (v) => { s.wheel = v; g.input.wheelMode = v; }, "Kinetic: one roll of the wheel swaps guns once, however many clicks it has. Let it rest a moment to swap back.\nDiscrete: every click of the wheel is a swap."),
+        this.toggle("Toggle scope", s.toggleAds, (v) => (s.toggleAds = v), "Right click scopes in and out, so you don't have to hold it."), this.toggle("System pointer speed", s.systemMouse, (v) => { s.systemMouse = v; g.input.raw = !v; }, "Uses the pointer speed and acceleration set in your computer's settings. Off, the game reads your mouse directly."), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)), this.keys()],
+      graphics: () => [this.graphics(), this.toggle("FPS counter", s.fps, (v) => (s.fps = v))],
+      sound: () => [this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.sounds()],
+    };
+    d.append(...parts[this.part]()); return d;
   }
   /** Whether the controls under the graphics presets are out. */ private advanced = false;
   private graphics() {
@@ -325,8 +339,9 @@ export class Menu {
       if (n !== null && n >= 100) { this.s.sens = Math.min(SENS.max, Math.max(SENS.min, (Math.PI * 2) / (n * TURN))); this.save(); this.render(); } else b.textContent = n === null ? "Match my turn" : "Too short. Try again";
     }; d.append(b, info("To copy your favorite FPS game, find how far you slide the mouse there for one full turn. Then press this, slide it that far and click.", "matching your turn")); return d;
   }
-  private controls() {
-    const d = h("section", "sheet controls", "<h2>Controls</h2>"), keys = keysFrom(this.s.keys), list = h("div", "binds");
+  /** Every action and its keys. */
+  private keys() {
+    const d = h("div", "controls", "<h3>Keys</h3>"), keys = keysFrom(this.s.keys), list = h("div", "binds");
     for (const { id, label } of ACTIONS) {
       const row = h("div", "", `<span>${label}</span>`);
       for (let slot = 0; slot < SLOTS_PER_ACTION; slot++) { const mine = this.asking?.action === id && this.asking.slot === slot, code = keys[id][slot], b = button(`${mine ? "ask" : ""} ${code ? "" : "none"}`, mine ? "Press a key" : code ? keyName(code) : "add", () => { this.said = ""; this.asking = { action: id, slot }; this.render(); }); b.ariaLabel = `${label}, ${code ? keyName(code) : "no key"}. Change`; row.append(b); }
@@ -360,7 +375,7 @@ export class Menu {
     link(tabs, p !== "paused" ? "Play" : this.game.tutorial ? "Lesson" : this.game.sandbox ? "Sandbox" : "Match", "none"); link(tabs, "Loadout", "loadout"); link(tabs, "Character", "character"); link(tabs, "Stats", "stats");
     if (this.stale && p !== "paused") { const b = button("link fresh", "Update ready. Reload", () => location.reload()); b.title = `You're on ${buildLabel().replace(/^B/, "b")}`; rest.append(b); } if (p !== "menu") rest.append(button("link", this.game.sandbox ? "Leave" : p === "over" && this.s.mode === "ranked" ? "Main menu" : "Leave match", () => { this.click(); this.game.toMenu(); }));
     link(rest, "Tutorial", "tutorial", this.s.toured ? "" : "beckon"); link(rest, "Settings", "settings");
-    const pages = h("div", "pages"), rare: [string, Page][] = [["Highlights", "highlights"], ["How to play", "howto"], ["Controls", "controls"], ["Credits", "credits"]], dots = button(`link dots ${rare.some(([, q]) => q === this.panel) ? "on" : ""}`, "⋯", () => {}); pages.popover = "auto"; dots.popoverTargetElement = pages; dots.ariaLabel = "More pages"; dots.title = "Highlights, How to play, Controls, Credits";
+    const pages = h("div", "pages"), rare: [string, Page][] = [["Highlights", "highlights"], ["How to play", "howto"], ["Credits", "credits"]], dots = button(`link dots ${rare.some(([, q]) => q === this.panel) ? "on" : ""}`, "⋯", () => {}); pages.popover = "auto"; dots.popoverTargetElement = pages; dots.ariaLabel = "More pages"; dots.title = "Highlights, How to play, Credits";
     for (const [label, page] of rare) link(pages, label, page).addEventListener("click", () => pages.hidePopover());
     pages.addEventListener("toggle", (e) => { if ((e as ToggleEvent).newState !== "open") return; const b = dots.getBoundingClientRect(); Object.assign(pages.style, { top: `${b.bottom + 8}px`, right: `${innerWidth - b.right - 10}px` }); }); rest.append(dots, pages);
     // a level is a purple square that says Level; a ranked tier is a gold hexagon with its name
@@ -411,7 +426,7 @@ export class Menu {
     const r = this.root, p = this.phase, studio = this.panel === "loadout" || this.panel === "character", scroll = (r.querySelector(".sheet, .drawer") ?? r.querySelector("main"))?.scrollTop ?? 0, held = this.maps.root.contains(document.activeElement) ? document.activeElement as HTMLElement : null; hideTip(); r.innerHTML = ""; r.classList.toggle("studio", studio); r.classList.toggle("reading", !studio && this.panel !== "none"); r.classList.toggle("drawn", drawn(this.panel));
     const ranked = this.s.mode === "ranked", bar = this.bar(), go = button("play", this.ready ? "Enter the match" : p === "paused" ? "Resume" : p === "over" ? (ranked ? "Find another match" : this.game.live ? "Next round" : "Again") : this.basicsLeft().length ? "Play tutorial" : "Play online", () => this.primary()); go.title = "Space"; r.append(bar);
     if (studio) { bar.append(go); r.append(this.panel === "loadout" ? this.bench.root : this.cast.root); this.bench.measure(); return; }
-    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "controls" ? [this.controls()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, toggleAds: this.s.toggleAds, tool: this.s.tool }, this.lesson, (t) => { this.lesson = t; this.click(); this.render(); }, () => { this.click(); this.go("tutorial"); })] : this.panel === "tutorial" ? [gallery({ done: this.s.lessons, picked: this.picked, play: (ids) => this.learn(ids), pick: (id) => { if (!this.picked.delete(id)) this.picked.add(id); this.click(); this.render(); }, set: (ids) => { this.picked = new Set(ids); this.click(); this.render(); } })] : this.panel === "credits" ? [h("section", "sheet credits", `${CREDITS}<p class="build">${buildLabel()}</p>`)] : this.panel === "highlights" ? this.kept() : drawn(this.panel) ? [this.drawer(this.panel), this.screening() ?? this.kit.render()] : this.lobbying && this.game.live?.rules ? [this.lobby()] : p === "menu" ? [this.home(), this.screening() ?? this.kit.render()] : [this.setup(), this.screening() ?? this.you()]));
+    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, toggleAds: this.s.toggleAds, tool: this.s.tool }, this.lesson, (t) => { this.lesson = t; this.click(); this.render(); }, () => { this.click(); this.go("tutorial"); })] : this.panel === "tutorial" ? [gallery({ done: this.s.lessons, picked: this.picked, play: (ids) => this.learn(ids), pick: (id) => { if (!this.picked.delete(id)) this.picked.add(id); this.click(); this.render(); }, set: (ids) => { this.picked = new Set(ids); this.click(); this.render(); } })] : this.panel === "credits" ? [h("section", "sheet credits", `${CREDITS}<p class="build">${buildLabel()}</p>`)] : this.panel === "highlights" ? this.kept() : drawn(this.panel) ? [this.drawer(this.panel), this.screening() ?? this.kit.render()] : this.lobbying && this.game.live?.rules ? [this.lobby()] : p === "menu" ? [this.home(), this.screening() ?? this.kit.render()] : [this.setup(), this.screening() ?? this.you()]));
     // at home the card holds your loadout and the big button is on the left, so the footer is only for a match you're in or just played
     const lobby = this.panel === "none" && this.lobbying && !!this.game.live?.rules, foot = h("footer"); if (this.trouble && p !== "menu") foot.append(h("p", "trouble", this.trouble)); if (!lobby && p !== "menu") foot.append(rack(this.s.loadouts, this.s.pick, (i) => this.pick(i)), go); r.append(main); if (foot.childElementCount) r.append(foot); r.classList.toggle("lobby", lobby);
     (r.querySelector(".sheet, .drawer") ?? main).scrollTop = scroll; if (lobby) this.lounge?.settle(); for (const m of [this.maps, this.grounds]) if (m?.root.isConnected) m.settle(); if (this.maps.root.isConnected) held?.focus({ preventScroll: true });
