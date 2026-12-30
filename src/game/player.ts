@@ -36,7 +36,7 @@ const FLOAT = 0.35;
 /** How far over the lip of a roof your feet have to pass, for a throw aimed onto it. */
 const LIP = 0.3;
 /** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; slides, dives and double jumps each take a bite, and so does a wall kick off the same wall again. */
-const SLIDE_COST = 0.26, DIVE_COST = 0.3, DOUBLE_COST = 0.25, KICK_COST = 0.18, REFILL = 0.32, REST = 0.55;
+export const SLIDE_COST = 0.26, DIVE_COST = 0.3, DOUBLE_COST = 0.25, KICK_COST = 0.18, REFILL = 0.32, REST = 0.55;
 /** Stamina to brace a low landing that doesn't need a full slide boost. */
 const LAND_COST = 0.16;
 /** Jumping off a wall: how fast it sends you away at least. */
