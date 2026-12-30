@@ -166,7 +166,7 @@ export class Menu {
   /** What Space and Enter do: the big button of the page you're on. */
   private primary() {
     if (this.phase !== "menu" || this.ready || this.lobbying) { void this.play(); return; }
-    if (this.panel === "bots") this.startBots(); else if (this.panel === "ranked") this.findMatch(); else if (this.panel === "friends") this.host(); else if (!connected()) this.goBots(); else if (this.basicsLeft().length) this.startBasics(); else this.goLive();
+    if (this.panel === "bots") this.startBots(); else if (this.panel === "ranked") this.findMatch(); else if (this.panel === "friends") void this.host(); else if (!connected()) this.goBots(); else if (this.basicsLeft().length) this.startBasics(); else this.goLive();
   }
   /** The lessons of The basics you haven't done yet. Until there are none, the home screen offers them before live matches. */
   private basicsLeft() { return basicsLeft(this.s); }
@@ -180,8 +180,8 @@ export class Menu {
   private goBots(map?: string) { const all = this.downloaded.map((m) => m.id), others = all.filter((id) => id !== this.s.map); this.against = "skirmish"; this.s.map = map ?? others[Math.floor(Math.random() * others.length)] ?? all[0] ?? this.s.map; this.startBots(); }
   private startBots() { this.s.mode = this.against; if (this.against === "zombies") this.s.map = HOME; this.save(); void this.play(); }
   private findMatch() { this.s.mode = "ranked"; this.save(); void this.play(); }
-  /** Makes your private room and opens its lobby, where you pick the map and the rules. */
-  private host() { const s = this.s; s.mode = "private"; if (!s.code) s.code = freshCode(); this.save(); this.click(); this.panel = "none"; void this.room(); }
+  /** Makes your private room and opens its lobby, where you pick the map and the rules. From the zombies page it's already set to zombies. */
+  private async host(zombies = false) { const s = this.s; s.mode = "private"; if (!s.code) s.code = freshCode(); this.save(); this.click(); this.panel = "none"; await this.room(); if (zombies && this.lobbying) this.game.live?.ask({ t: "rules", p: { game: "zombies" } }); }
   /** Into a friend's room from its code or link. */
   private visit(text: string) { if (!this.enter(text)) { this.trouble = "That isn't a room code."; this.render(); return; } this.typed = ""; this.click(); this.panel = "none"; void this.room(); }
   /** Straight into the sandbox, on the map it was last played on. Everything else about it is changed from its pause menu. */
@@ -470,9 +470,12 @@ export class Menu {
   private summary() { const s = this.s; if (this.against === "zombies") return `Zombies · ${cardOf(HOME)?.name ?? ""}`; return `${AGAINST[this.against]} · ${DIFFICULTY[s.difficulty].name} · ${cardOf(s.map)?.name ?? ""}`; }
   private bots(): [string, HTMLElement[], HTMLElement] {
     const s = this.s, rated = this.account.user && this.account.rating && this.account.rating.rd <= PLACED ? this.account.rating : null, mine = rated ? levelForRating(rated.r) : null, sum = h("span", "sum", this.summary());
-    const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", zombies: `Hold the castle on ${cardOf(HOME)?.name ?? "the map"} against the dead. They come in waves, faster every time, and the run ends when they get you. See how long you last.` };
+    const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", zombies: "Hold the castle against wave after wave of the dead. See how long you last." };
     const mode = this.choice("Match", (Object.keys(AGAINST) as Against[]).map((v) => ({ v, label: AGAINST[v], note: notes[v] })), this.against, (v) => { const was = this.against; this.against = v; if ((v === "zombies") !== (was === "zombies")) this.render(); }); mode.classList.add("kinds");
-    if (this.against === "zombies") { const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), h("span", "sum", this.summary())); return ["Against bots", [mode], foot]; }
+    if (this.against === "zombies") {
+      const siege = h("div", "siege", `<img src="${file("/ui/zombies.webp")}" alt="" decoding="async" draggable="false"/><ul><li><b>Build it up</b>Every kill pays. Spend it on barricades, turrets and orbital strikes.</li><li><b>Pick your shots</b>Bombers take the crowd with them. Titans only feel it where they glow.</li><li><b>Stay up</b>When they get you, it's over. With friends, somebody can help you back up.</li></ul>`);
+      const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), sum, button("link", "Play with friends", () => void this.host(true))); return ["Against bots", [mode, siege], foot];
+    }
     const bots = levelPicker("How good they are", s.difficulty, mine, (v) => { s.difficulty = v; this.save(); this.notch(v); sum.textContent = this.summary(); });
     this.maps.show(s.map); if (connected()) this.maps.away(null); else void kept(CATALOGUE.map((m) => m.id)).then((r) => { if (this.game.world) r.add(this.game.world.def.id); this.maps.away(r); });
     const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), sum, button("link", "Look around", () => void this.look())); return ["Against bots", [mode, bots, this.maps.root], foot];
@@ -485,7 +488,7 @@ export class Menu {
   }
   private friends(): [string, HTMLElement[], null] {
     const make = h("div", "box", "<h3>Make a room</h3><p>A private match only people with the code can join. You're the host: pick the map and the rules, send the code, and press Start when your friends are in. Bots fill any empty seats.</p>"), join = h("div", "box", "<h3>Join one</h3><p>Got a code or a link from a friend?</p>");
-    make.append(button("play cta", "Create room", () => this.host()));
+    make.append(button("play cta", "Create room", () => void this.host()));
     const code = Object.assign(document.createElement("input"), { spellcheck: false, autocomplete: "off", placeholder: "Type the code", value: this.typed, className: "code" }); code.ariaLabel = "Room code"; code.oninput = () => { this.typed = code.value; }; code.onkeydown = (e) => { if (e.key === "Enter") this.visit(code.value); };
     join.append(code, button("solid", "Join", () => this.visit(code.value)));
     const two = h("div", "two"); two.append(make, join); return ["With friends", [two, this.named()], null];

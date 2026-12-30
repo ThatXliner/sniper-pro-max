@@ -20,7 +20,7 @@ Many sessions work on this Mac at once, in one checkout, and the owner plays the
 - At the start of a task, `git fetch` and compare `HEAD` with `origin/main` before trusting any game number. If other sessions have uncommitted edits in the checkout, read from `origin/main` (`git show origin/main:path`) instead of pulling over them, and commit only your own files.
 - Never move the shared `main` with `git reset` while it holds someone else's unpushed commits.
 - **Pushing to `main` deploys** to https://guns.bryanhu.com within a minute or two (see Deploying in docs/developing.md). So: when a request is done and checked, commit and push it without asking. Never push half-finished work.
-- Exceptions: zombie mode ships through PR #43 (branch `feat/zombies`), not main. Promo and filming scripts never go to the remote; they live in the git-ignored `brag-output/`.
+- Exception: promo and filming scripts never go to the remote; they live in the git-ignored `brag-output/`.
 
 ## Before you push
 
