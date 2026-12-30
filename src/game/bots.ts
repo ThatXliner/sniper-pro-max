@@ -218,8 +218,10 @@ export class Squad implements Cast {
   /** what each side knows about where people keep killing it from */ readonly haunts: [Haunts, Haunts]; /** the last half-minute, set by whoever keeps the clock */ rush = false; private rallied = [-99, -99]; private lobbed = [-99, -99]; private cans: { b: Bot; n: number; kind: NadeId; pos: THREE.Vector3; vel: THREE.Vector3; t: number; /** seconds from the pin to the bang */ fuse: number; down: boolean; to: THREE.Vector3; /** who it was meant for */ who?: number }[] = []; private thrown = 0;
   /** the last each side saw or heard of every enemy */ private sights = [new Map<number, Sight>(), new Map<number, Sight>()] as const; /** one of each side firing at a corner while another goes round it */ private duo: [Duo | null, Duo | null] = [null, null];
   /** what legs like yours know about this map */ private ground: Ground; /** which legs you're playing with, so theirs are never better */ legs: Legs = "classic"; /** how hard everything is pulled down, as a share of normal, and what a room does to guns and hits */ gravity = 1; private room: Rules | null = null;
-  constructor(private def: MapDef, private world: Collision, private nav: Nav, private skill: BotSkill, private people: () => Person[], private bullets: Bullets, private hooks: SquadHooks, private makeRig: (team: 0 | 1) => Rig, sizes: [number, number], private playing: Playing = "one side", /** levels other than `skill` that a share of them are, as in a lobby of people */ private lobby: readonly { skill: BotSkill; share: number }[] = []) {
-    this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(skill.camp), new Haunts(skill.camp)]; this.ground = new Ground(world, nav, def, below(def));
+  private skills: [BotSkill, BotSkill];
+  constructor(private def: MapDef, private world: Collision, private nav: Nav, skill: BotSkill | [BotSkill, BotSkill], private people: () => Person[], private bullets: Bullets, private hooks: SquadHooks, private makeRig: (team: 0 | 1) => Rig, sizes: [number, number], private playing: Playing = "one side", /** levels other than `skill` that a share of them are, as in a lobby of people */ private lobby: readonly { skill: BotSkill; share: number }[] = []) {
+    this.skills = Array.isArray(skill) ? skill : [skill, skill];
+    this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(this.skills[0].camp), new Haunts(this.skills[1].camp)]; this.ground = new Ground(world, nav, def, below(def));
     for (let i = 0; i < sizes[1]; i++) this.add(1); for (let i = 0; i < sizes[0]; i++) this.add(0);
   }
   /** Neither side's bots go easy. */
@@ -231,19 +233,19 @@ export class Squad implements Cast {
   private rival(a: Actor) { return a.human || this.unmanned; }
   add(team: 0 | 1) {
     const i = this.made++, used = new Set(this.bots.map((b) => b.name)), name = NAMES[team]!.find((n) => !used.has(n)) ?? `bot_${i}`, b = new Bot(100 + i, name, team, this.makeRig(team));
-    b.nerve = this.nerves[team] = (this.nerves[team] + GOLDEN) % 1; b.skill = this.deal(b.nerve); b.brain = { do: "dead", at: this.now - 9 + (i % 5) * 0.5 }; b.feet = new Feet(b, this.ground, (kind, at) => this.hooks.cue(b, kind, at)); b.stands = this.unmanned; this.dress(b); this.bots.push(b); return b;
+    b.nerve = this.nerves[team] = (this.nerves[team] + GOLDEN) % 1; b.skill = this.deal(b.nerve, team); b.brain = { do: "dead", at: this.now - 9 + (i % 5) * 0.5 }; b.feet = new Feet(b, this.ground, (kind, at) => this.hooks.cue(b, kind, at)); b.stands = this.unmanned; this.dress(b); this.bots.push(b); return b;
   }
   /** Each side's bots spread their tempers evenly, so even a few of them have their share of sweats. */
   private nerves: [number, number] = [Math.random(), Math.random()];
   /** Which skill a bot with this nerve gets: the lobby's shares first, then the squad's own. */
-  private deal(nerve: number): BotSkill { let n = nerve; for (const { skill, share } of this.lobby) { if (n < share) return own(skill, n / share); n -= share; } return own(this.skill, n / (1 - this.lobby.reduce((t, l) => t + l.share, 0))); }
+  private deal(nerve: number, team: 0 | 1): BotSkill { let n = nerve; for (const { skill, share } of this.lobby) { if (n < share) return own(skill, n / share); n -= share; } return own(this.skills[team], n / (1 - this.lobby.reduce((t, l) => t + l.share, 0))); }
   private dress(b: Bot) { const r = this.room; if (r) { b.ruled = (g) => ruled(g, r); b.strike = (h) => strike(r, h.zone, h.weapon, h.damage); } }
   /** Plays by a private room's rules from now on. */
   rule(r: Rules) { this.room = r; this.gravity = r.gravity / 100; this.legs = r.feet === "own" ? "classic" : r.feet; for (const b of this.bots) this.dress(b); }
   /** Stands one here, facing this way. */
   put(team: 0 | 1, at: THREE.Vector3, yaw: number) { const b = this.add(team); b.home = { at: at.clone(), yaw }; this.spawn(b); animate(b, 0, () => {}); return b; }
   /** Makes them all this good from now on. What they'd worked out about anyone is forgotten. */
-  train(skill: BotSkill) { this.skill = skill; this.lobby = []; for (const b of this.bots) b.skill = this.deal(b.nerve); this.haunts[0] = new Haunts(skill.camp); this.haunts[1] = new Haunts(skill.camp); this.duo = [null, null]; for (const b of this.bots) if (b.brain.do === "bait") b.brain = { do: "think" }; }
+  train(skill: BotSkill) { this.skills = [skill, skill]; this.lobby = []; for (const b of this.bots) b.skill = this.deal(b.nerve, b.team); this.haunts[0] = new Haunts(skill.camp); this.haunts[1] = new Haunts(skill.camp); this.duo = [null, null]; for (const b of this.bots) if (b.brain.do === "bait") b.brain = { do: "think" }; }
   /** How often its legs did each thing, for the reports. */
   get tally() { return this.ground.tally; }
   /** The way there, with the jumps and climbs in it if it knows them. */

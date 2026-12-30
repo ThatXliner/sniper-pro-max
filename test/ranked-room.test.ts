@@ -53,6 +53,34 @@ function fire(room: Room, by: Seat, from: V, at: V, gun = rifle) { const o = eye
 const hit = (room: Room, by: Seat, to: Seat, c: V, over = {}) => room.hear(by.g, { t: "hit", v: to.g.id, life: to.g.life, zone: "torso", damage: 999, gun: rifle.name, p: c, n: [0, 0, 1], ...over });
 const hurt = (s: Seat) => s.last("hurt");
 
+describe("a headless bot match", () => {
+  test("both levels play a ranked duel with no connected guests", () => {
+    const room = Room.botMatch(ground, ["ducks", "promax"]);
+    run(room, 0.1);
+    expect(room.people).toHaveLength(0);
+    expect(room.squad.bots.map((b) => [b.team, b.skill.shoots, b.stands, b.alive])).toEqual([
+      [1, true, true, true],
+      [0, false, true, true],
+    ]);
+    expect(room.clock).toBeCloseTo(0.1);
+
+    room.clock = RULES.ranked.limit;
+    run(room, 0.1);
+    expect(room.done).toBe(false);
+    room.score = [0, 1];
+    run(room, 0.1);
+    expect(room.done).toBe(true);
+  });
+
+  test("seven kills settle the match before time runs out", () => {
+    const room = Room.botMatch(ground, ["normal", "chill"]);
+    room.score = [RULES.ranked.goal, 0];
+    run(room, 0.1);
+    expect(room.done).toBe(true);
+    expect(room.clock).toBe(1 / TICKS);
+  });
+});
+
 describe("a ranked match", () => {
   test("only the two it's for get in, and nobody takes a bot's seat because there are none", () => {
     const { room } = table(), a = sit(room, 1); expect(room.arrive(3, "x", () => {})).toBeNull(); expect(room.squad.bots.length).toBe(0); expect(room.full).toBe(false);
