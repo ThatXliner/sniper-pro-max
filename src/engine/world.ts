@@ -44,18 +44,21 @@ import { setWeather, weathered } from "./weather";
 
 export { Collision, newContact, type Block, type Contact, type Nearby, type RayHit } from "./collision";
 
-const texLoader = new THREE.TextureLoader();
+const images = new THREE.ImageLoader();
 export const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const texCache = new Map<string, THREE.Texture>();
 const texWait: Promise<unknown>[] = [];
+/** Pictures that didn't arrive. The next map asks for them again, or they'd stay black until the page is reloaded. */
+const lost = new Set<string>();
+function fill(key: string, t: THREE.Texture) {
+  lost.delete(key); texWait.push(new Promise<void>((done) => images.load(file(`/tex/${key}.webp`), (i) => { t.image = i; t.needsUpdate = true; done(); }, undefined, () => { lost.add(key); done(); })));
+}
 
 export function surfaceMap(name: string, kind: "diff" | "nor" | "arm") {
   const key = `${name}_${kind}`;
   let t = texCache.get(key);
   if (!t) {
-    let done!: () => void;
-    texWait.push(new Promise<void>((r) => (done = r)));
-    t = texLoader.load(file(`/tex/${key}.webp`), () => done(), undefined, () => done());
+    t = new THREE.Texture(); fill(key, t);
     t.wrapS = t.wrapT = THREE.RepeatWrapping; slanted(t, 8);
     if (kind === "diff") t.colorSpace = THREE.SRGBColorSpace;
     texCache.set(key, t);
@@ -154,7 +157,7 @@ function propMeshes(id: PropId) {
       const mesh = new THREE.Mesh(o.geometry, m); mesh.matrix.copy(o.matrixWorld); out.push(mesh);
     });
     return out;
-  })));
+  }))), p.catch(() => propCache.delete(id));
   return p;
 }
 
@@ -189,7 +192,7 @@ let ahead: ReturnType<typeof lightOf> | null = null;
 export const fetchLight = (def: MapDef) => { ahead = lightOf(def); };
 
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, part?: Part) => void = () => {}): Promise<World> {
-  const { sky: skyFile, baked } = ahead?.id === def.id ? ahead : lightOf(def); ahead = null;
+  const { sky: skyFile, baked } = ahead?.id === def.id ? ahead : lightOf(def); ahead = null; for (const k of [...lost]) fill(k, texCache.get(k)!);
   const kit = await raise(def), turn = turns(), group = new THREE.Group(), room = findRoom(kit.soup, def.bounds), floor = layFloor(kit.soup, def), rough = isRough(def), shore = kit.shore && shoreOf(kit.shore); setShore(shore);
   const shape = (b: Drawn) => {
     const g = new THREE.BufferGeometry();

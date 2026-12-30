@@ -82,7 +82,7 @@ export class ViewModel {
   }
   /** Fetches a gun you may want soon, so it's there the moment you reach for it. Say what's fitted to it, and how you hold it is worked out now too, and not in the middle of a fight. */
   ready(r: Rifle, paint: number, parts?: Fitted) {
-    let p = this.models.get(r.model); if (!p) this.models.set(r.model, (p = loadGun(r.model, paint)));
+    let p = this.models.get(r.model); if (!p) this.models.set(r.model, (p = loadGun(r.model, paint))), p.catch(() => this.models.delete(r.model));
     if (parts) void p.then(async (g) => { if (this.shown === r.model || !this.hands) return; await fit(g, r.model, parts); if (this.shown !== r.model) this.settleIn(g, r.model, parts); }); return p;
   }
   async equip(r: Rifle, paint: number, parts: Fitted = {}) {

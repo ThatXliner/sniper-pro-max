@@ -99,7 +99,7 @@ export interface GunModel {
 }
 
 const cache = new Map<string, Promise<THREE.Group>>();
-const load = (f: string) => { let p = cache.get(f), u = file(`/models/${f}.glb`); if (!p) cache.set(f, (p = gltf.loadAsync(u, streaming(u)).then((g) => g.scene as unknown as THREE.Group))); return p; };
+const load = (f: string) => { let p = cache.get(f), u = file(`/models/${f}.glb`); if (!p) cache.set(f, (p = gltf.loadAsync(u, streaming(u)).then((g) => g.scene as unknown as THREE.Group))), /* one that failed is worth another go */ p.catch(() => cache.delete(f)); return p; };
 
 /** The Bess has no sights, so it gets a small blade on the bayonet lug and a low notch plate on the breech; the gun noses up until the two tops line up. Moves `stud` and `sight` to the tops. */
 const SIGHTS = { front: { up: 0.011, base: 0.062, wide: 0.0025, deep: 0.007 }, rear: { z: 0.02, top: 0.09, notch: 0.086, plate: 0.081, base: 0.06, wide: 0.019, ear: 0.004, stem: 0.005, deep: 0.008 } };
@@ -191,7 +191,7 @@ export function loadGear(kind: LitKind = "viewmodel"): Promise<Gear> {
     const drink = can(); dress(drink, kind, 0);
     return { take, nade: (k) => (k === "drink" ? drink.clone(true) : take(k)), mark: (n: string) => all.getObjectByName(n)!.position.clone() };
   });
-  gears.set(kind, g); return g;
+  gears.set(kind, g); g.catch(() => gears.delete(kind)); return g;
 }
 /** Irons, built like a Mosin's: a tapered post inside a round hood near the muzzle, and a blade over the receiver with a rounded U cut in it whose shoulders slope away, so almost nothing stands above the line of sight. The aim runs over the post tip, through the notch, with the hood ringing the post. */
 /** How far back the gun's top reaches along its middle, from `low` up: the end of the receiver nearest the eye. */
@@ -282,7 +282,7 @@ export function loadSoldier(): Promise<THREE.Group> {
     // a kit of one material is a mesh by that name, and of several a group of them
     for (const m of all) { const top = m.parent!.children.some((c) => (c as THREE.Bone).isBone) ? m : m.parent!; parts.set(top.name, [...(parts.get(top.name) ?? []), [m.material as THREE.Material, m.geometry]]); top.removeFromParent(); }
     const { skeleton } = all[0]!; const radius = suitRadius(all, skeleton); wardrobe = { bones: skeleton.bones.map((b) => b.name), inverses: skeleton.boneInverses, radius, around: new THREE.Sphere(new THREE.Vector3(0, 1, 0), radius), parts, suits: new Map() }; return scene;
-  }));
+  }).catch((e) => { bare = undefined; throw e; }));
 }
 /** A kit over the body: one piece for each material. A kit nobody made is the plain one. */
 function suit(kit: Kit): Cut[] {
@@ -319,7 +319,7 @@ export async function heldModel(h: Held, kind: LitKind = "actor"): Promise<HeldM
     }
     const g = await loadGun(r.model, h.paint, kind); await fit(g, r.model, h.parts); const load = loading(g, kind), root = g.legs ? bipod(g, g.legs) : flatten(g.root); if (load) root.add(...load.parts);
     return { root, grip: r.handgun ? "pistol" : "long", butt: new THREE.Box3().setFromObject(root).max.z, fore: g.at.fore, muzzle: g.at.muzzle, feed: load?.feed, gun: r };
-  })()));
+  })())), m.catch(() => rack.delete(key));
   const { root, ...rest } = await m; return { ...rest, root: root.clone(true) };
 }
 /** A gun with a bipod as other people see it, in the shapes `showLegs` picks between, with its legs folded. */
