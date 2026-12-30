@@ -33,7 +33,7 @@ export interface Run { wave: number; rest: number; clock: number; wards: number[
 export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; assists: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
 
 export type Down =
-  | { t: "welcome"; id: number; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** panes that have gone, where each was hit and which way */ panes: [i: number, ...V, ...V][]; /** seconds until the next round, 0 while one is on */ rest: number; /** the map the room is on */ map: string; /** a public room's number, which a friend can join by */ room?: string; /** how the vote stands, in a public room's break between matches */ poll?: Poll; /** a private room's rules, and who owns it (its owner id), whether everyone is in the lobby and not a match, and whether the map it asks for is built */ priv?: { rules: Rules; owner: number; lobby: boolean; ready: boolean } }
+  | { t: "welcome"; id: number; /** how you were when you left this zombies run, if you did: out of it, or on your feet with this much health */ as?: { out: boolean; hp: number }; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** panes that have gone, where each was hit and which way */ panes: [i: number, ...V, ...V][]; /** seconds until the next round, 0 while one is on */ rest: number; /** the map the room is on */ map: string; /** a public room's number, which a friend can join by */ room?: string; /** how the vote stands, in a public room's break between matches */ poll?: Poll; /** a private room's rules, and who owns it (its owner id), whether everyone is in the lobby and not a match, and whether the map it asks for is built */ priv?: { rules: Rules; owner: number; lobby: boolean; ready: boolean } }
   | { t: "full" }
   /** a private room's rules changed, or it has a new owner, or the map it asks for is built now */
   | { t: "rules"; rules: Rules; owner: number; ready: boolean }
@@ -44,7 +44,7 @@ export type Down =
   /** what a zombie carried went off there, or is about to */
   | { t: "boom"; id: number; p: V } | { t: "armed"; id: number }
   /** a wave of zombies is on its way, or the last of one is dealt with and the next is `rest` seconds off */
-  | { t: "wave"; n: number } | { t: "lull"; rest: number }
+  | { t: "wave"; n: number } | { t: "lull"; rest: number } | { t: "heap"; w: number; p: V }
   /** something was built, mended or used at plot `i`, or a strike was called on `p`, or one shell of it has landed there */
   | { t: "work"; e: "built" | "upgraded" | "repaired" | "bench"; i: number; by: number } | { t: "strike"; p: V; by: number } | { t: "shell"; p: V; by: number }
   /** somebody went down, was helped up, or bled out */

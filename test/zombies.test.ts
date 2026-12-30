@@ -25,7 +25,7 @@ const stander = (at: THREE.Vector3, hp = Infinity) => {
   const p = { id: 1, name: "You", team: 0, human: true, alive: true, down: false, took: 0, hits: [] as Hit[], pos: at.clone(), vel: V(0, 0, 0), eye: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.62), head: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.62), chest: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.2), trace: () => null, hurt: (h: Hit) => { p.took += h.damage; p.hits.push(h); if (p.took < hp) return false; p.alive = false; return true; } };
   return p as typeof p & Person;
 };
-const quiet: HordeHooks = { came() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {} };
+const quiet: HordeHooks = { came() {}, heaped() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {} };
 const horde = (who: Person[], hooks: Partial<HordeHooks> = {}) => { const h = new Horde(base, f.world.apart(), f.nav, () => who, () => nobody, { ...quiet, ...hooks }, () => 0.5, false); h.phase = { at: "rest", left: Infinity }; return h; };
 const play = (h: Horde, seconds: number, until = () => false) => { for (let t = 0; t < seconds; t += STEP) { h.update(STEP); if (until()) return t; } return Infinity; };
 const outside = (h: Horde, i: number, metres = 6) => { const w = h.wards.list[i]!; return h.nav.footing(V(w.at.x, w.at.y, w.at.z - metres), 6); };
@@ -129,6 +129,18 @@ describe("a room of zombies", () => {
   });
   test("firing takes your hand off them", () => { const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); floor(room, b!.g); room.hear(a!.g, { t: "lift", on: true }); wait(room, REVIVE.lift - 0.5); room.hear(a!.g, { t: "shot", o: [0, 1, 21], d: [0, 0, -1], speed: 1500, w: "scout", left: 9, drop: 0, quiet: false }); wait(room, 1); expect(b!.g.down).toBe(true); });
   test("somebody who bleeds out is out for the rest of the run, and it goes on without them", () => { const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); floor(room, b!.g); wait(room, REVIVE.bleed + 0.5); expect(b!.g).toMatchObject({ alive: false, out: true }); at(room, b!.g); expect(b!.g.alive).toBe(false); expect(a!.of("over").length).toBe(0); });
+  /** Drops somebody from the room and brings them back in the same browser. */
+  const again = (room: Room, g: Guest, me = "browser") => { g.me = [me]; room.leave(g); const got: Down[] = []; return { g: room.join(g.name, (m) => got.push(m), undefined, 0, null, [me]), got }; };
+  test("somebody who has bled out can't leave and come back into the same run, but can play the next", () => {
+    const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); floor(room, b!.g); wait(room, REVIVE.bleed + 0.5);
+    const back = again(room, b!.g); at(room, back.g); expect(back.g).toMatchObject({ alive: false, out: true }); expect(back.got[0]).toMatchObject({ t: "welcome", as: { out: true } }); wait(room, 0.2); expect(a!.of("snap").at(-1)!.z!.gone).toContain(back.g.id);
+    floor(room, a!.g); wait(room, 0.2); expect(a!.of("over").length).toBe(1); wait(room, BREAK + 0.5); room.hear(a!.g, { t: "start" }); at(room, back.g); expect(back.g).toMatchObject({ alive: true, out: false, hp: 100 });
+  });
+  test("leaving while you're down is no way back onto your feet", () => { const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); floor(room, b!.g); wait(room, 1); const back = again(room, b!.g); at(room, back.g); expect(back.g).toMatchObject({ alive: false, out: true }); });
+  test("somebody on their feet who loses the connection comes back in, no better off than they were", () => {
+    const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); room.hear(b!.g, { t: "ouch", from: b!.g.id, damage: 70, gun: "Frag", head: false, dead: false }); const back = again(room, b!.g); at(room, back.g); expect(back.g).toMatchObject({ alive: true, out: false, hp: 30 });
+  });
+  test("a friend who turns up late still gets in", () => { const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); floor(room, b!.g); wait(room, REVIVE.bleed + 0.5); room.leave(b!.g); const c = room.join("late", () => {}, undefined, 0, null, ["another"]); at(room, c); expect(c.alive).toBe(true); });
   test("the run ends when nobody is standing, and everybody goes back to the lobby", () => {
     const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); wait(room, 2); floor(room, a!.g); wait(room, 0.2); expect(a!.of("over").length).toBe(0); floor(room, b!.g); wait(room, 0.2);
     expect(a!.of("over").length).toBe(1); expect(a!.of("over")[0]!.run!.clock).toBeGreaterThan(1.9); wait(room, BREAK + 0.5); expect(room.lobby).toBe(true); expect(room.horde).toBeNull();

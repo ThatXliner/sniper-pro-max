@@ -24,6 +24,8 @@ The owner's standing decisions about how Sniper Pro Max plays, sounds and looks.
 
 **Baseline.** Normal should be easy to hit yet dangerous. Commit 4467c2d4 is the reference: later bot work reports Normal's numbers (time to first shot, sprint/walk/still shares, the scripted player's kills per death) against it and flags drift nobody asked for. `bun tools/fidget.ts` measures how restless bots are.
 
+**Close up, every bot reacts.** A bot you're right on top of (knifing it from behind, meeting it on a staircase) tries to shoot you, at every level including Chill. Lower levels react slower, never not at all. Bots panic and run up close only when they have nothing to fire. Running feet behind a bot add up until it's sure to hear them; a chased bot runs for cover about three times in four at no fight, and fights back more the more fight it has. Being ignored at point-blank breaks the feeling that bots are people.
+
 **Bot changes stay targeted.** Run `bun tools/match.ts` or `bun tools/bots.ts` before and after.
 
 ## Movement
@@ -96,13 +98,17 @@ The goal is a live player base, so the home screen pushes Live.
 
 ## Zombie mode
 
-Co-op base defense with endless waves that speed up. It ships through PR #43 (branch `feat/zombies`).
+Co-op base defense with endless waves that speed up.
 
 - The run ends when you die, not when a base bar runs out. Co-op has timed bleed-outs and hold-to-revive; the run ends when nobody is standing.
 - Bombers carry explosives, so sniping matters, and they blow up on the base's walls, barricades and gates, opening gaps.
 - The base builds up like a tycoon: kill money buys barricades, turrets and stations. Automated turrets can also be manned; mounted guns are manned only. Orbital strikes come every so often.
+- You start as a camp in the open and slowly build it up: walls first, then a castle, then a fortress. The early waves are easy enough to hold with next to nothing.
+- There's a long quiet between waves, and the next one waits for this one to be dealt with, for two and a half minutes at most.
 - Titans are big (about 6 m, colossal about 18 m) with clearly marked weak spots: grapple on and cut the neck, or wear down the legs so it falls and crushes zombies. Colossal titans reach to grab you; dodge or cut the hand off. Our own design, nothing copied.
 - Hordes grow massive by around wave 30. Later, zombies pile on each other to climb walls (stage 2).
+- Nowhere is out of reach. Zombies climb by hand after anybody they can't walk to, in every wave, and a hit knocks a climber down. After changing the castle, run `bun tools/perches.ts`.
+- Somebody who bled out or left while down stays out of that run; somebody who only lost the connection comes back with the health they had.
 - A perfect Scout player must survive forever solo, so wave speed levels off at that limit. Every balance change checks the perfect-Scout simulation (`tools/zombies.ts`).
 
 ## Promotion

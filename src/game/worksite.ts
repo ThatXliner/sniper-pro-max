@@ -2,30 +2,17 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LAYER, lit } from "../engine/lighting";
 import type { Machine } from "./bases";
+import { DARK, BRASS, CLOTH, IRON, LIE, OLIVE, RED, STEEL, WOOD, bags, bar, barrel, bit, box, rod } from "./pieces";
+import { STAGED, blaze } from "./stages";
 import { HEIGHT, isMachine, type Works } from "./works";
 
-const STEEL = 0x4a5157, DARK = 0x24282c, BRASS = 0xb08a3c, OLIVE = 0x5a6040, WOOD = 0x6f4f31, CLOTH = 0x8a7a58, RED = 0x9c3526, IRON = 0x3a3533;
-const E = new THREE.Euler(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), P = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), UP = new THREE.Vector3(0, 1, 0);
-type V3 = readonly [number, number, number];
-/** One piece of something, all one colour, turned and put where it goes. */
-function bit(g: THREE.BufferGeometry, hex: number, at: V3, turn: V3 = [0, 0, 0]): THREE.BufferGeometry {
-  const o = g.index ? g.toNonIndexed() : g, n = o.getAttribute("position").count, c = C.setHex(hex).toArray(), col = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.set(c, i * 3);
-  o.setAttribute("color", new THREE.BufferAttribute(col, 3)); o.deleteAttribute("uv"); return o.applyMatrix4(M.compose(P.set(...at), Q.setFromEuler(E.set(...turn, "YXZ")), S.set(1, 1, 1)));
-}
-const box = (w: number, h: number, d: number, hex: number, at: V3, turn?: V3) => bit(new THREE.BoxGeometry(w, h, d), hex, at, turn);
-const rod = (r: number, l: number, hex: number, at: V3, turn?: V3, n = 12, top = r) => bit(new THREE.CylinderGeometry(top, r, l, n), hex, at, turn);
-/** A round bar from one place to another. */
-const bar = (r: number, hex: number, a: V3, b: V3, n = 8) => { const u = P.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = u.length(), g = new THREE.CylinderGeometry(r, r, l, n).applyQuaternion(Q.setFromUnitVectors(UP, u.divideScalar(l))); return bit(g, hex, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]); };
-const LIE: V3 = [Math.PI / 2, 0, 0];
-/** A barrel along -z from `z`, with the jacket round its near half. */
-const barrel = (x: number, y: number, z: number, l: number, r: number) => [rod(r, l, DARK, [x, y, z - l / 2], LIE), rod(r * 1.75, l * 0.5, STEEL, [x, y, z - l * 0.27], LIE), rod(r * 1.6, 0.09, DARK, [x, y, z - l], LIE)];
-const bags = (r: number, rows: number, n: number) => Array.from({ length: rows * n }, (_, i) => { const row = Math.floor(i / n), a = ((i % n) + (row % 2) / 2) * ((Math.PI * 2) / n); return bit(new THREE.CapsuleGeometry(0.12, 0.3, 3, 8).rotateZ(Math.PI / 2).scale(1, 0.72, 1), CLOTH, [Math.sin(a) * r, 0.09 + row * 0.16, Math.cos(a) * r], [0, a, 0]); });
+const M = new THREE.Matrix4(), P = new THREE.Vector3(), C = new THREE.Color();
 
 /** What each stands as at each step, in two parts: what's fixed to the floor, and what turns, about the height it turns at. */
 const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; head: THREE.BufferGeometry[] }> = {
   sentry: (s) => ({
     foot: [...[0, 2.1, 4.2].flatMap((a) => [bar(0.045, STEEL, [Math.sin(a) * 0.62, 0.02, Math.cos(a) * 0.62], [0, 1.6, 0]), rod(0.1, 0.05, DARK, [Math.sin(a) * 0.62, 0.025, Math.cos(a) * 0.62])]), rod(0.09, 0.75, DARK, [0, 1.85, 0]), rod(0.17, 0.1, BRASS, [0, 2.18, 0]), rod(0.04, 0.7, STEEL, [0, 0.9, 0]), ...(s > 1 ? [box(0.42, 0.34, 0.3, OLIVE, [0, 0.5, 0]), box(0.44, 0.05, 0.32, DARK, [0, 0.69, 0])] : []), ...(s > 2 ? bags(0.86, 2, 9) : [])],
-    head: [box(0.34, 0.3, 0.6, s > 2 ? DARK : OLIVE, [0, 0.02, 0.06]), box(0.2, 0.09, 0.3, STEEL, [0, 0.21, 0.08]), rod(0.055, 0.1, RED, [0, 0.16, -0.26], LIE), ...(s === 1 ? barrel(0, -0.02, -0.22, 0.75, 0.032) : s === 2 ? [-0.11, 0.11].flatMap((x) => barrel(x, -0.02, -0.22, 0.85, 0.032)) : [-0.13, 0.13].flatMap((x) => [-0.09, 0.09].flatMap((y) => barrel(x, y, -0.22, 0.95, 0.034)))), rod(0.17, 0.2, BRASS, [0.28, -0.02, 0.1], [0, 0, Math.PI / 2], 16), ...(s > 1 ? [rod(0.17, 0.2, BRASS, [-0.28, -0.02, 0.1], [0, 0, Math.PI / 2], 16)] : []), ...(s > 2 ? [box(0.05, 0.46, 0.7, STEEL, [0.42, 0.04, -0.05], [0, 0.12, 0]), box(0.05, 0.46, 0.7, STEEL, [-0.42, 0.04, -0.05], [0, -0.12, 0])] : [])],
+    head: [box(0.34, 0.3, 0.6, s > 2 ? DARK : OLIVE, [0, 0.02, 0.06]), box(0.2, 0.09, 0.3, STEEL, [0, 0.21, 0.08]), rod(0.055, 0.1, RED, [0, 0.16, -0.26], LIE), bit(new THREE.TorusGeometry(0.05, 0.006, 6, 20), BRASS, [0, 0.42, -0.3]), rod(0.005, 0.24, BRASS, [0, 0.25, -0.3]), ...[-0.1, 0.1].flatMap((x) => [bar(0.02, DARK, [x, 0, 0.34], [x, 0.03, 0.56]), rod(0.026, 0.13, WOOD, [x, 0.04, 0.56])]), ...(s === 1 ? barrel(0, -0.02, -0.22, 0.75, 0.032) : s === 2 ? [-0.11, 0.11].flatMap((x) => barrel(x, -0.02, -0.22, 0.85, 0.032)) : [-0.13, 0.13].flatMap((x) => [-0.09, 0.09].flatMap((y) => barrel(x, y, -0.22, 0.95, 0.034)))), rod(0.17, 0.2, BRASS, [0.28, -0.02, 0.1], [0, 0, Math.PI / 2], 16), ...(s > 1 ? [rod(0.17, 0.2, BRASS, [-0.28, -0.02, 0.1], [0, 0, Math.PI / 2], 16)] : []), ...(s > 2 ? [box(0.05, 0.46, 0.7, STEEL, [0.42, 0.04, -0.05], [0, 0.12, 0]), box(0.05, 0.46, 0.7, STEEL, [-0.42, 0.04, -0.05], [0, -0.12, 0])] : [])],
   }),
   gun: (s) => ({
     foot: [rod(0.62, 0.12, DARK, [0, 0.06, 0], undefined, 20, 0.58), rod(0.26, 1.7, STEEL, [0, 0.95, 0], undefined, 16, 0.15), rod(0.2, 0.16, BRASS, [0, 1.84, 0], undefined, 16), bar(0.06, DARK, [0.2, 1.88, 0], [0.24, 2.3, 0]), bar(0.06, DARK, [-0.2, 1.88, 0], [-0.24, 2.3, 0]), ...[0, 1, 2, 3, 4, 5].map((k) => rod(0.035, 0.05, BRASS, [Math.sin(k * 1.047) * 0.48, 0.14, Math.cos(k * 1.047) * 0.48])), ...(s > 1 ? bags(0.78, 2, 8) : [])],
@@ -38,6 +25,10 @@ const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; 
       ...(s > 2 ? [box(0.62, 1.9, 0.5, OLIVE, [1.3, 0.95, 0]), box(0.02, 1.7, 0.42, DARK, [0.985, 0.95, 0]), box(0.02, 0.34, 0.1, 0xe8e2d4, [0.972, 1.3, 0]), box(0.02, 0.1, 0.34, 0xe8e2d4, [0.971, 1.3, 0]), box(0.02, 0.24, 0.06, RED, [0.966, 1.3, 0]), box(0.02, 0.06, 0.24, RED, [0.965, 1.3, 0]), box(2.5, 0.06, 0.9, CLOTH, [0.3, 2.12, 0.05], [0.12, 0, 0]), ...[-0.85, 1.55].map((x) => bar(0.03, WOOD, [x, 0, 0.4], [x, 2.08, 0.42]))] : [])],
     head: [],
   }),
+  flag: (s) => ({
+    foot: [box(1.1, 0.24, 1.1, 0x8b8272, [0, 0.12, 0]), box(0.76, 0.22, 0.76, 0x9a917f, [0, 0.35, 0]), rod(0.06, 4.6 + s, WOOD, [0, 2.7 + s / 2, 0], undefined, 12, 0.045), rod(0.1, 0.12, BRASS, [0, 5.05 + s, 0], undefined, 12, 0.02), ...(s > 1 ? [0, 1, 2, 3].map((k) => rod(0.13, 0.5, BRASS, [Math.sin(k * 1.571 + 0.785) * 0.66, 0.25, Math.cos(k * 1.571 + 0.785) * 0.66])) : []), ...(s > 2 ? bags(1.05, 2, 10) : [])],
+    head: Array.from({ length: 9 }, (_, i) => box(0.23, 1 + s * 0.22, 0.02, i % 4 === 3 ? BRASS : s > 2 ? 0x7d1f24 : s > 1 ? 0x2c4a78 : 0xa8873f, [0.16 + i * 0.22, Math.sin(i) * 0.03, Math.sin(i * 0.9) * 0.09], [0, Math.cos(i * 0.9) * -0.35, 0])),
+  }),
   radio: (s) => ({
     foot: [box(0.9, 0.08, 0.6, WOOD, [0, 0.72, 0]), ...[-0.38, 0.38].flatMap((x) => [-0.22, 0.22].map((z) => box(0.07, 0.7, 0.07, WOOD, [x, 0.35, z]))), box(0.56, 0.36, 0.34, OLIVE, [-0.1, 0.94, 0]), box(0.5, 0.28, 0.02, DARK, [-0.1, 0.95, 0.175]), ...[-0.26, -0.1, 0.06].map((x) => rod(0.035, 0.03, BRASS, [x, 0.88, 0.19], LIE)), box(0.2, 0.09, 0.02, 0xd8c06a, [-0.1, 1.02, 0.187]), rod(0.04, 0.2, DARK, [0.32, 0.8, 0.06], [0, 0.4, Math.PI / 2]), rod(0.045, 3.2, STEEL, [0.36, 1.6, -0.24]), ...[2.2, 2.6, 3].map((y, i) => bar(0.014, STEEL, [0.36 - 0.34 + i * 0.07, y, -0.24], [0.36 + 0.34 - i * 0.07, y, -0.24], 6)),
       ...(s > 1 ? [rod(0.11, 1.5, STEEL, [1.05, 0.75, -0.1]), rod(0.4, 0.08, DARK, [1.05, 0.04, -0.1]), box(0.4, 0.5, 0.34, DARK, [1.05, 0.33, 0.3]), box(0.3, 0.04, 0.02, 0x7fd8ff, [1.05, 0.46, 0.48]), box(0.3, 0.04, 0.02, 0x7fd8ff, [1.05, 0.36, 0.48])] : [])],
@@ -46,35 +37,51 @@ const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; 
 };
 // the dish is modelled the way a bowl lies, then opened upwards
 const DISH = new THREE.Vector3(-1.05, 1.85, 0.1);
-/** What a barricade gets on top of its stakes: braces and iron at the second step, plates at the third. */
+/** What a barricade gets on top of its stakes, so each step can be told from the far side of the field: pale iron straps, a cross and spikes at the second, and a wall of painted steel at the third. */
 function armour(wide: number, tall: number, step: number): THREE.BufferGeometry[] {
-  if (step < 2) return []; const n = Math.max(2, Math.round(wide * 1.2)), out = [0.18, 0.5, 0.82].map((h) => box(wide * 2, 0.12, 0.32, IRON, [0, tall * h, 0]));
-  for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * 2 * wide; out.push(bar(0.07, WOOD, [x, 0.04, 0.95], [x, tall * 0.62, 0.14]), rod(0.05, 0.36, BRASS, [x, tall * 0.5, 0], LIE), rod(0.05, 0.36, BRASS, [x, tall * 0.82, 0], LIE)); }
-  if (step > 2) { const m = Math.max(2, Math.round(wide * 1.6)), w = (wide * 2) / m; for (let i = 0; i < m; i++) { const x = (i + 0.5 - m / 2) * w, h = tall * (0.9 + 0.08 * ((i * 7) % 3)); out.push(box(w * 0.94, h, 0.05, i % 2 ? STEEL : 0x565d62, [x, h / 2, -0.2]), ...[0.12, 0.88].flatMap((k) => [-0.38, 0.38].map((o) => rod(0.03, 0.04, DARK, [x + o * w, h * k, -0.235], LIE, 6)))); } }
+  if (step < 2) return []; const n = Math.max(2, Math.round(wide * 1.2)), out: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * 2 * wide; out.push(bar(0.08, WOOD, [x, 0.04, 1], [x, tall * 0.62, 0.14])); }
+  if (step === 2) {
+    for (const z of [-0.17, 0.17]) { for (const h of [0.16, 0.52, 0.88]) out.push(box(wide * 2, 0.24, 0.05, 0x8f989e, [0, tall * h, z])); out.push(bar(0.07, 0x8f989e, [-wide, tall * 0.16, z], [wide, tall * 0.88, z]), bar(0.07, 0x8f989e, [wide, tall * 0.16, z], [-wide, tall * 0.88, z])); }
+    for (let i = 0, m = Math.round(wide * 3); i < m; i++) { const x = ((i + 0.5) / m - 0.5) * 2 * wide; for (const h of [0.16, 0.52]) out.push(bit(new THREE.ConeGeometry(0.06, 0.5, 6), IRON, [x, tall * h, -0.42], [-Math.PI / 2, 0, 0])); }
+    return out;
+  }
+  const m = Math.max(2, Math.round(wide * 1.4)), w = (wide * 2) / m;
+  for (const z of [-0.22, 0.22]) for (let i = 0; i < m; i++) { const x = (i + 0.5 - m / 2) * w; out.push(box(w * 0.96, tall * 1.04, 0.06, i % 2 ? 0x6f8291 : 0x7d909e, [x, tall * 0.52, z]), ...[0.08, 0.96].flatMap((k) => [-0.4, 0.4].map((o) => rod(0.045, 0.05, DARK, [x + o * w, tall * k, z * 1.15], LIE, 6)))); }
+  for (const z of [-0.26, 0.26]) { const c = Math.round(wide * 5), s = (wide * 2) / c; for (let i = 0; i < c; i++) out.push(box(s, 0.34, 0.03, i % 2 ? 0x1c1c1c : 0xe0a920, [(i + 0.5 - c / 2) * s, tall * 0.55, z])); }
+  for (let i = 0, k = Math.round(wide * 3); i < k; i++) out.push(bit(new THREE.ConeGeometry(0.07, 0.42, 6), STEEL, [((i + 0.5) / k - 0.5) * 2 * wide, tall * 1.04 + 0.2, 0]));
   return out;
 }
+/** Where whoever is at a gun stands: a grating on an arm off the column, with a rail behind it. Its foot is at the height it hangs at with the gun level. */
+const stand = () => [box(0.62, 0.05, 0.56, DARK, [0, 0, 0.9]), box(0.66, 0.07, 0.05, BRASS, [0, 0.02, 0.63]), ...[-0.24, 0.24].flatMap((x) => [bar(0.035, STEEL, [x * 0.5, 0.62, 0.08], [x, 0.03, 0.72]), bar(0.022, STEEL, [x * 1.2, 0, 1.15], [x * 1.2, 0.86, 1.15])]), bar(0.03, WOOD, [-0.3, 0.86, 1.15], [0.3, 0.86, 1.15]), bar(0.018, STEEL, [-0.29, 0.45, 1.15], [0.29, 0.45, 1.15]), rod(0.2, 0.12, BRASS, [0, 0.62, 0], undefined, 16), ...[-0.25, -0.55].map((y) => bar(0.02, STEEL, [-0.2, y, 1.12], [0.2, y, 1.12])), ...[-0.2, 0.2].map((x) => bar(0.018, STEEL, [x, 0, 1.12], [x, -0.7, 1.12]))];
 
 const shapes = new Map<string, THREE.BufferGeometry | null>();
 const shape = (key: string, make: () => THREE.BufferGeometry[]) => { let g = shapes.get(key); if (g === undefined) { const all = make(); shapes.set(key, (g = all.length ? mergeGeometries(all) : null)); } return g; };
 /** Benches and radios are modelled with their fronts toward you, and stand with them the way they face. */
 const part = (kind: Machine, step: number, which: "foot" | "head") => shape(`${kind}${step}${which}`, () => { const g = SHAPES[kind](step)[which]; return kind === "radio" && which === "head" ? g.map((q, i) => (i ? q : q.rotateX(Math.PI))) : kind === "bench" || kind === "radio" ? g.map((q) => q.rotateY(Math.PI)) : g; });
+/** Where whoever fires a gun has their eyes, from what it turns on: metres over it and behind it. They swing with the gun, so looking down over a wall lifts you to see past the edge. */
+export const EYES = { over: 0.42, back: 0.85 }, EYE = 1.62;
+/** The same with the gun tipped by `pitch`. */
+export const perched = (pitch: number) => { const c = Math.cos(pitch), s = Math.sin(pitch); return { up: EYES.over * c - EYES.back * s, back: EYES.over * s + EYES.back * c }; };
 /** Metres from which a spot with nothing on it shows what could be. */
 const HINT = 9;
 /** Seconds something takes to go up. */
 const RISE = 0.4;
 const ease = (k: number) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
 
-interface Stand { root: THREE.Group; foot: THREE.Mesh; head: THREE.Mesh; level: number; up: boolean; grew: number; yaw: number; pitch: number }
+interface Stand { root: THREE.Group; foot: THREE.Mesh; head: THREE.Mesh; /** what whoever is at it stands on */ seat: THREE.Mesh | null; level: number; up: boolean; grew: number; yaw: number; pitch: number }
 /** What's been built as it stands in the world, the spots where more could go, and the mark where a strike is about to fall. It reads the works and changes nothing. */
 export class Worksite {
-  readonly group = new THREE.Group(); private stands: Stand[]; private rings: THREE.InstancedMesh; private ring: THREE.Mesh; private aim: THREE.Mesh; private beam: THREE.Mesh; private t = 0; private shown = -1;
+  readonly group = new THREE.Group(); private stands: Stand[]; private rings: THREE.InstancedMesh; private ring: THREE.Mesh; private aim: THREE.Mesh; private beam: THREE.Mesh; private t = 0; private shown = -1; private stages: THREE.Group[] = []; private fire: THREE.MeshBasicMaterial;
   private ghost: THREE.Mesh; private made: THREE.Material[];
   constructor(private works: Works) {
-    const metal = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.25, side: THREE.DoubleSide }), "prop"), glow = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...o }), paint = glow({ color: 0xffffff, opacity: 0.8 }), hot = glow({ color: 0xff5a2a, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }), ghost = glow({ color: 0xffd27a, opacity: 0.2 }); this.made = [metal, paint, hot, ghost];
+    const metal = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.25, side: THREE.DoubleSide }), "prop"), glow = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...o }), paint = glow({ color: 0xffffff, opacity: 0.8 }), hot = glow({ color: 0xff5a2a, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }), ghost = glow({ color: 0xffd27a, opacity: 0.2 }); this.fire = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.made = [metal, paint, hot, ghost, this.fire];
+    for (const [n, make] of STAGED.entries()) { const { solid, lit: burning } = make(), g = new THREE.Group(); [[solid, metal], [burning, this.fire]].forEach(([parts, mat]) => { const all = parts as THREE.BufferGeometry[]; if (!all.length) return; const m = new THREE.Mesh(shape(`stage${n}:${(mat as THREE.Material).id}`, () => all)!, mat as THREE.Material); // the last step is plates flat on walls and thin wire, whose shadows nobody would miss and every frame would pay for
+      if (mat === metal && n < 2) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } m.matrixAutoUpdate = false; g.add(m); }); g.visible = false; this.stages.push(g); this.group.add(g); }
     const flat = new THREE.RingGeometry(0.46, 0.56, 40).rotateX(-Math.PI / 2), none = new THREE.BufferGeometry();
     this.stands = works.plots.map((p, i) => {
-      const root = new THREE.Group(), foot = new THREE.Mesh(none, metal), head = new THREE.Mesh(none, metal); root.position.copy(p.at); root.rotation.y = isMachine(p.kind) ? p.yaw : Math.atan2(-works.wards.list[i]!.block.uz, works.wards.list[i]!.block.ux); root.add(foot, head); root.visible = false;
-      if (p.kind === "radio") { head.position.copy(DISH); head.rotation.x = 0.5; } else head.position.y = HEIGHT[p.kind === "gun" ? "gun" : "sentry"]; head.rotation.order = "YXZ"; for (const m of [foot, head]) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } this.group.add(root); return { root, foot, head, level: 0, up: false, grew: 1, yaw: 0, pitch: 0 };
+      const root = new THREE.Group(), foot = new THREE.Mesh(none, metal), head = new THREE.Mesh(none, metal); root.position.copy(p.at); root.rotation.y = isMachine(p.kind) ? p.yaw : Math.atan2(-works.wards.list[i]!.block.uz, works.wards.list[i]!.block.ux); root.add(foot, head); root.visible = false; const seat = p.kind === "gun" || p.kind === "sentry" ? new THREE.Mesh(shape("stand", stand)!, metal) : null; if (seat) { seat.castShadow = true; seat.layers.enable(LAYER.dynShadow); root.add(seat); }
+      if (p.kind === "radio") { head.position.copy(DISH); head.rotation.x = 0.5; } else head.position.y = p.kind === "flag" ? 5 : HEIGHT[p.kind === "gun" ? "gun" : "sentry"]; head.rotation.order = "YXZ"; for (const m of [foot, head]) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } this.group.add(root); return { root, foot, head, seat, level: 0, up: false, grew: 1, yaw: 0, pitch: 0 };
     });
     this.rings = new THREE.InstancedMesh(flat, paint, works.plots.length); this.rings.frustumCulled = false; works.plots.forEach((p, i) => { this.rings.setMatrixAt(i, M.makeTranslation(p.at.x, p.at.y + 0.04, p.at.z)); this.rings.setColorAt(i, C.setHex(0xffffff)); });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), hot); this.aim = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 32).rotateX(-Math.PI / 2), hot); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 160, 8, 1, true).translate(0, 80, 0), hot); this.ghost = new THREE.Mesh(none, ghost);
@@ -86,7 +93,7 @@ export class Worksite {
   mark(at: THREE.Vector3 | null, wide = 0, called = false) { for (const m of [this.ring, this.aim, this.beam]) m.visible = !!at; if (!at) return; for (const m of [this.ring, this.aim, this.beam]) m.position.copy(at).setY(at.y + 0.12); this.beam.visible = called; this.ring.scale.setScalar(wide * (called ? 1 : 0.97 + 0.03 * Math.sin(this.t * 6))); }
   /** @param from where you are @param look the way each gun with somebody on it points, by plot, and where each turret's mark is */
   update(dt: number, from: THREE.Vector3, look: (i: number) => { yaw: number; pitch: number } | THREE.Vector3 | null) {
-    this.t += dt; const { works } = this; let near = -1, nd = HINT;
+    this.t += dt; const { works } = this; this.stages.forEach((g, i) => (g.visible = works.stage > i)); this.fire.color.setScalar(blaze(this.t)); let near = -1, nd = HINT;
     this.stands.forEach((s, i) => {
       const p = works.plots[i]!, w = works.wards.list[i]!, level = works.levels[i]!, up = w.hp > 0;
       if (level !== s.level) { s.level = level; s.grew = 0; const g = isMachine(p.kind) ? [part(p.kind, level || 1, "foot"), part(p.kind, level || 1, "head")] : [shape(`ward${i}:${level}`, () => armour(w.plan.wide, w.plan.tall, level)), null]; [s.foot, s.head].forEach((m, k) => { m.visible = !!g[k]; if (g[k]) m.geometry = g[k]!; }); }
@@ -94,8 +101,8 @@ export class Worksite {
       if (up !== s.up) { s.up = up; /* a wreck slumps and hangs its head */ if (isMachine(p.kind)) s.root.rotation.z = up || !level ? 0 : 0.34; }
       if (p.kind === "sentry" || p.kind === "gun") {
         const to = up ? look(i) : null; let yaw = s.yaw, pitch = up ? 0 : -0.7; if (to instanceof THREE.Vector3) { P.copy(to).sub(s.root.position); P.y -= s.head.position.y; yaw = Math.atan2(-P.x, -P.z) - s.root.rotation.y; pitch = Math.atan2(P.y, Math.hypot(P.x, P.z)); } else if (to) { yaw = to.yaw - s.root.rotation.y; pitch = to.pitch; } else if (up && p.kind === "sentry") yaw = Math.sin(this.t * 0.5 + i) * 0.7;
-        const k = to && p.kind === "gun" ? 1 : 1 - Math.exp(-(to ? 16 : 2.5) * dt); s.yaw += Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)) * k; s.pitch += (pitch - s.pitch) * k; s.head.rotation.set(s.pitch, s.yaw, 0);
-      } else if (p.kind === "radio" && up) s.head.rotation.y = this.t * 0.25;
+        const k = to && p.kind === "gun" ? 1 : 1 - Math.exp(-(to ? 16 : 2.5) * dt); s.yaw += Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)) * k; s.pitch += (pitch - s.pitch) * k; s.head.rotation.set(s.pitch, s.yaw, 0); if (s.seat) { const e = perched(s.pitch); s.seat.rotation.y = s.yaw; s.seat.position.set(Math.sin(s.yaw) * (e.back - EYES.back) * 0.6, s.head.position.y + e.up - EYE - 0.05, Math.cos(s.yaw) * (e.back - EYES.back) * 0.6); s.seat.visible = up; }
+      } else if (p.kind === "radio" && up) s.head.rotation.y = this.t * 0.25; else if (p.kind === "flag") { s.head.position.y = 4.2 + level; s.head.rotation.y = 0.5 + Math.sin(this.t * 0.9) * 0.2; }
       const d = p.at.distanceTo(from), show = level === 0; if (show && d < nd) { nd = d; near = i; }
       const e = this.rings.instanceMatrix.array as Float32Array, size = show ? 1 : 0; if (e[i * 16] !== size) { e[i * 16] = e[i * 16 + 10] = size; this.rings.instanceMatrix.needsUpdate = true; }
       this.rings.setColorAt(i, show && works.money >= (works.job(i)?.price ?? 1e9) ? C.setRGB(2.2, 1.5, 0.45) : C.setRGB(0.5, 0.48, 0.44));

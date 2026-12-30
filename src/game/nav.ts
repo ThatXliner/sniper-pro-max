@@ -119,6 +119,17 @@ export class Nav {
   }
   /** The nearest place to `p` that somebody can stand on and walk away from, or `p` itself with none in reach. Furniture gets put on spots that were picked by hand, and whoever came back in it would be stuck there. */
   footing(p: THREE.Vector3, reach = 5) { const i = this.nearest(p, reach); return i < 0 ? p : new THREE.Vector3(this.x[i]!, this.y[i]!, this.z[i]!); }
+  /** Every cell of the floor everybody walks on within `far` metres of `p`, flat, whatever height it's at. */
+  around(p: THREE.Vector3, far: number, out: number[] = []): number[] {
+    const { cell } = this, n = Math.ceil(far / cell), cx = Math.floor((p.x - this.min.x) / cell), cz = Math.floor((p.z - this.min.z) / cell); out.length = 0;
+    for (let dz = -n; dz <= n; dz++) for (let dx = -n; dx <= n; dx++) { if (cx + dx < 0 || cx + dx >= this.nx || dx * dx + dz * dz > n * n) continue; for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) if (this.region[i] === this.main) out.push(i); }
+    return out;
+  }
+  /** The cells that can be walked to from any of `from` without stepping on one `shut` says no to, as a 1 for each. */
+  flood(from: readonly THREE.Vector3[], shut: (x: number, z: number) => boolean): Uint8Array {
+    const seen = new Uint8Array(this.x.length), q: number[] = []; for (const p of from) { const i = this.nearest(p, 10); if (i >= 0 && !seen[i]) { seen[i] = 1; q.push(i); } }
+    while (q.length) { const i = q.pop()!; for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || seen[j] || shut(this.x[j]!, this.z[j]!)) continue; seen[j] = 1; q.push(j); } } return seen;
+  }
   /** Height of the ground under p. A ray can slip through a crack between two pieces of the map, so a walkable cell there counts too. */
   floor(p: THREE.Vector3): number | null {
     const h = this.world.cast(new THREE.Vector3(p.x, p.y + 0.6, p.z), new THREE.Vector3(0, -1, 0), 1.6); if (h) return h.point.y;

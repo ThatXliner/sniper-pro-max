@@ -2,8 +2,8 @@
 type V3 = [number, number, number];
 /** A stretch of wall, gate or barricade that can be knocked down: the middle of its foot, the way across it, half its width and its height. */
 export interface WardPlan { id: string; name: string; at: V3; /** radians: the way along it */ yaw: number; wide: number; tall: number; hp: number }
-/** What can be put up besides a barricade: a turret that looks after itself, one you climb onto and fire, a bench that sees to your gun, and the radio that calls strikes down. */
-export const MACHINES = ["sentry", "gun", "bench", "radio"] as const;
+/** What can be put up besides a barricade: a turret that looks after itself, one you climb onto and fire, a bench that sees to your gun, the radio that calls strikes down, and the flag the whole castle is worked up under. */
+export const MACHINES = ["sentry", "gun", "bench", "radio", "flag"] as const;
 export type Machine = (typeof MACHINES)[number];
 /** A spot where one of them can be built. `yaw` is the way it faces, counted like a player's. */
 export interface Fixture { id: string; kind: Machine; name: string; at: V3; yaw: number }
@@ -32,6 +32,7 @@ export const BASES: Record<string, Base> = {
       { id: "gun-breach", kind: "gun", name: "Breach gun", at: [21.4, 7, 1], yaw: 0 }, { id: "gun-gate", kind: "gun", name: "Gatehouse gun", at: [0.3, 10.5, 0.3], yaw: 0 }, { id: "gun-east", kind: "gun", name: "East wall gun", at: [27.8, 7, 1.2], yaw: 0 },
       { id: "sentry-gate", kind: "sentry", name: "Gatehouse turret", at: [-5.3, 10.5, 0], yaw: 0 }, { id: "sentry-breach", kind: "sentry", name: "Breach turret", at: [14.3, 7, 1.3], yaw: 0 }, { id: "sentry-west", kind: "sentry", name: "West wall turret", at: [-15.3, 7, 1.3], yaw: 0 }, { id: "sentry-yard", kind: "sentry", name: "Yard turret", at: [3.3, 0, 17.3], yaw: 0 },
       { id: "bench-yard", kind: "bench", name: "Yard bench", at: [-4.3, 0, 14.3], yaw: Math.PI }, { id: "bench-wall", kind: "bench", name: "Tower bench", at: [33, 7, 2.9], yaw: 0 }, { id: "bench-keep", kind: "bench", name: "Keep bench", at: [3, 0, 42], yaw: 0 },
+      { id: "flag", kind: "flag", name: "Castle", at: [2.9, 0, 25.4], yaw: 0 },
       { id: "radio", kind: "radio", name: "Radio", at: [-6.6, 0, 19.3], yaw: -Math.PI / 2 },
     ],
     perch: [23.25, 7, 0.25],
