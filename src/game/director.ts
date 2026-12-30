@@ -23,7 +23,7 @@ const TAKE = 1.55;
 /** A shot this many metres long is worth watching from outside whatever else is in the clip. */
 export const RIDE = 45;
 /** Over your shoulder: metres back, to the side and up from the middle of you. */
-export const SHOULDER = [[2.7, 0.8, 0.55], [2.7, -0.8, 0.55], [3.6, 1.1, 0.8], [3.6, -1.1, 0.8], [2, 0.75, 0.6], [2, -0.75, 0.6]] as const;
+const SHOULDER = [[2.7, 0.8, 0.55], [2.7, -0.8, 0.55], [3.6, 1.1, 0.8], [3.6, -1.1, 0.8], [2, 0.75, 0.6], [2, -0.75, 0.6]] as const;
 /** How much of the picture's height somebody about to be hit should fill, and how far the lens goes for it. */
 const TALL = 0.27, TIGHT = 17, NEAR = 45;
 /** Seconds after a hit until they're on the floor. */
@@ -33,7 +33,7 @@ const SIDES = [v(1, 0, 0), v(-1, 0, 0), v(0, 1, 0), v(0, -1, 0), v(0, 0, 1), v(0
 const way = (az: number, el: number) => v(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
 
 /** How far a camera can go from `o` along `d` before it, or a corner of its picture, meets a wall. */
-export function room(w: Walls, o: THREE.Vector3, d: THREE.Vector3, far: number, skin = SKIN) {
+function room(w: Walls, o: THREE.Vector3, d: THREE.Vector3, far: number, skin = SKIN) {
   const side = v().crossVectors(d, UP); if (side.lengthSq() < 1e-4) side.set(1, 0, 0); side.normalize(); const up = v().crossVectors(side, d); let out = far;
   for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const from = o.clone().addScaledVector(side, a * skin * 0.7).addScaledVector(up, b * skin * 0.7), off = a || b ? w.cast(o, from.clone().sub(o).normalize(), skin * 0.7 + 0.02) : null; if (off) continue; const h = w.cast(from, d, out + skin); if (h) out = Math.min(out, h.distance - skin); }
   // the rays can pass either side of a post or the edge of a sign, so where it ends has to be clear all round as well
