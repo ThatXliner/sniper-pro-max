@@ -1,6 +1,6 @@
 # Working on Sniper Pro Max
 
-Where things live, how the bigger parts work, and the tools for changing them. To get the game running first, see the [README](../README.md).
+Where things live, how the bigger parts work, and the tools for changing them. To get the game running first, see the [README](../README.md). The owner's design rules are in [design.md](design.md), and the rules for agents in [AGENTS.md](../AGENTS.md).
 
 ## Where to change things
 
@@ -132,7 +132,7 @@ bun run bake souk --rays 48 --step 1    # draft, about 30 seconds
 
 ## Deploying
 
-Pushing to `main` deploys the game to https://guns.bryanhu.com. On big-mac, the vanityctl service `sniper-pro-max` checks `main` every minute. When it finds a new commit, it pulls it into `~/Developer/sniper-pro-max/repo`, runs the tests and builds it. The last build step, `deploy/publish.sh`, copies the site to `site/` beside the checkout and replaces `server.js` when the server code changed. Everything the server needs is in that one file, the maps too: `bun build server/main.ts --target bun --outfile build/server.js` makes it, and `test/grounds.test.ts` starts one and plays on it. vanityctl restarts the server only when `build/server.js` changed (`deploy.restart` is `when-changed`), because a restart ends every live game. `data/` holds the accounts and sits outside the checkout, so a deploy never touches it.
+Pushing to `main` deploys the game to https://guns.bryanhu.com. On big-mac, the vanityctl service `sniper-pro-max` checks `main` every minute. When it finds a new commit, it pulls it into `~/Developer/sniper-pro-max/repo` and builds it (the build type-checks; tests run before the push, not here). The last build step, `deploy/publish.sh`, copies the site to `site/` beside the checkout and replaces `server.js` when the server code changed. Everything the server needs is in that one file, the maps too: `bun build server/main.ts --target bun --outfile build/server.js` makes it, and `test/grounds.test.ts` starts one and plays on it. vanityctl restarts the server only when `build/server.js` changed (`deploy.restart` is `when-changed`), because a restart ends every live game. `data/` holds the accounts and sits outside the checkout, so a deploy never touches it.
 
 A commit that fails is recorded and left alone until a newer one arrives. `deploy/deploy.sh` shows the latest deploys and what the site answers. On big-mac, `vanityctl deploy logs sniper-pro-max` has the full log, and `vanityctl deploy sniper-pro-max --retry` runs a failed commit again.
 
