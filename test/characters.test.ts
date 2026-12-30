@@ -22,41 +22,17 @@ test("a pulse runs its time, then has to come back", () => {
   g.useTool(p); expect(went).toEqual(["pulse", "empty"]); wait(g, who.refill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse");
 });
 test("a kill brings a power back sooner", () => { const who = characterOf("pulse"), g = carry("pulse"); g.useTool(p); wait(g, who.lasts!); g.reward(); wait(g, who.refill - who.perKill + 0.1); g.useTool(p); expect(went.at(-1)).toBe("pulse"); });
-test("a gust looking up lifts you about eight metres; holding jump glides you down forward, and no press of jump ever drops you", () => {
-  /** `press` is when jump goes down, in seconds after the gust; it stays down from then on unless `let` says when it comes up */
-  const fly = (o: { gust?: boolean; press?: number; let?: number; from?: number; pitch?: number } = {}) => {
-    p.spawn(new THREE.Vector3(0, o.from ?? 0, 0), 0); p.glider = true; p.pitch = o.pitch ?? Math.PI / 2; const g = carry("updraft"); if (o.gust !== false) g.useTool(p); let top = 0, t = 0, fall = 0, run = 0; const log: string[] = []; p.onEvent = (e) => log.push(e);
-    const down = new Set<string>(), hit = new Set<string>(), input = { down, hit, take: (a: string) => hit.delete(a), axis: () => 0 };
-    for (; t < 15; t += 1 / 60) {
-      if (o.press !== undefined && t >= o.press && t < o.press + 1 / 60) { hit.add("jump"); down.add("jump"); } if (o.let !== undefined && t >= o.let) down.delete("jump");
-      p.update(1 / 60, input as never, 0, 1); top = Math.max(top, p.pos.y); if (p.vel.y < 0 && t > 1.5) { fall = Math.max(fall, -p.vel.y); run = Math.max(run, Math.hypot(p.vel.x, p.vel.z)); } if (t > 0.3 && p.pos.y < 0.05) break;
-    } return { top, t, log, out: Math.hypot(p.pos.x, p.pos.z), fall, run };
-  };
-  const drop = fly(), held = fly({ press: 0 }), late = fly({ press: 0.9 }), tap = fly({ press: 0.9, let: 1 });
-  expect(drop.top).toBeGreaterThan(7.5); expect(drop.top).toBeLessThan(8.5); expect(drop.out).toBeLessThan(0.5);
-  // held from the start or pressed on the way down, it glides: a long way out, slowly, and the press never lands you sooner than doing nothing
-  for (const r of [held, late]) { expect(r.t).toBeGreaterThan(drop.t + 1.5); expect(r.out).toBeGreaterThan(20); expect(r.fall).toBeLessThan(3.5); expect(r.run).toBeGreaterThan(10); expect(r.log).toContain("glide"); }
-  expect(tap.t).toBeGreaterThanOrEqual(drop.t - 1 / 60); expect(drop.log).not.toContain("glide"); expect(p.floating).toBe(false);
-  // a fall of your own glides too
-  const fall = fly({ gust: false, from: 8 }), hold = fly({ gust: false, from: 8, press: 0 }); expect(hold.t).toBeGreaterThan(fall.t + 1); expect(hold.log).toContain("glide"); expect(fall.log).not.toContain("glide");
-});
-test("a gust goes where you look: looking level it's mostly forward, looking up it's straight up", () => {
-  const gust = (pitch: number) => { p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = pitch; carry("updraft").useTool(p); return { up: p.vel.y, on: -p.vel.z, side: Math.abs(p.vel.x) }; };
-  const level = gust(0), half = gust(Math.PI / 4), up = gust(Math.PI / 2), down = gust(-0.4);
-  expect(level.on).toBeGreaterThan(level.up * 1.4); expect(level.up).toBeGreaterThan(5); expect(up.on).toBeLessThan(0.01); expect(up.up).toBeGreaterThan(level.up * 1.5);
-  expect(half.on).toBeGreaterThan(up.on); expect(half.on).toBeLessThan(level.on); expect(half.up).toBeGreaterThan(level.up); expect(half.up).toBeLessThan(up.up); expect(down).toEqual(level); expect(level.side).toBeLessThan(1e-6);
-});
 test("changing character keeps what's in the air and gives you the other power", () => {
   const slots = Array.from({ length: 4 }, () => new THREE.Vector4(0, -100, 0, 0)), g = new Gadgets(world, { room: new Float32Array(400), smoke: slots } as unknown as Pipeline, { puff() {}, emit() {} } as unknown as Fx, "none"), eye = new THREE.Vector3(0, 1.7, 0), blasts: string[] = []; g.onBlast = (k) => blasts.push(k);
   g.cloud(new THREE.Vector3(0, 0, -10)); wait(g, 2); g.pull("frag", p); g.toss(p); g.become("pulse"); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true); wait(g, 0.1); expect(g.blocks(eye, new THREE.Vector3(0, 1.7, -20))).toBe(true);
   g.useTool(p); expect(g.running).toBeGreaterThan(0); wait(g, 4); expect(blasts).toEqual(["frag"]);
 });
 test("changing back and forth doesn't refill a power", () => {
-  const g = carry("pulse"); g.useTool(p); g.rest(); g.become("updraft"); expect(g.tool.n).toBe(characterOf("updraft").carry); g.become("pulse"); expect(g.tool.n).toBe(0); g.useTool(p); expect(went.at(-1)).toBe("empty");
-  g.become("updraft"); wait(g, characterOf("pulse").refill + 0.1); g.become("pulse"); expect(g.tool.n).toBe(1);
+  const g = carry("pulse"); g.useTool(p); g.rest(); g.become("grapple"); expect(g.tool.n).toBe(characterOf("grapple").carry); g.become("pulse"); expect(g.tool.n).toBe(0); g.useTool(p); expect(went.at(-1)).toBe("empty");
+  g.become("grapple"); wait(g, characterOf("pulse").refill + 0.1); g.become("pulse"); expect(g.tool.n).toBe(1);
 });
 test("a new life starts with nothing half done", () => {
-  for (const c of CHARACTERS) { p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = -0.5; const g = carry(c.tool); g.useTool(p); g.rest(); wait(g, 1); expect([g.running, g.mark, g.busy, p.move.at === "hook"]).toEqual([0, null, false, false]); expect(p.pos.length()).toBeLessThan(c.tool === "updraft" ? 9 : 0.1); }
+  for (const c of CHARACTERS) { p.spawn(new THREE.Vector3(0, 0, 0), 0); p.pitch = -0.5; const g = carry(c.tool); g.useTool(p); g.rest(); wait(g, 1); expect([g.running, g.mark, g.busy, p.move.at === "hook"]).toEqual([0, null, false, false]); expect(p.pos.length()).toBeLessThan(0.1); }
   const g = carry("none"); g.pull("frag", p); g.rest(); expect(g.busy).toBe(false); wait(g, 5); expect(went).not.toContain("land");
 });
 test("anybody who was Jitter is somebody who still exists", () => {

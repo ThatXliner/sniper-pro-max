@@ -14,7 +14,7 @@ import type { Poll, Thumb } from "./poll";
 import { r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "./protocol";
 
 /** What everybody else is told of something your legs or your power just did, if anything. A double jump is a jump to them, and a tuck is part of the slide they already heard. */
-export const cueOf = (e: MoveEvent | "pulse" | "updraft"): Own | null => (e === "double" ? "jump" : OWN.includes(e as Own) ? (e as Own) : null);
+export const cueOf = (e: MoveEvent | "pulse"): Own | null => (e === "double" ? "jump" : OWN.includes(e as Own) ? (e as Own) : null);
 /** Seconds the picture runs behind the server, so there is always a next one to glide toward. */
 const BEHIND = 0.1;
 /** Seconds a dropped match is tried for. The server holds a ranked seat for twenty, and is back from an update well before that. */
@@ -214,7 +214,7 @@ export class Live implements Cast {
   /** You let go of the rope with `k` of a full throw left in it. */
   unhook(k: number) { this.send({ t: "unhook", k: r2(k) }); }
   /** Your legs or your power did something, which everybody else hears about if it's worth it. */
-  cue(e: MoveEvent | "pulse" | "updraft") { const kind = cueOf(e); if (kind) this.send({ t: "cue", kind }); }
+  cue(e: MoveEvent | "pulse") { const kind = cueOf(e); if (kind) this.send({ t: "cue", kind }); }
   /** Gives up this life for a new one. */
   respawn() { this.send({ t: "respawn" }); }
   leaveField() { this.send({ t: "away" }); }

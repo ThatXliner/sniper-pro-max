@@ -292,8 +292,8 @@ const healedBy = (t: number) => { const x = Math.min(Math.max(t, 0) / HEAL.ramp,
 /** Health after another `dt` seconds, `quiet` seconds since the last hit (counting this step). */
 export const healed = (hp: number, dt: number, quiet: number) => Math.min(100, hp + healedBy(quiet - HEAL.after) - healedBy(quiet - dt - HEAL.after));
 /** A character's power. Characters are in characters.ts. */
-export type Tool = "grapple" | "blink" | "wall" | "pulse" | "updraft" | "none";
-const TOOLS: readonly Tool[] = ["grapple", "blink", "wall", "pulse", "updraft", "none"];
+export type Tool = "grapple" | "blink" | "wall" | "pulse" | "none";
+const TOOLS: readonly Tool[] = ["grapple", "blink", "wall", "pulse", "none"];
 /** What a power was called before, so whoever picked it still has its character. */
 const RETOOLED: Record<string, Tool> = { shift: "wall" };
 /** A power by whatever name it was saved or filmed under. */

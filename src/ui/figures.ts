@@ -74,7 +74,6 @@ const SCENES: Record<Tool, string> = {
   blink: `<path class="solid" d="M136 62h64v58h-64z"/>${man(40, 108, "gone")}${man(166, 62, "hot")}<path class="hot dash" d="M54 78Q96 20 150 36"/>`,
   wall: `<g class="ice"><path d="M92 108V52l14-8v64zM107 108V44l14-6v70zM122 108V50l14 6v52z"/></g>${man(34, 108)}${man(176, 108, "foe")}<path class="hot" d="M46 80H164"/><path class="tip" d="m157 75 8 5-8 5"/><path class="shot" d="M164 92H140"/><path class="shot" d="m137 88 6 8M143 88l-6 8"/>`,
   pulse: `<path class="solid" d="M104 36h16v72h-16z"/>${man(40, 108)}${man(166, 108, "seen")}<path class="hot" d="M58 66q10 14 0 28M70 58q16 22 0 44M82 50q22 30 0 60"/>`,
-  updraft: `<path class="hot" d="M44 104V74M36 82l8-9 8 9M44 118v-6"/>${man(44, 62)}<path class="way" d="M60 34Q120 24 176 78"/><path class="tip" d="m167 76 10 4 1-10"/>`,
   none: `${man(60, 108)}<path class="solid" d="M92 74h88v12H92z"/><path class="bar" d="M94 76h84v8H94z"/><text class="dim" x="92" y="66">Stamina</text>`,
 };
 /** A power at work, over how many you carry and how long one takes to come back. */

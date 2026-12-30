@@ -23,7 +23,6 @@ const POWERS: Record<Tool, (c: Ctx) => string> = {
   blink: () => "Press {tool}, look where you want to be, then {fire} to go there. {ads} backs out. You arrive quietly, still moving the way you went in, so a slide comes out a slide.",
   wall: () => "Hold {tool} to see where the wall goes, and let go to raise it. {fire} instead if you change your mind. Your side sees and shoots through it, and the other side sees frosted ice. Every round you send through chips it. It melts away after a while, and each part of it can be shot down.",
   pulse: () => "Press {tool} to see every enemy through the walls for a little while. The number on each is how much stone is in the way.",
-  updraft: () => "Press {tool} to be thrown the way you look: straight up looking up, a burst forward looking level. You carry more than one. Hold {jump} in the air to glide, and the fall carries you forward wherever you look. Let go of {jump} to drop.",
   none: () => "No power, so there's nothing to press. Your stamina fills back up faster.",
 };
 

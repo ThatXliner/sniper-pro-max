@@ -58,7 +58,7 @@ export class Gadgets {
   private flying: { t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   /** you stepped through the dark, from here */ onStep: (from: THREE.Vector3) => void = () => {};
   onBlast: (kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
-  onEvent: (e: "crack" | "gulp" | "pin" | "throw" | "bounce" | "land" | "pop" | "shoot" | "bite" | "miss" | "blink" | "mark" | "fade" | "through" | "wall" | "pulse" | "updraft" | "empty", at: THREE.Vector3) => void = () => {};
+  onEvent: (e: "crack" | "gulp" | "pin" | "throw" | "bounce" | "land" | "pop" | "shoot" | "bite" | "miss" | "blink" | "mark" | "fade" | "through" | "wall" | "pulse" | "empty", at: THREE.Vector3) => void = () => {};
   /** your own throws, for telling others */ onThrow: (n: number, kind: NadeId, pos: THREE.Vector3, vel: THREE.Vector3) => void = () => {}; onBurst: (n: number, kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
   /** a wall of your own went up */ onWall: (n: number, at: THREE.Vector3, yaw: number) => void = () => {}; /** a part of anybody's wall is gone, shot down or not */ onBroke: (key: string, i: number, at: THREE.Vector3, shot: boolean) => void = () => {};
   readonly group = new THREE.Group();
@@ -145,7 +145,7 @@ export class Gadgets {
       if (!this.tool.n) { this.onEvent("empty", p.pos); return; } this.mark = this.kind === "wall" ? { to: "wall", plan: null } : { to: "step", going: false, t: 0, way: null }; this.onEvent("mark", p.pos);
     } else if (this.kind !== "none") {
       if (this.running > 0 || !this.tool.use()) { this.onEvent("empty", p.pos); return; }
-      this.running = characterOf(this.kind).lasts ?? 0; if (this.kind === "updraft") { p.lift(); this.fx.puff(p.pos, 0xe9e4d6, 26, 3.4, 0.5); } this.onEvent(this.kind, p.pos);
+      this.running = characterOf(this.kind).lasts ?? 0; this.onEvent(this.kind, p.pos);
     }
   }
   /** True when a cloud sits on the line between two points. */

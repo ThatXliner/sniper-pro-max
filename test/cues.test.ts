@@ -46,11 +46,11 @@ test("a person's jump and landing, as their own legs make them, reach everybody 
   i.tap("jump"); for (let t = 0; t < 1.5; t += 1 / 60) { p.update(1 / 60, i as unknown as Input, 0, 1); i.down.clear(); }
   for (const s of [b, c]) expect(s.heard).toEqual([[a.g.id, "jump"], [a.g.id, "land"]]); expect(a.heard).toEqual([]);
 });
-test("Sonar pulses, updrafts and wall runs from a person play for everybody else, wherever the room has them", () => {
+test("Sonar pulses and wall runs from a person play for everybody else, wherever the room has them", () => {
   const room = new Room("t", ground), a = screen(room, "a"), b = screen(room, "b"), sent: Down[] = []; b.see(a.g.id); a.g.pos.set(3, 4, 5);
   const spy = b.g.send; b.g.send = (m) => { sent.push(m); spy(m); };
-  for (const e of ["pulse", "updraft", "wall", "mantle", "slide", "dive"] as const) a.live.cue(e);
-  expect(b.heard.map(([, k]) => k)).toEqual(["pulse", "updraft", "wall", "mantle", "slide", "dive"]); expect(sent.every((m) => m.t === "cue" && m.id === a.g.id && m.p.join() === "3,4,5")).toBe(true);
+  for (const e of ["pulse", "wall", "mantle", "slide", "dive"] as const) a.live.cue(e);
+  expect(b.heard.map(([, k]) => k)).toEqual(["pulse", "wall", "mantle", "slide", "dive"]); expect(sent.every((m) => m.t === "cue" && m.id === a.g.id && m.p.join() === "3,4,5")).toBe(true);
 });
 test("a screen that sends cues faster than legs could gets a handful through and is held to a steady trickle after", () => {
   const room = new Room("t", ground), a = screen(room, "a"), b = screen(room, "b"); b.see(a.g.id);
@@ -65,7 +65,7 @@ test("nobody hears the cues of somebody who's dead, or of anything a screen make
   expect(readUp('{"t":"cue","kind":"pulse"}')).toEqual({ t: "cue", kind: "pulse" });
 });
 test("only what others should notice goes out: no footsteps, no tucks, and a double jump is a jump", () => {
-  expect(cueOf("double")).toBe("jump"); for (const e of ["step", "tuck", "walljump", "hook", "unhook", "blink", "glide"] as const) expect(cueOf(e)).toBeNull();
+  expect(cueOf("double")).toBe("jump"); for (const e of ["step", "tuck", "walljump", "hook", "unhook", "blink"] as const) expect(cueOf(e)).toBeNull();
   for (const k of OWN) expect(cueOf(k)).toBe(k);
 });
 test("every cue plays a recording that ships", () => { for (const sound of Object.values(HEARD)) expect((cues as string[]).some((c) => c.replace(/\d+$/, "") === sound)).toBe(true); });
