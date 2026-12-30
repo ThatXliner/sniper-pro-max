@@ -98,13 +98,15 @@ const TOLL = 30;
 // ---------------------------------------------------------------- when they come
 
 /** Seconds before the first wave, and after which the next one comes whether or not the last is dealt with. The wave from which nothing gets any harder, the most zombies on the field at once, and the bodies there are for them, dead ones lying about included. */
-export const DIRECTOR = { first: 8, cap: 80, plateau: 12, crowd: 60, pool: 72 };
+export const DIRECTOR = { first: 40, cap: 150, plateau: 12, crowd: 60, pool: 72 };
+/** Seconds of quiet once a wave is dealt with: long enough to walk the walls, spend what it paid and get back to your spot. */
+export const LULL = 45;
 export interface Wave { n: number; /** 0 in the first wave to 1 once they're as fast as they get */ pace: number; /** how many come out of the ground together, and seconds from one lot to the next */ surge: number; gap: number; /** seconds of quiet once it's dealt with */ rest: number; pack: Record<ZombieKind, number> }
 /** What wave `n` is for a crew of this many, counting from 1. Past the plateau every wave is the same one. Everybody past the first brings more of them, and brings them closer together. */
 export function waveOf(n: number, crew = 1): Wave {
   const pace = Math.min(1, (n - 1) / (DIRECTOR.plateau - 1));
   const more = 1 + 0.6 * (crew - 1), of = (k: number) => Math.round(k * more);
-  return { n, pace, surge: of(mix(12, 55, pace)), gap: mix(14, 11, pace) / (1 + 0.15 * (crew - 1)), rest: mix(12, 5, pace), pack: { walker: of(mix(12, 104, pace)), runner: n < 2 ? 0 : of(mix(4, 28, pace)), bomber: n < 2 ? 0 : of(mix(1, 15, pace)), titan: n < 5 ? 0 : of(pace < 1 ? 1 : 2) } };
+  return { n, pace, surge: of(mix(12, 55, pace)), gap: mix(14, 11, pace) / (1 + 0.15 * (crew - 1)), rest: LULL, pack: { walker: of(mix(12, 104, pace)), runner: n < 2 ? 0 : of(mix(4, 28, pace)), bomber: n < 2 ? 0 : of(mix(1, 15, pace)), titan: n < 5 ? 0 : of(pace < 1 ? 1 : 2) } };
 }
 /** Who comes in a wave, in the order they come: the kinds dealt out evenly, then shuffled a little so no two waves are alike. */
 export function lineup(w: Wave, roll: () => number): ZombieKind[] {

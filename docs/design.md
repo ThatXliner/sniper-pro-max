@@ -98,11 +98,13 @@ The goal is a live player base, so the home screen pushes Live.
 
 ## Zombie mode
 
-Co-op base defense with endless waves that speed up. It ships through PR #43 (branch `feat/zombies`).
+Co-op base defense with endless waves that speed up.
 
 - The run ends when you die, not when a base bar runs out. Co-op has timed bleed-outs and hold-to-revive; the run ends when nobody is standing.
 - Bombers carry explosives, so sniping matters, and they blow up on the base's walls, barricades and gates, opening gaps.
 - The base builds up like a tycoon: kill money buys barricades, turrets and stations. Automated turrets can also be manned; mounted guns are manned only. Orbital strikes come every so often.
+- You start as a camp in the open and slowly build it up: walls first, then a castle, then a fortress. The early waves are easy enough to hold with next to nothing.
+- There's a long quiet between waves, and the next one waits for this one to be dealt with, for two and a half minutes at most.
 - Titans are big (about 6 m, colossal about 18 m) with clearly marked weak spots: grapple on and cut the neck, or wear down the legs so it falls and crushes zombies. Colossal titans reach to grab you; dodge or cut the hand off. Our own design, nothing copied.
 - Hordes grow massive by around wave 30. Later, zombies pile on each other to climb walls (stage 2).
 - Nowhere is out of reach. Zombies climb by hand after anybody they can't walk to, in every wave, and a hit knocks a climber down. After changing the castle, run `bun tools/perches.ts`.
