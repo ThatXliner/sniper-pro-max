@@ -97,6 +97,14 @@ const hold = (secs: number, doing: (s: Seen) => boolean): Judge => { let t = 0; 
 /** Done the first time `e` happens and `also` holds then. */
 const once = (e: MoveEvent, also: (s: Seen, power: number) => boolean = () => true): Judge => ({ hear: (c, s) => c.kind === "move" && c.e === e && also(s, c.power) });
 const air = (p: Player) => (p.move.at === "air" ? p.move : null);
+/** Seconds on a wall in one go that make it a wall run and not a brush against it. */
+const WALLED = 0.5;
+/** A wall run that lasts, with a word when one ends too soon, so a short one never just goes unnoticed. */
+const walled = (fail: Fail): Judge => { let t = -1; return { tick: ({ p, held, dt }) => {
+  if (p.move.at === "wall") return (t = Math.max(t, 0) + dt) >= WALLED;
+  if (t >= 0) { t = -1; fail(held("forward") ? "Off too soon. Pick a longer stretch of wall." : "Keep holding forward to stay on the wall."); }
+  return false;
+} }; };
 
 /** The dive's moment in a super jump, by how fast you're still rising. A dive in the air is a fresh jump from wherever you are, so it goes highest right at the top, and a little after the top still beats a plain jump by as much as a little before. */
 const LIFT = { opens: 0.55, best: 0.15, shuts: -0.55 };
@@ -348,7 +356,10 @@ export const LESSONS: Lesson[] = [
   },
   { id: "dive", group: "Movement", name: "Dive", blurb: "Drop flat to the ground.", at: "field", say: (k) => `Sprint and press ${k("dive")} to drop flat. You stop almost at once. ${k("jump")} or ${k("sprint")} gets you up again.`,
     // a dive off the floor lays you flat and stops you, and one in the air is the super jump: only one from a sprint on the floor counts here
-    watch: () => once("dive", ({ p }) => p.prone && p.grounded && p.speed > RUNNING) },
+    watch: (fail) => ({ hear: (c, { p }) => {
+      if (c.kind !== "move" || c.e !== "dive") return false; if (p.prone && p.grounded && p.speed > RUNNING) return true;
+      fail(p.grounded ? "Sprint first, then dive." : "That's a dive in the air. Dive while you're running on the ground."); return false;
+    } }) },
   { id: "ledge", group: "Movement", name: "Climb", blurb: "Pull yourself up onto a ledge.", at: "ledge", say: (k) => `Run at the ledge, jump and keep holding ${k("jump")}. You pull yourself up.`, watch: () => once("mantle") },
   { id: "window", group: "Movement", name: "Window", blurb: "Vault through a window.", at: "window", say: (k) => `Jump at the window while holding ${k("forward")} to climb through it.`, watch: () => once("mantle", ({ p }) => p.move.at === "mantle" && !!p.move.low) },
   {
@@ -384,7 +395,7 @@ export const LESSONS: Lesson[] = [
     whole: "Together",
     say: (k) => `Sprint, tap ${k("slide")}, get up with ${k("sprint")} and jump at once with ${k("jump")}. Near the top, press ${k("dive")}. You go up and a long way forward, and land flat.`, watch: (fail) => lofted(true, fail), goal: PAST_SPRINT, beats: [BEAT.slide, BEAT.up, BEAT.hopOut, BEAT.dive(true)],
   },
-  { id: "wallrun", group: "Movement", flow: true, name: "Wall run", blurb: "Run along a wall.", at: "alley", say: (k) => `Run at a wall at a slant, jump, and keep holding ${k("forward")} to run along it. ${k("slide")} drops you off it into a slide.`, watch: () => hold(0.5, ({ p }) => p.move.at === "wall") },
+  { id: "wallrun", group: "Movement", flow: true, name: "Wall run", blurb: "Run along a wall.", at: "alley", say: (k) => `Run at a wall at a slant, jump, and keep holding ${k("forward")} to run along it. ${k("slide")} drops you off it into a slide.`, watch: walled },
   { id: "walljump", group: "Movement", flow: true, name: "Off the wall", blurb: "Kick off a wall you're running on.", at: "alley", say: (k) => `Run along a wall, then press ${k("jump")} to jump off it.`, watch: () => once("walljump"), beats: [BEAT.start, BEAT.kick] },
   { id: "double", group: "Movement", flow: true, name: "Double jump", blurb: "A second jump in the air.", at: "alley", say: (k) => `Jump, then press ${k("jump")} again in the air to jump a second time.`, watch: () => once("double"), beats: [BEAT.start, { name: "Again", keys: ["jump"], here: ({ p }) => p.move.at === "air", open: ({ p }) => p.could("double"), soon: ({ p }) => p.could("double"), does: "double" }] },
   {
@@ -394,7 +405,7 @@ export const LESSONS: Lesson[] = [
     beats: [{ ...BEAT.start, open: byWall, early: always, quiet: false, tips: { early: "Step right up to a wall first." } }, BEAT.kick], loop: 1, restart: true, watch: (fail) => climbing(fail),
   },
   {
-    id: "scope", group: "Guns", name: "Scope and zoom", blurb: "Aim down the scope and zoom.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `Hold ${k("ads")} to look through the scope. While you're in it, roll the mouse wheel to zoom in or out.`,
+    id: "scope", group: "Guns", name: "Scope and zoom", blurb: "Aim down the scope and zoom.", at: "range", gun: "intervention", targets: TARGETS.near, say: (k) => `Hold ${k("ads")} to look through the scope. While you're in it, roll the mouse wheel one way and then the other to zoom in and out.`,
     watch: () => ({ hear: (c, { ads }) => c.kind === "zoom" && ads > 0.5 }),
   },
   { id: "flat", group: "Guns", name: "A flat shot", blurb: "A fast bullet goes where you aim.", at: "range", gun: "intervention", targets: [TARGETS.far], say: (k) => `Hold ${k("ads")} to scope in, put the crosshair right on the far target and press ${k("fire")}. The Intervention's bullet is fast and barely falls.`, watch: () => ({ hear: (c) => c.kind === "hit" && c.gun === weaponOf("intervention")?.name }) },
