@@ -41,4 +41,4 @@ export function switches(game: Game, set: SandboxSetup, box: Sandbox | null, red
   row.onpointerleave = () => { note.textContent = ""; }; flips.append(row, note); return flips;
 }
 /** What the corner of the screen says when you drop in. */
-export const TIPS = ["<kbd>Esc</kbd> has your marker, bots and slow motion, with a key for each"];
+export const TIPS = ["To change the bots, the rules or the map, open the pause menu with <kbd>Esc</kbd>."];
