@@ -156,7 +156,9 @@ export class Menu {
   /** Plays The basics: the lessons you haven't done, or all of them again. Anything that should happen before a newcomer's first lesson hooks in here. */
   startBasics(ids?: readonly string[]) { if (ids) { this.learn([...(ids.length ? ids : BASICS.lessons)]); return; } this.click(); askBasics(this.s, (left) => { this.save(); this.learn(left.length ? left : [...BASICS.lessons]); }, () => { this.save(); this.render(); this.goLive(); }); }
   /** Into an open live game: the one picked, or the one the server picks, which is the fullest. */
-  private goLive(room?: { map: string; id?: string }) { const s = this.s; s.mode = "live"; s.map = room?.map ?? this.status.rooms[0]?.map ?? s.map; this.seat = room?.id; this.save(); void this.play(); }
+  /** Any map but the last one you were on, for a match nobody has started yet. */
+  private fresh() { const others = CATALOGUE.filter((m) => m.id !== this.s.map); return others[Math.floor(Math.random() * others.length)]!.id; }
+  private goLive(room?: { map: string; id?: string }) { const s = this.s; s.mode = "live"; s.map = room?.map ?? this.status.rooms[0]?.map ?? this.fresh(); this.seat = room?.id; this.save(); void this.play(); }
   private startBots() { this.s.mode = this.against; this.save(); void this.play(); }
   private findMatch() { this.s.mode = "ranked"; this.save(); void this.play(); }
   /** Makes your private room and opens its lobby, where you pick the map and the rules. */
