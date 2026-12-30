@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import cues from "../src/engine/cues.json";
 import { aims, fitted, unscopes, RIFLES, SIDEARMS } from "../src/game/config";
-import { canShoot, LEVER_UP, READY, SEAT, SHUT } from "../src/game/reload";
+import { canShoot, CLICK, LEVER_UP, paced, READY, SEAT, SHUT, spent } from "../src/game/reload";
 test("a round in the chamber can always be fired", () => { for (const t of [0, SEAT, READY]) expect(canShoot(t, true)).toBe(true); });
 test("a gun that ran dry has to be cocked before it fires", () => { expect(canShoot(SEAT, false)).toBe(false); expect(canShoot(READY, false)).toBe(true); });
 test("a gun with its own reload sounds has all four of them, as one recording or several", () => { for (const r of [...RIFLES, ...SIDEARMS]) if (r.sound.works) for (const k of ["out", "in", "open", "close"]) expect(cues.some((c) => c.replace(/\d+$/, "") === `${r.sound.works}_${k}`)).toBe(true); });
@@ -18,3 +18,8 @@ test("a bolt gun drops out of the scope while the bolt cycles and comes back onc
 });
 test("a straight-pull bolt stays scoped through the cycle", () => { for (const id of ["intervention", "awp", "scout", "mosin"]) expect(scopedThrough(fitted(rifle(id), { mag: "straight" }), [false, true, true, false])).toEqual([true, true, true, true]); });
 test("guns that aren't bolt-action stay scoped while they cycle", () => { for (const r of RIFLES.filter((q) => q.action !== "bolt")) expect(unscopes(r, true)).toBe(false); });
+test("a magazine clicks in early and the reload still takes as long", () => {
+  const ak = RIFLES.find((r) => r.id === "ak47")!; expect(paced(ak, CLICK)).toBeCloseTo(SEAT); expect(CLICK).toBeLessThan(SEAT); expect(paced(ak, 0)).toBe(0); expect(paced(ak, 1)).toBeCloseTo(1);
+  for (const s of [0, 0.1, CLICK, 0.5, 0.9, 1]) expect(spent(ak, paced(ak, s))).toBeCloseTo(s);
+  const bess = RIFLES.find((r) => r.flint)!; expect(paced(bess, 0.3)).toBe(0.3);
+});

@@ -1,7 +1,7 @@
 import { Vector3 } from "three";
 import { DRINK, NADES, type NadeId, type Rifle } from "./config";
 import type { Move } from "./player";
-import { POUR, pour, type Start } from "./reload";
+import { paced, POUR, pour, spent, type Start } from "./reload";
 
 /** What hands can be busy with. */
 export type Act = "idle" | "bolt" | "reload" | "draw" | "swing" | "lunge" | "cook" | "throw" | "sip";
@@ -37,7 +37,7 @@ export class Manner {
   /** A different gun cancels the old reload and its shot count. */
   rearm() { this.left = 0; this.shots = 0; }
   /** A reload begins, from the share `s.from` of it and with `s.had` rounds still in the gun. */
-  private begin(g: Pick<Rifle, "reload">, s: Start) { this.start = { ...s, full: null }; this.left = g.reload * (1 - s.from); this.ammo = s.had; this.prev = s.from; this.dry = false; }
+  private begin(g: Pick<Rifle, "reload" | "action" | "flint" | "blade">, s: Start) { this.start = { ...s, full: null }; this.left = g.reload * (1 - spent(g, s.from)); this.ammo = s.had; this.prev = s.from; this.dry = false; }
   /** It fired, and says how many rounds that left. */
   fired(left: number) { this.dry = left <= 0; this.ammo = left; }
   /** The share of what it's doing that it picks up from. */
@@ -45,7 +45,7 @@ export class Manner {
   /** Something left its hand, or is about to in `early` seconds. */ throws(early = 0) { this.toss = THROW * GONE - early; this.pin = 0; }
   /** What its left hand has hold of, if anything. */ get palm(): NadeId | "drink" | null { return this.sip < DRINK.sip ? "drink" : this.pin > 0 ? this.pinned : null; }
   /** It started on something, with `g` in its hands. */
-  did(d: Deed, g: Pick<Rifle, "reload" | "blade" | "flint">, s: Start = { had: 0, from: 0, full: null }) {
+  did(d: Deed, g: Pick<Rifle, "reload" | "action" | "blade" | "flint">, s: Start = { had: 0, from: 0, full: null }) {
     if (d === "reload" || d === "swig") { this.begin(g, d === "swig" ? { ...s, from: 0 } : s); this.broken = false; } else if (d === "drink") this.sip = 0;
     else if (d === "swing" || d === "lunge") { this.blow = d; this.cut = 0; this.n++; this.cutFor = (d === "lunge" ? g.flint?.bayonet : g.blade)?.swing ?? 0; } else this.pulls(d);
   }
@@ -60,7 +60,7 @@ export class Manner {
     this.dive += (+(d?.at === "air" && d.dived) - this.dive) * k(11); this.climb += (+(d?.at === "mantle") - this.climb) * k(18); this.tilt += ((d?.at === "wall" ? d.side * 0.38 : 0) - this.tilt) * k(9); if (d?.at === "mantle") this.edge = d.to; else if (this.climb < 0.02) this.edge = null;
     this.toss += dt; this.pin -= dt; this.since += dt; this.sip += dt; this.cut += dt; this.left = Math.max(0, this.left - dt); if (b.recoil > this.was + 0.25) { this.since = 0; if (!this.told && ++this.shots >= g.mag) { this.shots = 0; this.begin(g, { had: 0, from: 0, full: null }); } } this.was = b.recoil;
     const load = told ?? this.left, turn = Math.min(g.cycle, 1.1), by = manual(g), work = by ? (this.since - BEAT) / (turn - BEAT) : this.since / boltTime(g);
-    if (this.toss < THROW) { this.act = "throw"; this.at = Math.max(0, this.toss / THROW); } else if (this.sip < DRINK.sip) { this.act = "sip"; this.at = this.sip / DRINK.sip; } else if (this.cut < this.cutFor) { this.act = this.blow; this.at = this.cut / this.cutFor; } else if (this.pin > 0) { this.act = "cook"; this.at = 0; } else if (load > 0) { this.act = "reload"; this.at = Math.min(1, Math.max(0, 1 - load / g.reload)); if (told === undefined) this.fill(g); } else if (((by && !this.dry) || clacks(g)) && work >= 0 && work < 1) { this.act = "bolt"; this.at = work; } else { this.act = "idle"; this.at = 0; }
+    if (this.toss < THROW) { this.act = "throw"; this.at = Math.max(0, this.toss / THROW); } else if (this.sip < DRINK.sip) { this.act = "sip"; this.at = this.sip / DRINK.sip; } else if (this.cut < this.cutFor) { this.act = this.blow; this.at = this.cut / this.cutFor; } else if (this.pin > 0) { this.act = "cook"; this.at = 0; } else if (load > 0) { this.act = "reload"; this.at = Math.min(1, Math.max(0, paced(g, 1 - load / g.reload))); if (told === undefined) this.fill(g); } else if (((by && !this.dry) || clacks(g)) && work >= 0 && work < 1) { this.act = "bolt"; this.at = work; } else { this.act = "idle"; this.at = 0; }
   }
 }
 

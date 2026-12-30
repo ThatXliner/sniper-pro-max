@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Bot } from "./bots";
 import { GLASS, drawTime, manual, picture } from "./config";
 import type { GunAct } from "./viewmodel";
+import { paced } from "./reload";
 import { room, SHOULDER, type Walls } from "./director";
 
 /** How the camera shows whoever you're on: out of their eyes, or from over their shoulder. Flying free is the freecam's. */
@@ -17,7 +18,7 @@ const UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Ve
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** What a bot's hands are doing to its gun, as the hands in front of your camera would do it. */
-export const hands = (b: Bot): GunAct => b.reload > 0 ? { kind: "reload", t: 1 - b.reload / b.gun.reload, warm: false } : b.draw > 0 ? { kind: "draw", t: 1 - b.draw / drawTime(b.gun) } : manual(b.gun) && b.cool > 0 ? { kind: "bolt", t: 1 - b.cool / b.gun.cycle } : { kind: "idle" };
+export const hands = (b: Bot): GunAct => b.reload > 0 ? { kind: "reload", t: paced(b.gun, 1 - b.reload / b.gun.reload), warm: false } : b.draw > 0 ? { kind: "draw", t: 1 - b.draw / drawTime(b.gun) } : manual(b.gun) && b.cool > 0 ? { kind: "bolt", t: 1 - b.cool / b.gun.cycle } : { kind: "idle" };
 
 /** A match you only watch: who you're on, how, and the camera that shows them. With `auto` on it cuts to whoever is in a fight, as somebody running a stream would. */
 export class Watch {
