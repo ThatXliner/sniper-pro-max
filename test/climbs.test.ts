@@ -4,6 +4,7 @@ import type { Block } from "../src/engine/world";
 import type { Hit, Person } from "../src/game/actor";
 import { noTags } from "../src/game/actor";
 import type { Bot } from "../src/game/bots";
+import type { Pile } from "../src/game/climbs";
 import type { Rig } from "../src/game/rig";
 import { DIRECTOR, Horde, type ZombieKind } from "../src/game/zombies";
 import { perches } from "../tools/perches";
@@ -17,6 +18,9 @@ const stander = (at: THREE.Vector3) => { const p = { id: 1, name: "You", team: 0
 const run = (who: Person, wave: number) => { const h = new Horde(f.base, f.world.apart(), f.nav, () => [who], () => nobody, undefined, () => 0.5, false); h.phase = { at: "rest", left: Infinity }; h.wave = wave; return h; };
 const play = (h: Horde, seconds: number, until: () => boolean = () => false) => { for (let t = 0; t < seconds; t += STEP) { h.update(STEP); if (until()) return t; } return Infinity; };
 const shoot = (z: Bot, by: Person, damage: number) => z.hurt({ zone: "torso", point: z.pos.clone(), dir: V(0, 0, 1), damage, from: by, weapon: "Scout", distance: 10, tags: noTags() });
+const held = (p: Pile) => p.places.filter((q) => q.set).length, foot = (h: Horde, i: number, d: number, side = 0) => { const w = h.wards.list[i]!; return h.nav.footing(V(w.at.x + side, w.at.y, w.at.z - d), 6); };
+/** A crowd outside the breach, late in a run, left until they've stacked up. */
+const stacked = () => { const p = stander(V(0, 0, 21)), h = run(p, LATE); h.wards.hurt = () => false; for (let i = 0; i < 9; i++) h.raise("walker", foot(h, 3, 4 + (i % 3), (i % 3) - 1)); const t = play(h, 60, () => h.climbs.piles.some((q) => held(q) >= 6)); expect(t).toBeLessThan(60); return { p, h, pile: h.climbs.piles.find((q) => held(q) >= 6)! }; };
 
 describe("nowhere is out of reach", () => {
   test("every place somebody could stand can be walked or climbed to", async () => { const all = await perches("drawbridge", 1); expect(all.length).toBeGreaterThan(15000); expect(all.filter((p) => p.by === "none").map((p) => p.at.toArray())).toEqual([]); });
@@ -41,6 +45,17 @@ describe("nowhere is out of reach", () => {
     world.blocks.push(wall); world.stir(); p.pos.set(0, low.y + 5, -60); h.raise("walker", h.nav.footing(V(6, 0, -60), 8)); expect(play(h, 60, () => p.took > 0)).toBeLessThan(60);
     world.blocks.splice(world.blocks.indexOf(wall), 1); world.stir(); p.pos.copy(low); p.took = 0; for (const z of h.bots) if (z.alive) z.pos.copy(h.nav.footing(V(6, 0, -60), 8)), h.climbs.forget(z); expect(play(h, 60, () => p.took > 0)).toBeLessThan(60); expect(h.climbs.goals.length).toBe(1);
   });
+});
+
+describe("piling up", () => {
+  test("nobody does it early on", () => { const p = stander(V(0, 0, 21)), h = run(p, 2); for (let i = 0; i < 9; i++) h.raise("walker", foot(h, 3, 4 + (i % 3), (i % 3) - 1)); play(h, 20); expect(h.climbs.piles.length).toBe(0); });
+  test("late on they stack against a barricade and go over it while it still stands", () => { const { h } = stacked(), z = h.wards.list[3]!.at.z; expect(play(h, 60, () => h.bots.some((b) => b.alive && b.pos.z > z + 1.2))).toBeLessThan(60); expect(h.wards.standing(3)).toBe(true); });
+  test("killing the ones at the bottom brings down everybody on top of them", () => {
+    const { p, h, pile } = stacked(), low = pile.places.filter((q) => !q.under.length).map((q) => q.who!), high = pile.places.filter((q) => q.under.length && q.who).map((q) => q.who!); expect(high.length).toBeGreaterThan(1); for (const z of low) shoot(z, p, 500);
+    play(h, 1.2); for (const z of high) { expect(z.alive).toBe(true); expect(z.pos.y).toBeLessThan(pile.way.foot.y + 0.7); }
+  });
+  test("a blast in one throws off whoever it doesn't kill", () => { const { p, h, pile } = stacked(), up = pile.places.filter((q) => q.who).map((q) => q.who!); h.blast(pile.way.foot.clone().setY(pile.way.foot.y + 1), 6, 5, p); play(h, 0.3); expect(up.every((z) => h.climbs.falling(z) || !h.climbs.busy(z))).toBe(true); });
+  test("too few to finish one give up on it rather than stand there", () => { const p = stander(V(0, 0, 21)), h = run(p, LATE); h.raise("walker", foot(h, 3, 4)); expect(play(h, 400, () => p.took > 0)).toBeLessThan(400); });
 });
 
 describe("learning", () => {

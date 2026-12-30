@@ -106,7 +106,7 @@ Co-op base defense with endless waves that speed up.
 - You start as a camp in the open and slowly build it up: walls first, then a castle, then a fortress. The early waves are easy enough to hold with next to nothing.
 - There's a long quiet between waves, and the next one waits for this one to be dealt with, for two and a half minutes at most.
 - Titans are big (about 6 m, colossal about 18 m) with clearly marked weak spots: grapple on and cut the neck, or wear down the legs so it falls and crushes zombies. Colossal titans reach to grab you; dodge or cut the hand off. Our own design, nothing copied.
-- Hordes grow massive by around wave 30. Later, zombies pile on each other to climb walls (stage 2).
+- Hordes grow massive by around wave 30. From about wave 9 zombies pile on each other against walls and barricades until some get over. A pile holds itself up: kill the bottom and it comes down, and a blast scatters it.
 - Nowhere is out of reach. Zombies climb by hand after anybody they can't walk to, in every wave, and a hit knocks a climber down. After changing the castle, run `bun tools/perches.ts`.
 - Somebody who bled out or left while down stays out of that run; somebody who only lost the connection comes back with the health they had.
 - From about wave 5 zombies learn: they come less by ways in where many of their own died, and spread out. They only ever know where their own fell, never where you are looking, and close by they just come. They're slow on stairs, which is what leaves a perfect player time at the perch.

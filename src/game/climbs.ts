@@ -7,7 +7,7 @@ import { Ways, type Way } from "./ways";
 import type { Defenses, ZombieKind } from "./zombies";
 
 /** How far along a run, 0 to 1, they start piling onto each other. Before that they only go up a wall by hand, and only after somebody they can't walk to. */
-export const PILING = Infinity;
+export const PILING = 0.7;
 /** Metres a second: up a wall by hand, up over a pile, and along the top. A body that lets go lies there for `daze` seconds. */
 export const CLIMB: { hand: Partial<Record<ZombieKind, number>>; pile: number; along: number; daze: number } = { hand: { walker: 1.1, runner: 1.6, bomber: 0.95, titan: 0.9 }, pile: 2, along: 1.7, daze: 1.6 };
 /** The shape of a pile: how much each layer adds, the most bodies side by side, metres between them, and how far each layer down reaches out from the wall. `tallest` is as high as they'll go, and a pile nobody joins for `wait` seconds is given up. */
