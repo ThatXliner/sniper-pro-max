@@ -11,7 +11,7 @@ import { DIFFICULTY, FINAL, NADES, aims, earshot, blastAt, drawTime, fitted, own
 import { Focus, Past } from "./focus";
 import { AIMED, Recoil, aimed, bracing, kickOf, ledged, scatter, spreadOf, swayOf, swayed, zeroed, type Gait } from "./recoil";
 import { SPRINT, WALK } from "./player";
-import { Feet, Ground, TURN, type Exit, type MoveName, type Order } from "./footwork";
+import { Feet, Ground, SWAYS, TURN, type Exit, type MoveName, type Order } from "./footwork";
 import { Haunts, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
 import type { Way } from "./links";
@@ -199,6 +199,8 @@ const RUSH = 12;
 const SHRUG = 6;
 /** Nobody waits for a perfect picture: after this share of its settle time on somebody, it takes a shot twice as far off as it likes, and farther the longer it holds. */
 const PATIENT = 0.5;
+/** seconds before its next shot that one with no fight at all plants its feet: longer than any bolt takes, so it never steps between shots */
+const PLANTED = 1.5;
 /** Metres past which it grows impatient faster in step with the range, so a long shot it holds for keeps the same feel in time as a short one, and it never stands out there waiting for the perfect picture a long way off needs. */
 const LONG = 25;
 
@@ -773,11 +775,11 @@ export class Squad implements Cast {
       if (this.now > br.until && b.reload <= 0 && !b.cook && !this.tease(b, br.post)) this.out(b, br.post);
     } else if (br.do === "peek") {
       if (want.subVectors(br.at, b.pos).setY(0).length() > 0.22) go = true; else low = br.low;
-      if (b.reload > 0) b.brain = { do: "hide", post: br.post, until: this.now + b.reload }; else if (this.now > br.until) b.brain = Math.random() < (b.skill.roam ?? (!b.skill.fight ? 0.3 : this.now - b.lastSeen > 4 ? 0.55 : 0.25)) ? { do: "think" } : { do: "hide", post: br.post, until: this.now + (0.5 + Math.random() * 1.0) / Math.sqrt(b.skill.peek) };
+      if (b.reload > 0) b.brain = { do: "hide", post: br.post, until: this.now + b.reload }; else if (this.now > br.until) b.brain = Math.random() < (b.skill.roam ?? (!b.skill.fight ? 0.3 : this.now - b.lastSeen > 4 ? 0.55 : 0.25)) ? { do: "think" } : { do: "hide", post: br.post, until: this.now + (0.5 + Math.random() * 1.0) / Math.sqrt(Math.min(1, b.skill.peek)) };
     }
     if (b.cook) go = low = false;
-    // most scoped shots below Sweaty are taken standing still: it moves while the bolt goes back, then plants its feet for the next one. Running for cover it doesn't shoot those at all
-    if (this.plants(b) && b.seen && b.react <= 0.15 && b.reload <= 0 && b.nextShot < 0.3 && !(br.do === "travel" && br.bolt)) go = false;
+    // most scoped shots below Sweaty are taken standing still: it moves while the bolt goes back, then plants its feet for the next one. The calmer it is the sooner it plants, so one with no fight just stands and shoots. Running for cover it doesn't shoot those at all
+    if (this.plants(b) && b.seen && b.react <= 0.15 && b.reload <= 0 && b.nextShot < 0.3 + PLANTED * Math.max(0, 1 - b.skill.fight / SWAYS) && !(br.do === "travel" && br.bolt)) go = false;
     if (this.now < b.blind) low = true; else if (b.flee) { if (this.now > b.flee.until) { b.flee = null; b.brain = { do: "think" }; } else if (this.now > b.flee.at) { want.subVectors(b.pos, b.flee.from); go = true; low = false; } }
     if (go) want.setY(0).normalize(); else want.set(0, 0, 0);
     // one standing in another steps out of it

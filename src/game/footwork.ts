@@ -35,6 +35,8 @@ const AGAIN = 0.3;
 const CARVED = Math.cos(0.15);
 /** Seconds before touching down that it lets go of a carve and points its keys where it's going, or the ground would take the speed straight back off it. */
 const LANDING = 0.08;
+/** the fight from which a bot sways through every peek it shoots from: Sharp and up. Below it, fewer and fewer peeks, so most of a casual lobby holds still while it shoots */
+export const SWAYS = 0.6;
 /** Seconds the grid is all a bot trusts after a jump goes wrong, and seconds before anyone tries that jump again. */
 const SHAKEN = 4, BAN = 40;
 /** Seconds held off the floor it knows, or wedged in the air, before it gives up and starts again somewhere else, as you would. */
@@ -59,7 +61,7 @@ export class Ground {
 export class Feet {
   readonly body: Player; private pad = new Pad(); private act: Generator<void, unknown> | null = null; trick: Trick | null = null;
   /** it has its head down and runs that way, so the gun is down and the eyes are ahead */ heading: number | null = null;
-  /** its way didn't work out, so it needs another */ lost = false; /** it fell out of the world or can't get back to a floor, so it needs to start again */ stranded = false; private o!: Order; /** when it last pressed jump */ private jumped = -9; private dt = 0; private t = 0; private next = 0; private beat = 0; private mood: Order["mood"] = "idle"; private at: unknown = null; private spent: unknown = null; private fled: unknown = null; private raced = -9; private caught = 0; private hopped = -9; private jam = 0; private high = 0; private went = -9; private crawl = -9; /** the last it stood on */ private edge = new THREE.Vector3(); /** the jump it is in the middle of */ private over: Link | null = null; private strict = -9; private mark = new THREE.Vector3(); /** the bit of floor it backs off to when it has caught on something */ private nook: { at: THREE.Vector3; until: number } | null = null; private side = 1; private turn = 0; private coast = 0; private off = 0; private shaken = -9; private safe = new THREE.Vector3(); private glanced = false; private home: THREE.Vector3 | null = null;
+  /** its way didn't work out, so it needs another */ lost = false; /** it fell out of the world or can't get back to a floor, so it needs to start again */ stranded = false; private o!: Order; /** when it last pressed jump */ private jumped = -9; private dt = 0; private t = 0; private next = 0; private beat = 0; private mood: Order["mood"] = "idle"; private at: unknown = null; private spent: unknown = null; private fled: unknown = null; private raced = -9; private caught = 0; private hopped = -9; private jam = 0; private high = 0; private went = -9; private crawl = -9; /** the last it stood on */ private edge = new THREE.Vector3(); /** the jump it is in the middle of */ private over: Link | null = null; private strict = -9; private mark = new THREE.Vector3(); /** the bit of floor it backs off to when it has caught on something */ private nook: { at: THREE.Vector3; until: number } | null = null; private side = 1; private turn = 0; /** the peek it decided about, and whether it sways through that one */ private swayFor: unknown = null; private sways = false; private coast = 0; private off = 0; private shaken = -9; private safe = new THREE.Vector3(); private glanced = false; private home: THREE.Vector3 | null = null;
   /** what this one likes doing, so no two get about the same */ private taste: { chain: number; slide: number; hop: number; climb: number };
   constructor(private b: Bot, private g: Ground, private tell: (kind: Cue, at: THREE.Vector3) => void) {
     this.body = new Player(g.world); this.body.onEvent = (e, power) => this.heard(e, power); this.taste = this.born();
@@ -201,10 +203,12 @@ export class Feet {
     if (b.brain.do !== "think") this.coast = 0; else if ((this.coast += this.dt) < 0.2 && this.t - this.raced < 0.25 && body.speed > 4) { const s = body.speed, x = body.vel.x / s, z = body.vel.z / s; if (this.room(x, z, 1.5)) { this.run(x, z); return; } }
     if (body.move.at === "slide" && !o.run) { pad.tap(o.low ? "slide" : "sprint"); return; }
     if (o.way && want.lengthSq()) this.along(); else if (want.lengthSq()) { if (o.run) this.run(want.x, want.z); else if (body.airborne || o.mood === "peek" || o.mood === "hide" || this.room(want.x, want.z, 0.8)) this.walk(want.x, want.z); }
-    else if (o.mood === "peek" && o.peek && o.gaze && !o.low && b.seen && b.drill.charge === 0 && this.knows("strafe")) this.jiggle(o.peek.at, o.gaze);
+    else if (o.mood === "peek" && o.peek && o.gaze && !o.low && b.seen && b.drill.charge === 0 && this.knows("strafe") && this.sway(o.peek)) this.jiggle(o.peek.at, o.gaze);
     if (!o.run && body.move.at === "ground" && o.low !== body.ducked && body.speed < 5.4 && this.t - this.raced > 0.3) pad.tap("slide");
   }
 
+  /** Whether it sways through this peek, decided once when it steps out: anybody with `SWAYS` fight or more always does, a calm one hardly ever. */
+  private sway(peek: object) { if (this.swayFor !== peek) { this.swayFor = peek; this.sways = Math.random() < (this.b.skill.fight / SWAYS) ** 3; } return this.sways; }
   /** Side to side on its spot while it shoots. Someone steadying a scope stands still for it, and so does anyone with nobody to shoot at. */
   private jiggle(at: THREE.Vector3, gaze: THREE.Vector3) {
     const { pos } = this.body; let [x, z] = this.toward(gaze); [x, z] = [-z * this.side, x * this.side];
