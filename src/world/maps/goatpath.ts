@@ -55,13 +55,13 @@ function terraces(k: Kit) {
   // coping where a terrace ends in the open
   for (let z = 0; z < 17; z += 1.25) k.slab("limewash", 11.7, 12.05, -0.1, 0.03, z, z + 1.24, { bevel: 0.02, tint: STONE }); for (let x = 12; x < 22; x += 1.25) k.slab("limewash", x, x + 1.24, -0.1, 0.03, 16.95, 17.3, { bevel: 0.02, tint: STONE });
   // the great steps, then a stair up each alley, never one over another
-  climb(k, 7.4, QUAY, 1.35, 2.7, 0); climb(k, -5.3, MID, 1.35, 2.7, -12.5); climb(k, 6.8, QUAY, 14.5, 2.9, 0, [1]); climb(k, -5.4, MID, 27.5, 2.9, -12.5, [-1]);
+  climb(k, 7.4, QUAY, 1.35, 2.7, 0); climb(k, -5.3, MID, 1.35, 2.7, -12.5); climb(k, 6.8, QUAY, 14.5, 2.9, 0); climb(k, -5.4, MID, 27.5, 2.9, -12.5, [-1]);
 }
 
 // ---------------------------------------------------------------- houses
 function houses(k: Kit): Houses {
   // on the quay: a tavern whose roof is the street, a captain's house to go up through, a boat shed
-  const tavern = house(k, { x0: 0, x1: 8, z0: 2.9, z1: 13, floors: 1, style: look(0, { window: panes({ w: 1.6, h: 1.4, every: 4, shutters: undefined }) }), doors: [["x+", 5.4], ["z+", 6.4]], windows: [["x+", 9.4]], blank: ["x-", "z-"], stairs: [{ side: "x-", from: 11.8, toward: "-" }], dress: ["tavern"], bare: ["x-"], gaps: [["z+", 4, 2.4]] });
+  const tavern = house(k, { x0: 0, x1: 8, z0: 2.9, z1: 13, floors: 1, style: look(0, { window: panes({ w: 1.6, h: 1.4, every: 4, shutters: undefined }) }), doors: [["x+", 5.4], ["z+", 6.85, 0, { w: 1.3 }]], windows: [["x+", 9.4]], blank: ["x-", "z-"], stairs: [{ side: "x-", from: 11.8, toward: "-" }], dress: ["tavern"], bare: ["x-"], gaps: [["z+", 4, 2.4]] });
   const captain = house(k, { x0: 0, x1: 8, z0: 16, z1: 27, floors: 2, style: look(2, { arch: false, crown: "cornice", quoins: true, bands: true, window: panes({ w: 1, h: 1.85, sill: 0.75, every: 2.7, boxes: 0 }) }), doors: [["x+", 19], ["x-", 19, 1, { w: 1.5 }], ["x+", 19.5, 1, { w: 1.7, bare: true }]], windows: [["x+", 24, 0, { w: 1.4 }]], balconies: [["x+", 24, 1]], blank: [["x-", 16, 27]], stairs: [{ side: "z+", from: 6.8, toward: "-" }], head: "open", dress: ["store", "home"], gaps: [["x-", 21.4, 2], ["z-", 5, 2.4], ["z+", 5.6, 2]] });
   const boats = house(k, { x0: 0, x1: 8, z0: 27, z1: 38, floors: 1, style: look(1, { wall: paint("rubbleWall", plan.by(0xfffaf0, 0xf0d0b4)), roof: { kind: "flat", m: paint("rubbleWall", plan.by(0xfffaf0, 0xf0d0b4)) } }), doors: [["x+", 30.4, 0, { w: 2.4, h: 2.7, bare: true }], ["z+", 5]], windows: [["x+", 35.2]], blank: ["x-"], dress: ["workshop"], bare: ["x-"] });
   // on the middle street: the baker's goes up to the upper street, the chapel's roof is part of it

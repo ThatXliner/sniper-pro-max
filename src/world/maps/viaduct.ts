@@ -74,7 +74,7 @@ function slope(k: Kit) {
   // crags: something tall in the open, and the only thing out here that hides you from the train
   for (const [x, z, r, h] of [[-18, 47, 2.6, 4.4], [24, 78, 3, 4.8], [-40, 80, 3.2, 5], [52, 60, 2.8, 4.6], [-26, 104, 3, 4.6], [16, 63, 2.4, 4], [40, 112, 3, 4.6], [-52, 50, 2.6, 4.2], [-56, 91, 2.2, 3.6]] as const) { boulder(k, land.at(x, z, -0.3), r, h, { s: "mossRock" }); boulder(k, land.at(x + r * 0.9, z + r * 0.8), r * 0.45, r * 0.5, { s: "mossRock" }); }
   for (const [x, z, h] of [[30, 74, 9], [-12, 66, 8], [-32, 80, 10], [38, 94, 8], [-24, 98, 9], [68, 90, 10], [50, 74, 8], [-50, 106, 9], [32, 116, 9], [14, 95, 8], [-20, 118, 8]] as const) broadleaf(k, land.at(x, z), { h, tint: k.pick([0xffffff, 0xf0f8d0, 0xe0f0d0]) });
-  crates(k, [50.4, FARM, 89], 0.2, 4); item(k, "hay", 51.9, FARM, 84.4, -Math.PI / 2); pare(k, () => wagon(k, land.at(66.4, 86), 0.1, { kind: "flat", long: 5 }), under); bench(k, [-39, BOTHY, 72], 0); swapped(k, () => item(k, "barrels", -44.4, BOTHY, 66, -Math.PI / 2));
+  crates(k, [50.4, FARM, 89], 0.2, 4); item(k, "hay", 51.9, FARM, 84.4, -Math.PI / 2); pare(k, () => wagon(k, land.at(66.4, 86), 0.1, { kind: "flat", long: 5 }), under); bench(k, [-41.4, BOTHY, 72], 0); swapped(k, () => item(k, "barrels", -44.4, BOTHY, 66, -Math.PI / 2));
   poles(k, land, [[11, 122], [12, 104], [12, 86], [12, 68], [11, 48]], { wires: 2 }); fence(k, land, [[36, 116], [33, 104], [29, 97]], { kind: "rail" }); fence(k, land, [[-62, 92], [-56, 84], [-54, 78]], { kind: "rail", worn: 0.5 });
   tufts(k, land, [-60, 72], [44, 118], 270, { cell: "grass", size: 0.9 }); tufts(k, land, [-60, 72], [44, 118], 60, { cell: "flower" });
 }

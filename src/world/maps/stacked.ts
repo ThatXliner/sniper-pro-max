@@ -153,7 +153,7 @@ function steps(k: Kit) {
   stairs(k, 18.1, HIGH, 45.2, "z+", 1.7, H, { m: plain, rails: [1], rail: "iron" }); k.slab("concrete", 17.2, 19, HIGH, TOP, 49.4, 51.2, { ...flat, tint: 0xe0d4c4 }); rail(k, [17.24, TOP, 49.5], [17.24, TOP, 51.16]); rail(k, [17.24, TOP, 51.16], [19, TOP, 51.16]); rail(k, [19.05, TOP, 42.6], [19.05, TOP, 49.4]); rail(k, [19.05, TOP, 51.2], [19.05, TOP, 54.9]);
   stairs(k, -13.4, ROAD, 52, "x+", 3, H, { m: plain, rails: [1, -1], rail: "iron" }); k.slab("concrete", -9.15, -7, 0, LOW, 49.5, END, { ...flat, tint: 0xe0d4c4 }); for (const [a, b] of [[49.55, 50.5], [53.5, 54.95]] as const) rail(k, [-9.1, LOW, a], [-9.1, LOW, b]);
   // edges people could walk off without meaning to
-  for (const [x, y, a, b] of [[6.05, HIGH, 14, 16], [7.25, HIGH, 12.6, 14], [19.05, TOP, 0.9, 14]] as const) rail(k, [x, y, a], [x, y, b]); rail(k, [6.05, HIGH, 14.04], [7.25, HIGH, 14.04]);
+  for (const [x, y, a, b] of [[6.05, HIGH, 14, 16], [7.25, HIGH, 12.6, 14], [19.05, TOP, 8.5, 9.2], [19.05, TOP, 10.7, 14]] as const) rail(k, [x, y, a], [x, y, b]); rail(k, [6.05, HIGH, 14.04], [7.25, HIGH, 14.04]);
 }
 
 // ---------------------------------------------------------------- the pitch, half way up

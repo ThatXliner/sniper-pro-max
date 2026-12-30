@@ -50,7 +50,7 @@ test("running, landing or walking under the flags never starts the ripple, so it
 test("the ropes of a rope bridge shake from end to end when one is shot, and what holds you up never moves", () => {
   const b = new Bells(k.hung), all = ropes.find((r) => r.length > 10)!; shoot(b, all[2]!); const most = all.map(() => 0); for (let t = 0; t < 3; t += 1 / 60) { b.update(1 / 60); all.forEach(({ h }, n) => { for (const at of [h.strung!.from, h.strung!.to]) most[n] = Math.max(most[n]!, Math.abs(b.heave(h.strung!.wire, at))); }); }
   expect(Math.max(...most)).toBeGreaterThan(0.03); expect(Math.max(...most)).toBeLessThan(0.15); expect(Math.min(...most)).toBeGreaterThan(0.002);
-  for (const h of k.hung) { expect(h.seat).toBeNull(); if (h.strung) expect(h.solid).toBe(false); } expect(stamp(k)).toBe(1870601009);
+  for (const h of k.hung) { expect(h.seat).toBeNull(); if (h.strung) expect(h.solid).toBe(false); } expect(stamp(k)).toBe(1811164165);
 });
 test("a prayer wheel goes round and round when it's shot, and only rocks a little for somebody running by, without a sound", () => {
   expect(wheels.length).toBe(14); const { h, i } = wheels[1]!, [x, , z] = h.pivot, turned = (b: Bells) => { let lo = 0, hi = 0, secs = 0; const from = b.state[i]!.turn; for (; b.moving && secs < 60; secs += 1 / 60) { b.update(1 / 60); lo = Math.min(lo, b.state[i]!.turn - from); hi = Math.max(hi, b.state[i]!.turn - from); } expect(lean(b, i)).toBe(0); return { far: hi - lo, secs }; };
