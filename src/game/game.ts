@@ -1069,7 +1069,7 @@ export class Game {
     const to = this.sides[this.slot] && gun.side ? 1 : 0, was2 = this.cant, step = dt / Math.max(0.14, 0.8 * sighted(gun, !!to).ads); this.cant += THREE.MathUtils.clamp(to - this.cant, -step, step); if (was2 > 0.5 !== this.cant > 0.5) this.fullAt = this.now;
     if (s.toggleAds) { if (i.take("ads")) this.adsHeld = !this.adsHeld; } else this.adsHeld = i.down.has("ads");
     // a single-shot is worked with your eye at the scope, or you'd never see where the last one came down
-    const wantAds = live && this.adsHeld && this.slot !== 2 && !this.gadgets.busy && !this.cutting && this.act.kind !== "draw" && !(this.act.kind === "reload" && !aims(r, this.act.t, this.act.warm)) && !unscopes(r, this.pendingBolt > 0 || this.act.kind === "bolt"), was = this.ads;
+    const wantAds = live && this.adsHeld && this.slot !== 2 && !this.gadgets.busy && !this.cutting && this.act.kind !== "draw" && !(this.act.kind === "reload" && !aims(r, this.act.t, this.act.warm) && !(this.act.warm && r.action !== "single") /* with a round still in, aiming drops the reload, mag in or not */) && !unscopes(r, this.pendingBolt > 0 || this.act.kind === "bolt"), was = this.ads;
     if (wantAds && r.action !== "single" && this.act.kind === "reload") this.act = { kind: "idle" };
     this.ads = THREE.MathUtils.clamp(this.ads + (wantAds ? dt / r.ads : -dt / (r.ads * 0.7)), 0, 1); if (was < AIMED && this.ads >= AIMED) this.fullAt = this.now; if (was === 0 && this.ads > 0) this.audio.play("scope_in"); if (was === 1 && this.ads < 1) this.audio.play("scope_out");
     const e = this.ads * this.ads * (3 - 2 * this.ads), rad = THREE.MathUtils.degToRad;

@@ -90,7 +90,7 @@ const GUNS: Group[] = [
   ] },
   { title: "Your gun at a distance", note: () => "Move along the graph to read it. Anything in the gold part kills in one shot.", figures: [(c) => gunDamage(c.gun, null)], entries: [] },
   { title: "Reloading and swapping", entries: [
-    { title: "Cut a reload short", clip: "cancel", text: () => "Once the new magazine clicks in, swap guns, pull your knife or throw something to skip the rest. Any sooner and you've reloaded nothing." },
+    { title: "Cut a reload short", clip: "cancel", text: () => "Once the new magazine clicks in, swap guns, pull your knife or throw something to skip the rest. Cut it sooner, or aim or fire with a round still in, and you keep the rounds you had." },
     { title: "Swap guns", text: () => "{primary} is your main gun, {secondary} your second, {knife} your knife. The wheel swaps the two guns when you aren't aiming. {reload} reloads." },
     { title: "Both barrels", text: () => "On the Coach Gun, {barrels} switches between one barrel at a time and both at once. Both kick like a mule and leave you reloading." },
     { title: "The Brown Bess", text: () => "It loads by hand, a step at a time, and won't fire until it's cocked. Pull the trigger with the ramrod still in the barrel and the ramrod is what flies out." },
