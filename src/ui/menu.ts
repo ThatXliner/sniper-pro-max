@@ -27,7 +27,10 @@ import { button, h, slider } from "./dom";
 import { hideTip, info } from "./info";
 import { lineupMark } from "./lineup";
 import { gear, glance } from "./glance";
-import { SearchCard, hex, ladder, levelForRating, tiers } from "./ladder";
+import { SearchCard, hex, ladder, tiers } from "./ladder";
+import { levelForRating } from "../game/botrank";
+import { basicsLeft } from "../game/basics";
+import { askBasics } from "./basics";
 import { LoadoutCard } from "./kit";
 import { LoadoutScreen } from "./loadout";
 import { Lounge } from "./lounge";
@@ -141,9 +144,9 @@ export class Menu {
     if (this.panel === "bots") this.startBots(); else if (this.panel === "ranked") this.findMatch(); else if (this.panel === "friends") this.host(); else if (this.basicsLeft().length) this.startBasics(); else this.goLive();
   }
   /** The lessons of The basics you haven't done yet. Until there are none, the home screen offers them before live matches. */
-  private basicsLeft() { return BASICS.lessons.filter((id) => !this.s.lessons.includes(id)); }
+  private basicsLeft() { return basicsLeft(this.s); }
   /** Plays The basics: the lessons you haven't done, or all of them again. Anything that should happen before a newcomer's first lesson hooks in here. */
-  startBasics(ids: readonly string[] = this.basicsLeft()) { this.learn([...(ids.length ? ids : BASICS.lessons)]); }
+  startBasics(ids?: readonly string[]) { if (ids) { this.learn([...(ids.length ? ids : BASICS.lessons)]); return; } this.click(); askBasics(this.s, (left) => { this.save(); this.learn(left.length ? left : [...BASICS.lessons]); }, () => { this.save(); this.render(); this.goLive(); }); }
   /** Into an open live game: the one picked, or the one the server picks, which is the fullest. */
   private goLive(room?: Room) { const s = this.s; s.mode = "live"; s.map = room?.map ?? this.status.rooms[0]?.map ?? s.map; this.seat = room?.id; this.save(); void this.play(); }
   private startBots() { this.s.mode = this.against; this.save(); void this.play(); }

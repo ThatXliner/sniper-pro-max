@@ -1,4 +1,3 @@
-import type { Difficulty } from "../game/config";
 import type { Account } from "../net/account";
 import { PLACED, START, TIERS, progress, tier } from "../net/glicko";
 import { ANYONE, reach } from "../net/queue";
@@ -16,8 +15,6 @@ export function tiers(a: Account) {
   for (let i = TIERS.length - 1; i >= 0; i--) { const [name, from] = TIERS[i]!; list.append(h("li", i === at ? "me" : "", `<b>${name}</b><span>${i === TIERS.length - 1 ? `${from}+` : from}</span>`)); }
   return list;
 }
-/** The bot level that plays about like a ranked player at rating `r`, or null while nobody has measured it. */
-export const levelForRating = (_r: number): Difficulty | null => null;
 
 /** Your place on the ranked ladder as a card. Signed out, it says what ranked needs. */
 export function ladder(a: Account, signIn: () => void) {
