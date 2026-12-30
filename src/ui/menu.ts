@@ -381,7 +381,7 @@ export class Menu {
     d.append(ways); return d;
   }
   private drawer(p: Drawer) {
-    const d = h("section", "drawer"), back = button("drawer-back", "← Back", () => { this.click(); this.go("none"); }), [title, body, foot] = p === "bots" ? this.bots() : p === "ranked" ? this.ranked() : p === "friends" ? this.friends() : (["All rooms", [h("p", "lede", "Pick one to join it mid-match."), this.rooms(true)], null] as const);
+    const d = h("section", p === "bots" ? "drawer picking" : "drawer"), back = button("drawer-back", "← Back", () => { this.click(); this.go("none"); }), [title, body, foot] = p === "bots" ? this.bots() : p === "ranked" ? this.ranked() : p === "friends" ? this.friends() : (["All rooms", [h("p", "lede", "Pick one to join it mid-match."), this.rooms(true)], null] as const);
     d.append(back, h("h2", "", title), ...body); if (this.trouble) d.append(h("p", "trouble", this.trouble)); if (foot) { foot.classList.add("sticky"); d.append(foot); } return d;
   }
   /** What a match against bots will be, in a line. */

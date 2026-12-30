@@ -319,7 +319,7 @@ kbd { font: 700 .82em/1 Archivo; border: 1.5px solid currentColor; border-radius
 
 /* ---------- home: the big way into a live match, the rooms, the other ways to play, and the loadout card */
 .menu { --lvl: #b08cff; }
-.menu.drawn { background: linear-gradient(90deg, #120e0afa 0, #120e0af2 50%, #120e0a8c 60%, #120e0a00 70%); }
+.menu.drawn { --edge: calc(var(--pad) + min(820px, 56vw)); background: linear-gradient(90deg, #120e0afa 0, #120e0af2 calc(var(--edge) - 70px), #120e0ab0 var(--edge), #120e0a00 calc(var(--edge) + 80px)); }
 .home { flex: 0 1 min(900px, 56vw); min-width: 0; display: grid; align-content: start; gap: clamp(14px, 2.4vh, 24px); }
 .home h1 { text-wrap: balance; }
 .ways-in { display: flex; flex-wrap: wrap; gap: 14px; }
@@ -351,12 +351,18 @@ kbd { font: 700 .82em/1 Archivo; border: 1.5px solid currentColor; border-radius
 /* the pages that open over the home's left side */
 .drawer { flex: 0 1 min(820px, 56vw); min-width: 0; align-self: stretch; display: grid; align-content: start; gap: 18px; overflow: hidden auto; margin-bottom: calc(-1 * clamp(16px, 3.4vh, 34px)); scrollbar-width: thin; scrollbar-color: #f6eee04d transparent; }
 .drawer .drawer-back { justify-self: start; font-size: 15px; font-weight: 700; color: var(--dim); transition: color .15s; } .drawer .drawer-back:hover { color: var(--bone); }
-.drawer h2 { font-size: clamp(34px, 5.4vmin, 54px); font-weight: 800; font-stretch: 112%; letter-spacing: -.035em; line-height: 1; margin-top: -6px; } .drawer .lede { font-size: 14.5px; color: #f6eee0c4; max-width: 62ch; text-wrap: pretty; margin-top: -6px; }
+.drawer h2 { font-size: clamp(30px, 4.4vmin, 44px); font-weight: 800; font-stretch: 112%; letter-spacing: -.035em; line-height: 1; margin-top: -6px; } .drawer .lede { font-size: 14.5px; color: #f6eee0c4; max-width: 62ch; text-wrap: pretty; margin-top: -6px; }
 .drawer .sticky { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 16px 0 clamp(16px, 3.4vh, 30px); background: linear-gradient(0deg, #120e0a 75%, #120e0a00); } .drawer .sticky .play.cta { font-size: clamp(22px, 2.2vw, 30px); } .drawer .sum { font-size: 14px; color: var(--dim); } .drawer .sticky .link { color: var(--bone); text-decoration: underline; text-underline-offset: 3px; margin-left: auto; }
-.kinds .opts { gap: 2px 26px; } .kinds .opts button { font-size: clamp(21px, 2.6vmin, 27px); font-weight: 800; letter-spacing: -.02em; }
-.levels .opts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .levels .opts button { position: relative; min-height: 50px; padding: 8px 6px; border: 0; border-radius: 5px; background: #f6eee00f; font-size: 14.5px; line-height: 1.15; white-space: normal; text-align: center; text-wrap: balance; transition: background .15s, color .15s; } .levels .opts button:hover { background: #f6eee021; } .levels .opts .on { background: var(--bone); color: var(--ink); }
+/* against bots: the choices stay put, the maps fill what's left and are the only thing that scrolls */
+.drawer.picking { display: flex; flex-direction: column; gap: clamp(16px, 2.6vh, 26px); } .drawer.picking > * { flex: none; } .drawer.picking > .drawer-back { align-self: flex-start; margin-bottom: calc(10px - clamp(16px, 2.6vh, 26px)); } .drawer.picking h2 { margin: 0; }
+.picking .choice legend, .picking .maps legend { font-size: 15px; font-weight: 750; color: var(--bone); margin-bottom: 8px; } .picking .choice p { margin-top: 7px; color: var(--dim); }
+.kinds .opts, .levels .opts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; } .kinds .opts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kinds .opts button, .levels .opts button { position: relative; min-height: 42px; padding: 5px 6px; border: 0; border-radius: 5px; background: #f6eee00f; font-size: 14.5px; line-height: 1.15; white-space: normal; text-align: center; text-wrap: balance; transition: background .15s, color .15s; } .kinds .opts button:hover, .levels .opts button:hover { background: #f6eee021; } .kinds .opts .on, .levels .opts .on { background: var(--bone); color: var(--ink); }
 .levels em.yours { position: absolute; left: 50%; top: -8px; translate: -50%; padding: 1px 6px; border-radius: 3px; background: var(--gold); color: var(--ink); font: 750 10.5px/1.3 Archivo; font-style: normal; white-space: nowrap; }
-.maps.plain { grid-template: auto var(--tall) / minmax(0, 1fr); } .drawer .maps { --tall: clamp(280px, 44vh, 560px); }
+.maps.plain { grid-template: auto var(--tall) / minmax(0, 1fr); }
+.drawer.picking > .maps { flex: 1 1 0; min-height: 140px; grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr); gap: 8px 22px; align-items: baseline; } .picking .maps legend { float: left; margin: 0; } .picking .sift { grid-column: 2; } .picking .sift .opts button, .picking .sift .link { font-size: 14px; } .picking .wall { grid-template-columns: repeat(auto-fill, minmax(clamp(92px, 7.4vw, 140px), 1fr)); grid-column: 1 / -1; align-self: stretch; }
+@media (max-height: 680px) { .picking .choice p { display: none; } }
+.drawer.picking > .sticky { position: static; padding-top: 0; background: none; }
 .standing { display: flex; align-items: center; gap: 22px; padding: 16px 20px; border-radius: 6px; background: #ffcf5c10; box-shadow: inset 0 0 0 1px #ffcf5c59; } .standing .ladder { flex: 1; } .standing .ladder > span { display: none; } .standing .ladder b { font-size: 28px; }
 .tiers { list-style: none; padding: 0; display: grid; gap: 3px; } .tiers li { display: flex; justify-content: space-between; padding: 7px 13px; border-radius: 4px; background: #f6eee00a; font-size: 15px; } .tiers b { font-weight: 750; } .tiers span { color: var(--dim); font-variant-numeric: tabular-nums; } .tiers .me { background: #ffcf5c26; color: var(--gold); } .tiers .me span { color: var(--gold); }
 .warm { font-size: 14.5px; color: var(--dim); } .warm .link { color: var(--bone); text-decoration: underline; text-underline-offset: 3px; }
