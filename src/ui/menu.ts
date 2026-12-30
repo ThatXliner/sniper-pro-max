@@ -37,7 +37,7 @@ import { Lounge } from "./lounge";
 import { howto, type Tab } from "./howto";
 import { rack } from "./lobby";
 import { MapPicker } from "./maps";
-import { NOBODY, online as everyone, readStatus, roomTable, type Room, type Status } from "./rooms";
+import { NOBODY, online as everyone, posters, readStatus, roomSpot, roomTable, type Status } from "./rooms";
 import { far, line, record, tally } from "./record";
 import type { Highlights, ReelScreen } from "./reel";
 import { cap, crowd, switches, tools } from "./sandbox";
@@ -93,15 +93,18 @@ export class Menu {
   private enter(text: string) { const to = readInvite(text); if (!to || to.kind !== "live") return false; Object.assign(this.s, { mode: "private", map: to.map, code: to.code }); this.save(); return true; }
   private async count() { try { this.status = readStatus(await (await fetch("/live/status")).json()); } catch { return; /* the rooms are a nicety */ } this.recount(); }
   /** Puts the latest rooms on the page without drawing the rest again, so nothing you're doing is lost. */
-  private recount() { for (const e of this.root.querySelectorAll<HTMLElement>("[data-live]")) e.replaceWith(this.rooms(e.dataset.live === "all")); for (const e of this.root.querySelectorAll(".searching")) e.textContent = this.searching(); }
+  private recount() { for (const e of this.root.querySelectorAll<HTMLElement>("[data-live]")) { const now = this.rooms(e.dataset.live === "all"); if (now.outerHTML !== e.outerHTML) e.replaceWith(now); } for (const e of this.root.querySelectorAll(".searching")) e.textContent = this.searching(); }
   /** What the Ranked button says under its name. */
   private searching() { const n = this.status.ranked; return n ? `1v1 · ${n} searching` : `1v1 · first to ${RULES.ranked.goal}`; }
-  /** The open rooms, the fullest three or all of them, or why there are none to show. */
+  /** Three maps to open a room on when there isn't one. They stay put until the game is loaded again. */
+  private readonly starts = [...CATALOGUE].map((m) => ({ id: m.id, at: Math.random() })).sort((a, b) => a.at - b.at).slice(0, 3).map((m) => m.id);
+  /** The open rooms: one on its own large, more as rows, the fullest three or all of them. With none, maps to start one on. */
   private rooms(all: boolean) {
     const d = h("div", "live-now"), n = everyone(this.status), list = this.status.rooms; d.dataset.live = all ? "all" : "top";
-    const cap = h("div", "cap", `<span class="lab"><i class="pulse${n ? " on" : ""}"></i>Live now · ${n} online</span>`); if (!all) cap.append(button("link", "All rooms", () => { this.click(); this.go("rooms"); })); d.append(cap);
+    const cap = h("div", "cap", `<span class="lab"><i class="pulse${n ? " on" : ""}"></i>${n || !connected() ? `Live now · ${n} online` : "Start a match"}</span>`); if (!all && list.length > 1) cap.append(button("link", "All rooms", () => { this.click(); this.go("rooms"); })); d.append(cap);
     if (!connected()) d.append(h("p", "quiet", "You're offline. Playing with people needs a connection, but bots and the sandbox work without one."));
-    else if (!list.length) d.append(h("p", "quiet", "Nobody's in a room just now. Bots hold the seats, so Play online always starts a match."));
+    else if (!list.length) d.append(posters(this.starts, (map) => { this.click(); this.goLive({ map }); }));
+    else if (!all && list.length === 1) d.append(roomSpot(list[0]!, () => { this.click(); this.goLive(list[0]); }));
     else d.append(roomTable(all ? list : list.slice(0, 3), (r) => { this.click(); this.goLive(r); }, all));
     return d;
   }
@@ -150,7 +153,7 @@ export class Menu {
   /** Plays The basics: the lessons you haven't done, or all of them again. Anything that should happen before a newcomer's first lesson hooks in here. */
   startBasics(ids?: readonly string[]) { if (ids) { this.learn([...(ids.length ? ids : BASICS.lessons)]); return; } this.click(); askBasics(this.s, (left) => { this.save(); this.learn(left.length ? left : [...BASICS.lessons]); }, () => { this.save(); this.render(); this.goLive(); }); }
   /** Into an open live game: the one picked, or the one the server picks, which is the fullest. */
-  private goLive(room?: Room) { const s = this.s; s.mode = "live"; s.map = room?.map ?? this.status.rooms[0]?.map ?? s.map; this.seat = room?.id; this.save(); void this.play(); }
+  private goLive(room?: { map: string; id?: string }) { const s = this.s; s.mode = "live"; s.map = room?.map ?? this.status.rooms[0]?.map ?? s.map; this.seat = room?.id; this.save(); void this.play(); }
   private startBots() { this.s.mode = this.against; this.save(); void this.play(); }
   private findMatch() { this.s.mode = "ranked"; this.save(); void this.play(); }
   /** Makes your private room and opens its lobby, where you pick the map and the rules. */

@@ -25,7 +25,7 @@ export class LoadoutCard {
   mount(into: Element) { into.replaceChildren(this.render()); }
   render() {
     const { game, settings: s, totals, open, who } = this.hooks, l = game.loadout, r = rifleOf(l), fitted = partsFor(r, l.parts), two = weaponOf(s.second)!, knife = KNIVES.find((k) => k.id === l.knife) ?? KNIVES[0]!, c = characterOf(s.tool), top = h("header", "", "<b>Loadout</b>");
-    if (who) { const b = button("link char", `${powerIcon(c)}<span>${c.name} · ${c.power}${c.carry ? ` on ${game.key("tool")}` : ""}</span>`, who); b.ariaLabel = `${c.name}: change character`; top.append(b); }
+    top.append(button("edit", "Edit loadout", () => open()));
     const gun = button("pic", `<img src="${file(`/ui/${r.id}.webp`)}" alt="" draggable="false"/>`, () => open()); gun.ariaLabel = `${r.name}: edit loadout`;
     const tile = (at: Bench, label: string, img: string | undefined, name: string | null) => { const b = button(name ? "tile" : "tile empty", `${img ? `<img src="${file(`/ui/${img}.webp`)}" alt="" draggable="false"/>` : "<i></i>"}<small>${label}</small><b>${name ?? "+ Add"}</b>`, () => open(at)); b.ariaLabel = `${label}: ${name ?? "nothing"}. Change`; return b; };
     // a gun with all four slots shows the one of muzzle and under that has something on it
@@ -33,7 +33,8 @@ export class LoadoutCard {
     const parts = h("div", "tiles"); for (const q of slots) { const p = fitted.find((f) => f.slot === q.slot); parts.append(tile(q.slot, q.label, p ? partPicture(p.id, r.id) : undefined, p?.name ?? null)); }
     for (let i = slots.length; i < 3; i++) parts.append(h("span", "tile blank"));
     parts.append(tile("second", "2nd gun", two.id, two.name), tile("knife", "Knife", knife.id, knife.name), tile("nade", "Throw", l.nade, PACKS[l.nade].name));
-    const foot = h("div", "foot"); foot.append(button("edit", "Edit loadout", () => open()));
-    this.root.replaceChildren(top, gun, h("h2", "", r.name), h("p", "tally-of", tally(totals(), r.name)), parts, foot); return this.root;
+    const body = [top, gun, h("h2", "", r.name), h("p", "tally-of", tally(totals(), r.name)), parts];
+    if (who) { const b = button("char", `${powerIcon(c)}<span class="is"><small>Character</small><b>${c.name}</b></span><span class="does">${c.power}${c.carry ? `<kbd>${game.key("tool")}</kbd>` : ""}</span>`, who); b.ariaLabel = `${c.name}: change character`; body.push(b); }
+    this.root.replaceChildren(...body); return this.root;
   }
 }
