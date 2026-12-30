@@ -48,7 +48,7 @@ import { ACTS, FLAG, MOVES } from "./tape";
 import { FAR, ShootingRange } from "./range";
 import { clatter, type Play } from "./clatter";
 import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
-import { canShoot, chambered, EARLY, loads, paced, pour, POUR, SEAT, spent, type Start } from "./reload";
+import { canShoot, chambered, EARLY, loads, pour, POUR, SEAT, type Start } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { Player, type MoveEvent } from "./player";
 import { AS_MADE, eased, rushFor, speedOf, widen } from "./rush";
@@ -930,7 +930,7 @@ export class Game {
     const a = this.act;
     if (this.slot === 2 && a.kind === "reload") this.drinking(a, dt);
     else if (a.kind !== "idle") {
-      const dur = a.kind === "draw" ? (this.slot === 2 ? 0.3 : drawTime(r)) : a.kind === "swing" ? this.knife.swing : a.kind === "lunge" ? r.flint!.bayonet.swing : a.kind === "reload" ? r.reload : boltTime(r), was = a.t; a.t = a.kind === "reload" ? paced(r, spent(r, a.t) + dt / dur) : a.t + dt / dur; const at = (k: number) => was < k && a.t >= k;
+      const dur = a.kind === "draw" ? (this.slot === 2 ? 0.3 : drawTime(r)) : a.kind === "swing" ? this.knife.swing : a.kind === "lunge" ? r.flint!.bayonet.swing : a.kind === "reload" ? r.reload : boltTime(r), was = a.t; a.t += dt / dur; const at = (k: number) => was < k && a.t >= k;
       // they run in a few at a time, and you can shoot with whatever is in there; once it's full the pouring is done
       const to = a.t; if (a.kind === "reload" && r.action === "lever") { const p = pour(r.mag, this.ammo[this.slot]!, was, to); if (p.more) { this.ammo[this.slot] = Math.min(r.mag, this.ammo[this.slot]! + p.more); a.warm = true; } if (p.end !== null) { this.began.full = p.end; a.t = Math.max(a.t, POUR[1]); } }
       if (a.kind === "bolt" || a.kind === "reload") clatter(r, this.held.parts, a.kind, was, to, this.began, this.clank, this.ejector);
@@ -1162,7 +1162,7 @@ export class Game {
   }
 
   /** How far along a reload is. A musket's says which step it's on, since that's what a pull of the trigger depends on. */
-  private loading(r: Rifle) { const a = this.act; return a.kind === "reload" ? { reloading: spent(r, a.t), seated: a.t >= loads(r).seat || r.action === "lever", step: r.flint ? stepAt(a.t).say : "" } : { reloading: -1, seated: false, step: "" }; }
+  private loading(r: Rifle) { const a = this.act; return a.kind === "reload" ? { reloading: a.t, seated: a.t >= loads(r).seat || r.action === "lever", step: r.flint ? stepAt(a.t).say : "" } : { reloading: -1, seated: false, step: "" }; }
   /** What the sight key would do now, for the corner of the screen. */
   private get swap() { return blastOf(this.gun) ? `<kbd>${this.key("barrels")}</kbd> ${this.volleys[this.slot] ? "Both barrels" : "One barrel"}` : this.gun.side ? `<kbd>${this.key("sight")}</kbd> ${this.sides[this.slot] ? "Main" : "Backup"} sight` : ""; }
 

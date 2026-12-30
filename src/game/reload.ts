@@ -32,14 +32,5 @@ export const EARLY = 0.05;
 /** Whether a trigger pull stops a reload and fires. `warm` means a round was left in the chamber when it started.
  *  Swapping guns, the knife and grenades stop one at any time, and the magazine counts as soon as it clicks in. */
 export const canShoot = (t: number, warm: boolean, ready = READY) => warm || t >= ready;
-/** Where the new magazine clicks in, as a share of a reload's seconds rather than of its moves: early, so a reload is always worth starting and can be cut short most of the way through. The hands get there quick and take their time over the rest, so it lasts as long as it did. */
-export const CLICK = 0.3;
-type Paced = { action: string; flint?: unknown; blade?: unknown };
-/** Whether a reload keeps that pace: anything that clicks in at `SEAT`, and not a musket loaded step by step, BBs poured in or a bottle drunk. */
-const paces = (r: Paced) => !r.flint && !r.blade && r.action !== "lever";
-/** How far through its moves a reload is once `s` of its seconds have gone. */
-export const paced = (r: Paced, s: number) => (!paces(r) ? s : s < CLICK ? (s * SEAT) / CLICK : SEAT + ((s - CLICK) * (1 - SEAT)) / (1 - CLICK));
-/** How much of its seconds a reload `t` of the way through its moves has taken. */
-export const spent = (r: Paced, t: number) => (!paces(r) ? t : t < SEAT ? (t * CLICK) / SEAT : CLICK + ((t - SEAT) * (1 - CLICK)) / (1 - SEAT));
 /** When a round counts as loaded, and when the gun can fire it. */
 export const loads = (r: { flint?: unknown }) => (r.flint ? { seat: COCKED, ready: COCKED } : { seat: SEAT, ready: READY });
