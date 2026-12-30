@@ -118,6 +118,7 @@ export class Bullets {
     if (!this.world.blocks.length) return;
     for (const h of this.world.windows(b.p, b.d, far, b.from.team)) {
       if (b.thawed.has(h.block!)) continue; b.thawed.add(h.block!); this.hooks.onBlock?.(h.block!, this.bite(b, h.point), b.from);
+      if (h.surface !== "ice") continue;
       this.fx.impact(h.point, h.normal, "ice", b.shell ? 0.3 : 0.6, false); if (!b.shell || !b.shell.cracked) { if (b.shell) b.shell.cracked = true; this.hooks.onImpact(h.point, "ice", b.from.human); }
     }
   }

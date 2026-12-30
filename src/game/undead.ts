@@ -28,7 +28,7 @@ export class Undead {
   readonly group = new THREE.Group();
   private hot = lit(new THREE.MeshStandardMaterial({ color: 0x4a2216, roughness: 0.55, emissive: BREEDS.titan.glow }), "prop", { extraFragment: SORE }); private lamp = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
   private marks: { glow: THREE.Mesh[]; pack: THREE.Group; lamp: THREE.Mesh }[] = []; private armed = new Map<Bot, number>();
-  private stakes: THREE.InstancedMesh; private bands: THREE.InstancedMesh; private worn: Wear[] = []; private first: number[] = []; private t = 0;
+  private stakes: THREE.InstancedMesh; private bands: THREE.InstancedMesh; private worn: Wear[] = []; private first: number[] = []; /** whether each has been built at all */ private ever: boolean[] = []; private t = 0;
   constructor(private wards: Defenses, bodies: number) {
     const ball = sore(), charge = lit(new THREE.MeshStandardMaterial({ color: 0x8a2a1e, roughness: 0.7 }), "prop"), strap = lit(new THREE.MeshStandardMaterial({ color: 0x24272b, roughness: 0.8 }), "prop"), stick = new THREE.CylinderGeometry(0.035, 0.035, 0.26, 8), belt = new THREE.BoxGeometry(0.34, 0.05, 0.1), bulb = new THREE.SphereGeometry(0.03, 8, 6);
     for (let i = 0; i < bodies; i++) {
@@ -36,18 +36,18 @@ export class Undead {
       for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(stick, charge); s.position.set((k - 1.5) * 0.08, 0, 0); pack.add(s); } const b = new THREE.Mesh(belt, strap); b.position.z = 0.01; lamp.position.set(0, 0.16, -0.02); pack.add(b, lamp); pack.visible = false; this.group.add(pack); this.marks.push({ glow, pack, lamp });
     }
     const wood = lit(new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.92 }), "prop"), iron = lit(new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.6, metalness: 0.5 }), "prop");
-    let n = 0; for (const w of wards.list) { this.first.push(n); n += Math.max(2, Math.round((w.plan.wide * 2) / EVERY)); this.worn.push("whole"); }
+    let n = 0; for (const w of wards.list) { this.first.push(n); n += w.slight ? 0 : Math.max(2, Math.round((w.plan.wide * 2) / EVERY)); this.worn.push("whole"); }
     this.stakes = new THREE.InstancedMesh(new THREE.CylinderGeometry(THICK / 2, THICK / 2 + 0.015, 1, 7).translate(0, 0.5, 0), wood, n); this.bands = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.09, THICK + 0.05), iron, wards.list.length * 2);
-    for (const m of [this.stakes, this.bands]) { m.frustumCulled = false; m.castShadow = true; } this.group.add(this.stakes, this.bands); wards.list.forEach((_, i) => this.stand(i, "whole"));
+    for (const m of [this.stakes, this.bands]) { m.frustumCulled = false; m.castShadow = true; } this.group.add(this.stakes, this.bands); wards.list.forEach((_, i) => this.stand(i, "gone"));
   }
   /** Lays out one barricade as worn as `wear` says: stakes go missing and the rest lean, until only stumps are left. */
   private stand(i: number, wear: Wear) {
-    const { plan, block: b, at } = this.wards.list[i]!, from = this.first[i]!, n = (this.first[i + 1] ?? this.stakes.count) - from, stage = STAGES[wear], yaw = Math.atan2(-b.uz, b.ux); this.worn[i] = wear;
+    const { plan, block: b, at } = this.wards.list[i]!, from = this.first[i]!, n = (this.first[i + 1] ?? this.stakes.count) - from, stage = STAGES[wear], yaw = Math.atan2(-b.uz, b.ux); this.worn[i] = wear; const ever = (this.ever[i] = this.wards.list[i]!.full > 0);
     let gap = true; for (let k = 0; k < n; k++) {
       const off = ((k + 0.5) / n - 0.5) * 2 * plan.wide, up: boolean = stage.up > 0 && (gap || dice(i * 31 + k, 1) < stage.up), tall = up ? plan.tall * (0.9 + 0.1 * dice(i * 31 + k, 2)) * (wear === "whole" ? 1 : 0.72 + 0.28 * dice(i * 31 + k, 3)) : 0.18 + 0.3 * dice(i * 31 + k, 4), lean = up ? stage.lean : 0.5; gap = !up;
-      E.set((dice(i * 31 + k, 5) - 0.5) * 2 * lean, yaw, (dice(i * 31 + k, 6) - 0.5) * 2 * lean, "YXZ"); M.compose(AT.set(at.x + b.ux * off, at.y - 0.05, at.z + b.uz * off), Q.setFromEuler(E), S.set(1, tall, 1)); this.stakes.setMatrixAt(from + k, M);
+      E.set((dice(i * 31 + k, 5) - 0.5) * 2 * lean, yaw, (dice(i * 31 + k, 6) - 0.5) * 2 * lean, "YXZ"); M.compose(AT.set(at.x + b.ux * off, at.y - 0.05, at.z + b.uz * off), Q.setFromEuler(E), S.set(1, tall, 1)); if (!ever) M.makeScale(0, 0, 0); this.stakes.setMatrixAt(from + k, M);
     }
-    [0.32, 0.74].forEach((h, k) => { E.set(0, yaw, wear === "whole" ? 0 : (dice(i, 7 + k) - 0.5) * 0.3, "YXZ"); M.compose(AT.set(at.x, at.y + plan.tall * h, at.z), Q.setFromEuler(E), S.set(wear === "gone" || (wear === "failing" && k === 1) ? 0.001 : plan.wide * 2 + 0.2, 1, 1)); this.bands.setMatrixAt(i * 2 + k, M); });
+    [0.32, 0.74].forEach((h, k) => { E.set(0, yaw, wear === "whole" ? 0 : (dice(i, 7 + k) - 0.5) * 0.3, "YXZ"); M.compose(AT.set(at.x, at.y + plan.tall * h, at.z), Q.setFromEuler(E), S.set(!ever || wear === "gone" || (wear === "failing" && k === 1) ? 0.001 : plan.wide * 2 + 0.2, 1, 1)); this.bands.setMatrixAt(i * 2 + k, M); });
     this.stakes.instanceMatrix.needsUpdate = this.bands.instanceMatrix.needsUpdate = true;
   }
   /** What a bomber carries starts to blink fast: it's about to go off. */
@@ -55,7 +55,7 @@ export class Undead {
   /** @param kind which kind each body is, or undefined for one that isn't a zombie */
   update(dt: number, bots: readonly Bot[], kind: (b: Bot) => ZombieKind | undefined) {
     this.t += dt; const pulse = 0.75 + 0.25 * Math.sin(this.t * 5); this.hot.emissiveIntensity = 3.4 * pulse;
-    this.wards.list.forEach((w, i) => { const wear = wearOf(w.hp, w.plan.hp); if (wear !== this.worn[i]) this.stand(i, wear); });
+    this.wards.list.forEach((w, i) => { const wear = wearOf(w.hp, w.full); if (wear !== this.worn[i] || (w.full > 0) !== this.ever[i]) this.stand(i, wear); });
     this.marks.forEach((m, i) => {
       const b = bots[i], k = b && b.alive && b.rig.root.visible ? kind(b) : undefined, breed = k && BREEDS[k]; for (const g of m.glow) g.visible = false; m.pack.visible = false; if (!b || !breed) return;
       if (breed.spots) spotsOf(b, breed, spots).forEach((p, n) => { const g = m.glow[n]!; g.visible = true; g.position.copy(p); g.scale.setScalar(breed.spots![n]!.r * breed.scale * (0.92 + 0.08 * pulse)); });

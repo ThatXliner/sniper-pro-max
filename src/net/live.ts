@@ -13,6 +13,7 @@ import { strike, type Rules } from "./rules";
 import type { Poll, Thumb } from "./poll";
 import { r2, r3, type Body, type Down, type Kind, type Run, type Seat, type Team, type Up, type V } from "./protocol";
 import { ZOMBIES, type ZombieKind } from "../game/zombies";
+import type { Job, WorkEvent } from "../game/works";
 
 /** Something that happened in a zombies run, as the server tells it. */
 export type Zed = { t: "boom"; by: Bot | undefined; at: THREE.Vector3 } | { t: "armed"; b: Bot } | { t: "wave"; n: number } | { t: "lull"; rest: number } | { t: "down" | "up" | "bled"; id: number; you: boolean; name: string };
@@ -40,7 +41,7 @@ export interface Stage {
   world: Collision; hooks: SquadHooks; rig(team: Team): Rig; free(team: Team, r: Rig): void;
   /** somebody is a character now, or with no `tool` is nobody again */ dress(b: Bot, tool?: Tool): void;
   /** somebody else fired */ round(b: Bot, m: Extract<Down, { t: "shot" }>): void;
-  /** a body is a zombie of this kind now */ breed(b: Bot, kind: ZombieKind): void; /** something happened in a zombies run */ zed(e: Zed): void;
+  /** a body is a zombie of this kind now */ breed(b: Bot, kind: ZombieKind): void; /** something happened in a zombies run */ zed(e: Zed): void; /** and to what's built in it */ work(e: WorkEvent): void;
   /** the server says you were hit and what's left of you */ hurt(from: Bot, m: Extract<Down, { t: "hurt" }>): void;
   /** somebody else's hit landed on somebody, there, going that way, or killed them: blood, and a body falling */ struck(v: Bot, at: THREE.Vector3, dir: THREE.Vector3, head: boolean, killed: boolean): void;
   /** somebody's hands just started on something: a cut, a thrust, a pin, a drink */ did(b: Bot, d: Deed): void;
@@ -143,6 +144,7 @@ export class Live implements Cast {
     const by = (id: number) => this.bots.find((b) => b.id === id);
     const who = (id: number) => ({ id, you: id === this.id, name: this.roster.find((x) => x.id === id)?.name ?? "Somebody" });
     if (m.t === "boom") s.zed({ t: "boom", by: by(m.id), at: new THREE.Vector3(...m.p) }); else if (m.t === "armed") { const b = by(m.id); if (b) s.zed({ t: "armed", b }); } else if (m.t === "wave") s.zed(m); else if (m.t === "lull") s.zed(m); else if (m.t === "down" || m.t === "up" || m.t === "bled") s.zed({ t: m.t, ...who(m.id) });
+    if (m.t === "work") s.work({ e: m.e, i: m.i, by: m.by }); else if (m.t === "strike" || m.t === "shell") s.work({ e: m.t, at: new THREE.Vector3(...m.p), by: m.by });
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.run = m.z ?? null; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
     else if (m.t === "seats") { this.seat(m.seats); this.onRoom?.(); } else if (m.t === "rated") this.rated = m;
     else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; b.manner.fired(m.left); s.round(b, m); } }
@@ -225,6 +227,10 @@ export class Live implements Cast {
   cue(e: MoveEvent | "pulse") { const kind = cueOf(e); if (kind) this.send({ t: "cue", kind }); }
   /** Your hand goes on whoever is down beside you, or comes off. */
   lift(on: boolean) { this.send({ t: "lift", on }); }
+  build(i: number, level: number, what: Job["what"]) { this.send({ t: "build", i, level, what }); }
+  sit(i: number, on: boolean) { this.send({ t: "sit", i, on }); }
+  bench(i: number) { this.send({ t: "bench", i }); }
+  callDown(p: THREE.Vector3) { this.send({ t: "call", p: [r2(p.x), r2(p.y), r2(p.z)] }); }
   /** Gives up this life for a new one. */
   respawn() { this.send({ t: "respawn" }); }
   leaveField() { this.send({ t: "away" }); }

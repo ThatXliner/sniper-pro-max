@@ -45,7 +45,7 @@ export { BASES, HOME, baseOf, type Base, type Fixture, type WardPlan } from "./b
 export type Wear = "whole" | "cracked" | "failing" | "gone";
 export const wearOf = (hp: number, full: number): Wear => (hp <= 0 ? "gone" : hp < full * 0.34 ? "failing" : hp < full * 0.67 ? "cracked" : "whole");
 /** One defence as it stands. */
-export interface Ward { plan: WardPlan; hp: number; /** what makes it solid while it stands */ block: Block; at: THREE.Vector3 }
+export interface Ward { plan: WardPlan; hp: number; /** the most it can have as it's built now: nothing for one that isn't up yet */ full: number; /** it's only a thing to break, and stands in nobody's way */ slight: boolean; /** what makes it solid while it stands */ block: Block; at: THREE.Vector3 }
 /** The share of its health a defence gets back in the lull between waves, standing or not. */
 export const MEND = 0.35;
 
@@ -55,14 +55,20 @@ export class Defenses {
   /** goes up whenever one falls or stands again, so routes are found afresh */ version = 0;
   /** @param world what they stand in: a standing one is a block there. Without one they only keep count */
   constructor(plans: readonly WardPlan[], private world: Collision | null = null, private changed: (i: number, w: Ward, was: number) => void = () => {}) {
-    this.list = plans.map((plan) => { const ux = Math.cos(plan.yaw), uz = -Math.sin(plan.yaw), [x, y, z] = plan.at; return { plan, hp: plan.hp, at: vec(plan.at), block: { x, y, z, ux, uz, wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "wood", team: 0 } }; });
+    this.list = plans.map((plan) => { const ux = Math.cos(plan.yaw), uz = -Math.sin(plan.yaw), [x, y, z] = plan.at; return { plan, hp: plan.hp, full: plan.hp, slight: false, at: vec(plan.at), block: { x, y, z, ux, uz, wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "wood", team: 0 } }; });
     for (const w of this.list) this.world?.blocks.push(w.block); this.world?.stir();
   }
+  /** One more thing to break that isn't a barricade, not up yet. */
+  add(plan: WardPlan) { const [x, y, z] = plan.at; this.list.push({ plan, hp: 0, full: 0, slight: true, at: vec(plan.at), block: { x, y, z, ux: Math.cos(plan.yaw), uz: -Math.sin(plan.yaw), wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "panel", team: 0 } }); }
+  /** Nothing is up yet, and nothing has been lost. */
+  strip() { this.clear(); for (const w of this.list) w.hp = w.full = 0; this.version++; }
+  /** How much one can take from now on. Less than it has, and it loses the rest. */
+  build(i: number, full: number) { const w = this.list[i]!; if (w.full === full) return; w.full = full; if (w.hp > full) this.set(i, full); }
   standing(i: number) { return this.list[i]!.hp > 0; }
   /** Puts one at this health, as whoever owns them says it is. */
   set(i: number, hp: number) {
-    const w = this.list[i]; if (!w) return; const was = w.hp, next = THREE.MathUtils.clamp(hp, 0, w.plan.hp); if (next === was) return; w.hp = next;
-    if (this.world && was > 0 !== next > 0) { if (next > 0) this.world.blocks.push(w.block); else this.world.blocks.splice(this.world.blocks.indexOf(w.block), 1); this.world.stir(); }
+    const w = this.list[i]; if (!w) return; const was = w.hp, next = THREE.MathUtils.clamp(hp, 0, w.full); if (next === was) return; w.hp = next;
+    if (this.world && !w.slight && was > 0 !== next > 0) { if (next > 0) this.world.blocks.push(w.block); else this.world.blocks.splice(this.world.blocks.indexOf(w.block), 1); this.world.stir(); }
     if (was > 0 !== next > 0) this.version++; this.changed(i, w, was);
   }
   /** Takes `damage` off one. True when that brought it down. */
@@ -70,11 +76,13 @@ export class Defenses {
   /** Something went off at `at`: every defence in reach loses up to `breach`, less the farther off it is. */
   blast(at: THREE.Vector3, radius: number, breach: number) { this.list.forEach((w, i) => { const d = this.gap(i, at); if (d < radius) this.hurt(i, breach * (1 - d / radius)); }); }
   /** The lull between waves: each gets back a share of what it's made of. */
-  mend(share = MEND) { this.list.forEach((w, i) => this.set(i, w.hp + w.plan.hp * share)); }
+  mend(share = MEND) { this.list.forEach((w, i) => this.set(i, w.hp + w.full * share)); }
   /** Metres from `p` to the nearest part of one, flat. */
   gap(i: number, p: THREE.Vector3) { const { block: b, at } = this.list[i]!, along = THREE.MathUtils.clamp((p.x - at.x) * b.ux + (p.z - at.z) * b.uz, -b.wide, b.wide); return Math.hypot(p.x - at.x - along * b.ux, p.z - at.z - along * b.uz, Math.max(0, at.y - 1 - p.y, p.y - at.y - b.tall)); }
   /** The standing one that `p` is right up against, or -1. */
   against(p: THREE.Vector3, reach: number) { for (let i = 0; i < this.list.length; i++) if (this.standing(i) && this.gap(i, p) < reach) return i; return -1; }
+  /** The standing one nearest to `p`, which is what a bomber goes for, or null with nothing up. */
+  nearest(p: THREE.Vector3): { at: THREE.Vector3; gap: number } | null { let best: { at: THREE.Vector3; gap: number } | null = null; this.list.forEach((w, i) => { if (w.hp <= 0) return; const gap = this.gap(i, p); if (!best || gap < best.gap) best = { at: w.at, gap }; }); return best; }
   /** How much worse than open ground a step at x,z is: standing defences are in the way, so the way round through a gap is taken when there is one. */
   toll = (x: number, z: number) => { for (const w of this.list) if (w.hp > 0 && Math.hypot(x - w.at.x, z - w.at.z) < w.plan.wide + 0.6) return TOLL; return 1; };
   /** Takes them out of the world they stood in. */
@@ -109,7 +117,7 @@ export type Phase = { at: "rest"; left: number } | { at: "wave"; queue: ZombieKi
 export function spotsOf(b: Bot, breed: Breed, out: THREE.Vector3[] = []): THREE.Vector3[] {
   const s = breed.scale, { j, fwd } = b.rig; (breed.spots ?? []).forEach((p, i) => { (out[i] ??= new THREE.Vector3()).copy(j[p.joint]).addScaledVector(fwd, p.out * s).setY(j[p.joint].y + p.up * s); }); out.length = breed.spots?.length ?? 0; return out;
 }
-const P = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), AXIS = new THREE.Vector3(), spots: THREE.Vector3[] = [];
+const Q3 = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), AXIS = new THREE.Vector3(), spots: THREE.Vector3[] = [];
 /** seconds each body has been down */ const down = new WeakMap<Bot, number>();
 /** Seconds a body lies there before it's cleared away. */
 const LIE = 7;
@@ -140,8 +148,8 @@ function guiseOf(kind: ZombieKind): Guise {
 }
 const GUISES = Object.fromEntries(ZOMBIES.map((k) => [k, guiseOf(k)])) as Record<ZombieKind, Guise>;
 /** Makes a body one of them: its shape, and what a hit does to it. */
-export function turn(b: Bot, kind: ZombieKind) { const breed = BREEDS[kind]; b.guise = GUISES[kind]; b.stands = true; (b as { name: string }).name = breed.name; b.strike = (h) => h.damage * (breed.spots && h.zone !== "head" ? breed.hide : 1); kinds.set(b, kind); }
-const kinds = new WeakMap<Bot, ZombieKind>();
+export function turn(b: Bot, kind: ZombieKind) { const breed = BREEDS[kind]; b.guise = GUISES[kind]; b.stands = true; (b as { name: string }).name = breed.name; b.strike = (h) => (softly.set(b, h.zone === "head" && h.tags?.by !== "blast"), h.damage * (breed.spots && h.zone !== "head" ? breed.hide : 1)); kinds.set(b, kind); }
+const kinds = new WeakMap<Bot, ZombieKind>(); /** whether the last hit each took was where it's soft */ const softly = new WeakMap<Bot, boolean>();
 /** Which kind a body is, if it's one of them. */
 export const kindOf = (b: Bot) => kinds.get(b);
 
@@ -157,7 +165,8 @@ interface Mind {
 export interface HordeHooks {
   /** something went off there: `breed` carried it */ boom(at: THREE.Vector3, breed: Breed, by: Bot): void;
   /** one of them hit somebody. `dead` is whether that finished them */ mauled(z: Bot, who: Person, h: Hit, dead: boolean): void;
-  /** one of them died of something that wasn't a round: a blast */ fell(z: Bot, at: THREE.Vector3, dir: THREE.Vector3): void;
+  /** one of them died of something that wasn't a round: a blast, or a turret. `by` is whoever is to thank, or itself */ fell(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor, weapon: string): void;
+  /** one is dead, however it happened, by whoever's hand. `soft` when the hit that did it was to the head or a weak spot */ paid?(z: Bot, kind: ZombieKind, by: Actor, soft: boolean): void;
   /** one is at a defence and about to go off */ armed(z: Bot): void;
   /** one has come, of this kind */ came(z: Bot, kind: ZombieKind): void;
   wave(n: number): void; /** the field is clear and the next wave is `rest` seconds off */ lull(rest: number): void;
@@ -169,6 +178,8 @@ const QUIET: HordeHooks = { came() {}, boom() {}, mauled() {}, fell() {}, armed(
 const CHARGE = 20;
 /** Metres one keeps from another for each of their sizes, and the most that comes to for any two. */
 const GIRTH = 0.42, WIDEST = GIRTH * 4;
+/** Metres from something built at which a bomber leaves its way to go off beside it. */
+const SWERVE = 14;
 /** Seconds one takes to climb out of the ground. */
 const RISE = 1.3;
 /** Seconds between one's looks at the way ahead. */
@@ -248,6 +259,8 @@ export class Horde implements Cast {
   private aim(z: Bot, m: Mind) {
     if ((m.look > 0 && m.made === this.wards.version)) return; m.look = LOOK; m.made = this.wards.version; let c = this.nav.at(z.pos.x, m.floor, z.pos.z); if (c < 0) c = this.nav.nearest(z.pos); if (c < 0) return;
     m.far = this.flow.left(c); if (!this.flow.ahead(c, m.lane, m.to) && m.prey) m.to.copy(m.prey.pos);
+    // what a bomber carries is for whatever has been built, so it turns aside for anything near its way
+    if (m.breed.blast) { const w = this.wards.nearest(z.pos), k = w && w.gap < SWERVE ? this.nav.nearest(w.at) : -1; if (k >= 0 && this.nav.straight(c, k)) m.to.copy(w!.at); }
   }
   /** How high the floor is under one. Asking the map itself costs a ray, so each asks every few steps and goes by its last answer in between. */
   under(z: Bot, m: Mind) { if ((this.frame + z.id) % 4 === 0) { const c = this.nav.at(z.pos.x, m.floor, z.pos.z); m.floor = this.nav.floor(P.set(z.pos.x, m.floor, z.pos.z)) ?? (c >= 0 ? this.nav.y[c]! : m.floor); } return m.floor; }
@@ -258,8 +271,8 @@ export class Horde implements Cast {
     if (m.fuse >= 0) { z.vel.set(0, 0, 0); if ((m.fuse -= dt) <= 0) this.slay(z, z.pos, new THREE.Vector3(0, 1, 0)); return; }
     // they all go for the nearest of you. What a bomber carries is for the first defence in its way, and for you only once nothing is
     let prey: Person | null = null, pd = Infinity; for (const p of up) { const d = p.pos.distanceToSquared(z.pos); if (d < pd) { pd = d; prey = p; } } m.prey = prey; this.aim(z, m);
-    const at = w.against(z.pos, 1.15), barred = at >= 0 && this.blocked(z, m, at);
-    if (b.blast && (barred || (!!prey && pd < 2.2 ** 2))) { m.fuse = b.blast.fuse; this.hooks.armed(z); return; }
+    const mark = b.blast ? w.nearest(z.pos) : null, at = w.against(z.pos, 1.15), barred = at >= 0 && this.blocked(z, m, at);
+    if (b.blast && (barred || (!!mark && mark.gap < 1.6) || (!!prey && pd < 2.2 ** 2))) { m.fuse = b.blast.fuse; this.hooks.armed(z); return; }
     if (prey && b.swipe && pd < b.swipe.reach ** 2 && Math.abs(prey.pos.y - z.pos.y) < 2.2 * b.scale) {
       z.vel.set(0, 0, 0); z.yaw = Math.atan2(-(prey.pos.x - z.pos.x), -(prey.pos.z - z.pos.z));
       if (m.swing <= 0) { m.swing = b.swipe.every; z.recoil = 1; const dir = new THREE.Vector3().subVectors(prey.pos, z.pos).setY(0).normalize(), h: Hit = { zone: "torso", point: prey.chest(new THREE.Vector3()), dir, damage: b.swipe.damage, from: z, weapon: b.weapon, distance: Math.sqrt(pd), tags: noTags() }; this.hooks.mauled(z, prey, h, prey.hurt(h)); }
@@ -281,20 +294,24 @@ export class Horde implements Cast {
   }
   private nudge(z: Bot, m: Mind, x: number, z2: number) { if (this.nav.at(z.pos.x + x, m.floor, z.pos.z + z2, 0.6) >= 0) { z.pos.x += x; z.pos.z += z2; } }
   /** One has died, however it happened: what it carried goes off where it fell. */
-  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now; this.killed++; if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
-  private slay(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor = z) { if (!z.alive) return; z.hurt({ zone: "torso", point: at.clone(), dir, damage: 1e5, from: by, weapon: BREEDS.bomber.weapon, distance: 0, tags: { ...noTags(), by: "blast" } }); this.hooks.fell(z, at, dir); }
+  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now; this.killed++; /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false); if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
+  private slay(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor = z) { if (!z.alive) return; z.hurt({ zone: "torso", point: at.clone(), dir, damage: 1e5, from: by, weapon: BREEDS.bomber.weapon, distance: 0, tags: { ...noTags(), by: "blast" } }); this.hooks.fell(z, at, dir, by, BREEDS.bomber.weapon); }
   /** Something goes off at `at`: zombies, defences and anybody standing near take it, less the farther off they are. A bomber's own, and whatever else may be called down on them later. `by` gets the kills.
    * @param breach what a defence right beside it loses; a blast from your own side leaves them alone @param breed what carried it, for whoever shows it */
-  blast(at: THREE.Vector3, radius: number, damage: number, by: Actor, breach = 0, breed: Breed = BREEDS.bomber) {
+  blast(at: THREE.Vector3, radius: number, damage: number, by: Actor, breach = 0, breed: Breed = BREEDS.bomber, weapon = breed.weapon) {
     if (by instanceof Bot) this.hooks.boom(at, breed, by);
     for (const z of this.bots) { if (!z.alive) continue; const tough = !!BREEDS[this.kindOf(z)].spots, c = this.mid(z, new THREE.Vector3()), d = Math.min(c.distanceTo(at), z.pos.distanceTo(at)), hit = damage * (1 - d / radius); if (hit < 1 || !this.world.clear(at, c, -1, 0)) continue; const dir = c.clone().sub(at).normalize(); dir.y += 0.5;
       // a blast gets under a thick hide better than a round does, though nothing like a hit where it's soft
-      if (z.hurt({ zone: tough ? "head" : "torso", point: c, dir, damage: tough ? hit * BLUNT : hit, from: by, weapon: breed.weapon, distance: d, tags: { ...noTags(), by: "blast" } })) this.hooks.fell(z, at, dir); }
+      if (z.hurt({ zone: tough ? "head" : "torso", point: c, dir, damage: tough ? hit * BLUNT : hit, from: by, weapon, distance: d, tags: { ...noTags(), by: "blast" } })) this.hooks.fell(z, at, dir, by, weapon); }
     if (breach) this.wards.blast(at, radius, breach);
     if (by.team === 1) for (const p of this.people()) { if (!p.alive || p.down) continue; const c = p.chest(new THREE.Vector3()), d = Math.min(c.distanceTo(at), p.pos.distanceTo(at)), hit = damage * (1 - d / radius); if (hit < 1 || !(this.world.clear(at, c, -1, 0) || this.world.clear(at, p.head(new THREE.Vector3()), -1, 0))) continue; const h: Hit = { zone: "torso", point: c, dir: c.clone().sub(at).normalize(), damage: hit, from: by, weapon: breed.weapon, distance: d, tags: { ...noTags(), by: "blast" } }; this.hooks.mauled(by as Bot, p, h, p.hurt(h)); }
   }
   /** The middle of one, whether or not anybody has posed it. */
   mid(z: Bot, out: THREE.Vector3) { return this.draws ? z.chest(out) : out.copy(z.pos).setY(z.pos.y + 1.25 * BREEDS[this.kindOf(z)].scale); }
+  /** Whether there's nothing but air between `from` and the middle of one. */
+  sees(from: THREE.Vector3, z: Bot) { return this.world.clear(from, this.mid(z, Q3), -1, 0); }
+  /** One has just been killed by something that isn't a round anybody fired. */
+  dropped(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor, weapon: string) { this.hooks.fell(z, at, dir, by, weapon); }
   /** Where to shoot one: a weak spot if it has them, or its head. */
   soft(z: Bot, out: THREE.Vector3) { const b = BREEDS[this.kindOf(z)]; if (this.draws) return b.spots ? out.copy(spotsOf(z, b, spots)[0]!) : z.head(out); return out.copy(z.pos).setY(z.pos.y + (b.spots ? 1.3 : 1.6) * b.scale); }
   /** Takes every defence out of the world. */
