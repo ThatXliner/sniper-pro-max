@@ -1,9 +1,23 @@
+import type { Difficulty } from "../game/config";
 import type { Account } from "../net/account";
-import { PLACED, START, progress, tier } from "../net/glicko";
+import { PLACED, START, TIERS, progress, tier } from "../net/glicko";
 import { ANYONE, reach } from "../net/queue";
 import type { Search } from "../net/search";
 import { cardOf } from "../world/catalogue";
 import { button, h } from "./dom";
+
+/** Your tier's name, "Unranked" until you have one. */
+export const tierName = (a: Account) => { const me = a.rating; return a.user && me && me.rd <= PLACED ? tier(me.r, me.rd) : "Unranked"; };
+/** Your ranked tier as a gold hexagon with its name in it. A level is a purple square with a number, so the two never look alike. */
+export const hex = (a: Account, cls = "") => `<span class="hex ${cls}" aria-hidden="true">${tierName(a)}</span>`;
+/** Every tier, highest first, with yours marked. */
+export function tiers(a: Account) {
+  const me = a.rating, at = a.user && me && me.rd <= PLACED ? TIERS.findLastIndex(([, from]) => me.r >= from) : -1, list = h("ol", "tiers");
+  for (let i = TIERS.length - 1; i >= 0; i--) { const [name, from] = TIERS[i]!; list.append(h("li", i === at ? "me" : "", `<b>${name}</b><span>${i === TIERS.length - 1 ? `${from}+` : from}</span>`)); }
+  return list;
+}
+/** The bot level that plays about like a ranked player at rating `r`, or null while nobody has measured it. */
+export const levelForRating = (_r: number): Difficulty | null => null;
 
 /** Your place on the ranked ladder as a card. Signed out, it says what ranked needs. */
 export function ladder(a: Account, signIn: () => void) {

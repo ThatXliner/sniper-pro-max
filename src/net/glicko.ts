@@ -30,7 +30,7 @@ export function update(p: Rating, games: { opp: Rating; score: number }[], tau =
 export const duel = (won: Rating, lost: Rating): [Rating, Rating] => [update(won, [{ opp: lost, score: 1 }]), update(lost, [{ opp: won, score: 0 }])];
 
 /** Where each tier starts. Each but the first and last has three divisions of 50, with I the highest. */
-const TIERS: [string, number][] = [["Bronze", 0], ["Silver", 1200], ["Gold", 1350], ["Platinum", 1500], ["Diamond", 1650], ["Master", 1800]], DIVISIONS = ["III", "II", "I"];
+export const TIERS: [name: string, from: number][] = [["Bronze", 0], ["Silver", 1200], ["Gold", 1350], ["Platinum", 1500], ["Diamond", 1650], ["Master", 1800]], DIVISIONS = ["III", "II", "I"];
 /** The tier a rating is in, as the ladder shows it: "Gold II", or "Not ranked yet" while there's too much doubt to say. */
 export function tier(r: number, rd: number = 0): string {
   if (rd > PLACED) return "Not ranked yet";

@@ -321,8 +321,8 @@ export class Game {
 
   /** All the points you've ever banked, for the number beside your name. Cosmetic */ xp: () => number = () => 0;
   /** What you've done with each gun, by name, this match included, so the guns you use most come first in the row */ uses: () => Guns = () => ({});
-  /** Takes a seat in the live game the settings ask for, or keeps the one you have. */
-  async join() { const s = this.settings; this.live ??= await Live.join({ kind: "live", map: s.map, room: s.mode === "private" ? s.code : "open", name: s.name, bots: s.difficulty, lv: String(levelFor(this.xp())) }, this.wanted); }
+  /** Takes a seat in the live game the settings ask for, or keeps the one you have. `room` is one from `/live/status`; without it the server picks. */
+  async join(room?: string) { const s = this.settings; this.live ??= await Live.join({ kind: "live", map: s.map, room: s.mode === "private" ? s.code : room ?? "open", name: s.name, bots: s.difficulty, lv: String(levelFor(this.xp())) }, this.wanted); }
   /** Whether the settings ask for a private room: the one kind with a lobby. */
   get lobbied() { return this.mode === "private"; }
   /** Warms up against a bot while the queue looks for a ranked match. */

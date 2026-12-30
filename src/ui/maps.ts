@@ -11,13 +11,13 @@ export class MapPicker {
   private sizes = h("div", "opts"); private chosen = h("div", "chosen"); private wall = h("div", "wall"); private tiles = new Map<string, HTMLButtonElement>();
   /** Fetches a poster shortly before it scrolls into sight. The browser's own lazy loading would fetch the whole wall, because all of it is near the window. */
   private near = new IntersectionObserver((seen) => { for (const { target, isIntersecting } of seen) if (isIntersecting) { this.near.unobserve(target); const i = target.querySelector("img")!; i.src = i.dataset.src!; } }, { root: this.wall, rootMargin: "50% 0px" });
-  private around = button("around", "Look around", () => this.look());
-  /** `look` flies round the picked map. */
-  constructor(private pick: (id: string) => void, private look: () => void) {
+  private around = button("around", "Look around", () => this.look?.());
+  /** `look` flies round the picked map. Without it there's no picture of the picked one, only the wall. */
+  constructor(private pick: (id: string) => void, private look?: () => void) {
     const bar = h("div", "sift"); this.sizes.role = this.wall.role = "group"; this.sizes.ariaLabel = "Show maps of this size"; this.wall.ariaLabel = "Maps"; this.chosen.ariaLive = "polite"; bar.append(this.sizes, button("link", "Surprise me", () => this.surprise()));
     for (const size of ["all", ...SIZES] as const) { const n = size === "all" ? CATALOGUE.length : CATALOGUE.filter((m) => m.size === size).length; if (!n) continue; const b = button("", `${title(size)} <small>${n}</small>`, () => this.sift(size)); b.dataset.size = size; this.sizes.append(b); }
     for (const m of CATALOGUE) { const b = button("", `<img data-src="${poster(m)}" alt="" decoding="async" draggable="false"/><b>${m.name}</b>`, () => pick(m.id)); this.tiles.set(m.id, b); this.near.observe(b); }
-    this.wall.onscroll = () => (this.scroll = this.wall.scrollTop); this.wall.onkeydown = (e) => this.key(e); this.root.append(bar, this.chosen, this.wall); this.sift("all");
+    this.wall.onscroll = () => (this.scroll = this.wall.scrollTop); this.wall.onkeydown = (e) => this.key(e); this.root.append(bar, ...(look ? [this.chosen] : []), this.wall); this.root.classList.toggle("plain", !look); this.sift("all");
   }
   private get listed() { return CATALOGUE.filter((m) => this.size === "all" || m.size === this.size); }
   private sift(size: Size | "all") {
