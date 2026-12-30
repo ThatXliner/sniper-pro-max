@@ -335,7 +335,7 @@ export class Menu {
         this.choice("Mouse wheel", [{ v: "kinetic", label: "Kinetic" }, { v: "discrete", label: "Discrete" }], s.wheel, (v) => { s.wheel = v; g.input.wheelMode = v; }, "Kinetic: one roll of the wheel swaps guns once, however many clicks it has. Let it rest a moment to swap back.\nDiscrete: every click of the wheel is a swap."),
         this.toggle("Toggle scope", s.toggleAds, (v) => (s.toggleAds = v), "Right click scopes in and out, so you don't have to hold it."), this.toggle("System pointer speed", s.systemMouse, (v) => { s.systemMouse = v; g.input.raw = !v; }, "Uses the pointer speed and acceleration set in your computer's settings. Off, the game reads your mouse directly."), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)), this.keys()],
       graphics: () => [this.graphics(), this.toggle("FPS counter", s.fps, (v) => (s.fps = v))],
-      sound: () => [this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.sounds()],
+      sound: () => [this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.songs(), this.sounds()],
     };
     d.append(...parts[this.part]()); return d;
   }
@@ -352,6 +352,17 @@ export class Menu {
     const first = h("p", "measured", "Costliest first"); first.append(info(measuredOn(), "the costs"));
     const costs = costliest(); d.append(first, ...GROUPS.flatMap((name) => [h("h3", "", name), ...costs.filter(({ id }) => CONTROLS[id].group === name).map(({ id, size, says }) => { const { label, note, levels } = CONTROLS[id], f = this.choice(`${label} <small${size === "Big cost" ? ' class="big"' : ""}>${size}</small>`, levels.map(([name], i) => ({ v: String(i), label: name })), String(s.graphics[id]), (v) => (s.auto ? pin({ ...s.pins, [id]: +v }) : set({ ...s.graphics, [id]: +v })), `${note}\n${says}`); f.classList.add("dial");
       if (s.auto && id in s.pins) f.append(button("link", "Let Auto pick", () => { const { [id]: _, ...rest } = s.pins; pin(rest); this.save(); this.click(); this.render(); })); return f; })]));
+    return d;
+  }
+  /** The player's own songs, which play in place of the built-in score. */
+  private songs() {
+    const m = this.game.audio.mine, a = this.game.audio, d = h("div", "own songs", "<h3>Your music</h3>"), say = h("p"), pick = document.createElement("input"); pick.type = "file"; pick.accept = "audio/*,.mp3,.ogg,.webm,.m4a,.wav"; pick.multiple = true; pick.hidden = true;
+    d.querySelector("h3")!.append(info("Load songs from your computer, such as NCS downloads. They stay in this browser and are never uploaded.", "your music"));
+    const attempt = async (f: () => Promise<unknown>) => { try { await f(); a.remix(); this.render(); } catch (e) { say.textContent = (e as Error).message; } };
+    pick.onchange = () => { const files = [...(pick.files ?? [])]; void attempt(async () => { if (!(await m.add(files))) throw new Error("Those aren't songs this browser can play."); }); };
+    d.append(this.toggle("Play my music instead", m.on, (v) => { m.on = v; a.remix(); }, "While it's on, your songs play on a shuffle in place of the game's music. Nothing plays if you haven't added any."), say);
+    for (const s of m.songs) { const row = h("div"), name = h("small"); name.textContent = s.name; row.append(name, button("link", "Remove", () => void attempt(() => m.remove(s.id)))); d.append(row); }
+    d.append(button("link", m.songs.length ? "Add more songs" : "Add songs", () => pick.click()), pick); if (m.songs.length) d.append(button("link", "Remove all", () => void attempt(() => m.clear())));
     return d;
   }
   private sounds() {
