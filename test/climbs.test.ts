@@ -5,12 +5,12 @@ import type { Hit, Person } from "../src/game/actor";
 import { noTags } from "../src/game/actor";
 import type { Bot } from "../src/game/bots";
 import type { Rig } from "../src/game/rig";
-import { Horde } from "../src/game/zombies";
+import { DIRECTOR, Horde, type ZombieKind } from "../src/game/zombies";
 import { perches } from "../tools/perches";
 import { field, type Field } from "../tools/zombies";
 
 setDefaultTimeout(120_000);
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), STEP = 1 / 40, nobody = { setVisible() {}, startRagdoll() {}, root: { visible: false }, falling: false } as unknown as Rig;
+const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), STEP = 1 / 40, LATE = DIRECTOR.plateau, nobody = { setVisible() {}, startRagdoll() {}, root: { visible: false }, falling: false } as unknown as Rig;
 let f: Field; beforeAll(async () => { f = await field(); });
 /** Somebody who stands there and takes it. */
 const stander = (at: THREE.Vector3) => { const p = { id: 1, name: "You", team: 0, human: true, alive: true, down: false, took: 0, pos: at.clone(), vel: V(0, 0, 0), eye: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.62), head: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.62), chest: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.2), trace: () => null, hurt: (h: Hit) => { p.took += h.damage; return false; } }; return p as typeof p & Person; };
@@ -41,4 +41,15 @@ describe("nowhere is out of reach", () => {
     world.blocks.push(wall); world.stir(); p.pos.set(0, low.y + 5, -60); h.raise("walker", h.nav.footing(V(6, 0, -60), 8)); expect(play(h, 60, () => p.took > 0)).toBeLessThan(60);
     world.blocks.splice(world.blocks.indexOf(wall), 1); world.stir(); p.pos.copy(low); p.took = 0; for (const z of h.bots) if (z.alive) z.pos.copy(h.nav.footing(V(6, 0, -60), 8)), h.climbs.forget(z); expect(play(h, 60, () => p.took > 0)).toBeLessThan(60); expect(h.climbs.goals.length).toBe(1);
   });
+});
+
+describe("learning", () => {
+  const dies = (h: Horde, x: number, z: number, n: number) => { for (let i = 0; i < n; i++) h.wits.mark(x, z); };
+  test("late on, ground where a lot of them died looks worse to them, and is forgotten in time", () => { const h = run(stander(V(0, 0, 21)), LATE); dies(h, 5, -30, 10); h.wits.update(0); expect(h.wits.toll(5, -30)).toBeGreaterThan(3); expect(h.wits.toll(30, -30)).toBe(1); for (let t = 0; t < 300; t += 1) h.wits.update(1); expect(h.wits.toll(5, -30)).toBe(1); });
+  test("early on they never learn", () => { const h = run(stander(V(0, 0, 21)), 2); dies(h, 5, -30, 10); h.wits.update(0); expect(h.wits.toll(5, -30)).toBe(1); });
+  test("they come another way once enough have died on the first", () => {
+    const walk = (deaths: boolean) => { const p = stander(V(0, 0, 21)), h = run(p, LATE), z = h.raise("titan" as ZombieKind, h.nav.footing(V(0, 0, -70), 8))!, by: THREE.Vector3[] = []; if (deaths) for (let x = -6; x <= 6; x += 4) for (let at = -50; at < -20; at += 4) dies(h, x, at, 12); play(h, 14, () => { by.push(z.pos.clone()); return false; }); return Math.max(...by.map((v) => Math.abs(v.x))); };
+    expect(walk(true)).toBeGreaterThan(walk(false) + 4);
+  });
+  test("somebody nobody has fired from gives nothing away: they only know where their own fell", () => { const h = run(stander(V(0, 0, 21)), LATE); h.wits.update(60); for (const [x, z] of [[0, 21], [0, 0], [22, 1]]) expect(h.wits.toll(x!, z!)).toBe(1); });
 });

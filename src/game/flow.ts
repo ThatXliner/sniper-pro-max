@@ -6,6 +6,9 @@ const GULP = 6000;
 /** Cells a body looks ahead along its way for somewhere it can walk straight to, farthest first. */
 const AHEAD = [20, 12, 7, 4, 2] as const;
 
+/** Metres up or down from one cell to the next that make it a stair and not a slope. */
+const STEP = 0.3;
+
 /** Metres the place of last resort counts as behind the others. */
 const FAR = 400;
 
@@ -44,6 +47,8 @@ export class Flow {
   left(cell: number) { return cell < 0 ? Infinity : this.far[cell]!; }
   /** The very next cell on the way, for one that can't find its feet going straight. */
   step(cell: number, out: THREE.Vector3) { const j = this.next[cell]!; if (j === undefined || j < 0) return false; out.set(this.nav.x[j]!, this.nav.y[j]!, this.nav.z[j]!); return true; }
+  /** Whether the way goes up or down steps from here, within the next few cells. */
+  steep(cell: number) { for (let i = cell, n = 0; n < 3; n++) { const j = this.next[i]!; if (j === undefined || j < 0) return false; if (Math.abs(this.nav.y[j]! - this.nav.y[i]!) > STEP) return true; i = j; } return false; }
   /** Somewhere ahead on the way that can be walked straight to from `cell`, `side` metres to one side of it where there's room. False when there's nowhere farther to go. */
   ahead(cell: number, side: number, out: THREE.Vector3): boolean {
     const { nav, next } = this; let i = cell, n = 0, first = -1; const seen = SEEN; seen.fill(-1);

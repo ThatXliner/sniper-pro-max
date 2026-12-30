@@ -1,5 +1,5 @@
 /** How far along a run, 0 to 1, zombies start to learn, and when they've learnt all they will. */
-export const WITS = { from: 2, to: 3 };
+export const WITS = { from: 0.35, to: 0.8 };
 /** Metres across a patch they remember and patches along a side of what they can, seconds for half of it to be forgotten, seconds between changes of mind, and the most a place where they keep dying counts against going there. */
 const PATCH = 4, ACROSS = 128, HALF = 25, EVERY = 15, WORST = 4;
 

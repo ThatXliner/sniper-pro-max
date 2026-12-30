@@ -29,10 +29,13 @@ const STEP = 1 / 40, LOOK = 0.1;
 const HURRY = 10;
 /** What a builder puts up, in order, one step of everything before the next of any, and the flag whenever the next step wants it. The bench is left out, and so are the guns, which want somebody on them. */
 const ORDER = ["gate", "breach-w", "breach-e", "sentry-yard", "sentry-breach", "sentry-gate", "tower", "radio", "sentry-west", "postern", "drain", "watergate", "flag"];
+/** Metres a zombie's steps carry, as in `Game.runHooks`. */
+const EARSHOT = 14; /** metres a second it walks along the wall */ const WALK = 4; /** metres it keeps from them if it can */ const ROOM = 7;
 /** Plays `seconds` of it, or until the sniper is dead. */
 export function survive({ base, world: map, nav }: Field, gun: Rifle, hand: Hand, seconds: number, seed = 1): Outcome {
   const roll = seeded(seed), world = map.apart(), pos = nav.footing(new THREE.Vector3(...base.perch), 3), eye = pos.clone().setY(pos.y + 1.62), o: Outcome = { lasted: 0, held: true, wave: 0, kills: 0, shots: 0, peak: 0, busy: 0, wards: 1, fell: 0, nearest: Infinity, took: 0, spent: 0, strikes: 0, spare: Infinity };
-  /** where they look from: the middle of the perch, or leaning out over one side of it to see right down the wall */ const leans = [[0, 0], [0.9, 0], [-0.9, 0], [0.9, -0.7], [0, -0.9]].map(([x, z]) => eye.clone().add(new THREE.Vector3(x, 0, z))).filter((e) => world.clear(eye, e, -1, 0)); let stand = 0, idle = 0;
+  /** where they look from: the middle of the perch, or leaning out over one side of it to see right down the wall */ const leans = [[0, 0], [0.9, 0], [-0.9, 0], [0.9, -0.7], [0, -0.9]].map(([x, z]) => eye.clone().add(new THREE.Vector3(x, 0, z))).filter((e) => world.clear(eye, e, -1, 0)); let stand = 0, idle = 0, heard = 0, away = 0, place = 0;
+  /** where it can walk to without coming down off the wall */ const posts = [pos.clone()]; for (const i of nav.around(pos, 9, [])) { const p = new THREE.Vector3(nav.x[i], nav.y[i], nav.z[i]); if (Math.abs(p.y - pos.y) < 0.6 && posts.every((q) => q.distanceTo(p) > 1.5) && nav.straight(nav.nearest(pos), i)) posts.push(p); }
   let hp = 100, hurtAt = -99, now = 0, mag = gun.mag, cool = 0, reload = 0, aimed: Bot | null = null, swing = 0, busy = 0;
   const me = { id: 1, name: "You", team: 0, human: true, alive: true, kills: 0, deaths: 0, heads: 0, assists: 0, notice: 0, decoy: null, credit: new Credit(() => now), pos, vel: new THREE.Vector3(), eye: (v: THREE.Vector3) => v.copy(eye), head: (v: THREE.Vector3) => v.copy(eye), chest: (v: THREE.Vector3) => v.copy(pos).setY(pos.y + 1.2), trace: () => null,
     hurt: (h: Hit) => { hp -= h.damage; o.took += h.damage; hurtAt = now; if (hp > 0) return false; me.alive = false; return true; } } as unknown as Person;
@@ -71,8 +74,15 @@ export function survive({ base, world: map, nav }: Field, gun: Rifle, hand: Hand
     o.peak = Math.max(o.peak, alive); for (const w of horde.wards.list) if (w.full) o.wards = Math.min(o.wards, w.hp / w.full);
     cool -= STEP; if (waiting && (cool > 0 || reload > 0 || !mag)) busy += STEP;
     // out of their hands while they're off putting something up
-    if (walk > 0) continue;
-    if (waiting || !alive) idle = 0; else if ((idle += STEP) > 1.5 && horde.bots.some((z) => z.alive && harm(z) < 3)) { idle = 0; stand = (stand + 1) % leans.length; eye.copy(leans[stand]!); }
+    if (walk > 0 || (away -= STEP) > 0) continue;
+    // steps are heard as they are in the game, so it walks to where it can see whoever is coming up out of sight, and back once they're dealt with
+    if ((heard -= STEP) <= 0 && away <= 0) {
+      heard = 0.5; const close = horde.bots.filter((z) => z.alive && z.pos.distanceTo(pos) < EARSHOT); let to = 0, most = -Infinity;
+      // the more of them it can see the better, and nowhere they're about to be. It doesn't move for nothing
+      if (close.length) posts.forEach((p, i) => { low.copy(p).setY(p.y + 1.62); let n = i === place ? 0.5 : -p.distanceTo(pos) * 0.1; for (const z of close) { if (world.clear(low, horde.soft(z, spot), -1, 0)) n++; const d = z.pos.distanceTo(p); if (d < ROOM && Math.abs(z.pos.y - p.y) < 3) n -= ROOM - d; } if (n > most) { most = n; to = i; } });
+      if (to !== place) { away = posts[to]!.distanceTo(pos) / WALK; place = to; pos.copy(posts[to]!); stand = 0; eye.copy(pos).setY(pos.y + 1.62); aimed = null; idle = 0; }
+    }
+    if (waiting || !alive || place) idle = 0; else if ((idle += STEP) > 1.5 && horde.bots.some((z) => z.alive && harm(z) < 3)) { idle = 0; stand = (stand + 1) % leans.length; eye.copy(leans[stand]!); }
     if (reload > 0) { if ((reload -= STEP) <= 0) mag = gun.mag; continue; }
     if (!mag || (!waiting && mag < gun.mag && cool <= 0)) { reload = gun.reload; continue; }
     if (!best || cool > 0) continue; if (rich && slack > HURRY) best = rich;

@@ -109,6 +109,7 @@ Co-op base defense with endless waves that speed up.
 - Hordes grow massive by around wave 30. Later, zombies pile on each other to climb walls (stage 2).
 - Nowhere is out of reach. Zombies climb by hand after anybody they can't walk to, in every wave, and a hit knocks a climber down. After changing the castle, run `bun tools/perches.ts`.
 - Somebody who bled out or left while down stays out of that run; somebody who only lost the connection comes back with the health they had.
+- From about wave 5 zombies learn: they come less by ways in where many of their own died, and spread out. They only ever know where their own fell, never where you are looking, and close by they just come. They're slow on stairs, which is what leaves a perfect player time at the perch.
 - A perfect Scout player must survive forever solo, so wave speed levels off at that limit. Every balance change checks the perfect-Scout simulation (`tools/zombies.ts`).
 
 ## Promotion

@@ -172,7 +172,7 @@ export const kindOf = (b: Bot) => kinds.get(b);
 interface Mind {
   kind: ZombieKind; breed: Breed; speed: number; /** what it walks straight at for now, seconds until it looks for the next, and which defences stood when it did */ to: THREE.Vector3; look: number; made: number; /** metres of the way still to go, and the floor under it */ far: number; floor: number; /** seconds until it's out of the ground, out of `RISE` */ rise: number; /** how fast the lot it came with goes while they're all still far off */ march: number;
   /** who it's after */ prey: Person | null; /** seconds until its hands come down again, and until what it carries goes off */ swing: number; fuse: number; /** seconds it stands there not knowing where it is */ dazed: number; /** when it died, on the horde's clock */ fell: number;
-  /** it's dead and that has been seen to */ done: boolean; /** metres to one side of the way it keeps, so they don't walk in a line */ lane: number; /** how it gets about, by name in `MOVES` */ move: keyof typeof MOVES; stuck: number; /** where it was when it last got anywhere, seconds since, and seconds it still goes one cell at a time for it */ last: THREE.Vector3; idle: number; careful: number;
+  /** it's dead and that has been seen to */ done: boolean; /** metres to one side of the way it keeps, so they don't walk in a line */ lane: number; /** how it gets about, by name in `MOVES` */ move: keyof typeof MOVES; stuck: number; /** where it was when it last got anywhere, seconds since, and seconds it still goes one cell at a time for it */ last: THREE.Vector3; idle: number; careful: number; /** it's on a stair */ steps: boolean;
 }
 /** What the horde tells whoever shows it or passes it on. */
 export interface HordeHooks {
@@ -198,13 +198,15 @@ const SWERVE = 14;
 const RISE = 1.3;
 /** Metres one has to get from where it was within so many seconds, or it's only going back and forth. */
 const STRIDE = 1.5, DITHER = 3;
+/** How much of its pace one keeps on a stair: the dead are no good at them. */
+const CLUMSY = 0.55;
 /** Seconds between one's looks at the way ahead. */
 const LOOK = 0.25;
 
 /** How one of them gets from where it is to where it's going. Walking the floor is the only way they know so far; another goes in here by name, and `Horde.gait` picks one for each zombie as it comes. */
 export const MOVES = {
   walk(h: Horde, z: Bot, m: Mind, dt: number) {
-    const dx = m.to.x - z.pos.x, dz = m.to.z - z.pos.z, L = Math.hypot(dx, dz), pace = m.far > CHARGE ? m.march : m.speed; if (L < 0.35) m.look = 0; if (L < 0.05) { z.vel.set(0, 0, 0); return; }
+    const dx = m.to.x - z.pos.x, dz = m.to.z - z.pos.z, L = Math.hypot(dx, dz), pace = (m.far > CHARGE ? m.march : m.speed) * (m.steps ? CLUMSY : 1); if (L < 0.35) m.look = 0; if (L < 0.05) { z.vel.set(0, 0, 0); return; }
     const go = Math.min(pace * dt, L), ux = dx / L, uz = dz / L; z.pos.x += ux * go; z.pos.z += uz * go;
     z.pos.y += THREE.MathUtils.clamp(h.under(z, m) - z.pos.y, -9 * dt, 6 * dt);
     z.vel.set(ux * pace, 0, uz * pace); const by = Math.atan2(-ux, -uz) - z.yaw; z.yaw += Math.atan2(Math.sin(by), Math.cos(by)) * Math.min(1, 6 * dt);
@@ -269,7 +271,7 @@ export class Horde implements Cast {
     let z: Bot | null = null, since = Infinity; for (const b of this.bots) { const m = this.minds.get(b); if (b.alive || (m && !m.done)) continue; const t = m?.fell ?? -1; if (t < since) { since = t; z = b; } } if (!z) return null;
     const breed = BREEDS[kind], g = this.base.gates[Math.floor(this.roll() * this.base.gates.length)]!, at = where?.clone() ?? this.nav.footing(new THREE.Vector3(g[0] + (this.roll() - 0.5) * 5, g[1], g[2] + (this.roll() - 0.5) * 5), 8), w = waveOf(this.wave);
     turn(z, kind); z.life++; z.alive = true; z.hp = breed.hp; z.pos.copy(at); z.vel.set(0, 0, 0); z.yaw = Math.atan2(-(this.base.core[0] - at.x), -(this.base.core[2] - at.z)); z.flinch = z.recoil = z.aim = z.crouch = 0; this.climbs.forget(z); z.credit.settle(z, z); z.wound = null;
-    const speed = mix(breed.speed[0], breed.speed[1], w.pace) * (0.92 + 0.16 * this.roll()); this.minds.set(z, { kind, breed, speed, to: at.clone(), look: 0, made: -1, far: this.flow.left(this.nav.at(at.x, at.y, at.z)), floor: at.y, rise: where ? 0 : RISE, march: speed, prey: null, swing: 0, fuse: -1, dazed: 0, fell: 0, done: false, lane: (this.roll() - 0.5) * 1.4 * this.wits.spread, move: this.gait(kind, this), stuck: 0, last: at.clone(), idle: 0, careful: 0 });
+    const speed = mix(breed.speed[0], breed.speed[1], w.pace) * (0.92 + 0.16 * this.roll()); this.minds.set(z, { kind, breed, speed, to: at.clone(), look: 0, made: -1, far: this.flow.left(this.nav.at(at.x, at.y, at.z)), floor: at.y, rise: where ? 0 : RISE, march: speed, prey: null, swing: 0, fuse: -1, dazed: 0, fell: 0, done: false, lane: (this.roll() - 0.5) * 1.4 * this.wits.spread, move: this.gait(kind, this), stuck: 0, last: at.clone(), idle: 0, careful: 0, steps: false });
     if (!this.row.includes(z)) this.row.push(z); this.hooks.came(z, kind); if (this.draws) { z.rig.setVisible(true); animate(z, Infinity, () => {}); } return z;
   }
   /** Which way one goes: straight for somebody, or for one in three of them, a wall to pile up. */
@@ -277,7 +279,7 @@ export class Horde implements Cast {
   /** Finds the next place on the way for one to walk straight at. */
   private aim(z: Bot, m: Mind) {
     if ((m.look > 0 && m.made === this.wards.version)) return; m.look = LOOK; m.made = this.wards.version; let c = this.nav.at(z.pos.x, m.floor, z.pos.z); if (c < 0) c = this.nav.nearest(z.pos); if (c < 0) return;
-    const flow = this.way(z, m); m.far = flow.left(c); if (!(m.careful > 0 ? flow.step(c, m.to) : flow.ahead(c, m.lane, m.to)) && m.prey && this.nav.straight(c, this.nav.nearest(m.prey.pos))) m.to.copy(m.prey.pos);
+    const flow = this.way(z, m); m.far = flow.left(c); m.steps = flow.steep(c); if (m.steps) m.careful = Math.max(m.careful, LOOK * 1.5); if (!(m.careful > 0 ? flow.step(c, m.to) : flow.ahead(c, m.lane, m.to)) && m.prey && this.nav.straight(c, this.nav.nearest(m.prey.pos))) m.to.copy(m.prey.pos);
     // what a bomber carries is for whatever has been built, so it turns aside for anything near its way
     if (m.breed.blast) { const w = this.wards.nearest(z.pos), k = w && w.gap < SWERVE ? this.nav.nearest(w.at) : -1; if (k >= 0 && this.nav.straight(c, k)) m.to.copy(w!.at); }
   }
@@ -317,7 +319,7 @@ export class Horde implements Cast {
   }
   private nudge(z: Bot, m: Mind, x: number, z2: number) { if (this.nav.at(z.pos.x + x, m.floor, z.pos.z + z2, 0.6) >= 0) { z.pos.x += x; z.pos.z += z2; } }
   /** One has died, however it happened: what it carried goes off where it fell. */
-  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now; this.killed++; this.climbs.forget(z); this.wits.mark(z.pos.x, z.pos.z); /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false); if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
+  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now; this.killed++; this.climbs.forget(z); /* only the ways in are learnt. Close by they just come, or they would all end up at your back */ if (!m.prey || m.prey.pos.distanceTo(z.pos) > CHARGE) this.wits.mark(z.pos.x, z.pos.z); /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false); if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
   private slay(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor = z) { if (!z.alive) return; z.hurt({ zone: "torso", point: at.clone(), dir, damage: 1e5, from: by, weapon: BREEDS.bomber.weapon, distance: 0, tags: { ...noTags(), by: "blast" } }); this.hooks.fell(z, at, dir, by, BREEDS.bomber.weapon); }
   /** Something goes off at `at`: zombies, defences and anybody standing near take it, less the farther off they are. A bomber's own, and whatever else may be called down on them later. `by` gets the kills.
    * @param breach what a defence right beside it loses; a blast from your own side leaves them alone @param breed what carried it, for whoever shows it */
