@@ -28,7 +28,7 @@ import { button, h, slider } from "./dom";
 import { hideTip, info } from "./info";
 import { lineupMark } from "./lineup";
 import { gear, glance } from "./glance";
-import { SearchCard, hex, ladder, tiers } from "./ladder";
+import { SearchCard, hex, ladder, placed, tierName, tiers } from "./ladder";
 import { levelForRating } from "../game/botrank";
 import { basicsLeft } from "../game/basics";
 import { askBasics } from "./basics";
@@ -38,8 +38,8 @@ import { Lounge } from "./lounge";
 import { howto, type Tab } from "./howto";
 import { rack } from "./lobby";
 import { MapPicker } from "./maps";
-import { NOBODY, online as everyone, posters, readStatus, roomSpot, roomTable, type Status } from "./rooms";
-import { far, line, record, tally } from "./record";
+import { NOBODY, online as everyone, readStatus, roomSpot, roomTable, type Status } from "./rooms";
+import { glimpse, far, line, record, tally } from "./record";
 import type { Highlights, ReelScreen } from "./reel";
 import { cap, crowd, switches, tools } from "./sandbox";
 import { connected, kept } from "../engine/offline";
@@ -99,14 +99,12 @@ export class Menu {
   private recount() { for (const e of this.root.querySelectorAll<HTMLElement>("[data-live]")) { const now = this.rooms(e.dataset.live === "all"); if (now.outerHTML !== e.outerHTML) e.replaceWith(now); } for (const e of this.root.querySelectorAll(".searching")) e.textContent = this.searching(); }
   /** What the Ranked button says under its name. */
   private searching() { const n = this.status.ranked; return n ? `1v1 · ${n} searching` : `1v1 · first to ${RULES.ranked.goal}`; }
-  /** Three maps to open a room on when there isn't one. They stay put until the game is loaded again. */
-  private readonly starts = [...CATALOGUE].map((m) => ({ id: m.id, at: Math.random() })).sort((a, b) => a.at - b.at).slice(0, 3).map((m) => m.id);
-  /** The open rooms: one on its own large, more as rows, the fullest three or all of them. With none, maps to start one on. */
+  /** The open rooms: one on its own large, more as rows, the fullest three or all of them. With none, the home says nothing. */
   private rooms(all: boolean) {
     const d = h("div", "live-now"), n = everyone(this.status), list = this.status.rooms; d.dataset.live = all ? "all" : "top";
-    const cap = h("div", "cap", `<span class="lab"><i class="pulse${n ? " on" : ""}"></i>${n || !connected() ? `Live now · ${n} online` : "Start a match"}</span>`); if (!all && list.length > 1) cap.append(button("link", "All rooms", () => { this.click(); this.go("rooms"); })); d.append(cap);
+    if (!all && !list.length && connected()) return d; const cap = h("div", "cap", `<span class="lab"><i class="pulse${n ? " on" : ""}"></i>Live now · ${n} online</span>`); if (!all && list.length > 1) cap.append(button("link", "All rooms", () => { this.click(); this.go("rooms"); })); d.append(cap);
     if (!connected()) d.append(h("p", "quiet", "You're offline. Playing with people needs a connection, but bots and the sandbox work without one."));
-    else if (!list.length) d.append(posters(this.starts, (map) => { this.click(); this.goLive({ map }); }));
+    else if (!list.length) d.append(h("p", "quiet", "No rooms are open right now. Play online starts one."));
     else if (!all && list.length === 1) d.append(roomSpot(list[0]!, () => { this.click(); this.goLive(list[0]); }));
     else d.append(roomTable(all ? list : list.slice(0, 3), (r) => { this.click(); this.goLive(r); }, all));
     return d;
@@ -278,10 +276,18 @@ export class Menu {
   }
   /** The gun in slot 2, in one line. */
   private other(go: () => void) { const r = weaponOf(this.s.second)!, b = button("other", `<img src="${file(`/ui/${r.id}.webp`)}" alt="" draggable="false"/><span>Second gun</span><b>${r.name}</b>`, go); b.ariaLabel = `Second gun: ${r.name}. Change`; return b; }
+  /** You're off the field of a live match, which doesn't stop for you: how it's going, and the way back in. */
+  private off() {
+    const d = h("section", "halt off", `<p class="going"></p><h1>Press <kbd>Space</kbd> to respawn</h1><p class="how">Or click anywhere. You'll have the <b>${this.game.primary.name}</b>.</p>`), n = this.game.reel.best.length, line = d.querySelector(".going")!;
+    const tell = () => { const g = this.game.going; if (g) line.innerHTML = `<b class="us">${g.you}</b><b class="them">${g.them}</b><span>${Math.floor(g.left / 60)}:${String(g.left % 60).padStart(2, "0")} left</span>`; }; tell();
+    const timer = setInterval(() => { if (d.isConnected) tell(); else clearInterval(timer); }, 500);
+    if (n && !this.watching) d.append(button("edit", `Watch your highlights so far (${n})`, () => { this.click(); this.watching = true; this.render(); })); return d;
+  }
   /** What a paused match says first: whether you'll come back with something else, and a way to start over from anywhere. */
   private halt() {
-    const d = h("section", "halt", "<h1>Paused</h1>"), { changed, name } = this.game.next, live = !!this.game.live, box = this.game.sandbox, n = this.game.reel.best.length; if (n && !box && !this.watching) d.append(button("edit", `Watch your highlights so far (${n})`, () => { this.click(); this.watching = true; this.render(); }));
-    if (changed && !box) d.append(h("p", "", live ? `You'll come back with <b>${name}</b>.` : `Waiting for your next spawn: <b>${name}</b>.`)); if (this.game.living) d.append(button("solid", "Respawn", () => void this.play(true))); return d;
+    if (this.game.live) return this.off();
+    const d = h("section", "halt", "<h1>Paused</h1>"), { changed, name } = this.game.next, box = this.game.sandbox, n = this.game.reel.best.length; if (n && !box && !this.watching) d.append(button("edit", `Watch your highlights so far (${n})`, () => { this.click(); this.watching = true; this.render(); }));
+    if (changed && !box) d.append(h("p", "", `Waiting for your next spawn: <b>${name}</b>.`)); if (this.game.living) d.append(button("solid", "Respawn", () => void this.play(true))); return d;
   }
   /** The paused screen, or the one after a match: what happened, and what can be changed before going on. A paused sandbox has everything about it here, its map too. */
   private setup() {
@@ -397,20 +403,19 @@ export class Menu {
     pages.addEventListener("toggle", (e) => { if ((e as ToggleEvent).newState !== "open") return; const b = dots.getBoundingClientRect(); Object.assign(pages.style, { top: `${b.bottom + 8}px`, right: `${innerWidth - b.right - 10}px` }); }); rest.append(dots, pages);
     // a level is a purple square that says Level; a ranked tier is a gold hexagon with its name
     const lv = button(`level ${this.panel === "stats" ? "on" : ""}`, `Level <b>${levelFor(a.totals.xp)}</b>`, () => { this.click(); this.go(this.panel === "stats" ? "none" : "stats"); }); lv.title = "Your level, from XP. Your stats"; rest.append(lv);
+    if (placed(a)) { const rk = button("tier", tierName(a), () => { this.click(); this.go(p === "menu" ? "ranked" : "stats"); }); rk.title = `Your rank, from ranked matches: ${tierName(a)}`; rest.append(rk); }
     if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); bar.append(tabs, rest); return bar;
   }
-  /** The home screen: one big way into a live match, ranked beside it, who's playing, and the other ways to play. Until The basics are done the big button plays them instead. */
+  /** The home screen: one big way into a live match, a card for each other mode, and the open rooms when there are any. Until The basics are done the big button plays them instead. */
   private home() {
-    const left = this.basicsLeft(), fresh = left.length > 0 && !this.ready, d = h("section", "home"), row = h("div", "ways-in");
+    const left = this.basicsLeft(), fresh = left.length > 0 && !this.ready, d = h("section", "home"), ranked = button("way ranked-in", `${hex(this.account)}<b>Ranked</b><span class="searching">${this.searching()}</span>`, () => { this.click(); this.go("ranked"); });
     const go = button("play cta", `${this.ready ? "Enter the match" : fresh ? "Play tutorial" : "Play online"}<small>Enter</small>`, () => this.primary());
-    const ranked = button("ranked-in", `${hex(this.account)}<span><b>Ranked</b><small class="searching">${this.searching()}</small></span>`, () => { this.click(); this.go("ranked"); }); row.append(go, ranked);
-    d.append(h("h1", "", fresh ? "Welcome to Sniper Pro Max" : "Drop into a live match"), row);
+    d.append(h("h1", "", fresh ? "Welcome to Sniper Pro Max" : "Drop into a live match"), go);
     if (fresh) { const done = BASICS.lessons.length - left.length, chips = h("div", "basics", `<span class="chips">${BASICS.lessons.map((id) => `<i${this.s.lessons.includes(id) ? ' class="done"' : ""}>${LESSONS.find((l) => l.id === id)?.name ?? id}</i>`).join("")}</span><span>${done} of ${BASICS.lessons.length} basics done</span>`); d.append(chips); }
-    else d.append(this.rooms(false));
     if (this.trouble) d.append(h("p", "trouble", this.trouble));
     const card = (icon: keyof typeof ICONS, name: string, line: string, go: () => void) => button("way", `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><b>${name}</b><span>${line}</span>`, go), ways = h("div", "ways");
-    ways.append(card("bots", "Against bots", "Any map, any level", () => { this.click(); this.go("bots"); }), card("friends", "With friends", "Private room with a code", () => { this.click(); this.go("friends"); }), card("sandbox", "Sandbox", "No rules, no score", () => this.sandbox()));
-    d.append(ways); return d;
+    ways.append(ranked, card("bots", "Against bots", "Any map, any level", () => { this.click(); this.go("bots"); }), card("friends", "With friends", "Private room", () => { this.click(); this.go("friends"); }), card("sandbox", "Sandbox", "No rules, no score", () => this.sandbox()));
+    d.append(ways); if (!fresh) d.append(this.rooms(false), glimpse(this.account.totals, () => { this.click(); this.go("stats"); })); return d;
   }
   private drawer(p: Drawer) {
     const d = h("section", p === "bots" ? "drawer picking" : "drawer"), back = button("drawer-back", "← Back", () => { this.click(); this.go("none"); }), [title, body, foot] = p === "bots" ? this.bots() : p === "ranked" ? this.ranked() : p === "friends" ? this.friends() : (["All rooms", [h("p", "lede", "Pick one to join it mid-match."), this.rooms(true)], null] as const);
@@ -441,9 +446,10 @@ export class Menu {
   }
   render() {
     const r = this.root, p = this.phase, studio = this.panel === "loadout" || this.panel === "character", scroll = (r.querySelector(".sheet, .drawer") ?? r.querySelector("main"))?.scrollTop ?? 0, held = this.maps.root.contains(document.activeElement) ? document.activeElement as HTMLElement : null; hideTip(); r.innerHTML = ""; r.classList.toggle("studio", studio); r.classList.toggle("reading", !studio && this.panel !== "none"); r.classList.toggle("drawn", drawn(this.panel));
-    const ranked = this.s.mode === "ranked", bar = this.bar(), go = button("play", this.ready ? "Enter the match" : p === "paused" ? "Resume" : p === "over" ? (ranked ? "Find another match" : this.game.live ? "Next round" : "Again") : this.basicsLeft().length ? "Play tutorial" : "Play online", () => this.primary()); go.title = "Space"; r.append(bar);
+    const ranked = this.s.mode === "ranked", bar = this.bar(), go = button("play", this.ready ? "Enter the match" : p === "paused" ? (this.game.live ? "Respawn" : "Resume") : p === "over" ? (ranked ? "Find another match" : this.game.live ? "Next round" : "Again") : this.basicsLeft().length ? "Play tutorial" : "Play online", () => this.primary()); go.title = "Space"; r.append(bar);
     if (studio) { bar.append(go); r.append(this.panel === "loadout" ? this.bench.root : this.cast.root); this.bench.measure(); return; }
-    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, toggleAds: this.s.toggleAds, tool: this.s.tool, gun: this.game.primary }, this.lesson, (t) => { this.lesson = t; this.click(); const e = this.root.querySelector(".sheet"); if (e) e.scrollTop = 0; this.render(); this.root.querySelector<HTMLElement>(`[data-tab="${t}"]`)?.focus(); }, (ids) => { if (ids.length) this.learn(ids); else { this.click(); this.go("tutorial"); } })] : this.panel === "tutorial" ? [gallery({ done: this.s.lessons, picked: this.picked, play: (ids) => this.learn(ids), pick: (id) => { if (!this.picked.delete(id)) this.picked.add(id); this.click(); this.render(); }, set: (ids) => { this.picked = new Set(ids); this.click(); this.render(); } })] : this.panel === "credits" ? [h("section", "sheet credits", `${CREDITS}<p class="build">${buildLabel()}</p>`)] : this.panel === "highlights" ? this.kept() : drawn(this.panel) ? [this.drawer(this.panel), this.screening() ?? this.kit.render()] : this.lobbying && this.game.live?.rules ? [this.lobby()] : p === "menu" ? [this.home(), this.screening() ?? this.kit.render()] : [this.setup(), this.screening() ?? this.you()]));
+    const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, toggleAds: this.s.toggleAds, tool: this.s.tool, gun: this.game.primary }, this.lesson, (t) => { this.lesson = t; this.click(); const e = this.root.querySelector(".sheet"); if (e) e.scrollTop = 0; this.render(); this.root.querySelector<HTMLElement>(`[data-tab="${t}"]`)?.focus(); }, (ids) => { if (ids.length) this.learn(ids); else { this.click(); this.go("tutorial"); } })] : this.panel === "tutorial" ? [gallery({ done: this.s.lessons, picked: this.picked, play: (ids) => this.learn(ids), pick: (id) => { if (!this.picked.delete(id)) this.picked.add(id); this.click(); this.render(); }, set: (ids) => { this.picked = new Set(ids); this.click(); this.render(); } })] : this.panel === "credits" ? [h("section", "sheet credits", `${CREDITS}<p class="build">${buildLabel()}</p>`)] : this.panel === "highlights" ? this.kept() : drawn(this.panel) ? [this.drawer(this.panel), this.screening() ?? this.kit.render()] : this.lobbying && this.game.live?.rules ? [this.lobby()] : p === "menu" ? [this.home(), this.screening() ?? this.kit.render()] : [this.setup(), this.screening() ?? (p === "paused" && this.game.live ? this.kit.render() : this.you())]));
+    if (p === "paused" && this.game.live && this.panel === "none") main.onclick = (e) => { if (!(e.target as HTMLElement).closest("button, a, input, .lcard, .reel")) this.primary(); };
     // at home the card holds your loadout and the big button is on the left, so the footer is only for a match you're in or just played
     const lobby = this.panel === "none" && this.lobbying && !!this.game.live?.rules, foot = h("footer"); if (this.trouble && p !== "menu") foot.append(h("p", "trouble", this.trouble)); if (!lobby && p !== "menu") foot.append(rack(this.s.loadouts, this.s.pick, (i) => this.pick(i)), go); r.append(main); if (foot.childElementCount) r.append(foot); r.classList.toggle("lobby", lobby);
     (r.querySelector(".sheet, .drawer") ?? main).scrollTop = scroll; if (lobby) this.lounge?.settle(); for (const m of [this.maps, this.grounds]) if (m?.root.isConnected) m.settle(); if (this.maps.root.isConnected) held?.focus({ preventScroll: true });

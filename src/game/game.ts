@@ -497,6 +497,8 @@ export class Game {
   private get rush() { return !this.timeless && this.rules.limit > 0 && this.rules.limit - this.clock <= FINAL.seconds; }
   private settle() { if (this.mode !== "skirmish" || this.phase !== "playing" || !settled(this.rules, this.you, this.them, this.clock)) return false; this.finish(); return true; }
   /** Reads the score off the server, with your side first. */
+  /** How the live match is going without you, for the screen you're on while you're off the field. */
+  get going() { const l = this.live; return l ? { you: l.score[l.side], them: l.score[l.side ? 0 : 1], left: Math.max(0, Math.ceil(this.rules.limit - l.clock)) } : null; }
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
   /** Back into the match. `fresh` gives up the life you paused in for a new one, with whatever you've picked, and counts as a death. Without it a live game puts you at a spawn, because pausing took you off the field. If you were dead when you paused you still are, and come back when you like. */
   resume(fresh = false) { this.kept?.(); if (!this.wait.out) { if (fresh) this.giveUp(); else if (this.live) this.spawn(); else if (this.sandbox) this.refit(); } this.fitLegs(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive && !this.fly.on && !this.watch) this.offer(true); }

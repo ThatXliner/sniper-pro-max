@@ -24,12 +24,6 @@ export function roomSpot(r: Room, join: () => void) {
   const m = cardOf(r.map)!, open = Math.max(0, r.seats - r.people);
   return button("spot", `<img src="${file(`/ui/map-${m.id}.webp`)}" alt="" decoding="async" draggable="false"/><span class="what"><b>${m.name}</b><span class="blurb">${m.blurb}</span><span class="seats" aria-hidden="true">${"<i class=\"on\"></i>".repeat(Math.min(r.people, r.seats))}${"<i></i>".repeat(open)}</span><span class="crowd">${r.people ? `${people(r.people)} playing` : "Bots only, be first"}</span><span class="go">Join</span></span>`, join);
 }
-/** Maps to open a room on, as posters, for when nobody has one open. */
-export function posters(maps: readonly string[], start: (map: string) => void) {
-  const d = h("div", "posters");
-  for (const m of maps.map(cardOf)) if (m) d.append(button("poster", `<img src="${file(`/ui/map-${m.id}.webp`)}" alt="" decoding="async" draggable="false"/><b>${m.name}</b><span class="go">Start</span>`, () => start(m.id)));
-  return d;
-}
 /** Rooms as rows: the map, a pip for every seat with the people's lit, and a way in. `full` adds the map's size and the bots. */
 export function roomTable(rooms: readonly Room[], join: (r: Room) => void, full = false) {
   const t = h("table", `rooms${full ? " full" : ""}`), body = document.createElement("tbody"); t.append(body);

@@ -5,8 +5,10 @@ import type { Search } from "../net/search";
 import { cardOf } from "../world/catalogue";
 import { button, h } from "./dom";
 
+/** You've played enough ranked matches to have a tier. */
+export const placed = (a: Account) => !!a.user && !!a.rating && a.rating.rd <= PLACED;
 /** Your tier's name, "Unranked" until you have one. */
-export const tierName = (a: Account) => { const me = a.rating; return a.user && me && me.rd <= PLACED ? tier(me.r, me.rd) : "Unranked"; };
+export const tierName = (a: Account) => (placed(a) ? tier(a.rating!.r, a.rating!.rd) : "Unranked");
 /** Your ranked tier as a gold hexagon with its name in it. A level is a purple square with a number, so the two never look alike. */
 export const hex = (a: Account, cls = "") => `<span class="hex ${cls}" aria-hidden="true">${tierName(a)}</span>`;
 /** Every tier, highest first, with yours marked. */
