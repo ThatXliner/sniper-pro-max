@@ -32,7 +32,7 @@ import { aimMark, holdAt } from "./aimpoint";
 import { CHARACTERS, characterOf } from "./characters";
 import { Gadgets, SIP } from "./gadgets";
 import { fly } from "./lob";
-import { SIDES, dressActor, heldModel, loadGear, loadSoldier, strip, type Kit } from "./models";
+import { SIDES, dressActor, heldModel, strip, loadGear, loadSoldier, type Kit } from "./models";
 import { Mess } from "./mess";
 import { AFTER } from "./moments";
 import type { Nav } from "./nav";
@@ -49,9 +49,11 @@ import { clatter, type Play } from "./clatter";
 import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
 import { canShoot, chambered, EARLY, loads, pour, POUR, SEAT, type Start } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
-import { BREEDS, DIRECTOR, Defenses, Horde, REVIVE, baseOf, watchFrom, kindOf, turn, type HordeHooks, type ZombieKind } from "./zombies";
+import { BREEDS, ZOMBIES, DIRECTOR, Defenses, Horde, REVIVE, baseOf, ground, kindOf, watchFrom, turn, type HordeHooks, type ZombieKind } from "./zombies";
 import { Undead, lookOf } from "./undead";
+import { Colossi, wreck, wrecked } from "./colossi";
 import { Crowd } from "./crowd";
+import { cling, fist, standOf, unpack } from "./giants";
 import { Builder } from "./builder";
 import { Works, skyward } from "./works";
 import { Player, type MoveEvent } from "./player";
@@ -94,6 +96,7 @@ const carries = (d: number, lost: number) => { const far = Math.max(0, d - 5); r
 const HANDS_HEARD = 30;
 /** The harness venting: its gain with no throw, and what a full throw adds. Even the gentlest release is a bang you hear over your legs, and only 6 dB under the hardest; somebody else's is a little quieter than yours, before the distance takes its share. */
 const VENT_YOURS = [0.6, 0.6] as const, VENT_THEIRS = [0.45, 0.55] as const;
+const breedOf = (b: Bot) => { const k = kindOf(b); return k && BREEDS[k]; };
 /** Somebody else's empty cases fly where nobody looks. */
 const NOWHERE = () => {};
 /** Half-height of the view through a 1x scope. */
@@ -138,7 +141,7 @@ export class Game {
   phase: Phase = "menu"; world: World | null = null; player!: Player; self!: Self; squad!: Cast; /** the live game you're in, if you are */ live: Live | null = null; /** the sandbox, the same way */ sandbox: Sandbox | null = null; /** the tutorial, which is a sandbox with a route through it */ tutorial: Tutorial | null = null; private spots = new Map<string, Spot>(); score = new Score();
   onPhase: (p: Phase, r?: Result) => void = () => {}; /** the ranked queue you're in while you warm up, if you are */ search: Search | null = null; /** the queue found somebody, or stopped */ onSearch: () => void = () => {}; /** a match's tally is about to be thrown away */ onScore: (s: Score) => void = () => {}; /** a kill just earned XP */ onXp: () => void = () => {}; /** thrown out of a live game */ onLost: (why: string) => void = () => {};
   you = 0; them = 0; clock = 0; now = 0;
-  /** the zombies of a run of your own, and what a run shows beyond the bodies. In a live run the server has the horde, and `wards` are its defences as it last said they stood */ private horde: Horde | null = null; private undead: Undead | null = null; /** draws all the small ones at once */ private crowd: Crowd | null = null; private wards: Defenses | null = null; /** what you build in a run, and your hand in it */ private builder: Builder | null = null; private zrigs: Rig[] = []; private looks = new Map<Rig, ZombieKind>();
+  /** the zombies of a run of your own, and what a run shows beyond the bodies. In a live run the server has the horde, and `wards` are its defences as it last said they stood */ private horde: Horde | null = null; private undead: Undead | null = null; /** draws all the small ones at once, and what goes with the big ones */ private crowd: Crowd | null = null; private colossi: Colossi | null = null; private wards: Defenses | null = null; /** what you build in a run, and your hand in it */ private builder: Builder | null = null; private zrigs: Rig[] = []; private looks = new Map<Rig, ZombieKind>();
   /** seconds until a run you died in ends, so you see what got you */ private fallen = 0; /** in a live run: you're on the floor, you've bled out, and your hand is on somebody */ private down = false; private bled = false; /** seconds until you leave your body to watch the others */ private rise = 0; private lifting = false;
   /** Whether what's being played is zombies, on your own or in a room. */
   get zombies() { return this.mode === "zombies" || (!!this.live && this.live.rules?.game === "zombies"); }
@@ -147,13 +150,13 @@ export class Game {
   /** The bodies that are zombies just now. */
   private get dead() { return this.squad.bots.filter((b) => kindOf(b)); }
   /** Gives one of them its kind's colours. */
-  private attire(b: Bot, kind: ZombieKind) { if (this.looks.get(b.rig) === kind) return; this.looks.set(b.rig, kind); const { cloth, build } = lookOf(kind, this.zrigs.indexOf(b.rig)), glow = BREEDS[kind].glow, big = build === "titan"; this.crowd?.dress(b.rig, big ? null : { cloth, glow, build }); if (big) dressActor(b.rig.root, cloth, glow, "actor", undefined, build); else strip(b.rig.root); }
+  private attire(b: Bot, kind: ZombieKind) { if (this.looks.get(b.rig) === kind) return; this.looks.set(b.rig, kind); const big = !!BREEDS[kind].giant, glow = BREEDS[kind].glow, { cloth, build } = lookOf(kind, this.zrigs.indexOf(b.rig)); this.crowd?.dress(b.rig, big ? null : { cloth, glow, build }); if (big) { dressActor(b.rig.root, cloth, glow, "actor", undefined, build); wreck(b); } else strip(b.rig.root); wrecked(b, big); }
   /** Puts away what a run of zombies stood up: its defences come out of the map. */
-  private endRun() { if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
+  private endRun() { if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } if (this.colossi) { this.scene.remove(this.colossi.group); unload(this.colossi.group); this.colossi = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
   /** What the horde does that you see or hear. A live run is told the same things by the server. */
   private runHooks(): HordeHooks {
     return {
-      came: (z, kind) => { this.attire(z, kind); this.rises(z, kind); }, step: (z) => { if (z.pos.distanceTo(this.ear) < 14) this.audio.play("step", { at: z.pos, gain: 1.2, vary: 0.12 }); },
+      came: (z, kind) => { this.attire(z, kind); this.rises(z, kind); }, step: (z) => { const breed = breedOf(z); if (breed?.giant) this.colossi?.tread(z, breed); else if (z.pos.distanceTo(this.ear) < 14) this.audio.play("step", { at: z.pos, gain: 1.2, vary: 0.12 }); },
       boom: (at, _breed, by) => this.boomed(at, by), armed: (z) => this.fused(z), fell: (z, at, dir, by, weapon) => { this.bleed(z, z.chest(new THREE.Vector3()), dir, false, true); this.fell(z); if (by === this.self) { this.self.kills++; this.point(0, this.self, z, weapon, false, at.distanceTo(this.player.pos)); } },
       paid: (z, kind, by, soft) => this.builder?.works.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1),
       mauled: (z) => this.clawed(z), wave: (n) => this.waved(n), lull: () => this.hud.runText("Wave cleared"), heaped: (i, at) => this.heaped(i, at),
@@ -174,7 +177,7 @@ export class Game {
   private boomed(at: THREE.Vector3, by: Bot | undefined) { by?.rig.setVisible(false); this.onBlast("frag", at, 0, "foe"); }
   private fused(z: Bot) { this.undead?.arm(z); if (z.pos.distanceTo(this.ear) < 40) this.audio.play("pin", { at: z.pos, gain: 2.2 }); }
   /** A titan is heard coming, from anywhere. */
-  private rises(z: Bot, kind: ZombieKind) { if (kind === "titan") this.audio.play("dead_roar", { at: z.pos, gain: 5, vary: 0.05 }); }
+  private rises(z: Bot, kind: ZombieKind) { if (BREEDS[kind].giant) this.audio.play("dead_roar", { at: z.pos, gain: kind === "behemoth" ? 9 : 5, vary: 0.05 }); else if (z.pos.distanceTo(this.ear) < 80) this.fx.puff(z.pos, 0x7a6248, 5, 1.2, 0.8); }
   private clawed(z: Bot) { z.recoil = 1; this.audio.play("dead_grunt", { at: z.pos, gain: 1.6, rate: kindOf(z) === "titan" ? 0.8 : 1, vary: 0.08 }); }
   /** seconds until the next moan */ private moanIn = 3;
   /** One of the nearest moans every so often, the closer they are the more often. */
@@ -438,15 +441,16 @@ export class Game {
       nade: (b, n, kind, p, v) => this.lobbed(`${b.id}:${n}`, b, kind, p, v), burst: (b, n, kind, at, damage) => this.landed(`${b.id}:${n}`, b, kind, at, damage),
       hit: (b, v, killed, at) => this.onHit(b, noTags(), v, "torso", at, killed, b.pos.distanceTo(v.pos), NADES.frag.name), cue: (b, kind, at) => this.onCue(kind, at, b.team === 1),
       // a person's feet are as loud as they move: a sprint carries, a crouch hardly does
-      step: (b) => { if (b.pos.distanceTo(this.ear) < 17) this.audio.play("step", { at: b.pos, gain: (b.team === 1 ? 1.5 : 0.6) * (b.real ? tread(Math.hypot(b.vel.x, b.vel.z), Math.max(b.crouch, b.prone)) : 1), vary: 0.09 }); },
+      step: (b) => { const breed = breedOf(b); if (breed?.giant) this.colossi?.tread(b, breed); else if (b.pos.distanceTo(this.ear) < 17) this.audio.play("step", { at: b.pos, gain: (b.team === 1 ? 1.5 : 0.6) * (b.real ? tread(Math.hypot(b.vel.x, b.vel.z), Math.max(b.crouch, b.prone)) : 1), vary: 0.09 }); },
       smoked: (a, b) => this.gadgets.blocks(a, b),
     }, spare = [this.rigs.slice(9), this.rigs.slice(0, 9)] as const;
     if (zed && !this.zrigs.length) for (let i = 0; i < DIRECTOR.pool; i++) { const r = new Rig(this.soldier!); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); this.zrigs.push(r); }
-    if (zed && !this.crowd) { this.crowd = new Crowd(this.zrigs); this.scene.add(this.crowd.group); /* before the first of them turns up, or that would stop the game while it's built */ void this.pipe.build(this.scene, this.cam, []).then((parts) => this.pipe.hang(parts)); }
+    if (zed && !this.crowd) { this.crowd = new Crowd(this.zrigs); this.scene.add(this.crowd.group); /* before the first of them turns up, giants as well, or that would stop the game while it's built */ const last = this.zrigs.at(-1)!; for (const k of ZOMBIES) if (BREEDS[k].giant) this.attire({ rig: last } as Bot, k); void this.pipe.build(this.scene, this.cam, [last.root]).then((parts) => this.pipe.hang(parts)); }
     // in a run of zombies the other side's bodies are theirs, and there are a good many more of them
     const horde = zed ? [...this.zrigs] : null, rig = (team: 0 | 1) => (horde && team === 1 ? horde : spare[team].length ? spare[team] : spare[1]).shift()!, free = (team: 0 | 1, r: Rig) => { (this.zrigs.includes(r) ? horde ?? [] : spare[team]).push(r); };
     for (const r of this.zrigs) r.setVisible(false);
-    if (zed) { this.undead = new Undead(live ? (this.wards = new Defenses(zed.wards, w.collision, (i, x, was) => this.runHooks().ward(i, x, was))) : (this.horde = new Horde(zed, w.collision, this.nav, () => [this.self], () => rig(1), this.runHooks())).wards, DIRECTOR.pool); this.scene.add(this.undead.group); }
+    if (zed) { this.undead = new Undead(live ? (this.wards = new Defenses(zed.wards, w.collision, (i, x, was) => this.runHooks().ward(i, x, was))) : (this.horde = new Horde(zed, w.collision, this.nav, () => [this.self], () => rig(1), this.runHooks())).wards, DIRECTOR.pool); this.colossi = new Colossi({ fx: this.fx, world: w.collision, play: (cue, o) => this.audio.play(cue, o), shake: (at, k, far) => { const d = at.distanceTo(this.ear); if (d < far) this.shake += k * (1 - d / far) ** 2; } }); this.scene.add(this.undead.group, this.colossi.group);
+      this.gadgets.grips = (o, d, far) => { const end = o.clone().addScaledVector(d, far); let best: { point: THREE.Vector3; t: number; on: number; carry(out: THREE.Vector3): void } | null = null; for (const b of this.squad.bots) { const breed = b.alive ? breedOf(b) : undefined; if (!breed?.giant) continue; const h = b.trace(o, end, 0.2); if (h && (!best || h.t < best.t)) best = { point: h.point, t: h.t, on: b.id, carry: cling(b, breed, h.point) }; } return best; }; }
     if (zed) this.builder = this.building(new Works(zed, (this.horde?.wards ?? this.wards)!, this.horde, (e) => this.builder?.event(e), skyward(w.collision)));
     if (live) { this.squad = live; live.enter(this.stage(hooks, rig, free), this.self); }
     else if (this.horde) this.squad = this.horde;
@@ -500,11 +504,11 @@ export class Game {
         this.bullets.fire({ origin: o, muzzle: this.builder?.muzzle(b.id) ?? b.rig.muzzle, dir, speed: m.speed, drop: m.drop ?? 0, power: r.power, from: b, gun: r, slack: 0, tags: noTags(), color: 0xffffff, rifle: true, light: rapid(r) || !!r.pellets, only: () => false, ...(rod ? { thrown: this.rod() } : r.throws ? { thrown: this.toss(b, r) } : {}) });
         this.report(b, dir, r, !!m.quiet);
       },
-      breed: (b, kind) => { turn(b, kind); this.attire(b, kind); this.rises(b, kind); },
+      breed: (b, kind) => { turn(b, kind); ground(b, this.world!.collision); this.attire(b, kind); this.rises(b, kind); },
       work: (e) => this.builder?.event(e),
       zed: (e) => {
         if (e.t === "boom") this.boomed(e.at, e.by); else if (e.t === "armed") this.fused(e.b); else if (e.t === "wave") this.waved(e.n); else if (e.t === "heap") this.heaped(e.w, e.at); else if (e.t === "lull") this.hud.runText("Wave cleared");
-        else if (e.t === "down") { if (e.you) { this.down = true; this.player.lay(true); this.lifting = false; this.self.hp = 0; this.gadgets.rest(); this.player.releaseHook(false); this.input.release("fire"); this.audio.play("die"); } else this.hud.runText(`${e.name} is down`); }
+        else if (e.t === "down") { if (e.you) { this.down = true; this.hud.runText(""); this.player.lay(true); this.lifting = false; this.self.hp = 0; this.gadgets.rest(); this.player.releaseHook(false); this.input.release("fire"); this.audio.play("die"); } else this.hud.runText(`${e.name} is down`); }
         else if (e.t === "up") { if (e.you) { this.down = false; this.player.lay(false); this.self.hp = REVIVE.hp; this.self.hitAt = this.now; this.audio.play("ready", { bus: "ui" }); } else this.hud.runText(`${e.name} is back up`); }
         else if (e.you) { this.down = false; this.bled = true; this.player.lay(false); this.rise = 2.4; this.self.alive = false; this.self.deaths++; this.hud.deadBy("<b>You bled out</b><span>Nobody reached you in time</span>"); this.audio.clarity(0.25); } else this.hud.runText(`${e.name} bled out`);
       },
@@ -513,7 +517,7 @@ export class Game {
       struck: (v, at, dir, head, killed) => { this.bleed(v, at, dir.setY(0).normalize(), head, killed); if (killed && this.coda <= 0) this.fell(v); },
       did: (b, d) => this.theirDeed(b, d), hands: (b, act, was, at) => this.theirHands(b, act, was, at),
       // their hook is heard where they stand and where it bites, and the gas where they are
-      hook: (b, to) => { this.tethers.hook(b, to); const a = this.audio; if (b.pos.distanceTo(this.ear) < 40) a.play("hook_shoot", { at: b.pos, gain: 0.9 }); if (to.distanceTo(this.ear) < 40) a.play("hook_bite", { at: to, gain: 1.1 }); },
+      hook: (b, to, on) => { const who = on ? this.squad.bots.find((x) => x.id === on) : undefined, breed = who && breedOf(who); this.tethers.hook(b, to, who && breed?.giant ? cling(who, breed, to) : null); const a = this.audio; if (b.pos.distanceTo(this.ear) < 40) a.play("hook_shoot", { at: b.pos, gain: 0.9 }); if (to.distanceTo(this.ear) < 40) a.play("hook_bite", { at: to, gain: 1.1 }); },
       unhook: (b, k) => { if (this.tethers.unhook(b, k) && b.pos.distanceTo(this.ear) < 40) this.audio.play("hook_vent", { at: b.pos, gain: VENT_THEIRS[0] + VENT_THEIRS[1] * k, vary: 0 }); },
       left: (b) => this.tethers.free(b), drift: (dt) => this.tethers.update(dt),
       kill: (k, x, gun, head, at, dir, far) => { /* a turret of yours never stops, and its kills would be all the feed ever said */ if (gun === "Turret") return; if (!k.you && shatters(gun)) this.shatter(at, dir); if (this.phase === "playing" || this.phase === "paused") this.mine = !!k.you; if (this.phase === "playing" || this.phase === "paused") this.hud.kill({ ...k, name: k.you ? "You" : k.name }, { ...x, name: x.you ? "You" : x.name }, gun, head, far); },
@@ -704,7 +708,7 @@ export class Game {
     const a = this.audio; this.hear({ kind: "move", e: e as MoveEvent, power: p }); this.live?.cue(e as MoveEvent);
     if (e === "step" || e === "land") this.creak(e === "land" && p > 0.4);
     if (e === "land") { this.reel.land(); if (p > 0.4) { this.loose.thud(this.player.pos); this.bells.thud(this.player.pos); } this.bounce(p); } if (e === "step") { const heft = this.heft; a.play("step", { gain: (0.4 + 0.5 * p) * (1 + 0.4 * heft), vary: 0.08 }); if (p > 0.8 || heft) a.play("rustle", { gain: 0.8 + 0.5 * heft, vary: 0.12 }); } else if (e === "land") { a.play("land", { gain: 0.35 + p }); /* the canvas booms, for nobody but you */ if (onCloth(this.world!.collision, this.player.pos)) a.play("hit_cloth", { gain: 0.5 + 0.6 * p, rate: 0.62 }); this.vm.jolt(-0.5 - p); this.shake += p * 0.3; if (p > 0.4) this.fx.puff(this.player.pos, 0xd9c4a5, 8, 1.6, 0.2); }
-    else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "tuck") { a.play("dive", { rate: 1.12 }); this.fovKick = Math.max(this.fovKick, 5); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "walljump") this.reel.hop(p > 0); else if (e === "unhook") { this.vented(p); this.live?.unhook(p); } else if (e === "hook") { if (this.player.move.at === "hook") this.live?.hook(this.player.move.to); } else if (e === "blink") { /* gadget sounds cover this */ } else a.play(e);
+    else if (e === "slide") { a.play("slide", { gain: 1.1 * p + 0.3 }); this.fx.puff(this.player.pos, 0xd9c4a5, 10, 1.8, 0.3); } else if (e === "tuck") { a.play("dive", { rate: 1.12 }); this.fovKick = Math.max(this.fovKick, 5); } else if (e === "double") a.play("dive", { rate: 1.25 }); else if (e === "wall") a.play("land", { gain: 0.5 }); else if (e === "walljump") this.reel.hop(p > 0); else if (e === "unhook") { this.vented(p); this.live?.unhook(p); } else if (e === "hook") { if (this.player.move.at === "hook") this.live?.hook(this.player.move.to, this.gadgets.held?.on ?? 0); } else if (e === "blink") { /* gadget sounds cover this */ } else a.play(e);
   }
   /** Let go of the rope with `k` of a full throw left in it: the harness vents, as loud and as big as the throw, and the view punches out with it as far as the shake setting allows. */
   private vented(k: number) { if (!this.vent.burst(k, this.player.pos, this.player.vel, this.cam)) return; this.audio.play("hook_vent", { gain: VENT_YOURS[0] + VENT_YOURS[1] * k, vary: 0 }); this.fovKick = Math.max(this.fovKick, 7 * k * Math.min(1, this.settings.shake)); this.shake += 0.22 * k; }
@@ -801,7 +805,7 @@ export class Game {
     const k = s.k, o = this.player.eyePos(), f = this.aimDir(), found: { b: Bot; point: THREE.Vector3; d: number; zone: Hit["zone"] }[] = [];
     const across = new THREE.Vector3(0, 1, 0), down = new THREE.Vector3(1, 0, 0).applyQuaternion(this.cam.quaternion), rays: THREE.Vector3[] = [];
     for (const y of [0, -1, 1, -0.5, 0.5]) for (const x of [0, -0.22, 0.12]) rays.push(f.clone().applyAxisAngle(down, x).applyAxisAngle(across, THREE.MathUtils.degToRad(y * k.arc)));
-    for (const b of this.squad.enemies) { if (!b.alive || b.pos.distanceTo(o) > k.reach + 2) continue; for (const r of rays) { const h = b.trace(o, o.clone().addScaledVector(r, k.reach), 0.1); if (h && this.world!.collision.clear(o, h.point)) { found.push({ b, point: h.point, d: h.point.distanceTo(o), zone: h.zone }); break; } } }
+    for (const b of this.squad.enemies) { if (!b.alive || b.pos.distanceTo(o) > k.reach + 2 * (breedOf(b)?.scale ?? 1)) continue; for (const r of rays) { const h = b.trace(o, o.clone().addScaledVector(r, k.reach), 0.1); if (h && this.world!.collision.clear(o, h.point)) { found.push({ b, point: h.point, d: h.point.distanceTo(o), zone: h.zone }); break; } } }
     found.sort((a, b) => a.d - b.d);
     for (const { b, point, d, zone } of s.take(found)) {
       const behind = -Math.sin(b.yaw) * (b.pos.x - o.x) - Math.cos(b.yaw) * (b.pos.z - o.z) > 0.35 * Math.hypot(b.pos.x - o.x, b.pos.z - o.z), tags: ShotTags = { ...noTags(), by: behind ? "backstab" : k !== this.knife ? "bayonet" : blunt(k) ? "blunt" : "knife", airborne: this.player.airborne, sliding: this.player.move.at === "slide" };
@@ -855,7 +859,17 @@ export class Game {
     const eye = this.player.eyePos(), chest = this.self.chest(new THREE.Vector3()), n = NADES[kind], d = Math.min(at.distanceTo(chest), at.distanceTo(this.player.pos)), hit = damage * Math.max(0, 1 - d / n.radius), from = at.clone().add(new THREE.Vector3(0, 0.3, 0));
     if (b.team === 1 && hit > 1 && this.self.alive && (this.world!.collision.clear(from, eye) || this.world!.collision.clear(from, chest))) this.self.hurt({ zone: "torso", point: eye, dir: eye.clone().sub(at).normalize(), damage: hit, from: b, weapon: n.name, distance: d, tags: noTags() });
   }
-  private startCut() { const k = this.knife; if (!canSwing(k, this.bottle)) return; this.act = { kind: "swing", t: 0, n: this.cuts++ }; this.did("swing"); this.swung = new Swing(k); this.cool = k.swing; this.trigger = 0; this.audio.play(k.sound?.swing ?? "knife_swing", { vary: 0.08, rate: k.sound ? 1 : 0.5 / k.swing > 1.5 ? 1.2 : 1 }); }
+  /** Which giant has hold of you, if one does. */
+  private get captor(): Bot | null { if (this.zombies && this.self.alive) for (const b of this.squad.bots) { const a = b.alive ? standOf(b)?.act : null; if (a?.kind === "hold" && a.who === this.self.id) return b; } return null; }
+  private gripped = 0;
+  /** In a giant's fist you go where it goes, until a blade takes the hand off. */
+  private squeezed(dt: number) {
+    const b = this.captor, breed = b && breedOf(b); if (!b || !breed) { this.gripped = 0; return; } const p = this.player; if (!this.gripped) { p.releaseHook(false); this.hud.runText(`Caught! ${this.key("melee")} cuts you free`); this.shake += 0.8; } this.gripped += dt;
+    fist(b, standOf(b)!.act!.side, breed, p.pos); p.pos.y -= 1; p.vel.set(0, 0, 0); this.shake = Math.max(this.shake, 0.12);
+  }
+  /** A cut from inside the fist can't miss the wrist. */
+  private cutFree() { const b = this.captor, breed = b && breedOf(b); if (!b || !breed) return; const wrist = b.rig.j[standOf(b)!.act!.side ? "wrR" : "wrL"].clone(), k = this.knife; b.hurt({ zone: "head", point: wrist, dir: this.aimDir(), damage: k.front, from: this.self, weapon: k.name, distance: 1, tags: { ...noTags(), by: "knife" } }); this.audio.play(k.sound?.hit ?? "knife_hit", { gain: 1.4 }); }
+  private startCut() { const k = this.knife; if (!canSwing(k, this.bottle)) return; this.cutFree(); this.act = { kind: "swing", t: 0, n: this.cuts++ }; this.did("swing"); this.swung = new Swing(k); this.cool = k.swing; this.trigger = 0; this.audio.play(k.sound?.swing ?? "knife_swing", { vary: 0.08, rate: k.sound ? 1 : 0.5 / k.swing > 1.5 ? 1.2 : 1 }); }
   /** Bringing up a fresh bottle to drink and flip round. */
   private startDrink() { this.act = { kind: "reload", t: 0, warm: false }; this.trigger = 0; this.cool = 0; this.did("swig"); }
   /** Tells everyone else what your hands just started on. */
@@ -1181,7 +1195,7 @@ export class Game {
     if (alive) {
       if (live && i.take("tool")) this.gadgets.useTool(p); p.tireless = !!this.sandbox?.set.stamina; p.fresh = tool === "none" ? 2 : 1;
       if (this.live && this.zombies) this.helpUp(live); if (this.down || this.lifting) { i.release("fire"); i.take("melee"); }
-      p.update(dt, flying || this.gadgets.going || this.down || this.seated ? null : i, this.ads, r.move); this.builder?.ride(dt); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
+      p.update(dt, flying || this.gadgets.going || this.down || this.seated ? null : i, this.ads, r.move); this.squeezed(dt); this.builder?.ride(dt); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
       if (p.pos.y < this.under) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
       if (!this.down && this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
@@ -1212,7 +1226,7 @@ export class Game {
   private field(dt: number) {
     this.gadgets.update(dt, this.player, this.vm.offHand); this.powder.update(dt); if (this.zombies) watchFrom(this.cam, this.high); this.squad.update(dt); this.palms();
     if (this.fallen > 0 && (this.fallen -= dt) <= 0) { this.finish(); return; }
-    if (this.wards && this.live?.run) this.live.run.wards.forEach((hp, n) => this.wards!.set(n, hp)); if (this.undead) { this.undead.update(dt, this.dead, kindOf); this.crowd?.update(this.cam, this.player.pos, this.high); this.moan(dt); } this.builder?.update(dt);
+    if (this.wards && this.live?.run) this.live.run.wards.forEach((hp, n) => this.wards!.set(n, hp)); if (this.live?.run) for (const b of this.dead) { const a = standOf(b)?.act; if (a) a.t += dt; const said = b.alive && standOf(b) ? this.live.run.big.find((x) => x[0] === b.id) : undefined; if (said) unpack(b, said); } if (this.undead) { const dead = this.dead; this.undead.update(dt, dead, kindOf); this.colossi?.update(dt, dead, breedOf); this.crowd?.update(this.cam, this.player.pos, this.high); this.moan(dt); } this.builder?.update(dt);
     for (const [key, f] of this.fizz) { f.t += dt; fly(this.world!.collision, f.pos, f.vel, dt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(this.ear) * 0.012, glow: 6 }); }
     this.bullets.update(dt); this.bells.stir(this.self, this.audio.sees!, true); for (const b of this.squad.bots) this.bells.stir(b, this.audio.sees!); this.bells.tread(this.self, this.squad.bots); this.bells.update(dt); if (this.tolled.length) this.shaken(); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); this.cracks.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
   }

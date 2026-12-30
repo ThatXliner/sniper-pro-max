@@ -95,9 +95,9 @@ describe("a live room", () => {
   });
   test("others are told where your rope is made fast and how hard you were thrown, but only while you live, and never more than a full throw", () => {
     const room = new Room("t", ground), a = enter(room, "a"), b = enter(room, "b"); far(room, a.g); far(room, b.g);
-    room.hear(a.g, readUp('{"t":"hook","p":[1,2,3]}')!); room.hear(a.g, readUp('{"t":"unhook","k":7}')!); expect(b.last("hook")).toEqual({ t: "hook", id: a.g.id, p: [1, 2, 3] }); expect(b.last("unhook")).toEqual({ t: "unhook", id: a.g.id, k: 1 }); expect(a.last("hook")).toBeUndefined(); expect(a.last("unhook")).toBeUndefined();
-    expect(readUp('{"t":"hook","p":[1,2]}')).toBeNull(); expect(readUp('{"t":"unhook","k":"lots"}')).toBeNull();
-    shoot(room, b.g, a.g); b.got.length = 0; room.hear(a.g, { t: "hook", p: [1, 2, 3] }); expect(b.last("hook")).toBeUndefined();
+    room.hear(a.g, readUp('{"t":"hook","p":[1,2,3],"on":0}')!); room.hear(a.g, readUp('{"t":"unhook","k":7}')!); expect(b.last("hook")).toEqual({ t: "hook", id: a.g.id, p: [1, 2, 3], on: 0 }); expect(b.last("unhook")).toEqual({ t: "unhook", id: a.g.id, k: 1 }); expect(a.last("hook")).toBeUndefined(); expect(a.last("unhook")).toBeUndefined();
+    expect(readUp('{"t":"hook","p":[1,2],"on":0}')).toBeNull(); expect(readUp('{"t":"unhook","k":"lots"}')).toBeNull();
+    shoot(room, b.g, a.g); b.got.length = 0; room.hear(a.g, { t: "hook", p: [1, 2, 3], on: 0 }); expect(b.last("hook")).toBeUndefined();
   });
   test("asking to respawn is a death and the usual wait, and a kill for nobody", () => {
     const room = clockRoom(), a = enter(room, "a"), b = enter(room, "b"), ask = () => room.hear(a.g, readUp('{"t":"respawn"}')!); far(room, a.g); far(room, b.g); shoot(room, b.g, a.g, { damage: 90 }); expect(a.g.alive).toBe(true);

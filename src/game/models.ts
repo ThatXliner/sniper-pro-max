@@ -23,6 +23,19 @@ const RAGS = `
           float socket = face * smoothstep( 0.036, 0.018, length( e * vec2( 0.9, 1.15 ) ) ), jaw = face * smoothstep( 0.006, -0.004, length( vec2( p.x * 0.55, p.y - 1.598 ) ) - 0.02 - 0.006 * n );
           diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012, 0.004, 0.004 ), max( socket, jaw ) );
           totalEmissiveRadiance *= face * smoothstep( 0.013, 0.007, length( e ) ); }`;
+/** A giant's hide, close enough up that it isn't a man made bigger: raw sinew between plates like split bark, embers down in the splits, and a face that's mostly mouth. */
+const HIDE = `
+        { vec3 p = vSpmObj; float ax = abs( p.x ), big = spmNoise( p * 7.0 + 2.0 ), mid = spmNoise( p * 23.0 ), fine = spmNoise( p * 71.0 ) * 0.6 + spmNoise( p * 190.0 ) * 0.4;
+          float split = min( abs( spmNoise( p * 15.0 + 7.0 ) - 0.5 ), abs( spmNoise( p * 31.0 + 3.0 ) - 0.5 ) * 1.4 ), crack = 1.0 - smoothstep( 0.012, 0.06, split );
+          float raw = smoothstep( 0.52, 0.6, big * 0.75 + mid * 0.25 ), sinew = spmNoise( vec3( p.x * 95.0, p.y * 13.0, p.z * 95.0 ) );
+          vec3 bark = mix( vec3( 0.085, 0.075, 0.062 ), vec3( 0.3, 0.26, 0.2 ), fine * 0.7 + mid * 0.3 ) * ( 0.6 + 0.6 * mid ), meat = mix( vec3( 0.07, 0.014, 0.011 ), vec3( 0.32, 0.1, 0.07 ), sinew * 0.75 + fine * 0.25 );
+          diffuseColor.rgb = mix( bark * ( 1.0 - 0.85 * crack ), meat, raw );
+          float moss = smoothstep( 0.15, 0.7, vSpmN.y ) * smoothstep( 0.5, 0.62, spmNoise( p * 19.0 + 5.0 ) ) * ( 1.0 - raw ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.09, 0.12, 0.035 ) * ( 0.5 + fine ), moss * 0.7 );
+          float front = step( p.z, -0.01 ), face = front * step( 1.54, p.y ), eyes = face * smoothstep( 0.013, 0.006, length( vec2( ax - 0.036, ( p.y - 1.69 ) * 1.6 ) ) );
+          float jaw = face * smoothstep( 0.004, -0.004, abs( p.y - 1.6 + ax * ax * 5.0 ) - 0.021 ) * step( ax, 0.066 ), teeth = jaw * step( 0.3, fract( p.x * 72.0 ) ) * smoothstep( 0.004, 0.012, abs( p.y - 1.6 + ax * ax * 5.0 ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.008 ), max( jaw, face * smoothstep( 0.03, 0.016, length( vec2( ax - 0.036, p.y - 1.69 ) ) ) ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.5, 0.42, 0.28 ), teeth );
+          float ember = crack * ( 1.0 - raw ) * smoothstep( 0.55, 0.75, spmNoise( p * 4.0 + 13.0 ) ) * smoothstep( 1.15, 1.35, p.y ) * smoothstep( 0.3, 0.2, ax ); /* none on the arms or legs, where only what can be shot off may glow */
+          totalEmissiveRadiance *= eyes + ember * 0.22; }`;
 type Mats = Record<string, THREE.MeshStandardMaterial>;
 
 function gearMaterial(name: string, kind: LitKind, paint: number, visor: number, vest?: number): THREE.MeshStandardMaterial {
@@ -63,6 +76,7 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "lens": { const m = std(0x9fd8e6, 0.05); m.transparent = true; m.opacity = 0.1; m.depthWrite = false; return m; }
     case "cloth": return std(paint, 0.95, 0, weave(5, 0.7));
     case "rags": { const m = lit(new THREE.MeshStandardMaterial({ color: paint, roughness: 0.95 }), kind, { objectDetail: weave(5, 0.7), extraFragment: RAGS }); m.emissive.set(visor); m.emissiveIntensity = 6; return m; }
+    case "bark": { const m = lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }), kind, { extraFragment: HIDE }); m.emissive.set(visor); m.emissiveIntensity = 6; return m; }
     case "flesh": return std(0x8b9270, 0.75, 0, grain(9, 0.45));
     case "sleeve": return std(0x4d5548, 0.95, 0, weave(9, 0.75));
     case "vest": return std(vest ?? new THREE.Color(paint).multiplyScalar(0.55).getHex(), 0.9, 0, weave(8, 0.6));
@@ -310,7 +324,7 @@ const GROWTH: Record<Exclude<Build, "dead">, (x: number, y: number, z: number) =
     gaunt: (x, y) => (y > 1.52 ? -0.008 : -0.014 - 0.016 * trunk(x) * near(y, 1.12, 0.1)),
     stout: (x, y, z) => (y > 1.52 ? 0.006 : 0.012 + trunk(x) * near(y, 1.12, 0.16) * (z < 0 ? 0.085 : 0.035)),
     // shoulders and back like an ox, forearms like clubs, and a head too small for it
-    titan: (x, y, z) => { const ax = Math.abs(x); if (y > 1.56 && ax < 0.14) return -0.004; return (y < 0.3 ? 0.03 : 0.045) + 0.05 * near(y, 1.36, 0.18) * near(ax, 0.1, 0.2) + (z > 0 ? 0.11 * trunk(x) * near(y, 1.42, 0.12) : 0) + 0.035 * near(ax, 0.42, 0.12) + 0.03 * near(y, 0.75, 0.18); },
+    titan: (x, y, z) => { const ax = Math.abs(x); if (y > 1.56 && ax < 0.14) return 0.004; return (y < 0.3 ? 0.03 : 0.045) + 0.05 * near(y, 1.36, 0.18) * near(ax, 0.1, 0.2) + (z > 0 ? 0.11 * trunk(x) * near(y, 1.42, 0.12) : 0) + 0.035 * near(ax, 0.42, 0.12) + 0.03 * near(y, 0.75, 0.18); },
   };
 })();
 /** The pieces of a body grown to a build. Corners that share a place move together, so no seam opens. */
@@ -326,10 +340,25 @@ function grown(pieces: THREE.BufferGeometry[], build: Build): THREE.BufferGeomet
 /** A kit over the body: one piece for each material. A kit nobody made is the plain one. */
 function suit(kit: Outfit): Cut[] {
   const w = wardrobe!, name = built(kit) || w.parts.has(kit) ? kit : "plain"; let s = w.suits.get(name); if (s) return s;
-  if (built(kit)) { const body = w.parts.get("body")!, shapes = grown(body.map(([, g]) => g), kit); w.suits.set(kit, (s = body.map(([mat], i): Cut => { const as = { cloth: "rags", glove: "flesh" }[mat.name]; if (!as) return [mat, shapes[i]!]; const m = mat.clone(); m.name = as; return [m, shapes[i]!]; }))); return s; }
+  if (built(kit)) { const body = w.parts.get("body")!, shapes = grown(body.map(([, g]) => g), kit); w.suits.set(kit, (s = body.map(([mat], i): Cut => { const as = kit === "titan" ? "bark" : { cloth: "rags", glove: "flesh" }[mat.name]; if (!as) return [mat, shapes[i]!]; const m = mat.clone(); m.name = as; return [m, shapes[i]!]; }))); return s; }
   const by = new Map<string, [THREE.Material, THREE.BufferGeometry[]]>(); for (const [mat, g] of [...w.parts.get("body")!, ...w.parts.get(name)!]) { const had = by.get(mat.name); if (had) had[1].push(g); else by.set(mat.name, [mat, [g]]); }
   w.suits.set(name, (s = [...by.values()].map(([mat, list]): Cut => [mat, list.length > 1 ? mergeGeometries(list) : list[0]!]))); return s;
 }
+/** What a build wears, for something that draws many bodies at once: a material of its own for each piece, unpainted, and the pieces. */
+export const piecesOf = (build: Build): Cut[] => suit(build).map(([mat, g]) => [gearMaterial(mat.name, "actor", 0xffffff, 0xffffff), g]);
+/** One hand of a giant by itself, as it was modelled, about its own wrist. */
+export function handOf(side: "L" | "R"): THREE.BufferGeometry {
+  const w = wardrobe!, bone = w.bones.indexOf(`hand${side}`), at = new THREE.Vector3().setFromMatrixPosition(w.inverses[bone]!.clone().invert()), pos: number[] = [], nor: number[] = [];
+  for (const [, g] of suit("titan")) { const p = g.getAttribute("position"), n = g.getAttribute("normal"), si = g.getAttribute("skinIndex"), sw = g.getAttribute("skinWeight"), ix = g.index, on = (i: number) => { let k = 0; for (let c = 0; c < 4; c++) if (si.getComponent(i, c) === bone) k += sw.getComponent(i, c); return k > 0.4; };
+    for (let t = 0; t < (ix ? ix.count : p.count); t += 3) { const v = [0, 1, 2].map((c) => (ix ? ix.getX(t + c) : t + c)); if (!v.some(on)) continue; for (const i of v) { pos.push(p.getX(i) - at.x, p.getY(i) - at.y, p.getZ(i) - at.z); nor.push(n.getX(i), n.getY(i), n.getZ(i)); } } }
+  const out = new THREE.BufferGeometry(); out.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); return out;
+}
+/** The bones clothes hang on, in the order the clothes count them, and what undoes each one's place on the body as it was modelled. */
+export const bonesOf = (root: THREE.Object3D) => wardrobe!.bones.map((n) => root.getObjectByName(n)!), undo = () => wardrobe!.inverses;
+/** Takes everything off a body. */
+export function strip(root: THREE.Object3D) { const on = worn.get(root); if (!on) return; for (const m of on.meshes) m.removeFromParent(); on.meshes = []; on.kit = undefined; }
+/** Hangs something on one of a body's bones, made where it belongs on the body as it was modelled: standing, arms out, facing -z. */
+export function hang(root: THREE.Object3D, bone: string, o: THREE.Object3D) { const w = wardrobe; if (!w) return; o.matrixAutoUpdate = false; o.matrix.copy(w.inverses[w.bones.indexOf(bone)]!); root.getObjectByName(bone)!.add(o); }
 /** Changes what a body has on. Every piece hangs on the same set of bones, so they're worked out once a frame and not once a piece. A body that didn't come from `loadSoldier` keeps what it came in. */
 export function wear(root: THREE.Object3D, kit: Outfit) {
   if (!wardrobe) return; let on = worn.get(root); if (!on) worn.set(root, (on = { skeleton: new THREE.Skeleton(wardrobe!.bones.map((n) => root.getObjectByName(n) as THREE.Bone), wardrobe!.inverses), meshes: [] })); if (on.kit === kit) return;
@@ -424,9 +453,3 @@ export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, ki
   }
   return mats;
 };
-/** What a build wears, for something that draws many bodies at once: a material of its own for each piece, unpainted, and the pieces. */
-export const piecesOf = (build: Build): Cut[] => suit(build).map(([mat, g]) => [gearMaterial(mat.name, "actor", 0xffffff, 0xffffff), g]);
-/** The bones clothes hang on, in the order the clothes count them, and what undoes each one's place on the body as it was modelled. */
-export const bonesOf = (root: THREE.Object3D) => wardrobe!.bones.map((n) => root.getObjectByName(n)!), undo = () => wardrobe!.inverses;
-/** Takes everything off a body. */
-export function strip(root: THREE.Object3D) { const on = worn.get(root); if (!on) return; for (const m of on.meshes) m.removeFromParent(); on.meshes = []; on.kit = undefined; }

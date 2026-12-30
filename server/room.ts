@@ -14,6 +14,7 @@ import { Rig, type Zone } from "../src/game/rig";
 import { Smoke } from "../src/game/smoke";
 import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
 import { FALL, WALL, Walls, owner } from "../src/game/wall";
+import { pack, standOf } from "../src/game/giants";
 import { AGAIN, BREAK, EVERY, GRACE, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Run, type Seat, type Team, type Up, type V } from "../src/net/protocol";
 import { LIVE, botsFor, fresh, mend, playable, strike, type Rules } from "../src/net/rules";
 import { BETWEEN, stepAt } from "../src/net/poll";
@@ -299,7 +300,7 @@ export class Room {
     else if (m.t === "hold") { if (JSON.stringify(m.held) === JSON.stringify(g.held)) return; g.held = m.held; this.tell({ t: "hold", id: g.id, held: g.held }, g); }
     else if (m.t === "wear") { if (m.tool === g.tool) return; g.tool = m.tool; this.tell({ t: "wear", id: g.id, tool: m.tool }, g); }
     else if (m.t === "fade") { g.ledger.leap(this.now); if (g.alive) this.tell({ t: "fade", id: g.id }, g); }
-    else if (m.t === "hook") { if (g.alive) this.tell({ t: "hook", id: g.id, p: m.p }, g); }
+    else if (m.t === "hook") { if (g.alive) this.tell({ t: "hook", id: g.id, p: m.p, on: m.on }, g); }
     else if (m.t === "unhook") this.tell({ t: "unhook", id: g.id, k: THREE.MathUtils.clamp(m.k, 0, 1) }, g);
     else if (m.t === "cue") { if (g.alive && g.cue(this.now)) this.tell({ t: "cue", id: g.id, kind: m.kind, p: flat(g.pos) }, g); }
     else if (m.t === "hit") this.hit(g, m);
@@ -353,7 +354,7 @@ export class Room {
     const distance = g.pos.distanceTo(v.pos); let damage = Math.min(m.damage, this.armed(g, m.gun, m.zone, distance));
     if (this.ranked) { const r = judge(this.world, this.now, g, v as Guest, m); if ("no" in r) return; damage = r.damage; }
     if (damage <= 0) return;
-    const point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance, tags: null! });
+    const point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance, tags: null!, part: m.part });
     if (v instanceof Guest) { v.hitAt = this.now; v.send({ t: "hurt", from: g.id, hp: Math.max(0, r2(v.hp)), damage: r2(damage), gun: m.gun, head: m.zone === "head" }); }
     const dark = blinds(thrower(m.gun)?.throws, m.zone === "head"); if (dark && !dead && v instanceof Bot) (this.horde ?? this.squad).blind(v, dark);
     if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun === MOUNTED.name ? this.works?.tier(this.works.seatOf(g.id))?.name ?? m.gun : m.gun, m.zone === "head", point, dir); } else this.struck(v, point, dir, m.zone === "head", g);
@@ -387,7 +388,7 @@ export class Room {
     if (!this.people.length || this.people.some((p) => !p.down && !p.out)) return;
     this.rest = BREAK; this.bullets.clear(); for (const g of this.people) { g.alive = g.down = false; } this.tell({ t: "over", score: this.score, rest: this.rest, run: { wave: h.wave, clock: r2(h.clock) } }); this.tell({ t: "seats", seats: this.seats() });
   }
-  private runNow(h: Horde): Run { const p = h.phase; return { wave: h.wave, rest: p.at === "rest" ? r2(p.left) : 0, clock: r2(h.clock), wards: h.wards.list.map((w) => Math.round(w.hp)), down: [...this.downs.list].map(([id, f]) => [id, r2(f.left), r2(f.lift), f.by ?? 0]), gone: [...this.downs.gone], works: this.works!.now }; }
+  private runNow(h: Horde): Run { const p = h.phase; return { wave: h.wave, rest: p.at === "rest" ? r2(p.left) : 0, clock: r2(h.clock), wards: h.wards.list.map((w) => Math.round(w.hp)), down: [...this.downs.list].map(([id, f]) => [id, r2(f.left), r2(f.lift), f.by ?? 0]), gone: [...this.downs.gone], big: h.bots.flatMap((b) => { const st = b.alive ? standOf(b) : undefined; return st ? [pack(b.id, st)] : []; }), works: this.works!.now }; }
   /** Somebody spends, climbs up, loads up or calls a strike. */
   private work(g: Guest, m: Extract<Up, { t: "build" | "sit" | "bench" | "call" }>) {
     const w = this.works; if (!w || this.rest || !g.alive || g.down) return; if (m.t === "call") { w.call(vec(m.p), g); return; }

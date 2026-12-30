@@ -131,15 +131,17 @@ export class Gadgets {
     const s = this.shade; if (!s) return;
     if (this.trip) s.trip(this.trip, true, this.trip.to.distanceTo(p.pos)); else s.off(); if (this.shown && !m?.going) s.mark(this.spot, this.spot.distanceTo(p.pos));
   }
+  /** what a hook can bite besides the map: where, and what carries that place about */ grips: ((o: THREE.Vector3, d: THREE.Vector3, far: number) => { point: THREE.Vector3; on: number; carry(out: THREE.Vector3): void } | null) | null = null;
+  /** who the hook in flight or in use is stuck in, and what moves its end with them */ held: { to: THREE.Vector3; on: number; carry(out: THREE.Vector3): void } | null = null;
   useTool(p: Player) {
     if (this.kind === "grapple") {
       if (this.flying) return;
       // on a rope already, the next one takes over when it bites. With nothing new to hook, you just let go
-      const o = p.eyePos(), hit = this.world.cast(o, p.dir(), HOOK_RANGE), m = p.move;
+      const o = p.eyePos(), wall = this.world.cast(o, p.dir(), HOOK_RANGE), body = this.grips?.(o, p.dir(), wall?.distance ?? HOOK_RANGE), hit = body ? { point: body.point, normal: p.dir().negate() } : wall, m = p.move;
       if (m.at === "hook" && (!hit || !this.tool.n || hit.point.distanceTo(m.to) < SAME)) { p.releaseHook(true); return; }
       if (!hit) { this.onEvent("miss", p.pos); return; }
       if (!this.tool.use()) { this.onEvent("empty", p.pos); return; }
-      this.flying = { t: 0, from: o.clone(), to: hit.point.clone().addScaledVector(hit.normal, 0.05) }; this.onEvent("shoot", p.pos);
+      this.flying = { t: 0, from: o.clone(), to: hit.point.clone().addScaledVector(hit.normal, 0.05) }; this.held = body ? { to: this.flying.to, on: body.on, carry: body.carry } : null; this.onEvent("shoot", p.pos);
     } else if (this.kind === "blink" || this.kind === "wall") {
       if (this.going || this.cooking) return; if (this.mark) { this.mark = null; return; }
       if (!this.tool.n) { this.onEvent("empty", p.pos); return; } this.mark = this.kind === "wall" ? { to: "wall", plan: null } : { to: "step", going: false, t: 0, way: null }; this.onEvent("mark", p.pos);
@@ -175,7 +177,7 @@ export class Gadgets {
       if (!done && c.t < 12) return true; this.group.remove(c.mesh); if (!c.key) this.burst(c.kind, c.mesh.position, c.cooked, c.n); return false;
     });
     this.smoke.update(dt); this.walls.update(dt); for (const w of this.walls.list) growing(this.fx, w.parts, w.t - dt, w.t); this.ice.draw(this.walls.list, this.mark?.to === "wall" ? this.mark.plan : null, this.glow, { team: 0, eye: p.eyePos(), bodies: this.bodies() });
-    let end: THREE.Vector3 | null = null;
+    let end: THREE.Vector3 | null = null; if (this.held) { if (this.flying?.to === this.held.to || (p.move.at === "hook" && p.move.to === this.held.to)) this.held.carry(this.held.to); else this.held = null; }
     if (this.flying) { const f = this.flying, D = f.from.distanceTo(f.to); f.t += (dt * 130) / D; if (f.t >= 1) { this.flying = null; end = f.to; p.hook(f.to); this.onEvent("bite", f.to); this.fx.puff(f.to, 0xd9c4a5, 6, 1.4); } else end = f.from.clone().lerp(f.to, f.t); } else if (p.move.at === "hook") end = p.move.to;
     this.end = end; this.rope.put(hand, end);
   }
@@ -199,5 +201,5 @@ export class Gadgets {
   refill() { for (const q of [...Object.values(this.pockets), ...this.charges.values()]) { q.n = q.max; q.t = 0; } }
   /** Kills feed your power. */
   reward() { this.tool.feed(characterOf(this.kind).perKill); }
-  canHook(p: Player) { return this.kind === "grapple" && this.tool.n > 0 && !!this.world.cast(p.eyePos(), p.dir(), HOOK_RANGE); }
+  canHook(p: Player) { return this.kind === "grapple" && this.tool.n > 0 && (!!this.grips?.(p.eyePos(), p.dir(), HOOK_RANGE) || !!this.world.cast(p.eyePos(), p.dir(), HOOK_RANGE)); }
 }

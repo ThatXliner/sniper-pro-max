@@ -3,7 +3,10 @@ import type { Credit } from "./credit";
 import type { Held } from "./config";
 import type { Zone } from "./rig";
 
-export interface Hit { zone: Zone; point: THREE.Vector3; dir: THREE.Vector3; damage: number; from: Actor; weapon: string; distance: number; tags: ShotTags }
+/** Where a hit on a giant counts: what wears it down, the back of its neck, a knee or a wrist. */
+export const PARTS = ["core", "nape", "kneeL", "kneeR", "wristL", "wristR"] as const;
+export type Part = (typeof PARTS)[number];
+export interface Hit { zone: Zone; point: THREE.Vector3; dir: THREE.Vector3; damage: number; from: Actor; weapon: string; distance: number; tags: ShotTags; /** which marked part of a giant it was on, from whoever saw it land */ part?: Part }
 export interface ShotTags { scoped: boolean; sinceScoped: number; airborne: boolean; sliding: boolean; walls: number; smoke: boolean; bodies: number; /** walls it came back off, for a round that does */ bounces?: number; /** it went in at the eye */ eye?: boolean; /** how it was done, when it wasn't a bullet */ by?: "knife" | "blunt" | "bayonet" | "backstab" | "ramrod" | "blast" | "cooked" | "firework" }
 export const noTags = (): ShotTags => ({ scoped: true, sinceScoped: 9, airborne: false, sliding: false, walls: 0, smoke: false, bodies: 0 });
 

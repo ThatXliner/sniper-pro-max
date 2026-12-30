@@ -63,7 +63,7 @@ describe("learning", () => {
   test("late on, ground where a lot of them died looks worse to them, and is forgotten in time", () => { const h = run(stander(V(0, 0, 21)), LATE); dies(h, 5, -30, 10); h.wits.update(0); expect(h.wits.toll(5, -30)).toBeGreaterThan(3); expect(h.wits.toll(30, -30)).toBe(1); for (let t = 0; t < 300; t += 1) h.wits.update(1); expect(h.wits.toll(5, -30)).toBe(1); });
   test("early on they never learn", () => { const h = run(stander(V(0, 0, 21)), 2); dies(h, 5, -30, 10); h.wits.update(0); expect(h.wits.toll(5, -30)).toBe(1); });
   test("they come another way once enough have died on the first", () => {
-    const walk = (deaths: boolean) => { const p = stander(V(0, 0, 21)), h = run(p, LATE), z = h.raise("titan" as ZombieKind, h.nav.footing(V(0, 0, -70), 8))!, by: THREE.Vector3[] = []; if (deaths) for (let x = -6; x <= 6; x += 4) for (let at = -50; at < -20; at += 4) dies(h, x, at, 12); play(h, 14, () => { by.push(z.pos.clone()); return false; }); return Math.max(...by.map((v) => Math.abs(v.x))); };
+    const walk = (deaths: boolean) => { const p = stander(V(0, 0, 21)), h = run(p, LATE), z = h.raise("walker" as ZombieKind, h.nav.footing(V(0, 0, -70), 8))!, by: THREE.Vector3[] = []; if (deaths) for (let x = -6; x <= 6; x += 4) for (let at = -50; at < -20; at += 4) dies(h, x, at, 12); play(h, 14, () => { by.push(z.pos.clone()); return false; }); return Math.max(...by.map((v) => Math.abs(v.x))); };
     expect(walk(true)).toBeGreaterThan(walk(false) + 4);
   });
   test("somebody nobody has fired from gives nothing away: they only know where their own fell", () => { const h = run(stander(V(0, 0, 21)), LATE); h.wits.update(60); for (const [x, z] of [[0, 21], [0, 0], [22, 1]]) expect(h.wits.toll(x!, z!)).toBe(1); });
