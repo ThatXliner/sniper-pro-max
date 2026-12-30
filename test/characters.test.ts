@@ -52,7 +52,7 @@ test("changing character keeps what's in the air and gives you the other power",
   g.useTool(p); expect(g.running).toBeGreaterThan(0); wait(g, 4); expect(blasts).toEqual(["frag"]);
 });
 test("changing back and forth doesn't refill a power", () => {
-  const g = carry("pulse"); g.useTool(p); g.rest(); g.become("updraft"); expect(g.tool.n).toBe(2); g.become("pulse"); expect(g.tool.n).toBe(0); g.useTool(p); expect(went.at(-1)).toBe("empty");
+  const g = carry("pulse"); g.useTool(p); g.rest(); g.become("updraft"); expect(g.tool.n).toBe(characterOf("updraft").carry); g.become("pulse"); expect(g.tool.n).toBe(0); g.useTool(p); expect(went.at(-1)).toBe("empty");
   g.become("updraft"); wait(g, characterOf("pulse").refill + 0.1); g.become("pulse"); expect(g.tool.n).toBe(1);
 });
 test("a new life starts with nothing half done", () => {
