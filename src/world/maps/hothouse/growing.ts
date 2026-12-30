@@ -1,5 +1,6 @@
 import type { Kit } from "../../kit";
 import { paint, pole, type V2, type V3 } from "../../parts/forms";
+import { falls, froth } from "../../parts/falls";
 import { instead, lathe, luck, lump, near, seen, turned, uneven, type Luck } from "../../parts/hand";
 import { add, card, limb, mix, noise, rgb, skin, stick, unit } from "../../parts/mesh";
 import { mug, scrap, star, write } from "../../parts/odds";
@@ -27,11 +28,10 @@ export function weathered(k: Kit, stages: Stage[], flat: boolean, was: () => voi
 }
 /** The roof of the way through, hollowed by the water. */
 export function hollow(k: Kit, x0: number, x1: number, y: number, z0: number, z1: number) { seen(k, (g) => { const nx = 6, nz = 12; skin(g, "mossRock", Array.from({ length: nx + 1 }, (_, i) => Array.from({ length: nz + 1 }, (_, j): V3 => { const x = mix(x0, x1, i / nx), z = mix(z0, z1, j / nz); return [x, y - 0.005 - 0.11 * noise(x * 1.7 + 3, z * 1.4) - 0.1 * Math.abs(i / nx - 0.5) * 2, z]; })), { crease: -1, uv: (i, j) => [(i / nx) * (x1 - x0), (j / nz) * (z1 - z0)], tint: (i, j) => { const v = 0.55 + 0.4 * noise(i * 0.8, j * 0.8); return [v * 0.9, v, v * 0.86]; } }); }); }
-/** Water off the lip of the rock into the pond, in two ragged sheets that bend as they fall. `e` is which side of the rock. */
+/** Water off the lip of the rock into the pond, torn into strands on its way down. `e` is which side of the rock. */
 export function spout(k: Kit, e: number, x: number, z: number, high: number, low: number, was: () => void) {
   instead(k, was, (g) => {
-    const l = luck([x, high, z], 211); for (const [o, wide, reach, lag] of [[0.1, 0.46, 0.62, 0], [-0.13, 0.38, 0.54, 0.02], [0.3, 0.24, 0.5, 0.01]] as const) { const n = 7, s = l(0, 90), P = Array.from({ length: 4 }, (_, i) => Array.from({ length: n + 1 }, (_, j): V3 => { const t = 1 - j / n, w = (i / 3 - 0.5) * wide * (0.75 + 0.6 * t) + (noise(i * 3 + s, t * 4) - 0.5) * 0.09 * t; return [x + e * (-0.2 + reach * Math.sqrt(t) - lag), mix(high, low, t * t * 0.55 + t * 0.45), z - e * (o + w)]; })); skin(g, "water", P, { solid: false, soup: false, crease: -1, tint: 0xd8f0f4, uv: (i, j) => [(i / 3) * wide * 13 + s, (j / n) * 26] }); }
-    for (let i = 0; i < 9; i++) { const a = l(0, TAU), q = l(0.08, 0.42); lump(g, "snow", [x + e * (0.44 + Math.cos(a) * q * 0.7), low - 0.012, z + Math.sin(a) * q], [l(0.05, 0.12), l(0.02, 0.045), l(0.05, 0.12)], () => [0.8, 0.9, 0.95], { seg: 6, rows: 2 }); }
+    const l = luck([x, high, z], 211); falls(g, [x - e * 0.12, high, z - e * 0.08], 0.92, high - low, { yaw: (e * Math.PI) / 2, lip: 0.1, speed: 0.78, flow: 0.5, splash: false, seed: l(0, 60) }); for (const [o, r] of [[-0.3, 0.1], [0.02, 0.13], [0.3, 0.1]] as const) froth(g, [x + e * 0.5, low, z - e * 0.08 + o], r * 6, r);
     lump(g, "mossRock", [x - e * 0.16, high - 0.02, z], [0.3, 0.12, 0.56], () => [0.6, 0.66, 0.55], { seg: 9, rows: 2, dent: uneven(l, 0.12) });
   });
 }
