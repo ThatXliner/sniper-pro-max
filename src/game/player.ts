@@ -342,13 +342,13 @@ export class Player {
     return true;
   }
 
-  /** A dive lays you flat. On the floor that's all it does, and lying flat stops you. In the air it also throws you up again, from wherever you are, and on along the way you're holding, faster than you were, and you land flat. */
+  /** A dive lays you flat. On the floor that's all it does, and lying flat stops you. In the air it also throws you up again, from wherever you are, and on along the way you're holding, faster than you were, and you land flat. Without the stamina for it, nothing happens. */
   private dive(wish: THREE.Vector3) {
     if (this.flat) return;
     if (this.move.at === "ground" || this.move.at === "slide") { this.lieDown(); this.move = { at: "ground" }; this.onEvent("dive", 1); return; }
-    this.offWall(); const m = this.move;
-    if (m.at !== "air" || wish.lengthSq() === 0) return;
-    if (m.dived || !this.spend(DIVE_COST)) return this.tuck(this.mob);
+    // short of stamina, or dived already this jump, it does nothing: no tuck instead, and a wall run goes on
+    const was = this.move; if ((was.at !== "air" && was.at !== "wall") || (was.at === "air" && was.dived) || wish.lengthSq() === 0 || !this.spend(DIVE_COST)) return;
+    this.offWall(); const m = this.move; if (m.at !== "air") return;
     // no cap on the push: what keeps super jumps back to back from running away is DIVE_COST
     const s = this.speed + DIVE_PUSH; this.vel.x = wish.x * s; this.vel.z = wish.z * s;
     this.vel.y = Math.max(this.vel.y, JUMP * 0.95);

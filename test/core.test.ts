@@ -140,6 +140,12 @@ describe("movement", () => {
     const off = wallOff("slide", { stamina: "empty" })!;
     expect(off.left).toBe(true); expect(off.slid).toBe(true); expect(off.landed).toBeLessThanOrEqual(off.press + 0.01);
   });
+  test("a dive in the air with too little stamina does nothing: no lift, no tuck, and you land on your feet", () => {
+    const { p, down, tap, step } = rig(); down.add("forward").add("sprint"); step(60); tap("jump"); step(); while (p.vel.y > 0.5) step();
+    p.stamina = 0.5; const speed = p.speed; tap("dive"); step();
+    expect(p.vel.y).toBeLessThan(0.5); expect(p.prone).toBe(false); expect(p.stamina).toBeCloseTo(0.5, 1); expect(p.speed).toBeCloseTo(speed, 1);
+    while (p.airborne) step(); expect(p.move.at).toBe("ground"); expect(p.prone).toBe(false);
+  });
   test("a super jump carries you well past where a plain sprint jump lands", () => {
     expect(superJump(null).landed).toBeGreaterThan(airSlide(null).landed * 1.8);
   });
