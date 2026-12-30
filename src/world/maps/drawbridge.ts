@@ -35,7 +35,7 @@ const land = ground({
     return d < MOAT[1] ? mix(BED, 0, clamp((d - MOAT[0]) / (MOAT[1] - MOAT[0]))) : y * field;
   },
   ways: [{ pts: [[0, -11], [0.5, -26], [-1.5, -44], [0, -62], [0, -84], [6, -130]], w: 4.4, s: "soil", track: true, shoulder: 5, tint: 0xf0dcc0 }],
-  pads: [{ x: 0, z: PALE - 0.5, w: 84, d: 8, y: 0.1, fade: 4 }, { x: -31, z: -38, w: 9, d: 14, y: 2.3, fade: 5 }, { x: 35, z: -31, w: 9, d: 14, y: 0.9, fade: 4 }, { x: 32.5, z: -54, w: 20, d: 11, y: 1.1, fade: 4 }, { x: 13, z: -46, w: 9, d: 10, y: 0.1, fade: 3 }, { x: 0, z: -12.5, w: 7, d: 4, y: 0, fade: 2 }],
+  pads: [{ x: 0, z: PALE - 0.5, w: 84, d: 8, y: 0.1, fade: 4 }, { x: -31, z: -38, w: 9, d: 14, y: 2.3, fade: 5 }, { x: 35, z: -31, w: 9, d: 14, y: 0.9, fade: 4 }, { x: 32.5, z: -54, w: 20, d: 11, y: 1.1, fade: 4 }, { x: 13, z: -46, w: 9, d: 10, y: 0.1, fade: 3 }, { x: 0, z: -12.5, w: 7, d: 4, y: 0, fade: 2 }, { x: -15.5, z: -44.7, w: 12, d: 10.4, y: 0, fade: 3 }],
   patches: [{ s: "soil", tint: 0xe8d8c4, where: (x, z) => { const d = Math.hypot(Math.max(Math.abs(x) - X, 0), Math.max(-z, z - BACK, 0)), trod = z < 0 ? clamp(1.5 - Math.abs(z + 40) / 34) * clamp(1.4 - Math.abs(x) / 46) : 0; return Math.max(clamp((9.2 - d) / 2), trod * clamp((noise(x / 7, z / 7 + 2) - 0.36) * 4)); } }],
 });
 

@@ -133,7 +133,7 @@ function hamlet(k: Kit, st: Style) {
   }
   // steps up onto the lowest roof, by the woodshed
   const w = HOUSES[0]; landing(k, 32, 35, w.y + 2.3, 39, 45, { kind: "wood", legs: 0 }); { const z = 48.4, y = land.y(33.5, z); stairs(k, 33.5, y, z, "z-", 1.5, w.y + 2.3 - y, { kind: "open", hideStringerEnd: true, run: z - 45, rails: [-1], rail: "wood", m: paint("woodLight", 0xd8b890) }); } k.slab("snow", 32.3, 34.9, w.y + 2.28, w.y + 2.4, 39.1, 42, { bevel: 0.05 });
-  unseen(k, () => { for (let i = 0; i < 5; i++) pole(k, paint("wood"), [34.2, w.y + 0.16 + i * 0.28, 40.3], [34.2, w.y + 0.16 + i * 0.28, 41.8], 0.14, true, 7); }); logs(k, 34.32, w.y - 0.06, 40.3, 41.8, 6, 5);
+  unseen(k, () => { for (let i = 0; i < 5; i++) pole(k, paint("wood"), [34.2, w.y + 0.16 + i * 0.28, 40.3], [34.2, w.y + 0.16 + i * 0.28, 41.8], 0.14, true, 7); }); logs(k, 34.32, w.y - 0.06, 40.3, 41.8, 6, 5); seen(k, (g) => { for (const x of [33.25, 34.25]) for (const z of [40.55, 41.55]) g.box("wood", x, w.y - 0.9, z, 0.2, 0.78, 0.2, { solid: false, tint: 0x8a6a50 }); });
   // the lane between the houses
   bulbs(k, [22, 9.2, 47], [16.5, 8.4, 50], 9, 0.5, 5); pole(k, paint("wood", 0x9a7a5c), at(16.5, 50, -0.3), [16.5, 8.6, 50], 0.09, true);
   berm(k, land, [[19, 36], [25, 34.4], [30, 35]], 1.05, 1.3); berm(k, land, [[40, 58], [40.6, 66], [39.4, 72]], 1.1, 1.3); berm(k, land, [[17, 64], [17.6, 72]], 1, 1.2);

@@ -128,7 +128,7 @@ function street(k: Kit): Street {
   turret(k, -10.4, F.hotel + H.hotel + 0.1, 9.3, 1.75, 9.4, south ? paint("oldBrick") : paint("limewash", 0xf0dcc8), south ? paint("roof") : paint("enamel", 0x5f9a80)); balconies(k, FRONT, [[-21, F.hotel + H.hotel, 4.4], [-27, F.hotel + 2 * H.hotel, 2.6], [-14.4, F.hotel + 2 * H.hotel, 2.6]]);
   const roof = F.hotel + 3 * H.hotel; if (south) { shade(k, [-22.4, -16.4, 14.6, 19], roof, 0xb8c8c0); tank(k, -26.6, roof, 18.2, { legs: 1.7 }); } else { shade(k, [-27.6, -23, 14.6, 19], roof, 0xd8a890); tank(k, -18, roof, 18.2, { legs: 1.2, steel: true, tint: 0xc8d4cc }); }
   // the bank: a terrace on columns, something grand over the door, and the floor they were adding
-  quoins(k, BANK, F.bank, 0.5, F.bank + 2 * H.bank, STONE); portico(k, 20, FRONT, 6.3, F.bank, F.bank + H.bank, south ? 0xf4e8d8 : 0xe8dcc8); crest(k, 20, FRONT, F.bank + 2 * H.bank + 0.9, 3.6, BANK_ST().wall, !south); unfinished(k, [11.2, 18.6, 13.4, 19.8], F.bank + 2 * H.bank);
+  quoins(k, BANK, F.bank, 0.5, F.bank + 2 * H.bank, STONE); portico(k, 20, FRONT, 6.3, F.bank, F.bank + H.bank, south ? 0xf4e8d8 : 0xe8dcc8); crest(k, 20, FRONT, F.bank + 2 * H.bank, 3.6, BANK_ST().wall, !south); unfinished(k, [11.2, 18.6, 13.4, 19.8], F.bank + 2 * H.bank);
   // and somebody's attic over the end of each block that still stands
   const attics = [attic(k, [LOW[0], LOW[0] + 4.4, FRONT, FRONT + 5.8], low.tops[3]!, paint(plan.by("limewash", "blue"), plan.by(0xe8b09a, 0xffe8dc)), south), attic(k, [HIGH[1] - 4.4, HIGH[1], FRONT, FRONT + 5.8], high.tops[3]!, paint(plan.by("ochre", "limewash"), plan.by(0xfff0dc, 0xf0dcd0)), !south)] as [Built, Built];
   // what people hung on the fronts, and where one house leans on the next, so nothing's painted across it

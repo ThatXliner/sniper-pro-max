@@ -65,10 +65,11 @@ const BUNKER: Style = { ...STYLES.castle, wall: paint("concrete", 0xe0d8c4), bas
 const WORN: Weather = { tags: 0, clutter: 0, pipes: 0, bars: 0, brick: 0, coat: 0, grime: 1, streaks: 1, cracks: 0.8 };
 /** A pillbox with two wide slots at the front, a door at the back and a stair up the side. */
 function bunker(k: Kit, x: number, z: number, yaw: number) {
-  plan.at({ x, y: land.y(x, z) + 0.05, z, yaw }, () => {
+  const foot = land.y(x, z) + 0.05, c = Math.cos(yaw), s = Math.sin(yaw), sand = { y: (u: number, w: number) => Math.min(...[[0, 0], [-0.4, 0], [0.4, 0], [0, -0.4], [0, 0.4]].map(([i, j]) => land.y(x + c * (u + i!) + s * (w + j!), z - s * (u + i!) + c * (w + j!)))) - foot };
+  plan.at({ x, y: foot, z, yaw }, () => {
     const b = building(k, { x0: -3.8, x1: 3.8, z0: -3.2, z1: 3.2, floors: 1, style: BUNKER, doors: [["z+", -1.6]], windows: [["z-", -1.9, 0, { w: 1.9, h: 1.1, sill: 0.9 }], ["z-", 1.9, 0, { w: 1.9, h: 1.1, sill: 0.9 }]], blank: ["x-", "x+", "z-", "z+"], dress: ["store"], gaps: [["x+", -1.9, 1.6]] });
     weatherHouse(b, WORN); const l = luck([0, 0, 0], 2); seen(k, (g) => { write(g, x < 0 ? "B4" : "B7", [0, 1.35, -3.215], [-1, 0, 0], [0, 1, 0], 0.7, 0x4a5a5c, { middle: true, l }); write(g, "THEY NEVER CAME", [-3.252, 1.95, 0.5], [0, 0, -1], [0, 1, 0], 0.2, 0x3a342c, { middle: true, l }); });
-    stairs(k, 4.75, 0, 3.4, "z-", 1.8, 3, { m: paint("concrete", 0xd8d0c0) }); k.slab("concrete", 3.8, 5.65, -0.5, 3, -2.9, -0.86, { bevel: 0, tint: 0xd8d0c0 }); bags(k, level(3), [[-2.6, -2.2], [2.4, -2.2]], 3); bags(k, level(0), [[-5.4, -4.4], [-3.4, -5.2]], 5);
+    stairs(k, 4.75, 0, 3.4, "z-", 1.8, 3, { m: paint("concrete", 0xd8d0c0) }); k.slab("concrete", 3.8, 5.65, -0.5, 3, -2.9, -0.86, { bevel: 0, tint: 0xd8d0c0 }); bags(k, level(3), [[-2.6, -2.2], [2.4, -2.2]], 3); bags(k, sand, [[-5.4, -4.4], [-3.4, -5.2]], 5);
     k.box("concrete", 0, 2.35, -3.42, 7.9, 0.3, 0.6, { tint: 0xd0c8b8, bevel: 0.04 }); plan.guard(b.windows[0]!, { aside: 0.9 }); plan.post([-1, 3, 0.4], [-1, 3, -1.4], { marksman: true });
   });
 }

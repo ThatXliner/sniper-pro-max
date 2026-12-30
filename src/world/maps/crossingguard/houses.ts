@@ -3,7 +3,7 @@ import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import { balcony, mass, STYLES, type Style } from "../../parts/buildings";
 import { beam, IRON, on, paint, pole, prism, spot, STONE, type Face, type Paint, type Rect, type V2, type V3 } from "../../parts/forms";
-import { instead, luck, near } from "../../parts/hand";
+import { instead, luck, near, seen } from "../../parts/hand";
 import { crock } from "../../parts/odds";
 import { colonnade } from "../../parts/masonry";
 import { tank } from "../../parts/steel";
@@ -57,8 +57,10 @@ export function portico(k: Kit, x: number, z: number, out: number, y: number, to
   const m = paint("limewash", tint); for (const u of [-3.1, -1.5, 1.5, 3.1]) { k.box(m.surf, x + u, y - 0.2, out + 0.45, 0.72, 0.4, 0.72, { tint }); k.cyl(m.surf, x + u, y + 0.2, out + 0.45, 0.29, 0.24, top - y - 0.95, 16, { tint }); k.box(m.surf, x + u, top - 0.75, out + 0.45, 0.66, 0.2, 0.66, { tint, solid: false }); }
   k.slab(m.surf, x - 3.6, x + 3.6, top - 0.55, top - 0.1, out, z, { tint, bevel: 0.03 }); k.slab("slab", x - 3.75, x + 3.75, top - 0.1, top, out - 0.15, z, { tint: 0xe8e0d8, bevel: 0.03 });
 }
-/** What stands over the middle of a front: a stone gable, or one that goes up in steps. */
-export function crest(k: Kit, x: number, z: number, y: number, w: number, m: Paint, steps: boolean) {
+/** What stands over the middle of a front: a stone gable, or one that goes up in steps. It's built on the low wall round the roof at `roof`, and stayed from behind. */
+export function crest(k: Kit, x: number, z: number, roof: number, w: number, m: Paint, steps: boolean) {
+  const wall = roof + 0.65, y = roof + 0.9; k.slab("limewash", x - w - 0.12, x + w + 0.12, wall, y, z - 0.05, z + 0.45, { bevel: 0.02, tint: STONE });
+  seen(k, (g) => { for (const s of [-1, 1]) { const u = x + s * w * 0.45, iron = paint("enamel", 0x3a3634); beam(g, iron, [u, y + 0.75, z + 0.38], [u, roof + 0.02, z + 1.7], 0.07, 0.07); g.box("enamel", u, y + 0.62, z + 0.42, 0.26, 0.26, 0.04, { solid: false, tint: iron.tint }); g.box("limewash", u, roof, z + 1.7, 0.34, 0.12, 0.34, { solid: false, tint: STONE }); } });
   if (!steps) { prism(k, m, "z", z, z + 0.4, [[x - w, y], [x + w, y], [x, y + w * 0.5]]); for (const s of [-1, 1]) beam(k, paint("limewash", STONE), [x + s * (w + 0.1), y + 0.05, z + 0.15], [x, y + w * 0.5 + 0.1, z + 0.15], 0.6, 0.18, true); k.cyl("limewash", x, y + w * 0.2, z - 0.02, 0.42, 0.42, 0.06, 20, { pitch: -Math.PI / 2, solid: false, tint: 0x4a5a60 }); return; }
   for (let i = 0; i < 4; i++) { const h = w * (1 - i * 0.24); k.slab(m.surf, x - h, x + h, y + i * 0.6, y + (i + 1) * 0.6, z, z + 0.4, { bevel: 0, tint: m.tint }); for (const s of [-1, 1]) k.box("limewash", x + s * (h - w * 0.12), y + (i + 1) * 0.6, z + 0.2, w * 0.24 + 0.1, 0.09, 0.52, { tint: STONE, solid: false }); }
 }
