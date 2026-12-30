@@ -124,6 +124,8 @@ export class Room {
   get id() { return this.loop?.id ?? ""; }
   /** Open to anyone: its bots are a lobby of Normal players with a few sweats, not one level. */
   get open() { return this.kind === "live" && !this.grounds; }
+  /** How many people a restart would cost something. In the last seconds of a public break the votes are in and the next match hasn't begun, so nobody would lose a thing: they come straight back to the map they picked. */
+  get busy() { return this.done || (this.ballots && stepAt(this.rest) === "next") ? 0 : this.people.length; }
   /** Nobody is coming and nobody is left, so the room can go. */
   get dead() { return this.ranked && !this.people.length && (this.done || !this.match || this.now - this.match.born > ARRIVE); }
   /** Sets a ranked match for these two accounts, to be settled by `rate`. Nobody else gets in. */

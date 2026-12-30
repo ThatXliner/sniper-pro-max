@@ -462,6 +462,13 @@ export class Game {
       round0: () => { this.panes.clear(); this.stirs.clear(); this.fixtures.clear(); this.loose.clear(); this.cracks.clear(); this.onScore(this.score); this.score = new Score(); this.pinged = -9; if (this.phase === "playing") setTimeout(() => this.facing()); },
       ping: () => { this.pinged = this.now; const foe = this.squad.enemies.find((e) => e.alive); if (this.phase === "playing" && foe) this.hud.runText(`All quiet. ${foe.name} is ${this.where(foe.pos)}, and sees you too.`); },
       link: (up) => this.hud.runText(up ? "Back in the match." : "Lost the connection. Trying to get back in."),
+      back: () => {
+        const l = this.live!, was = this.phase; if (was !== "playing" && was !== "paused") return;
+        if (l.lobby) { this.toMenu(true); return; } if (l.poll) { this.finish(); return; }
+        if (!this.has(l.map)) { l.close(); this.live = null; this.toMenu(); document.exitPointerLock?.(); this.onLost("The match moved to another map. Play online to join it."); return; }
+        this.onScore(this.score); this.start(); this.hud.runText("You're back in.");
+        if (was === "paused") { this.setPhase("paused"); l.leaveField(); this.self.alive = false; }
+      },
       lost: (why) => { this.live = null; if (this.phase !== "menu") this.toMenu(); document.exitPointerLock?.(); this.onLost(why); },
     };
   }

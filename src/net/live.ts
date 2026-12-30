@@ -17,7 +17,7 @@ import { r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up,
 export const cueOf = (e: MoveEvent | "pulse" | "updraft"): Own | null => (e === "double" ? "jump" : OWN.includes(e as Own) ? (e as Own) : null);
 /** Seconds the picture runs behind the server, so there is always a next one to glide toward. */
 const BEHIND = 0.1;
-/** Seconds a dropped ranked match is tried for. The server holds the seat for twenty. */
+/** Seconds a dropped match is tried for. The server holds a ranked seat for twenty, and is back from an update well before that. */
 const REJOIN = 18;
 /** `room` is a private room's code, or "open" for public; `at` is a public room's number, or "" for the fullest. */
 type Query = { kind: Kind; map: string; room: string; at: string; name: string; bots: string; lv: string };
@@ -48,7 +48,7 @@ export interface Stage {
   /** somebody on their way through the dark, as far as they've got, or null once it's over */ trip(b: Bot, t: Trip | null, now?: "gone" | "here"): void;
   /** somebody's hook bit something there, so their rope runs to it, or it's no longer where it was */ hook(b: Bot, to: THREE.Vector3): void;
   /** somebody let go of the rope, with this share of a full throw left in it: the rope goes, and a small enough throw has no gas */ unhook(b: Bot, k: number): void; /** somebody's body goes back to the pool: their rope and gas with it */ left(b: Bot): void; /** everybody has moved: whatever hangs off them moves too */ drift(dt: number): void;
-  away(): void; over(): void; round0(): void; /** a private room's match is over for good and everybody is back in the lobby */ lobby(): void; /** the connection to a ranked match dropped, or came back */ link(up: boolean): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
+  away(): void; over(): void; round0(): void; /** a private room's match is over for good and everybody is back in the lobby */ lobby(): void; /** the connection dropped, or came back */ link(up: boolean): void; /** you have a seat again, in a match that knows nothing of the one you were in */ back(): void; /** a look at everyone, because it's been quiet */ ping(): void; lost(why: string): void;
 }
 
 /** A seat in a live game. Stands in for the bots a solo match would run itself. */
@@ -59,7 +59,7 @@ export class Live implements Cast {
   /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
   /** the map the room is on, and a public room's number, "" for any other */ map = ""; room = "";
   /** how a public room's vote stands, between matches, and your own say in it */ poll: Poll | null = null; thumbs: { rate: Thumb; picks: Record<string, Thumb> } = { rate: 0, picks: {} }; /** the break or the vote moved on */ onPoll: (() => void) | null = null;
-  private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ public side: Team, public roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** glass that had gone by then */ private panes: Extract<Down, { t: "welcome" }>["panes"], /** the game it belongs to */ readonly game: string, private q: Query, /** a ranked match, which holds your seat for a while if you drop */ private ranked: boolean) {}
+  private constructor(private ws: WebSocket, public id: number, /** which end of the map you're on */ public side: Team, public roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** glass that had gone by then */ private panes: Extract<Down, { t: "welcome" }>["panes"], /** the game it belongs to */ readonly game: string, private q: Query, /** a ranked match, which holds your seat for a while if you drop */ private ranked: boolean) {}
 
   /** Takes a seat, or says in plain words why it couldn't. */
   static join(q: Query, game: string, ranked = false): Promise<Live> {
@@ -67,18 +67,20 @@ export class Live implements Cast {
       const ws = Live.open(q); let live: Live | null = null;
       /* the first person on a map waits a few seconds while the server builds it */ const late = setTimeout(() => ws.close(), 15_000);
       ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (live) { live.hear(m); return; } if (m.t === "full") { no(new Error("That game is full.")); return; } if (m.t !== "welcome") return; clearTimeout(late); live = new Live(ws, m.id, m.team, m.seats, m.smoke, m.walls, m.panes, game, q, ranked); live.begin(m); ok(live); };
-      ws.onclose = () => { clearTimeout(late); if (live) live.dropped(); else no(new Error("Couldn't reach the live server.")); };
+      ws.onclose = (e) => { clearTimeout(late); if (live) live.dropped(e.code); else no(new Error("Couldn't reach the live server.")); };
     });
   }
   private static open(q: Query) { return new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams(q)}`); }
-  /** The connection went. A ranked match holds the seat for twenty seconds, so it tries to get back in. */
-  private dropped() {
-    if (this.closed) return; if (!this.ranked || this.rated) { this.closed = true; this.stage?.lost("Lost the connection to that game."); return; }
+  /** Where to ask for a seat again. A ranked or private match is where it was. A public room goes on to the map its vote picked, or in a break without one, anywhere. */
+  private get again(): Query { return this.ranked ? this.q : { ...this.q, at: this.room, map: this.poll ? this.poll.next ?? "" : this.map }; }
+  /** The connection went, most likely because the server is being updated, so it tries to get back in. Not if the server hung up on purpose. */
+  private dropped(code: number) {
+    if (this.closed) return; if (this.rated || code === 1008 || code === 1011) { this.closed = true; this.stage?.lost("Lost the connection to that game."); return; }
     this.stage?.link(false); this.retry(performance.now() + REJOIN * 1000);
   }
   private retry(until: number) {
-    if (this.closed) return; const ws = Live.open(this.q), give = () => { if (this.closed) return; if (performance.now() < until) setTimeout(() => this.retry(until), 1000); else { this.closed = true; this.stage?.lost("Lost the connection to that game."); } };
-    ws.onmessage = (e) => { const m = JSON.parse(e.data as string) as Down; if (m.t !== "welcome") { if (m.t === "full") { ws.onclose = null; ws.close(); this.closed = true; this.stage?.lost("That match is over."); } return; } ws.onmessage = (x) => this.hear(JSON.parse(x.data as string) as Down); ws.onclose = () => this.dropped(); this.ws = ws; this.seat(m.seats); this.panes = m.panes; if (this.stage) this.glaze(this.stage); this.stage?.link(true); };
+    if (this.closed) return; const ws = Live.open(this.again), give = () => { if (this.closed) return; if (performance.now() < until) setTimeout(() => this.retry(until), 1000); else { this.closed = true; this.stage?.lost("Lost the connection to that game."); } };
+    ws.onmessage = (e) => { if (this.closed) { ws.close(); return; } const m = JSON.parse(e.data as string) as Down; if (m.t !== "welcome") { if (m.t === "full") { ws.onclose = null; ws.close(); this.closed = true; this.stage?.lost("That match is over."); } return; } ws.onmessage = (x) => this.hear(JSON.parse(x.data as string) as Down); ws.onclose = (x) => this.dropped(x.code); this.ws = ws; if (!this.ranked) { const s = this.stage; this.id = m.id; this.begin(m); s?.back(); this.onRoom?.(); this.onPoll?.(); return; } this.seat(m.seats); this.panes = m.panes; if (this.stage) this.glaze(this.stage); this.stage?.link(true); };
     ws.onclose = give;
   }
   /** A welcome: the first one when you arrive, and for a private room another each time its match starts. */
@@ -195,7 +197,7 @@ export class Live implements Cast {
   did(_: Person, a: Deed, s: Start) { this.send({ t: "act", a, had: s.had, from: s.from }); }
   hold(held: Held) { this.send({ t: "hold", held }); }
   /** Says what level you are now. */
-  level(n: number) { this.send({ t: "lv", n }); }
+  level(n: number) { this.q.lv = String(n); this.send({ t: "lv", n }); }
   /** What somebody says their level is, or 0 for a bot or somebody who doesn't. */
   levelOf(id: number) { return this.roster.find((x) => x.id === id)?.level ?? 0; }
   wear(tool: Tool) { this.send({ t: "wear", tool }); }

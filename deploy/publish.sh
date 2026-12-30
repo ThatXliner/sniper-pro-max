@@ -5,13 +5,14 @@
 set -eu
 live="$HOME/Developer/sniper-pro-max"
 mkdir -p "$live/site" "$live/data"
-# A new server restarts, which throws everybody out of their match. So the whole release waits until nobody is in one.
-# Public rooms never end by themselves, so it goes ahead after 15 minutes. A server that doesn't answer has nobody on it.
-status="${STATUS:-http://127.0.0.1:8101/live/status}" every="${EVERY:-5}" left="${TRIES:-180}"
-playing() { curl -fsS -m 5 "$status" 2>/dev/null | grep -Eq '"(playing|people)":[1-9]'; }
+# A new server restarts, which ends every match. So the whole release waits for a moment when nobody is in one: the last
+# seconds of the break between two matches count, and browsers rejoin by themselves. That moment is short, so it looks every
+# second. With several rooms it may never come, so it goes ahead after 15 minutes. A server that doesn't answer has nobody on it.
+status="${STATUS:-http://127.0.0.1:8101/live/status}" every="${EVERY:-1}" left="${TRIES:-900}"
+playing() { curl -fsS -m 5 "$status" 2>/dev/null | grep -Eq '"playing":[1-9]'; }
 if ! cmp -s build/server.js "$live/server.js"; then
   while [ "$left" -gt 0 ] && playing; do
-    [ "$left" -ne "${TRIES:-180}" ] || echo "waiting for people to finish their matches"
+    [ "$left" -ne "${TRIES:-900}" ] || echo "waiting for people to finish their matches"
     left=$((left - 1)); sleep "$every"
   done
 fi

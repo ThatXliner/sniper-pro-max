@@ -51,6 +51,10 @@ describe("a public room between matches", () => {
     for (const p of people.slice(1)) p.g.team = 0; end(room); run(room, STEPS.results + STEPS.vote + 0.5); await settled(); run(room, STEPS.next);
     const blue = room.people.filter((p) => p.team === 0).length; expect(Math.abs(blue - (5 - blue))).toBeLessThanOrEqual(1);
   });
+  test("only the countdown on the next map is a good time to restart, once the votes are in", async () => {
+    const room = open(); enter(room, "a"); expect(room.busy).toBe(1); end(room); expect(room.busy).toBe(1); run(room, STEPS.results + 1); expect(room.busy).toBe(1);
+    run(room, STEPS.vote); expect(room.busy).toBe(0); await Bun.sleep(1); run(room, STEPS.next + 1); expect(room.busy).toBe(1);
+  });
   test("somebody who arrives during the break sees how the vote stands", () => {
     const room = open(), a = enter(room, "a"); end(room); run(room, STEPS.results + 1); room.hear(a.g, { t: "pick", map: a.last("poll")!.poll.picks[0]!.map, v: 1 });
     const late = enter(room, "late"); expect(late.last("welcome")!.poll!.picks[0]!.up).toBe(1); expect(late.last("welcome")!.rest).toBeGreaterThan(STEPS.next);
