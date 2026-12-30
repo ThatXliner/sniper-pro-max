@@ -356,7 +356,7 @@ export class Room {
     const point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance, tags: null! });
     if (v instanceof Guest) { v.hitAt = this.now; v.send({ t: "hurt", from: g.id, hp: Math.max(0, r2(v.hp)), damage: r2(damage), gun: m.gun, head: m.zone === "head" }); }
     const dark = blinds(thrower(m.gun)?.throws, m.zone === "head"); if (dark && !dead && v instanceof Bot) (this.horde ?? this.squad).blind(v, dark);
-    if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun, m.zone === "head", point, dir); } else this.struck(v, point, dir, m.zone === "head", g);
+    if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun === MOUNTED.name ? this.works?.tier(this.works.seatOf(g.id))?.name ?? m.gun : m.gun, m.zone === "head", point, dir); } else this.struck(v, point, dir, m.zone === "head", g);
   }
 
   tick(dt: number) {

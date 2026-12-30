@@ -111,6 +111,12 @@ describe("in a room", () => {
     expect(fire(a!.g)).toBe(0); expect(fire(b!.g)).toBeCloseTo(MOUNTED.damage.head * MOUNT.gun[0]!.damage, 3);
     room.hear(b!.g, { t: "ouch", from: b!.g.id, damage: 100, gun: "Frag", head: false, dead: true }); wait(0.1); expect(w.seats.size).toBe(0); room.hear(a!.g, { t: "sit", i, on: true }); expect(w.seatOf(a!.g.id)).toBe(i); room.leave(a!.g); wait(0.1); expect(w.seats.size).toBe(0);
   });
+  test("a kill from a turret's seat is put down to the turret", async () => {
+    const { room, people: [a, b], put, plot } = await start(2), w = room.works!, i = plot("sentry-yard"); w.money = 1e5; put(a!.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); room.hear(a!.g, { t: "sit", i, on: true });
+    const z = room.horde!.raise("walker", room.horde!.nav.footing(V(3, 0, 27), 4))!, o = a!.g.pos.clone().setY(a!.g.pos.y + 1.6), d = z.pos.clone().setY(z.pos.y + 1).sub(o).normalize(); z.hp = 1;
+    room.hear(a!.g, { t: "shot", o: o.toArray(), d: d.toArray(), speed: MOUNTED.velocity, w: MOUNTED.id, left: 1, drop: MOUNTED.drop, quiet: false }); room.hear(a!.g, { t: "hit", v: z.id, life: z.life, zone: "head", damage: 9999, gun: MOUNTED.name, p: z.pos.toArray(), n: d.toArray(), back: false } as never);
+    expect(z.alive).toBe(false); expect(b!.of("kill").at(-1)).toMatchObject({ gun: WORKS.sentry.tiers[0]!.name });
+  });
   test("two going for one turret get one seat, and it looks after itself again once they go down", async () => {
     const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, i = plot("sentry-yard"); w.money = 1e5; for (const p of [a!, b!]) put(p.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); room.hear(a!.g, { t: "sit", i, on: true }); room.hear(b!.g, { t: "sit", i, on: true }); expect(w.seatOf(a!.g.id)).toBe(i); expect(w.seatOf(b!.g.id)).toBe(-1);
     const z = room.horde!.raise("titan", room.horde!.nav.footing(V(3, 0, 27), 4))!, had = z.hp; wait(1); expect(z.hp).toBe(had); room.hear(a!.g, { t: "ouch", from: a!.g.id, damage: 100, gun: "Frag", head: false, dead: true }); wait(1.5); expect(w.seatOf(a!.g.id)).toBe(-1); expect(z.hp).toBeLessThan(had);
