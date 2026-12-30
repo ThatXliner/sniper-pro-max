@@ -15,7 +15,6 @@ export const VIBES: Record<VibeId, Vibe> = {
   souk: { intensity: 0.6, prompts: ["arabic music with percussion and oud", "busy middle eastern market music"] },
 };
 /** `music_souk` is the souk's; anything else is the menu's. */
-export const vibeOf = (music: string): VibeId => { const id = music.replace(/^music_/, ""); return id in VIBES ? (id as VibeId) : "menu"; };
 
 /** What the player says a song is, which beats anything the game works out. */
 export type Mood = "calm" | "mixed" | "intense";

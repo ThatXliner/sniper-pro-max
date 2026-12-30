@@ -13,7 +13,7 @@ test("a file finds its place by its name", () => expect(["1 hit marker.wav", "2 
 test("a headshot plays clearly louder than a body kill, however loud the files are", () => { const m = measure([tone(0.4, 0.2)], RATE); expect(level(m, "ding") / level(m, "kill")).toBeGreaterThan(1.4); });
 
 import { isSong, Lean } from "../src/engine/mymusic";
-import { fits, intensity, listen, MOODS, moodOf, VIBES, vibeOf, type Heard } from "../src/engine/vibe";
+import { fits, intensity, listen, MOODS, moodOf, VIBES, type Heard } from "../src/engine/vibe";
 import prompts from "../src/engine/prompts.json";
 
 /** A seeded random, so a test fails the same way twice. */
@@ -73,7 +73,6 @@ test("your music: your own tag beats what the game heard, and the sound model to
   const g = at("rooftops", [{ id: 1, intensity: 0.1, sound: p.a }, { id: 2, intensity: 0.85, sound: p.b }]); expect(g.get(1)!).toBeGreaterThan(g.get(2)!);
   expect(Object.keys(MOODS)).toEqual(["calm", "mixed", "intense"]);
 });
-test("your music: a map's music finds its vibe, and every vibe's words are read ahead", () => {
-  expect([vibeOf("music_souk"), vibeOf("music_menu"), vibeOf("music_nothing")]).toEqual(["souk", "menu", "menu"]);
+test("your music: every vibe's words are read ahead", () => {
   for (const v of Object.values(VIBES)) for (const w of v.prompts) expect(prompts.prompts).toHaveProperty([w]);
 });
