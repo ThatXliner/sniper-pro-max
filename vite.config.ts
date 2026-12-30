@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
+import { POOLS } from "./src/engine/music";
 /** PORT and LIVE_PORT let several checkouts run side by side */
 const port = Number(process.env.PORT ?? 5188), live = process.env.LIVE_PORT ?? "8102";
 /** What each public file holds, for `src/engine/files.ts` */
@@ -13,10 +14,10 @@ const built = () => { try { const [commit, at] = execSync("git log -1 --format=%
 const maps = () => execFileSync("bun", ["tools/map-files.ts"], { encoding: "utf8", maxBuffer: 1e8 });
 /** What only smarter matching for your own songs loads (the sound model's worker and runtime, and the words it matches), kept by the service worker as it's first fetched instead of fetched by everybody at install. */
 const LAZY = /\/(ear\.worker|ort-wasm|prompts)-/;
-/** Fills in what the service worker (`src/sw.ts`) fetches when a build installs: the page, everything built, and from public/ the posters, icons and every sound but the maps' music (which is kept as it streams), each named so it changes when it does. */
+/** Fills in what the service worker (`src/sw.ts`) fetches when a build installs: the page, everything built, and from public/ the posters, icons and every sound but the music past the menu's first track (the rest is kept as it streams), each named so it changes when it does. */
 const shell = (files: Record<string, string>): Plugin => ({ name: "shell", apply: "build", closeBundle() {
   const assets = readdirSync("dist/assets").map((f) => `/assets/${f}`), lazy = assets.filter((f) => LAZY.test(f));
-  const list = ["/", "/manifest.webmanifest", ...assets.filter((f) => !LAZY.test(f)), ...Object.keys(files).filter((k) => /^\/(ui|icons|audio)\//.test(k) && !/^\/audio\/music_(?!menu\.)/.test(k)).map((k) => `${k}?v=${files[k]}`)];
+  const list = ["/", "/manifest.webmanifest", ...assets.filter((f) => !LAZY.test(f)), ...Object.keys(files).filter((k) => /^\/(ui|icons|audio)\//.test(k) && (!k.startsWith("/audio/music_") || k === POOLS.menu[0]!.url)).map((k) => `${k}?v=${files[k]}`)];
   const version = createHash("sha256").update(list.join("\n")).update(readFileSync("dist/index.html")).digest("base64url").slice(0, 10), sw = readFileSync("dist/sw.js", "utf8");
   const out = sw.replace(/(["'`])__SHELL__\1/, JSON.stringify(JSON.stringify(list))).replace(/(["'`])__LAZY__\1/, JSON.stringify(JSON.stringify(lazy))).replaceAll("__VERSION__", version); if (out.includes("__SHELL__") || out.includes("__LAZY__") || out.includes("__VERSION__")) throw new Error("sw.js lost its placeholders");
   writeFileSync("dist/sw.js", out);

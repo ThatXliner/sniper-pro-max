@@ -1,5 +1,5 @@
 // The service worker: what lets the game start and play against bots with no network.
-// The shell (the page, its scripts, the map posters, the icons, every sound but the maps' music) is fetched whole when a build installs. Everything else in public/ is kept as it is first fetched, so whatever a visit loaded can load again offline.
+// The shell (the page, its scripts, the map posters, the icons, every sound but the music past the menu's first track) is fetched whole when a build installs. Everything else in public/ is kept as it is first fetched, so whatever a visit loaded can load again offline.
 // Nothing outside those (the accounts API, live and ranked sockets, stats, other sites) is ever touched.
 
 /** Filled in by the build (`vite.config.ts`): the shell's addresses, and a name that changes with them. */

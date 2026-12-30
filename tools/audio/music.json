@@ -1,0 +1,273 @@
+{
+  "music_desert_city": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Desert%20City.mp3",
+    "sha256": "aeefb582c77059aaf5b10d1e9125d7b19adca07cd841f3654e74aed7da9a3a71",
+    "title": "Desert City",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100564"
+  },
+  "music_floating_cities": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Floating%20Cities.mp3",
+    "sha256": "e7365652410d1fbc8a14d87537855d625c1a5fa8b7de8c626f47c13256ef2ddd",
+    "title": "Floating Cities",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600018"
+  },
+  "music_cipher": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cipher2.mp3",
+    "sha256": "d3d0614535a61d748e2fd8d5117fc4d781022a7624794802a2462d8af3fdd522",
+    "title": "Cipher",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100844"
+  },
+  "music_finding_the_balance": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Finding%20the%20Balance.mp3",
+    "sha256": "e52b99813e40b611563d4e01ee8c6107b8ed58d4d4b70c992d5250d7d568fb71",
+    "title": "Finding the Balance",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100708"
+  },
+  "music_tabuk": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Tabuk.mp3",
+    "sha256": "4e54edb6b0f7ee6ff9469f289c8902e8b96ed04dbb809b97c79a7fbca8a7d47c",
+    "title": "Tabuk",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100818"
+  },
+  "music_desert_of_lost_souls": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Desert%20of%20Lost%20Souls.mp3",
+    "sha256": "b12d7157a5917b44a5d830fff47e6d72b94223d4f17a6fa2d122fd176dbda9ec",
+    "title": "Desert of Lost Souls",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1800001"
+  },
+  "music_old_road": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Old%20Road.mp3",
+    "sha256": "692047950e642f30a040098aed551eee53a12dd96ec51a7b38e31d72dd2068b4",
+    "title": "Old Road",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100725"
+  },
+  "music_ibn_al_noor": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Ibn%20Al-Noor.mp3",
+    "sha256": "f5a85d50ae7a3780696e75c34bcf7c080b1a29f2200ae73a0131565e9f9bb873",
+    "title": "Ibn Al-Noor",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100706"
+  },
+  "music_return_of_the_mummy": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Return%20of%20the%20Mummy.mp3",
+    "sha256": "a701841b0b0a7ded948a2f3807b84e00e2fea7031d34d3668f143e095bcf10f7",
+    "title": "Return of the Mummy",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700046"
+  },
+  "music_snake_lady": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Tenebrous%20Brothers%20Carnival%20-%20Snake%20Lady.mp3",
+    "sha256": "e43ac741c0823a9d7bb81d7596c00ea0346a49550012e1325276a6a60e3e629a",
+    "title": "Tenebrous Brothers Carnival - Snake Lady",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100670"
+  },
+  "music_beauty_flow": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Beauty%20Flow.mp3",
+    "sha256": "4e72161775f158116f55a419a6b8bfc846c27d4f876413d1859d78cf377d9c40",
+    "title": "Beauty Flow",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900008"
+  },
+  "music_industrial_cinematic": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Industrial%20Cinematic.mp3",
+    "sha256": "bfe3cf4e221793d713eedd47cec4d7ca6524da39d2369b85bf2582e18f0e7d5a",
+    "title": "Industrial Cinematic",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600047"
+  },
+  "music_severe_tire_damage": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Severe%20Tire%20Damage.mp3",
+    "sha256": "8bb454c219c4fd668221abaf46e6b85ef1d7dfb48822f8cf4ace26808c99c325",
+    "title": "Severe Tire Damage",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500018"
+  },
+  "music_cut_and_run": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cut%20and%20Run.mp3",
+    "sha256": "ddfa5637036e97a313a2e7a01d37d00f85226469cf4df896c83da07f7f2c353e",
+    "title": "Cut and Run",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100851"
+  },
+  "music_bossa_antigua": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Bossa%20Antigua.mp3",
+    "sha256": "322103dd6ac5fae4872122f91d32cccd4d964b86d300585a5a0cdfaf7048af5d",
+    "title": "Bossa Antigua",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069"
+  },
+  "music_spy_glass": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Spy%20Glass.mp3",
+    "sha256": "e790c5ceb0b64eed48d83ee3aa458daebc246d751bf7cf12c87231faadb5f6f1",
+    "title": "Spy Glass",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500058"
+  },
+  "music_spy_groove": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Spy%20Groove.mp3",
+    "sha256": "2e6786281b9641c2a3d71f2a8f513b73aff7c86b2c97999f5eb7a3f7948c0a17",
+    "title": "Spy Groove",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100372"
+  },
+  "music_dances_and_dames": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dances%20and%20Dames.mp3",
+    "sha256": "54d9b282e0340041458911c91810181639f05d87c6782e93aa2c3ac40708f006",
+    "title": "Dances and Dames",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100595"
+  },
+  "music_mesmerize": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Mesmerize.mp3",
+    "sha256": "fd6a372b816bb9117cbd81167f258e71add16fec072b711aa7bdb89aa9acc277",
+    "title": "Mesmerize",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500005"
+  },
+  "music_crypto": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Crypto.mp3",
+    "sha256": "f09ba8bff00baca85fcdcde3b7f5d6b34a09c2c0b44b007a9123ee42f7d1bcf2",
+    "title": "Crypto",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600013"
+  },
+  "music_static_motion": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Static%20Motion.mp3",
+    "sha256": "ba6d9b08db388e975ca64962a052af2d5d7a9b58b2abbe446f4fd35b72733478",
+    "title": "Static Motion",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200062"
+  },
+  "music_exit_the_premises": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Exit%20the%20Premises.mp3",
+    "sha256": "441d1b594a15b0acdac531495e9c56906e3df5d4002fc651b5a0b763f679c70b",
+    "title": "Exit the Premises",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1500029"
+  },
+  "music_rising_tide": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Rising%20Tide.mp3",
+    "sha256": "56e5f0b8f69de4bfc81abd6b50414db2e14a2f487de01a38027188c18d00d420",
+    "title": "Rising Tide",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900010"
+  },
+  "music_stormfront": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Stormfront.mp3",
+    "sha256": "37270c2ed58459491aa759b870e788744324507da378efb4bce6bd1e0bcf0285",
+    "title": "Stormfront",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200043"
+  },
+  "music_night_on_the_docks": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Night%20on%20the%20Docks%20-%20Sax.mp3",
+    "sha256": "732871fa31755c4a3ae260cccbdd4044b81ad49cabf8fbb1ee0f5927d36d7d79",
+    "title": "Night on the Docks - Sax",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100137"
+  },
+  "music_dark_fog": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Dark%20Fog.mp3",
+    "sha256": "a357b85ec02c52c17e4c677ca19037d742985045993db8f2226c7eab646ae86e",
+    "title": "Dark Fog",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300031"
+  },
+  "music_mountain_king": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Hall%20of%20the%20Mountain%20King.mp3",
+    "sha256": "2e73e3525158b1ec0ff2b1abe30bbe01d8871823880f2c2327fbe04b349f5e43",
+    "title": "Hall of the Mountain King",
+    "composer": "Edvard Grieg",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200072"
+  },
+  "music_danse_macabre": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Danse%20Macabre.mp3",
+    "sha256": "783bf8f40dc8c9cc4382594017831d0c435cfcbed6b7f64ef1959ab4d839371c",
+    "title": "Danse Macabre",
+    "composer": "Camille Saint-Saëns",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100546"
+  },
+  "music_gymnopedie": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Gymnopedie%20No%201.mp3",
+    "sha256": "8cba6bb3da51066ad39520ec218a327bb6222d8fb32bc52f28a1e90b67756f70",
+    "title": "Gymnopedie No. 1",
+    "composer": "Erik Satie",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100787"
+  },
+  "music_mars": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/8/85/Holst-_mars.ogg",
+    "sha256": "36ea4f5898e5f0b6cfffb88bbaeee736575bff12ed57e83d1be9b536cb0f35a0",
+    "title": "Mars, the Bringer of War",
+    "composer": "Gustav Holst",
+    "author": "United States Air Force Band",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Holst-_mars.ogg"
+  },
+  "music_bald_mountain": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/ca/Modest_Mussorgsky_-_night_on_bald_mountain.ogg",
+    "sha256": "f0c7f3cd9dc3b746fd8080860012ba152b99760021431f127070a2825d2cefc9",
+    "title": "Night on Bald Mountain",
+    "composer": "Modest Mussorgsky",
+    "author": "Musopen",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Modest_Mussorgsky_-_night_on_bald_mountain.ogg"
+  },
+  "music_goldberg_aria": {
+    "url": "https://archive.org/download/OpenGoldbergVariations/Kimiko%20Ishizaka%20-%20J.S.%20Bach-%20-Open-%20Goldberg%20Variations%2C%20BWV%20988%20%28Piano%29%20-%2001%20Aria.flac",
+    "sha256": "ea6b2443f39a017ca9ca7306287a02c0e6df078c711b0a5dbe33adcb2784d89f",
+    "title": "Goldberg Variations, Aria",
+    "composer": "Johann Sebastian Bach",
+    "author": "Kimiko Ishizaka",
+    "license": "CC0 1.0",
+    "page": "https://archive.org/details/OpenGoldbergVariations"
+  },
+  "music_prelude_in_c": {
+    "url": "https://archive.org/download/bach-well-tempered-clavier-book-1/Kimiko%20Ishizaka%20-%20Bach-%20Well-Tempered%20Clavier%2C%20Book%201%20-%2001%20Prelude%20No.%201%20in%20C%20major%2C%20BWV%20846.flac",
+    "sha256": "72322c98973c0d29585600b58c2a39e187050c4068007b7f345f61f90040746a",
+    "title": "Prelude No. 1 in C major, BWV 846",
+    "composer": "Johann Sebastian Bach",
+    "author": "Kimiko Ishizaka",
+    "license": "CC0 1.0",
+    "page": "https://welltemperedclavier.org/"
+  }
+}

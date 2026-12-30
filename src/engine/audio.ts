@@ -4,7 +4,7 @@ import cues from "./cues.json";
 import { NEAR, OCCLUDE_FROM, bend, ringBeside, shade, travel } from "./acoustics";
 import { Places, type Emitter } from "./ambience";
 import { MyMusic } from "./mymusic";
-import { vibeOf } from "./vibe";
+import { POOLS, samePool, Shuffle, type MusicId, type Pool, type Track } from "./music";
 import { forget, keep, kept, level, measureBuffer, SLOTS, type Own, type Slot } from "./own";
 import type { Leg } from "../game/bells";
 import { CLIP_SHUT, dress, IR_NAMES, Probe, rig, rooms, SOME_WALLS, spaceOfBed, SPACES, type Cast, type IrName, type Space, type Walls } from "./space";
@@ -12,6 +12,9 @@ import { CLIP_SHUT, dress, IR_NAMES, Probe, rig, rooms, SOME_WALLS, spaceOfBed, 
 /** The bed sits back so the places stand out of it. */
 const BED = 0.7;
 const STREAMED = /^(music|amb)_/;
+/** Seconds before a track ends that the next one starts coming in over it. */
+const OVERLAP = 4;
+type Stream = { el: HTMLAudioElement; gain: GainNode; name: string };
 const groups = new Map<string, string[]>();
 for (const c of cues as string[]) { if (STREAMED.test(c)) continue; const g = c.replace(/\d+$/, ""); for (const k of new Set([c, g])) groups.set(k, [...(groups.get(k) ?? []), c]); }
 
@@ -54,9 +57,9 @@ export interface Score { seconds: number; bed: string; voices: { t: number; v: V
 export class Audio {
   private ctx: AudioContext | null = null; private buf = new Map<string, Sound>(); private master!: GainNode; private musicBus!: GainNode; private desk!: Desk; tap: MediaStreamAudioDestinationNode | null = null;
   private last = new Map<string, number>(); private voices = 0; /** hears every sound the game asks for */ ear: ((v: Voice) => void) | null = null; dipped: ((delay: number, to: number) => void) | null = null; /** how clearly you hear, from 0 to 1 */ clear = 1; /** the game makes no sound of its own while a clip is on */ hush = false;
-  private track: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null; private bed: { el: HTMLAudioElement; gain: GainNode; name: string } | null = null;
+  private track: Stream | null = null; private bed: Stream | null = null; /** the pool the music is dealt from, and its tracks that wouldn't load */ private list: { pool: Pool; deal: Shuffle; dead: Set<string> } | null = null;
   /** sounds this player picked to override the defaults */ readonly own = new Map<Slot, Own>();
-  private vol = 0.8; private music = 0.45; private wanted: { music?: string; bed?: string | null; places?: readonly Emitter[] } = {}; private places: Places | null = null;
+  private vol = 0.8; private music = 0.45; private wanted: { music?: MusicId; bed?: string | null; places?: readonly Emitter[] } = {}; private places: Places | null = null;
   private space: Space = SPACES.souk; private shut = 0; private walls: Walls = SOME_WALLS; private irs = new Map<IrName, AudioBuffer>(); private asked: Promise<Map<IrName, AudioBuffer>> | null = null; private cast: Cast | null = null; private probe = new Probe();
 
   constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
@@ -136,10 +139,27 @@ export class Audio {
     if (l.positionX) { l.positionX.value = p.x; l.positionY.value = p.y; l.positionZ.value = p.z; l.forwardX.value = f.x; l.forwardY.value = f.y; l.forwardZ.value = f.z; l.upY.value = 1; l.upZ.value = 0; }
     else { l.setPosition(p.x, p.y, p.z); l.setOrientation(f.x, f.y, f.z, 0, 1, 0); }
   }
-  private stream(name: string, bus: GainNode, fade: number, level = 1) { const c = this.ctx!, el = new window.Audio(file(`/audio/${name}.webm`)); el.loop = true; const g = gain(c, 0); g.gain.setTargetAtTime(level, c.currentTime, fade); c.createMediaElementSource(el).connect(g).connect(bus); void el.play().catch(() => {}); return { el, gain: g, name }; }
-  private drop(t: { el: HTMLAudioElement; gain: GainNode } | null, fade: number) { if (!t || !this.ctx) return; t.gain.gain.cancelScheduledValues(this.ctx.currentTime); t.gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade); setTimeout(() => { t.el.pause(); t.el.removeAttribute("src"); t.gain.disconnect(); }, fade * 5000); }
-  playMusic(name: string) { this.wanted.music = name; if (!this.ctx) return; if (this.mine.active) { this.drop(this.track, 0.6); this.track = null; this.mine.play(this.ctx, this.musicBus, vibeOf(name)); return; } this.mine.stop(); if (this.track?.name === name) return; this.drop(this.track, 0.6); this.track = this.stream(name, this.musicBus, 1.2); }
-  playBed(name: string | null) { this.wanted.bed = name; if (this.away) name = null; if (!this.ctx || (this.bed?.name ?? null) === name) return; this.drop(this.bed, 0.6); this.bed = name === null ? null : this.stream(name, this.desk.bed, 0.8, BED); }
+  private stream({ name, url }: Track, bus: GainNode, fade: number, level = 1, loop = true): Stream { const c = this.ctx!, el = new window.Audio(file(url)); el.loop = loop; const g = gain(c, 0); g.gain.setTargetAtTime(level, c.currentTime, fade); c.createMediaElementSource(el).connect(g).connect(bus); void el.play().catch(() => {}); return { el, gain: g, name }; }
+  private drop(t: Stream | null, fade: number) { if (!t || !this.ctx) return; t.gain.gain.cancelScheduledValues(this.ctx.currentTime); t.gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade); setTimeout(() => { t.el.pause(); t.el.removeAttribute("src"); t.gain.disconnect(); }, fade * 5000); }
+  /** Plays the music for a place or the menu: the player's own songs when they're on, or else a shuffle through the place's pool (`POOLS` in `./music`), each track crossfading into the next as it ends. Asking for what's already on carries on with it. */
+  playMusic(id: MusicId) {
+    this.wanted.music = id; if (!this.ctx) return;
+    if (this.mine.active) { this.list = null; this.drop(this.track, 0.6); this.track = null; this.mine.play(this.ctx, this.musicBus, id); return; }
+    this.mine.stop(); const pool = POOLS[id]; if (this.list && samePool(this.list.pool, pool)) return;
+    this.list = { pool, deal: new Shuffle(pool.length), dead: new Set() }; this.drop(this.track, 0.6); this.track = null; this.deal(1.2);
+  }
+  /** Starts the next track in the pool, coming in over `fade`. One that won't load (offline, and never kept) is passed over from then on. */
+  private deal(fade: number) {
+    const list = this.list; if (!list || !this.ctx || list.dead.size >= list.pool.length) return;
+    let t: Track; do t = list.pool[list.deal.next()]!; while (list.dead.has(t.name));
+    const s = this.stream(t, this.musicBus, fade, 1, false), on = () => this.list === list && this.track === s;
+    const next = () => { if (!on()) return; this.drop(s, 1.2); this.track = null; this.deal(1); };
+    s.el.addEventListener("timeupdate", () => { if (s.el.duration - s.el.currentTime < OVERLAP) next(); });
+    s.el.addEventListener("ended", next);
+    s.el.addEventListener("error", () => { if (!on()) return; list.dead.add(t.name); this.drop(s, 0.05); this.track = null; this.deal(fade); });
+    this.track = s;
+  }
+  playBed(name: string | null) { this.wanted.bed = name; if (this.away) name = null; if (!this.ctx || (this.bed?.name ?? null) === name) return; this.drop(this.bed, 0.6); this.bed = name === null ? null : this.stream({ name, url: `/audio/${name}.webm` }, this.desk.bed, 0.8, BED); }
   /** The places in this map that sound from where they are; an empty list, or none, is the flat bed alone. */
   ambience(list: readonly Emitter[]) { this.wanted.places = list; if (this.ctx) (this.places ??= new Places(this.ctx, this.desk.world)).set(this.away ? [] : list); }
   private away = false;
