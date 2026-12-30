@@ -442,7 +442,7 @@ export class Game {
       smoked: (a, b) => this.gadgets.blocks(a, b),
     }, spare = [this.rigs.slice(9), this.rigs.slice(0, 9)] as const;
     if (zed && !this.zrigs.length) for (let i = 0; i < DIRECTOR.pool; i++) { const r = new Rig(this.soldier!); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); this.zrigs.push(r); }
-    if (zed && !this.crowd) { this.crowd = new Crowd(this.zrigs); this.scene.add(this.crowd.group); }
+    if (zed && !this.crowd) { this.crowd = new Crowd(this.zrigs); this.scene.add(this.crowd.group); /* before the first of them turns up, or that would stop the game while it's built */ void this.pipe.build(this.scene, this.cam, []).then((parts) => this.pipe.hang(parts)); }
     // in a run of zombies the other side's bodies are theirs, and there are a good many more of them
     const horde = zed ? [...this.zrigs] : null, rig = (team: 0 | 1) => (horde && team === 1 ? horde : spare[team].length ? spare[team] : spare[1]).shift()!, free = (team: 0 | 1, r: Rig) => { (this.zrigs.includes(r) ? horde ?? [] : spare[team]).push(r); };
     for (const r of this.zrigs) r.setVisible(false);
