@@ -69,7 +69,7 @@ export class Bot implements Actor {
   /** can't see until then */ blind = -9; /** running from a grenade */ flee: { from: THREE.Vector3; at: number; until: number } | null = null;
   gunVel = new THREE.Vector3();
   /** what it carries, with the parts on, and how it works it */ held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; gun: Rifle = RIFLES[0]!; drill: Drill = drillOf(RIFLES[0]!.id); mag = 0; /** seconds until it's loaded again */ reload = 0;
-  /** who last hurt it, and from where */ wound: { by: Actor; from: THREE.Vector3; weapon: string } | null = null; /** the last wound it did something about */ felt: Bot["wound"] = null; /** an enemy came into view and it hasn't decided what to do yet */ fresh = false; /** lost sight of someone and means to go after them */ chase = false; /** rounds that came close since it last moved on */ shy = 0; /** a place worth watching for a while */ mind: { at: THREE.Vector3; until: number } | null = null; /** a spot it was shot out of */ burnt: Post | null = null; /** who it saw last */ quarry: number | undefined = undefined; /** where it last saw someone, and until when that matters */ lost: { at: THREE.Vector3; until: number } | null = null; /** it jumped at a shot, and won't again until then */ jumped = -9; /** rounds that have gone past it lately, and when the last did */ rattle = 0; rattled = -9; /** whoever it last made up its mind about, close up, whether to fight, run or leave be */ nerved: Actor | null = null; /** somebody it decided to leave be, and until when */ shrug: { who: Actor; until: number } | null = null; /** whoever it last saw coming at it with a blade, and made up its mind about */ steeled: Actor | null = null; /** a look round it has yet to start, or is partway through: when it starts, how long it takes, and from where to where */ flick: { at: number; dur: number; from: [number, number] | null; to: [number, number] | null } | null = null; /** smoke it saw or heard go up: whether it means to put rounds into it, and how many it has left to */ fog: { at: THREE.Vector3; until: number; fire: boolean; left: number } | null = null;
+  /** who last hurt it, and from where */ wound: { by: Actor; from: THREE.Vector3; weapon: string } | null = null; /** the last wound it did something about */ felt: Bot["wound"] = null; /** an enemy came into view and it hasn't decided what to do yet */ fresh = false; /** lost sight of someone and means to go after them */ chase = false; /** rounds that came close since it last moved on */ shy = 0; /** a place worth watching for a while */ mind: { at: THREE.Vector3; until: number } | null = null; /** a spot it was shot out of */ burnt: Post | null = null; /** who it saw last */ quarry: number | undefined = undefined; /** where it last saw someone, and until when that matters */ lost: { at: THREE.Vector3; until: number } | null = null; /** it jumped at a shot, and won't again until then */ jumped = -9; /** rounds that have gone past it lately, and when the last did */ rattle = 0; rattled = -9; /** whoever it last made up its mind about, close up, whether to fight or run */ nerved: Actor | null = null; /** seconds of somebody's running feet it has had close behind it lately, and when it last heard them */ dogged = 0; doggedAt = -9; /** whoever it last heard coming after it, and made up its mind about, run or fight */ hunted: Actor | null = null; /** whoever it last saw coming at it with a blade, and made up its mind about */ steeled: Actor | null = null; /** a look round it has yet to start, or is partway through: when it starts, how long it takes, and from where to where */ flick: { at: number; dur: number; from: [number, number] | null; to: [number, number] | null } | null = null; /** smoke it saw or heard go up: whether it means to put rounds into it, and how many it has left to */ fog: { at: THREE.Vector3; until: number; fire: boolean; left: number } | null = null;
   /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99; /** where somebody stood it. It holds that spot and comes back to it */ home: { at: THREE.Vector3; yaw: number } | null = null;
   /** legs like yours, the same at every level. A puppet has none: somebody else's move it */ feet: Feet | null = null;
   /** nobody is playing, so it stands in for a person: another bot's rounds hit it as hard as they would you */ stands = false;
@@ -166,6 +166,10 @@ const EARSHOT = 17, LIE = 1.3;
 const EARLY = 0.7, HELD = [1.4, 2.1] as const, WIDE = 0.3, WIDE_BY = [4, 8] as const;
 /** Metres a sprint carries, how fast counts as one, and seconds between two chances to notice it. */
 const FOOTFALL = 14, LOUD = WALK * 1.15, HARK = 0.4;
+/** seconds of somebody running on its heels after which it is sure to hear them, whatever its ears */
+const DOGGED = 3;
+/** the share of bots with no fight that turn on somebody who has chased them a while; the rest run for cover. A sweat turns on them two times in three */
+const HUNTED = 0.25;
 /** Metres inside which a sprint going by is heard far likelier than further off, at any level that listens at all. */
 const STOMP = 6;
 /** What the default view shows on a wide screen, as half-angles across and up and down, and how much farther round the corner of an eye something moving still gets noticed. */
@@ -207,8 +211,6 @@ const CLOSE = 8;
 const HIP = 5;
 /** Metres inside which somebody coming at it with a blade out is the one to deal with first. */
 const RUSH = 12;
-/** Seconds it leaves somebody running past be once it has decided they aren't worth it, unless they stop or shoot. */
-const SHRUG = 6;
 /** Nobody waits for a perfect picture: after this share of its settle time on somebody, it takes a shot twice as far off as it likes, and farther the longer it holds. */
 const PATIENT = 0.5;
 /** seconds before its next shot that one with no fight at all plants its feet: longer than any bolt takes, so it never steps between shots */
@@ -302,7 +304,7 @@ export class Squad implements Cast {
     }
     const n = this.nav.nearest(b.home?.at ?? best); if (n < 0) return; if (this.stale.delete(b)) b.skill = this.deal(b.nerve, b.team);
     b.pos.set(this.nav.x[n]!, this.nav.y[n]!, this.nav.z[n]!); b.vel.set(0, 0, 0); b.hp = 100; b.alive = true; b.life++; b.target = null; b.seen = false; b.crouch = 0; b.aim = 0; b.focus.reset(this.wide(b)); b.flinch = 0; b.blind = -9; b.flee = null; b.steady = Math.random() < b.skill.steady;
-    b.wound = b.felt = b.mind = b.burnt = b.lost = b.fog = b.flick = b.nerved = b.shrug = b.steeled = null; b.snap = Math.random() < b.skill.quick; b.spot.clear(); b.quarry = undefined; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.cook = null; b.manner = new Manner();
+    b.wound = b.felt = b.mind = b.burnt = b.lost = b.fog = b.flick = b.nerved = b.steeled = b.hunted = null; b.dogged = 0; b.snap = Math.random() < b.skill.quick; b.spot.clear(); b.quarry = undefined; b.fresh = b.chase = false; b.shy = 0; b.burst = 0; b.cook = null; b.manner = new Manner();
     const was = b.held; b.wear(choose({ allow: this.room ? (id) => allows(this.room!, id) : undefined, last: b.life > 1 ? was : null })); if (b.held !== was || b.life === 1) this.hooks.arm(b);
     b.yaw = b.home?.yaw ?? (b.team === 1 ? Math.PI : 0); b.pitch = 0; b.brain = { do: "think" }; b.feet!.place(b.pos, b.yaw); b.rig.setVisible(true);
   }
@@ -391,15 +393,18 @@ export class Squad implements Cast {
     for (const a of [...this.people(), ...this.bots]) if (!a.alive) for (const t of [0, 1] as const) { this.sights[t].delete(a.id); this.haunts[t].died(a.id); }
     this.duo.forEach((d, i) => { if (d && (this.now > d.until || !d.pin.alive || !d.move.alive || !(d.move.seen || (d.move.brain.do === "travel" && d.move.brain.rush)))) this.duo[i] = null; });
   }
-  /** Somebody sprinting close by is loud. Whoever notices turns to about where it came from. */
+  /** Somebody sprinting close by is loud, and the longer they keep at it the surer it is to hear them. Whoever notices turns to about where it came from, unless they are coming after it: then it most often runs for cover first, and the more fight it has the likelier it turns to fight instead. */
   private harked = 0;
   private hark() {
     if (this.now < this.harked) return; this.harked = this.now + HARK;
     for (const p of this.rivals()) {
       const team = p.team ? 0 : 1; if ((team === 0 && !this.even) || !p.alive || Math.hypot(p.vel.x, p.vel.z) < LOUD) continue;
       for (const b of this.bots) {
-        const D = b.pos.distanceTo(p.pos); if (!b.alive || b.team !== team || b.target || this.now < b.blind || D > FOOTFALL || !b.skill.listen || Math.random() >= (D < STOMP ? 0.3 + b.skill.listen : b.skill.listen)) continue;
-        if (this.shrugged(b, p) || (D < UPON && this.decide(b, p, this.guess(b, p.pos)) === "shrug")) continue;
+        const D = b.pos.distanceTo(p.pos); if (!b.alive || b.team !== team || b.target || this.now < b.blind || D > FOOTFALL || !b.skill.listen) continue;
+        b.dogged = this.now - b.doggedAt > HARK * 2.5 ? HARK : Math.min(DOGGED, b.dogged + HARK); b.doggedAt = this.now; const l = b.skill.listen + (1 - b.skill.listen) * b.dogged / DOGGED;
+        if (Math.random() >= (D < STOMP ? Math.max(l, 0.3 + b.skill.listen) : l)) continue;
+        if (D < UPON) this.panic(b, p, this.guess(b, p.pos));
+        if (b.hunted !== p && (p.vel.x * (b.pos.x - p.pos.x) + p.vel.z * (b.pos.z - p.pos.z)) / (D || 1) > LOUD / 2 && (b.hunted = p) && Math.random() >= HUNTED + (1 - HUNTED) * b.skill.fight * 0.6 && this.free(b) && b.brain.do !== "hide" && !(b.brain.do === "travel" && b.brain.bolt) && this.bolt(b, p.pos)) { b.lost = { at: this.guess(b, p.pos), until: this.now + 5 }; continue; }
         const at = this.guess(b, p.pos); this.sights[team].set(p.id, { at, going: new THREE.Vector3(), t: this.now }); b.quarry = p.id; b.lost = { at, until: this.now + 5 }; this.alert(b, at, 1.5, this.beat(b));
       }
     }
@@ -420,21 +425,13 @@ export class Squad implements Cast {
   }
   /** Looks at that place for a while, slowing to a walk if it was running, since nobody looks round at a run. Something it only `glances` at doesn't slow it: running, it carries on. */
   private alert(b: Bot, at: THREE.Vector3, secs: number, beat = 0, glances = false) { b.mind = { at, until: this.now + secs }; b.nextLook = 0; this.flickTo(b, at, beat); const br = b.brain; if (br.do === "travel" && !br.bolt && !glances) br.walk = true; }
-  /** It looks round at `at`, after `beat` seconds of taking in that something's there, unless it's looking that way already. */
-  private flickTo(b: Bot, at: THREE.Vector3, beat: number) { if (Math.abs(turn(Math.atan2(-(at.x - b.pos.x), -(at.z - b.pos.z)) - b.yaw)) >= FLICKED) b.flick = { at: this.now + beat, dur: 0, from: null, to: null }; }
-  /** Somebody right on top of it, seen or heard: once each time it meets them, it makes up its mind whether to fight, run for it, or, if they are only running past, leave them be and carry on as it was. The less fight it has the likelier it is to do either of the last two, and a sweat always fights. */
-  private decide(b: Bot, who: Actor, from: THREE.Vector3, shrugs = true): "fight" | "flee" | "shrug" {
-    if (b.nerved === who) return "fight"; b.nerved = who; const f = b.skill.fight; if (f >= 1) return "fight"; const r = Math.random(), flee = (1 - f) * 0.35 + 0.05, shrug = (1 - f) * 0.2 + 0.05;
-    if (r < flee && this.free(b) && b.brain.do !== "hide" && !(b.brain.do === "travel" && b.brain.bolt) && (this.bolt(b, from) || this.scram(b, from))) { b.fresh = false; b.flick = null; if (b.brain.do === "travel") b.brain.scared = true; return "flee"; }
-    if (shrugs && this.running(who) && r >= flee && r < flee + shrug) { b.shrug = { who, until: this.now + SHRUG }; return "shrug"; } return "fight";
+  /** It looks round at `at`, after `beat` seconds of taking in that something's there, unless it's looking that way already. A look round it is already waiting to start keeps its time, so a sound that keeps coming can't put it off for ever. */
+  private flickTo(b: Bot, at: THREE.Vector3, beat: number) { if (b.flick && !b.flick.from) return; if (Math.abs(turn(Math.atan2(-(at.x - b.pos.x), -(at.z - b.pos.z)) - b.yaw)) >= FLICKED) b.flick = { at: this.now + beat, dur: 0, from: null, to: null }; }
+  /** Somebody right on top of it, seen or heard: anybody with a round in the gun turns on them. Caught with nothing to fire, once each time it meets them, one with less fight may run for it instead; a sweat never does. */
+  private panic(b: Bot, who: Actor, from: THREE.Vector3) {
+    if (b.nerved === who) return; b.nerved = who; const f = b.skill.fight; if (f >= 1 || (b.reload <= 0 && b.mag > 0) || Math.random() >= (1 - f) * 0.35 + 0.05) return;
+    if (this.free(b) && b.brain.do !== "hide" && !(b.brain.do === "travel" && b.brain.bolt) && (this.bolt(b, from) || this.scram(b, from))) { b.fresh = false; b.flick = null; if (b.brain.do === "travel") b.brain.scared = true; }
   }
-  /** Whether it has decided `who` isn't worth bothering with, for now. That only lasts while they keep running past: stopped in front of it, or shooting at anyone, they are worth it after all. */
-  private shrugged(b: Bot, who: Actor) {
-    const s = b.shrug; if (!s || s.who !== who || this.now >= s.until) return false;
-    if (this.running(who) && !this.firing(who, s.until - SHRUG)) return true; b.shrug = null; return false;
-  }
-  /** Going past faster than a walk. */
-  private running(a: Actor) { return Math.hypot(a.vel.x, a.vel.z) >= LOUD; }
   /** Whether `a` has fired since then: a person as anybody near heard it, a bot by the kick of its gun. */
   private firing(a: Actor, since: number) { return a.human ? (this.loud.get(a.id) ?? -99) >= since : (a as Bot).recoil > 0.05; }
   /** `a` is on its way at `b` with a knife or the like out, and not far off. */
@@ -484,7 +481,7 @@ export class Squad implements Cast {
     return Math.random() >= Math.min(1, o.skill.heedless * ASIDE * (o.reload > 0 ? 2 : 1));
   }
   private startle(b: Bot, from: THREE.Vector3) {
-    b.shrug = null; if (this.now < b.blind || b.flee || this.now < b.jumped) return; b.jumped = this.now + 1.5; const at = this.floored(this.guess(b, from));
+    if (this.now < b.blind || b.flee || this.now < b.jumped) return; b.jumped = this.now + 1.5; const at = this.floored(this.guess(b, from));
     this.said.push({ t: this.now + this.beat(b), go: () => {
       if (!b.alive || b.target) return; const f = b.skill.fight, r = Math.random(), br = b.brain; this.alert(b, at, 3); b.lost = { at, until: this.now + 6 };
       if (r < f * 0.5 && !b.home && b.drill.charge === 0 && !(br.do === "travel" && br.bolt)) { b.chase = true; return; }
@@ -651,13 +648,13 @@ export class Squad implements Cast {
         if (side > ACROSS + CORNER || up > UPDOWN + CORNER) return fade();
         const hd = a.head(new THREE.Vector3()), w = this.world, hid = this.hid, k = Math.min(a.id, b.id) * 4096 + Math.max(a.id, b.id), seen = w.clear(eye, hd, hid.get(k), b.team) || (w.blocker >= 0 && hid.set(k, w.blocker), w.clear(eye, c, hid.get(k), b.team)) || (w.blocker >= 0 && hid.set(k, w.blocker), false);
         if (!seen || this.hooks.smoked(eye, c)) return fade();
-        const now = a === b.target ? 1 : Math.min(1, had + took * this.glance(b, a, D, side, side > ACROSS || up > UPDOWN, hd, Math.hypot(side, up))); b.spot.set(a.id, now); if (now < 1 || this.shrugged(b, a)) return;
+        const now = a === b.target ? 1 : Math.min(1, had + took * this.glance(b, a, D, side, side > ACROSS || up > UPDOWN, hd, Math.hypot(side, up))); b.spot.set(a.id, now); if (now < 1) return;
         const v = D * (a.human ? 0.8 : 1) - (a === b.target ? 8 : 0) - (this.charging(b, a) ? 20 : 0); if (v < bs) { bs = v; best = a; }
       };
       for (const p of this.people()) consider(p); for (const o of this.bots) consider(o);
       let t = best as Actor | null;
       // somebody right on top of it before it has made up its mind to shoot
-      if (t && (t !== b.target || b.react > 0) && t.pos.distanceTo(b.pos) < UPON && this.decide(b, t, t.pos, !this.charging(b, t)) === "shrug") { if (b.target === t) { b.target = null; b.seen = false; } t = null; }
+      if (t && (t !== b.target || b.react > 0) && t.pos.distanceTo(b.pos) < UPON) this.panic(b, t, t.pos);
       if (t && !(b.brain.do === "travel" && b.brain.scared) && this.charging(b, t)) this.brace(b, t);
       // a glance this soon is as fast as anybody reacts, and coming back into view starts it again
       if (t && (t !== b.target || this.now - b.lastSeen > 0.25)) b.since = this.now;
@@ -696,7 +693,7 @@ export class Squad implements Cast {
     if (this.now < b.blind || b.flee) return; const w = b.wound, f = b.skill.fight, clever = Math.random() < f;
     // a hit turns anybody round, whether or not they've the fight to do more about it, unless whoever it's fighting is in front of it. Somebody it only had in mind a moment ago is forgotten for it
     if (w && w !== b.felt) {
-      b.felt = w; b.shrug = null; if (!b.seen) { b.target = null; this.alert(b, this.guess(b, w.from), 3); }
+      b.felt = w; if (!b.seen) { b.target = null; this.alert(b, this.guess(b, w.from), 3); }
       if (clever && (b.brain.do === "peek" || b.brain.do === "bait")) { b.brain = { do: "hide", post: b.brain.post, until: this.now + 0.7 + Math.random() }; return; }
       if (clever && b.brain.do !== "hide" && !(b.brain.do === "travel" && b.brain.bolt) && this.bolt(b, w.from)) return;
     }
