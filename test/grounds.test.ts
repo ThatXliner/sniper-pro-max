@@ -54,7 +54,9 @@ describe("the server that gets deployed", () => {
     // whoever comes later needn't say which map it's on by now
     const b = talk<Down>("/live", { ...q, map: "", name: "Bea" }); expect((await b.next("welcome")).priv).toMatchObject({ owner: first.id, rules: { map: "souk" } });
     a.say({ t: "rules", p: { map: "freighter" } }); a.say({ t: "start" }); expect((await b.next("rules")).ready).toBe(false); expect((await b.next("rules", (m) => m.ready)).rules.map).toBe("freighter");
-    a.say({ t: "start" }); for (const p of [a, b]) expect((await p.next("welcome")).priv).toMatchObject({ lobby: false, rules: { map: "freighter" } }); a.ws.close(); b.ws.close();
+    a.say({ t: "start" }); for (const p of [a, b]) expect((await p.next("welcome")).priv).toMatchObject({ lobby: false, rules: { map: "freighter" } });
+    // a deploy waits for these two, though their room isn't listed
+    const now = await (await fetch(`http://${at}/live/status`)).json() as { rooms: unknown[]; playing: number }; expect(now.playing).toBeGreaterThanOrEqual(2); a.ws.close(); b.ws.close(); for (let i = 0; i < 50 && (await (await fetch(`http://${at}/live/status`)).json() as { playing: number }).playing; i++) await Bun.sleep(20); expect((await (await fetch(`http://${at}/live/status`)).json() as { playing: number }).playing).toBe(0);
   });
   test("two people in the ranked queue are matched on a map that's ready, and both sit down", async () => {
     const db = new Database(join(dir, "a.db")), until = Date.now() + 1e8; for (const id of [1, 2]) { db.run("INSERT INTO users (id, name, name_key, handle, created) VALUES (?, ?, ?, ?, 0)", [id, `p${id}`, `p${id}`, `h${id}`]); db.run("INSERT INTO sessions (token_hash, user_id, until) VALUES (?, ?, ?)", [new Bun.CryptoHasher("sha256").update(`s${id}`).digest("hex"), id, until]); } db.close();

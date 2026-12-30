@@ -82,7 +82,7 @@ export async function serve() {
       const url = new URL(req.url), q = url.searchParams;
       if (url.pathname === "/live/status") {
         const ranked = ladder.size + [...rooms.values()].reduce((n, r) => n + (r.ranked ? r.people.length : 0), 0);
-        return Response.json({ rooms: publics().map((r) => ({ id: r.id, map: r.ground.def.id, people: r.people.length, seats: r.rules.sides[0].seats + r.rules.sides[1].seats })), ranked }, { headers: { "Cache-Control": "no-store" } });
+        return Response.json({ rooms: publics().map((r) => ({ id: r.id, map: r.ground.def.id, people: r.people.length, seats: r.rules.sides[0].seats + r.rules.sides[1].seats })), ranked, /* everybody in any match, private ones too. deploy/publish.sh waits for this to be 0 */ playing: [...rooms.values()].reduce((n, r) => n + r.people.length, 0) }, { headers: { "Cache-Control": "no-store" } });
       }
       if (url.pathname === "/live" || url.pathname === "/ranked") {
         const host = URL.parse(req.headers.get("origin") ?? "")?.host ?? ""; if (host !== req.headers.get("host") && !/^(localhost|127\.0\.0\.1)(:|$)/.test(host)) return new Response("Wrong site", { status: 403 });
