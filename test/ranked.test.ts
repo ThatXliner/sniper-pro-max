@@ -12,8 +12,8 @@ describe("ratings", () => {
     expect(got.r).toBeCloseTo(1464.06, 1); expect(got.rd).toBeCloseTo(151.52, 1); expect(got.vol).toBeCloseTo(0.05999, 4);
   });
   test("a match moves the winner up and the loser down, the new more than the settled", () => {
-    const [w, l] = duel(START, START); expect(w.r).toBeGreaterThan(1500); expect(l.r).toBeLessThan(1500); expect(w.r - 1500).toBeCloseTo(1500 - l.r, 6); expect(w.rd).toBeLessThan(START.rd);
-    const settled = { r: 1500, rd: 60, vol: 0.06 }, [a] = duel(settled, settled); expect(a.r - 1500).toBeLessThan(w.r - 1500); expect(a.r).toBeGreaterThan(1500);
+    const s = START.r, [w, l] = duel(START, START); expect(w.r).toBeGreaterThan(s); expect(l.r).toBeLessThan(s); expect(w.r - s).toBeCloseTo(s - l.r, 6); expect(w.rd).toBeLessThan(START.rd);
+    const settled = { r: s, rd: 60, vol: 0.06 }, [a] = duel(settled, settled); expect(a.r - s).toBeLessThan(w.r - s); expect(a.r).toBeGreaterThan(s);
     // beating somebody far better is worth more than beating somebody worse
     expect(update(settled, [{ opp: { r: 1800, rd: 60, vol: 0.06 }, score: 1 }]).r).toBeGreaterThan(update(settled, [{ opp: { r: 1300, rd: 60, vol: 0.06 }, score: 1 }]).r);
   });
@@ -23,9 +23,9 @@ describe("ratings", () => {
     expect(n).toBeGreaterThan(6); expect(n).toBeLessThan(14);
   });
   test("tiers read off the number, and nobody has one while placing", () => {
-    expect([1000, 1199, 1200, 1349, 1350, 1400, 1450, 1499, 1500, 1649, 1799, 1800, 2400].map((r) => tier(r))).toEqual(["Bronze III", "Bronze I", "Silver III", "Silver I", "Gold III", "Gold II", "Gold I", "Gold I", "Platinum III", "Platinum I", "Diamond I", "Master", "Master"]);
-    expect(tier(1400, PLACED + 1)).toBe("Not ranked yet"); expect(label(1500, 350)).toBe("Not ranked yet"); expect(label(1254.4, 60)).toBe("Silver II · 1254");
-    expect(next(1254)).toEqual({ at: 1300, name: "Silver I" }); expect(next(1349)).toEqual({ at: 1350, name: "Gold III" }); expect(next(1900)).toBeNull();
+    expect([800, 999, 1000, 1084, 1249, 1250, 1350, 1499, 1500, 1750, 1999, 2000, 2400].map((r) => tier(r))).toEqual(["Bronze III", "Bronze I", "Silver III", "Silver II", "Silver I", "Gold III", "Gold II", "Gold I", "Platinum III", "Diamond III", "Diamond I", "Master", "Master"]);
+    expect(tier(1400, PLACED + 1)).toBe("Not ranked yet"); expect(label(1000, 350)).toBe("Not ranked yet"); expect(label(1020.4, 60)).toBe("Silver III · 1020");
+    expect(next(1050)).toEqual({ at: 1084, name: "Silver II" }); expect(next(999)).toEqual({ at: 1000, name: "Silver III" }); expect(next(2100)).toBeNull();
   });
 });
 

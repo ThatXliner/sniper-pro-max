@@ -4,7 +4,8 @@ export interface Rating { r: number; rd: number; vol: number }
 export interface Standing { r: number; rd: number; wins: number; losses: number }
 /** What a match did to one of its players: where they stand now and how many whole points that moved them. */
 export interface Rated extends Standing { change: number }
-export const START: Rating = { r: 1500, rd: 350, vol: 0.06 }, TAU = 0.5;
+/** Where everyone starts: level with Normal bots. */
+export const START: Rating = { r: 1000, rd: 350, vol: 0.06 }, TAU = 0.5;
 /** Past this much doubt a player is still placing, and shows no tier. About nine matches against even players get there. */
 export const PLACED = 110;
 /** Glicko-2 works in its own scale, where 1500 is 0 and 173.7 points are one unit. */
@@ -29,21 +30,23 @@ export function update(p: Rating, games: { opp: Rating; score: number }[], tau =
 /** What a match between two does to each. Both are worked out from before it. */
 export const duel = (won: Rating, lost: Rating): [Rating, Rating] => [update(won, [{ opp: lost, score: 1 }]), update(lost, [{ opp: won, score: 0 }])];
 
-/** Where each tier starts. Each but the first and last has three divisions of 50, with I the highest. */
-export const TIERS: [name: string, from: number][] = [["Bronze", 0], ["Silver", 1200], ["Gold", 1350], ["Platinum", 1500], ["Diamond", 1650], ["Master", 1800]], DIVISIONS = ["III", "II", "I"];
+/** Where each tier starts, set by the bot ladder (tools/bot-ladder.ts, Normal anchored at 1000): Silver beats Normal, Gold beats Sharp, Platinum beats Sweaty, and Diamond and Master are past every bot. Each but the last has three divisions, with I the highest. */
+export const TIERS: [name: string, from: number][] = [["Bronze", 0], ["Silver", 1000], ["Gold", 1250], ["Platinum", 1500], ["Diamond", 1750], ["Master", 2000]], DIVISIONS = ["III", "II", "I"];
+/** How many points the divisions of tier `i` cover. Bronze has no floor, so its divisions take Silver's span. */
+const span = (i: number) => (i === 0 ? TIERS[2]![1] - TIERS[1]![1] : TIERS[i + 1]![1] - TIERS[i]![1]);
+const place = (r: number) => { const i = TIERS.findLastIndex(([, from]) => r >= from), top = TIERS[i + 1]?.[1]; if (top === undefined) return { i, top, into: 0, step: 0 }; const step = span(i) / 3; return { i, top, step, into: Math.min(2, Math.max(0, Math.floor((r - (top - 3 * step)) / step))) }; };
 /** The tier a rating is in, as the ladder shows it: "Gold II", or "Not ranked yet" while there's too much doubt to say. */
 export function tier(r: number, rd: number = 0): string {
   if (rd > PLACED) return "Not ranked yet";
-  const i = TIERS.findLastIndex(([, from]) => r >= from), last = i === TIERS.length - 1; if (last) return TIERS[i]![0];
-  const top = TIERS[i + 1]![1]; return `${TIERS[i]![0]} ${DIVISIONS[Math.min(2, Math.max(0, Math.floor((r - (top - 150)) / 50)))]}`;
+  const { i, top, into } = place(r); return top === undefined ? TIERS[i]![0] : `${TIERS[i]![0]} ${DIVISIONS[into]}`;
 }
 /** Where the next division starts, and what it's called, or null at the top. */
 export function next(r: number): { at: number; name: string } | null {
-  const i = TIERS.findLastIndex(([, from]) => r >= from), top = TIERS[i + 1]?.[1]; if (top === undefined) return null;
-  const into = Math.min(2, Math.max(0, Math.floor((r - (top - 150)) / 50))), at = into === 2 ? top : top - 150 + (into + 1) * 50;
+  const { top, into, step } = place(r); if (top === undefined) return null;
+  const at = into === 2 ? top : Math.ceil(top - 3 * step + (into + 1) * step);
   return { at, name: tier(at) };
 }
 /** "Gold II · 1240", or just "Not ranked yet". */
 export const label = (r: number, rd: number) => (rd > PLACED ? "Not ranked yet" : `${tier(r, rd)} · ${Math.round(r)}`);
 /** How far through its division a rating is, from 0 to 1, and where the next begins. Null at the top. */
-export function progress(r: number): { frac: number; to: { at: number; name: string } } | null { const to = next(r); return to ? { frac: Math.min(1, Math.max(0, 1 - (to.at - r) / 50)), to } : null; }
+export function progress(r: number): { frac: number; to: { at: number; name: string } } | null { const to = next(r), { step } = place(r); return to ? { frac: Math.min(1, Math.max(0, 1 - (to.at - r) / step)), to } : null; }
