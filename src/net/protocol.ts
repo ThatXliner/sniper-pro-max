@@ -44,8 +44,8 @@ export type Down =
   | { t: "boom"; id: number; p: V } | { t: "armed"; id: number }
   /** a wave of zombies is on its way, or the last of one is dealt with and the next is `rest` seconds off */
   | { t: "wave"; n: number } | { t: "lull"; rest: number }
-  /** somebody went down, was helped up by somebody, or bled out */
-  | { t: "down"; id: number; by: number; gun: string } | { t: "up"; id: number; by: number } | { t: "bled"; id: number }
+  /** somebody went down, was helped up, or bled out */
+  | { t: "down"; id: number; by: number; gun: string } | { t: "up"; id: number } | { t: "bled"; id: number }
   /** `w` is the gun's id */
   | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; /** rounds it has left */ left: number; drop?: number; quiet?: boolean }
   /** someone switched to something else */

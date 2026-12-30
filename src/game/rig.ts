@@ -164,10 +164,10 @@ export class Rig {
     }
     this.arms(); this.hands(busy); this.put(); this.bottle(p, busy, dt, fresh); this.stuff(busy.load, p.at ?? 0);
   }
-  /** Both arms out in front with nothing in them, `k` of their length, the left one `skew` higher than the right. For after `pose`, which has them on a gun. */
-  grope(yaw: number, k: number, skew: number) {
+  /** Both arms out in front with nothing in them, `k` of their length, the left one `skew` higher than the right, both thrown up and over by `swing`. For after `pose`, which has them on a gun. */
+  grope(yaw: number, k: number, skew: number, swing = 0) {
     const { j, len } = this; Y.setFromAxisAngle(up, yaw);
-    for (const s of ["L", "R"] as const) { const sh = j[`sh${s}`], side = Math.sign(this.rest[`sh${s}`].x), lift = s === "L" ? skew : -skew, L = (len[`upperArm${s}`]! + len[`foreArm${s}`]!) * k; j[`wr${s}`].set(side * 0.06, lift - 0.1, -1).normalize().multiplyScalar(L).applyQuaternion(Y).add(sh); ik(sh, j[`wr${s}`], len[`upperArm${s}`]!, len[`foreArm${s}`]!, a1.set(side * 0.5, -1, 0.2).applyQuaternion(Y), j[`el${s}`]); }
+    for (const s of ["L", "R"] as const) { const sh = j[`sh${s}`], side = Math.sign(this.rest[`sh${s}`].x), lift = s === "L" ? skew : -skew, L = (len[`upperArm${s}`]! + len[`foreArm${s}`]!) * k; j[`wr${s}`].set(side * 0.06, lift - 0.1 + swing * 1.3, -1).normalize().multiplyScalar(L).applyQuaternion(Y).add(sh); ik(sh, j[`wr${s}`], len[`upperArm${s}`]!, len[`foreArm${s}`]!, a1.set(side * 0.5, -1, 0.2).applyQuaternion(Y), j[`el${s}`]); }
     this.arms(); this.put();
   }
   /** Closes the right fist round a blade's handle, and puts `palm` in the middle of the left one, tipped back as far as the job says. */

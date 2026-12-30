@@ -145,14 +145,23 @@ export class Game {
   /** What the horde does that you see or hear. A live run is told the same things by the server. */
   private runHooks(): HordeHooks {
     return {
-      came: (z, kind) => this.attire(z, kind), step: (z) => { if (z.pos.distanceTo(this.ear) < 14) this.audio.play("step", { at: z.pos, gain: 1.2, vary: 0.12 }); },
+      came: (z, kind) => { this.attire(z, kind); this.rises(z, kind); }, step: (z) => { if (z.pos.distanceTo(this.ear) < 14) this.audio.play("step", { at: z.pos, gain: 1.2, vary: 0.12 }); },
       boom: (at, _breed, by) => this.boomed(at, by), armed: (z) => this.fused(z), fell: (z, at, dir) => { this.bleed(z, z.chest(new THREE.Vector3()), dir, false, true); this.fell(z); void at; },
-      mauled: () => {}, wave: (n) => this.waved(n), lull: () => this.hud.runText("Wave cleared"),
+      mauled: (z) => this.clawed(z), wave: (n) => this.waved(n), lull: () => this.hud.runText("Wave cleared"),
       ward: (_i, w, was) => { if (was > 0 && w.hp <= 0) { this.audio.play("wall_break", { at: w.at, gain: 1.6 }); this.hud.runText(`The ${w.plan.name.toLowerCase()} is down`); } else if (was <= 0 && w.hp > 0) this.hud.runText(`The ${w.plan.name.toLowerCase()} is back up`); },
     };
   }
   private boomed(at: THREE.Vector3, by: Bot | undefined) { by?.rig.setVisible(false); this.onBlast("frag", at, 0, "foe"); }
   private fused(z: Bot) { this.undead?.arm(z); if (z.pos.distanceTo(this.ear) < 40) this.audio.play("pin", { at: z.pos, gain: 2.2 }); }
+  /** A titan is heard coming, from anywhere. */
+  private rises(z: Bot, kind: ZombieKind) { if (kind === "titan") this.audio.play("dead_roar", { at: z.pos, gain: 5, vary: 0.05 }); }
+  private clawed(z: Bot) { z.recoil = 1; this.audio.play("dead_grunt", { at: z.pos, gain: 1.6, rate: kindOf(z) === "titan" ? 0.8 : 1, vary: 0.08 }); }
+  /** seconds until the next moan */ private moanIn = 3;
+  /** One of the nearest moans every so often, the closer they are the more often. */
+  private moan(dt: number) {
+    if ((this.moanIn -= dt) > 0) return; let best: Bot | null = null, bd = 45; for (const z of this.dead) { if (!z.alive) continue; const d = z.pos.distanceTo(this.ear) * (0.6 + 0.8 * Math.random()); if (d < bd) { bd = d; best = z; } }
+    this.moanIn = 1 + bd / 14 + Math.random() * 1.5; if (best) this.audio.play("dead_moan", { at: best.pos, gain: 1.8, rate: kindOf(best) === "titan" ? 0.8 : 1, vary: 0.1 });
+  }
   private waved(n: number) { this.hud.runText(`Wave ${n}`); this.audio.play("finale", { bus: "ui" }); }
   private fx!: Fx; private vent!: Vent; private tethers!: Tethers; private punch!: Punch; private thump = new Thump(); private bite = new Bite(); /** when you last fired */ private shotAt = -9; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private tracker = new Tracker(); private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
@@ -414,7 +423,7 @@ export class Game {
     }, spare = [this.rigs.slice(9), this.rigs.slice(0, 9)] as const;
     if (zed && !this.zrigs.length) for (let i = 0; i < DIRECTOR.pool; i++) { const r = new Rig(this.soldier!); dressActor(r.root, BREEDS.walker.cloth, BREEDS.walker.glow, "actor", undefined, "plain"); this.looks.set(r, "walker"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); this.zrigs.push(r); }
     // in a run of zombies the other side's bodies are theirs, and there are a good many more of them
-    const horde = zed ? [...this.zrigs] : null, rig = (team: 0 | 1) => (horde && team === 1 ? horde : spare[team]).shift()!, free = (team: 0 | 1, r: Rig) => { (this.zrigs.includes(r) ? horde ?? [] : spare[team]).push(r); };
+    const horde = zed ? [...this.zrigs] : null, rig = (team: 0 | 1) => (horde && team === 1 ? horde : spare[team].length ? spare[team] : spare[1]).shift()!, free = (team: 0 | 1, r: Rig) => { (this.zrigs.includes(r) ? horde ?? [] : spare[team]).push(r); };
     for (const r of this.zrigs) r.setVisible(false);
     if (zed) { this.undead = new Undead(live ? (this.wards = new Defenses(zed.wards, w.collision, (i, x, was) => this.runHooks().ward(i, x, was))) : (this.horde = new Horde(zed, w.collision, this.nav, () => [this.self], () => rig(1), this.runHooks())).wards, DIRECTOR.pool); this.scene.add(this.undead.group); }
     if (live) { this.squad = live; live.enter(this.stage(hooks, rig, free), this.self); }
@@ -470,14 +479,14 @@ export class Game {
         this.bullets.fire({ origin: o, muzzle: b.rig.muzzle, dir, speed: m.speed, drop: m.drop ?? 0, power: r.power, from: b, gun: r, slack: 0, tags: noTags(), color: 0xffffff, rifle: true, light: rapid(r) || !!r.pellets, only: () => false, ...(rod ? { thrown: this.rod() } : r.throws ? { thrown: this.toss(b, r) } : {}) });
         this.report(b, dir, r, !!m.quiet);
       },
-      breed: (b, kind) => { turn(b, kind); this.attire(b, kind); },
+      breed: (b, kind) => { turn(b, kind); this.attire(b, kind); this.rises(b, kind); },
       zed: (e) => {
         if (e.t === "boom") this.boomed(e.at, e.by); else if (e.t === "armed") this.fused(e.b); else if (e.t === "wave") this.waved(e.n); else if (e.t === "lull") this.hud.runText("Wave cleared");
-        else if (e.t === "down") { if (e.you) { this.down = true; this.lifting = false; this.self.hp = 0; this.gadgets.rest(); this.player.releaseHook(false); this.input.release("fire"); this.audio.play("die"); } else this.hud.runText(`${e.name} is down`); }
-        else if (e.t === "up") { if (e.you) { this.down = false; this.self.hp = REVIVE.hp; this.self.hitAt = this.now; this.audio.play("ready", { bus: "ui" }); } else this.hud.runText(`${e.name} is back up`); }
+        else if (e.t === "down") { if (e.you) { this.down = true; this.player.lay(true); this.lifting = false; this.self.hp = 0; this.gadgets.rest(); this.player.releaseHook(false); this.input.release("fire"); this.audio.play("die"); } else this.hud.runText(`${e.name} is down`); }
+        else if (e.t === "up") { if (e.you) { this.down = false; this.player.lay(false); this.self.hp = REVIVE.hp; this.self.hitAt = this.now; this.audio.play("ready", { bus: "ui" }); } else this.hud.runText(`${e.name} is back up`); }
         else if (e.you) { this.down = false; this.bled = true; this.self.alive = false; this.self.deaths++; this.hud.deadBy("<b>You bled out</b><span>Nobody reached you in time</span>"); this.audio.clarity(0.25); } else this.hud.runText(`${e.name} bled out`);
       },
-      hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
+      hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; if (kindOf(from)) this.clawed(from); this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
       helped: (v, gun, kill, damage) => this.cheer(v, gun, kill, damage),
       struck: (v, at, dir, head, killed) => { this.bleed(v, at, dir.setY(0).normalize(), head, killed); if (killed && this.coda <= 0) this.fell(v); },
       did: (b, d) => this.theirDeed(b, d), hands: (b, act, was, at) => this.theirHands(b, act, was, at),
@@ -541,7 +550,7 @@ export class Game {
   get going() { const l = this.live; return l ? { you: l.score[l.side], them: l.score[l.side ? 0 : 1], left: Math.max(0, Math.ceil(this.rules.limit - l.clock)) } : null; }
   private standing() { const l = this.live; if (!l) return; this.you = l.score[l.side]; this.them = l.score[l.side ? 0 : 1]; this.clock = l.clock; }
   /** Back into the match. `fresh` gives up the life you paused in for a new one, with whatever you've picked, and counts as a death. Without it a live game puts you at a spawn, because pausing took you off the field. If you were dead when you paused you still are, and come back when you like. */
-  resume(fresh = false) { this.kept?.(); if (this.down) this.self.alive = true; else if (this.bled) { /* out of this run */ } else if (!this.wait.out) { if (fresh) this.giveUp(); else if (this.live) this.spawn(); else if (this.sandbox) this.refit(); } this.fitLegs(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive && !this.fly.on && !this.watch) this.offer(true); }
+  resume(fresh = false) { this.kept?.(); /* a run is one life */ if (this.zombies) fresh = false; if (this.down) this.self.alive = true; else if (this.bled) { /* out of this run */ } else if (!this.wait.out) { if (fresh) this.giveUp(); else if (this.live) this.spawn(); else if (this.sandbox) this.refit(); } this.fitLegs(); this.hold(); this.reel.carryOn(!!this.live); this.setPhase("playing"); if (!this.self.alive && !this.fly.on && !this.watch) this.offer(true); }
   /** You're in the middle of a life, even if pausing took you off a live field. */
   get living() { return !this.watch && !this.wait.out; }
   /** Below this you've fallen out of the map: 12 m down, or further on a map dug deeper than that, like the bottom of a mine. */
@@ -656,7 +665,7 @@ export class Game {
     if (!first && !zed) for (const p of this.world!.def.posts) if (p.team === side) opts.push(new THREE.Vector3(...p.cover));
     for (const p of opts) { let v = Math.random() * 2; for (const e of this.squad.enemies) if (e.alive) { const d = e.pos.distanceTo(p); if (d < 24) v -= (24 - d) * 0.5; if (d < 60 && this.world!.collision.clear(new THREE.Vector3(p.x, p.y + 1.6, p.z), e.head(new THREE.Vector3()))) v -= 5; } if (this.killer) v -= Math.abs(p.distanceTo(this.killer.pos) - 38) * 0.04; if (v > bs) { bs = v; best = p; } }
     best = this.nav.footing(best);
-    this.killcam.stop(); this.diedAt = null; this.player.spawn(new THREE.Vector3(best.x, best.y + 0.05, best.z), this.faceFrom(best)); if (this.tutorial) this.lesson(true); else this.sandbox?.enter(this.player); this.self.alive = true; this.self.hp = 100; this.drop = first ? 1 : 0; this.fallRoll = this.closeIn = 0; this.wait.back(); this.hud.deadBy(null); this.audio.clarity(1); this.audio.play("draw"); this.live?.spawn(this.player.pos);
+    this.killcam.stop(); this.diedAt = null; this.player.spawn(new THREE.Vector3(best.x, best.y + 0.05, best.z), this.faceFrom(best)); if (this.tutorial) this.lesson(true); else this.sandbox?.enter(this.player); this.self.alive = true; if (!zed || first) this.self.hp = 100; this.drop = first ? 1 : 0; this.fallRoll = this.closeIn = 0; this.wait.back(); this.hud.deadBy(null); this.audio.clarity(1); this.audio.play("draw"); this.live?.spawn(this.player.pos);
   }
 
   private fill() { const [a, b] = this.outfit.guns; this.ammo = [a.gun.mag, b.gun.mag, 1]; }
@@ -1154,7 +1163,7 @@ export class Game {
       if (this.live && this.zombies) this.helpUp(live); if (this.down || this.lifting) { i.release("fire"); i.take("melee"); }
       p.update(dt, flying || this.gadgets.going || this.down ? null : i, this.ads, r.move); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
       if (p.pos.y < this.under) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
-      if (this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
+      if (!this.down && this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
       p.update(dt, null, 0, 1); this.onKiller = this.killer ? found(this.wait.gone) : 0; this.killcam.tick(dt);
       // once you've fallen there's a little after the shot on the tape too, and the kill plays again through their eyes
@@ -1181,7 +1190,7 @@ export class Game {
   /** One frame of everything on the map that moves by itself. */
   private field(dt: number) {
     this.gadgets.update(dt, this.player, this.vm.offHand); this.powder.update(dt); this.squad.update(dt); this.palms();
-    if (this.wards && this.live?.run) this.live.run.wards.forEach((hp, n) => this.wards!.set(n, hp)); this.undead?.update(dt, this.dead, kindOf);
+    if (this.wards && this.live?.run) this.live.run.wards.forEach((hp, n) => this.wards!.set(n, hp)); if (this.undead) { this.undead.update(dt, this.dead, kindOf); this.moan(dt); }
     for (const [key, f] of this.fizz) { f.t += dt; fly(this.world!.collision, f.pos, f.vel, dt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(this.ear) * 0.012, glow: 6 }); }
     this.bullets.update(dt); this.bells.stir(this.self, this.audio.sees!, true); for (const b of this.squad.bots) this.bells.stir(b, this.audio.sees!); this.bells.tread(this.self, this.squad.bots); this.bells.update(dt); if (this.tolled.length) this.shaken(); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); this.cracks.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
   }

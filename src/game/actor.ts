@@ -34,8 +34,10 @@ const u = new THREE.Vector3(), v = new THREE.Vector3(), w = new THREE.Vector3();
 export function segSeg(p0: THREE.Vector3, p1: THREE.Vector3, q0: THREE.Vector3, q1: THREE.Vector3): [dist: number, t: number] {
   u.subVectors(p1, p0); v.subVectors(q1, q0); w.subVectors(p0, q0);
   const a = u.dot(u), b = u.dot(v), c = v.dot(v), d = u.dot(w), e = v.dot(w), D = a * c - b * b;
+  // a segment of no length is a point, so it's the nearest place on the other to that
+  if (c < 1e-9) { const s = a < 1e-9 ? 0 : THREE.MathUtils.clamp(-d / a, 0, 1); return [w.addScaledVector(u, s).length(), s]; }
   let s = D < 1e-9 ? 0 : THREE.MathUtils.clamp((b * e - c * d) / D, 0, 1);
-  let t = c < 1e-9 ? 0 : (b * s + e) / c;
+  let t = (b * s + e) / c;
   if (t < 0) { t = 0; s = a < 1e-9 ? 0 : THREE.MathUtils.clamp(-d / a, 0, 1); } else if (t > 1) { t = 1; s = a < 1e-9 ? 0 : THREE.MathUtils.clamp((b - d) / a, 0, 1); }
   return [w.addScaledVector(u, s).addScaledVector(v, -t).length(), s];
 }

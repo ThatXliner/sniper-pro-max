@@ -126,7 +126,7 @@ export class Bot implements Actor {
 export const tread = (speed: number, crouch: number) => (0.25 + 0.75 * Math.min(1, speed / SPRINT) ** 1.5) * (1 - 0.5 * THREE.MathUtils.clamp(crouch, 0, 1));
 /** One frame of a living body: recoil, the pose and the sound of each foot as it comes down. */
 export function animate(b: Bot, dt: number, onStep: (b: Bot) => void, world?: Collision) {
-  if (b.guise) { b.flinch *= Math.exp(-7 * dt); b.guise.pose(b, dt); return; }
+  if (b.guise) { b.recoil *= Math.exp(-6 * dt); b.flinch *= Math.exp(-7 * dt); const before = b.phase; b.guise.pose(b, dt); if (b.vel.lengthSq() > 0.5 && (b.phase < before - 0.5 || (before < 0.5 && b.phase >= 0.5))) onStep(b); return; }
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);
   const m = b.manner; m.step(dt, b, b.gun, b.reload > 0 ? b.reload : b.puppet ? undefined : 0); b.hauled += dt; const h = haul(b.hauled);
   b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, prone: b.feet ? +b.feet.body.prone : b.prone, tilt: m.tilt, climb: m.climb, reach: m.edge ? m.climb : h.w, rope: m.edge ? grip(m.edge, b.yaw) : h.w ? beckon(h.up, b.pos, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at, n: m.n, broken: m.broken, braced: !!world && b.braced(world, dt) });

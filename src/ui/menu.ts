@@ -306,7 +306,7 @@ export class Menu {
   private halt() {
     if (this.game.live) return this.off();
     const d = h("section", "halt", "<h1>Paused</h1>"), { changed, name } = this.game.next, box = this.game.sandbox, n = this.game.reel.best.length; if (n && !box && !this.watching) d.append(button("edit", `Watch your highlights so far (${n})`, () => { this.click(); this.watching = true; this.render(); }));
-    if (changed && !box) d.append(h("p", "", `Waiting for your next spawn: <b>${name}</b>.`)); if (this.game.living) d.append(button("solid", "Respawn", () => void this.play(true))); return d;
+    if (changed && !box) d.append(h("p", "", `Waiting for your next spawn: <b>${name}</b>.`)); if (this.game.living && !this.game.zombies) d.append(button("solid", "Respawn", () => void this.play(true))); return d;
   }
   /** The paused screen, or the one after a match: what happened, and what can be changed before going on. A paused sandbox has everything about it here, its map too. */
   private setup() {

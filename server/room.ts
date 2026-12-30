@@ -123,7 +123,7 @@ export class Room {
   /** Somebody came, went or got better, so the bots keep up. */
   private reseason() { if (!this.lobby && !this.botLevels) this.squad.season(this.skill); }
   /** Seats nobody has yet on this team. */
-  private free(team: Team) { return this.rules.sides[team].seats - this.count(team); }
+  private free(team: Team) { if (this.rules.game === "zombies" && team) return 0; return this.rules.sides[team].seats - this.count(team); }
   get full() { return this.free(0) <= 0 && this.free(1) <= 0; }
   /** The map the rules ask for is the one that's laid out. In a lobby it takes a moment after the owner picks another. */
   get ready() { return this.ground.def.id === this.rules.map; }
@@ -182,13 +182,13 @@ export class Room {
   /** What the owner asks of a lobby: other rules, somebody on the other team, or the match to begin. Nobody else's word counts, and not while a match is on. */
   private manage(g: Guest, m: Extract<Up, { t: "rules" | "move" | "start" }>) {
     if (!this.grounds || g !== this.owner || !this.lobby) return;
-    if (m.t === "rules") { const next = mend(this.rules, m.p, { known: (id) => !!cardOf(id), held: [this.count(0), this.count(1)] }); if (JSON.stringify(next) !== JSON.stringify(this.rules)) { this.rules = next; this.post(); if (!this.ready) void this.lay(); } }
+    if (m.t === "rules") { const next = mend(this.rules, m.p, { known: (id) => !!cardOf(id), held: [this.count(0), this.count(1)] }); if (JSON.stringify(next) !== JSON.stringify(this.rules)) { const other = next.game !== this.rules.game; this.rules = next; if (other) { this.people.forEach((p, i) => (p.team = next.game === "zombies" || i % 2 === 0 ? 0 : 1)); this.tell({ t: "seats", seats: this.seats() }); } this.post(); if (!this.ready) void this.lay(); } }
     else if (m.t === "move") { const who = this.people.find((p) => p.id === m.id), team = m.team === 1 ? 1 : 0; if (who && who.team !== team && this.free(team) > 0) { who.team = team; this.tell({ t: "seats", seats: this.seats() }); } }
     else this.start();
   }
   /** Lays out the map the room has picked, puts bots in the empty seats, and welcomes everyone to it. */
   private start() {
-    if (!this.lobby || !this.people.length || !playable(this.rules) || !this.ready) return; this.lobby = false; this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; if (this.rules.game === "zombies") for (const g of this.people) g.team = 0; this.arena();
+    if (!this.lobby || !this.people.length || !playable(this.rules) || !this.ready) return; this.lobby = false; this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; this.arena();
     for (const g of this.people) { g.kills = g.assists = g.deaths = g.heads = 0; g.alive = g.paused = g.down = g.out = false; g.diedAt = -Infinity; g.hp = 100; g.heard = g.played = this.now; g.thrown = []; g.decoy = null; }
     for (const g of this.people) this.welcome(g);
   }
@@ -256,7 +256,7 @@ export class Room {
   private kill(k: Guest | Bot, v: Guest | Bot, gun: string, head: boolean, p: THREE.Vector3, n: THREE.Vector3) {
     if (this.rest) return; this.quiet = 0;
     // nobody dies of zombies outright: they go down, and somebody may get them up again
-    if (this.horde && v instanceof Guest) { v.alive = v.down = true; v.hp = 0; v.vel.set(0, 0, 0); this.downs.fall(v.id); this.tell({ t: "down", id: v.id, by: k.id, gun }); return; }
+    if (this.horde && v instanceof Guest) { if (v.down) return; v.alive = v.down = true; v.hp = 0; v.vel.set(0, 0, 0); this.downs.fall(v.id); this.tell({ t: "down", id: v.id, by: k.id, gun }); return; }
     // blowing yourself up is a point for the other side
     if (k !== v) k.kills++; this.score[v.team ? 0 : 1]++; if (v instanceof Guest) v.diedAt = this.now;
     const { kills, assists } = v.credit.settle(v, k), help = [...kills.map((h) => ({ ...h, kill: true })), ...assists.map((h) => ({ ...h, kill: false }))].map(({ who, kill, damage }) => ({ id: who.id, kill, n: kill ? ++who.kills : ++who.assists, damage }));
@@ -284,7 +284,7 @@ export class Room {
     g.heard = this.now; if (this.ranked && (this.done || g.gone !== null)) return;
     if (m.t === "me") { if (!g.alive) { if (!this.rest && this.waited(g) && this.now - Math.max(g.diedAt, g.told) > 1) this.recall(g); return; } if (this.ranked && !g.ledger.move(this.now, m.p, THREE.MathUtils.clamp(m.tall, 0.8, 1.8), m.yaw)) return; g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
     else if (m.t === "lift") this.downs.hold(g.id, m.on && g.alive && !g.down);
-    else if (m.t === "spawn") { if (g.down || g.out) return; if (this.rest || (!g.alive && !this.waited(g)) || (this.ranked && !this.spot(g, m.p))) return; g.ledger.clear(this.now, m.p, 1.78); g.pos.set(...m.p); g.vel.set(0, 0, 0); g.hp = 100; g.alive = true; g.paused = false; g.life++; g.decoy = null; }
+    else if (m.t === "spawn") { if (g.down || g.out) return; if (this.rest || (!g.alive && !this.waited(g)) || (this.ranked && !this.spot(g, m.p))) return; g.ledger.clear(this.now, m.p, 1.78); g.pos.set(...m.p); g.vel.set(0, 0, 0); /* pausing in a zombies run is no way to get well */ if (!this.horde) g.hp = 100; g.alive = true; g.paused = false; g.life++; g.decoy = null; }
     else if (m.t === "away") { if (g.down) return; g.paused ||= g.alive; this.away(g); }
     else if (m.t === "respawn") { if (!this.horde) this.giveUp(g); }
     else if (m.t === "shot") { if (g.down) return; if (this.ranked && !record(g, this.now, m)) return; this.quiet = 0; this.downs.jolt(g.id); g.sent = [...g.sent.filter((s) => this.now - s.at < FLY), { at: this.now, o: m.o, d: m.d }].slice(-60); if (weaponOf(m.w)?.throws) { g.thrown.push({ w: m.w, at: this.now, o: vec(m.o) }); if (g.thrown.length > 60) g.thrown.shift(); } this.tell({ t: "shot", id: g.id, o: m.o, d: m.d, speed: m.speed, w: m.w, left: m.left, drop: m.drop, quiet: m.quiet }, g); this.squad.heard(g, vec(m.o), vec(m.d).normalize(), earshot(weaponOf(m.w), m.quiet), weaponOf(m.w)?.cycle ?? 0); }
@@ -299,7 +299,7 @@ export class Room {
     else if (m.t === "cue") { if (g.alive && g.cue(this.now)) this.tell({ t: "cue", id: g.id, kind: m.kind, p: flat(g.pos) }, g); }
     else if (m.t === "hit") this.hit(g, m);
     else if (m.t === "ouch") {
-      const from = m.from === g.id ? g : this.bots.find((b) => b.id === m.from); if (!from || !g.alive || (from !== g && from.team === g.team)) return;
+      const from = m.from === g.id ? g : this.bots.find((b) => b.id === m.from); if (!from || !g.alive || g.down || (from !== g && from.team === g.team)) return;
       // nobody else is there to hurt you, so it can only be your own blast
       if (this.ranked && (from !== g || !g.ledger.bursts.some((b) => NADES[b.kind].name === m.gun && this.now - b.at < 1.5))) return;
       g.hitAt = this.now; const damage = m.dead ? 999 : THREE.MathUtils.clamp(m.damage, 0, 400);
@@ -313,7 +313,7 @@ export class Room {
       if (this.ranked) g.ledger.bursts.push({ at: this.now, kind: m.kind, p: m.p });
       this.tell({ t: "burst", id: g.id, n: m.n, kind: m.kind, p: m.p, cooked: m.cooked }, g); const at = vec(m.p);
       if (m.kind === "smoke") { this.smoke.add(at); this.squad.fog(at, g.team); }
-      if (m.kind === "stun") { at.y += 0.3; for (const b of this.bots) if (b.alive && b.team !== g.team) { const h = b.head(new THREE.Vector3()), D = h.distanceTo(at); if (D < NADES.stun.radius && this.world.clear(at, h)) this.squad.blind(b, 3.6 - 1.6 * (D / NADES.stun.radius)); } }
+      if (m.kind === "stun") { at.y += 0.3; for (const b of this.bots) if (b.alive && b.team !== g.team) { const h = this.horde ? this.horde.mid(b, new THREE.Vector3()) : b.head(new THREE.Vector3()), D = h.distanceTo(at); if (D < NADES.stun.radius && this.world.clear(at, h)) (this.horde ?? this.squad).blind(b, 3.6 - 1.6 * (D / NADES.stun.radius)); } }
     }
     else if (m.t === "wall") { const at = vec(m.p); if (!g.alive || this.rest || this.now - g.walled[0] < 1 || Math.hypot(at.x - g.pos.x, at.z - g.pos.z) > WALL.reach + 4 || Math.abs(at.y - g.pos.y) > WALL.reach + FALL + 4 || !this.walls.raise(`${g.id}:${m.n}`, at, m.yaw)) return; g.walled = [g.walled[1], this.now]; this.tell({ t: "wall", id: g.id, n: m.n, p: m.p, yaw: m.yaw }, g); }
     else if (m.t === "chip") { const c = { key: m.key, i: m.i, damage: THREE.MathUtils.clamp(Math.round(m.damage), 0, DENT) }; if (!this.rest && c.damage && this.walls.chip(c)) this.tell({ t: "chip", ...c }, g); }
@@ -350,7 +350,7 @@ export class Room {
     if (damage <= 0) return;
     const point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance, tags: null! });
     if (v instanceof Guest) { v.hitAt = this.now; v.send({ t: "hurt", from: g.id, hp: Math.max(0, r2(v.hp)), damage: r2(damage), gun: m.gun, head: m.zone === "head" }); }
-    const dark = blinds(thrower(m.gun)?.throws, m.zone === "head"); if (dark && !dead && v instanceof Bot) this.squad.blind(v, dark);
+    const dark = blinds(thrower(m.gun)?.throws, m.zone === "head"); if (dark && !dead && v instanceof Bot) (this.horde ?? this.squad).blind(v, dark);
     if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun, m.zone === "head", point, dir); } else this.struck(v, point, dir, m.zone === "head", g);
   }
 
@@ -363,7 +363,7 @@ export class Room {
     else if (this.rest) { this.rest -= dt; if (this.rest <= 0) { if (this.grounds) this.toLobby(); else this.begin(); } }
     else {
       this.clock += dt; this.squad.rush = this.rules.limit > 0 && this.rules.limit - this.clock <= FINAL.seconds; if (this.ranked && (this.quiet += dt) > QUIET) { this.quiet -= AGAIN; this.tell({ t: "ping" }); } this.smoke.update(dt); this.walls.update(dt); this.squad.update(dt); this.bullets.update(dt); this.settle(); if (this.horde) this.run(dt);
-      for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) this.recall(g); if (g.alive && !g.down && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = healed(g.hp, dt, this.now - g.hitAt); }
+      for (const g of this.people) { if (g.alive && !g.down && this.now - g.heard > SILENT) this.recall(g); if (g.alive && !g.down && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = healed(g.hp, dt, this.now - g.hitAt); }
     }
     for (const g of [...this.people]) if (g.alive) g.played = this.now; else if (!this.ranked && this.now - g.played > IDLE) { g.send({ t: "idle" }); this.leave(g); }
     if (!this.botLevels && this.ticks++ % EVERY === 0) this.tell({ t: "snap", at: r3(this.now), clock: r2(this.clock), score: this.score, b: this.picture(), ...(this.horde ? { z: this.runNow(this.horde) } : {}) });
@@ -376,9 +376,10 @@ export class Room {
   private run(dt: number) {
     const h = this.horde!; h.update(dt);
     const moved = this.downs.step(dt, this.people.filter((p) => p.alive).map((p) => ({ id: p.id, pos: p.pos, up: !p.down })));
-    for (const id of moved.up) { const g = this.people.find((p) => p.id === id); if (g) { g.down = false; g.hp = REVIVE.hp; g.hitAt = this.now; } this.tell({ t: "up", id, by: 0 }); }
+    for (const id of moved.up) { const g = this.people.find((p) => p.id === id); if (g) { g.down = false; g.hp = REVIVE.hp; g.hitAt = this.now; } this.tell({ t: "up", id }); }
     for (const id of moved.gone) { const g = this.people.find((p) => p.id === id); if (g) { g.down = g.alive = false; g.out = true; g.deaths++; g.diedAt = this.now; } this.tell({ t: "bled", id }); }
-    if (!h.over && !(this.people.length && this.people.every((p) => p.out))) return;
+    // somebody who has paused, or hasn't come in yet, may still stand
+    if (!this.people.length || this.people.some((p) => !p.down && !p.out)) return;
     this.rest = BREAK; this.bullets.clear(); for (const g of this.people) { g.alive = g.down = false; } this.tell({ t: "over", score: this.score, rest: this.rest, run: { wave: h.wave, clock: r2(h.clock) } }); this.tell({ t: "seats", seats: this.seats() });
   }
   private runNow(h: Horde): Run { const p = h.phase; return { wave: h.wave, rest: p.at === "rest" ? r2(p.left) : 0, clock: r2(h.clock), wards: h.wards.list.map((w) => Math.round(w.hp)), down: [...this.downs.list].map(([id, f]) => [id, r2(f.left), r2(f.lift), f.by ?? 0]), gone: [...this.downs.gone] }; }
