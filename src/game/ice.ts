@@ -5,7 +5,8 @@ import { seen } from "../engine/water";
 import type { Fx } from "./fx";
 import { WALL, grown, middle, since, stand, type Part, type Plan } from "./wall";
 
-const MOST = 48, WHOLE = new THREE.Color(0xa8d8f6), PALE = new THREE.Color(0xdcefff), WORN = new THREE.Color(0xf4fbff);
+/** Parts it can draw for each side: a full team with two walls up each. */
+const MOST = 64, WHOLE = new THREE.Color(0xa8d8f6), PALE = new THREE.Color(0xdcefff), WORN = new THREE.Color(0xf4fbff);
 /** One block of ice, a metre each way and standing on the origin: rough sides and a broken top, so a row of them doesn't look poured. */
 function slab() {
   const g = new THREE.BoxGeometry(1, 1, 1, 4, 5, 1).translate(0, 0.5, 0), p = g.attributes.position!, rough = (x: number, y: number, z: number) => { const s = Math.sin(x * 37.1 + y * 91.7 + z * 53.3) * 43758.5; return s - Math.floor(s) - 0.5; };
