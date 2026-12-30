@@ -106,9 +106,11 @@ export class Menu {
     return d;
   }
   /** Turns to another page. */
+  /** The loadout or character page is open. */
+  get editing() { return this.panel === "loadout" || this.panel === "character"; }
   private go(to: Menu["panel"], at?: Bench) { this.asking = null; if (this.panel === "loadout" || this.panel === "character") this.bench.close(); if (this.panel === "highlights") this.shelf?.close(); if (this.panel === "none") this.reel?.stop(); /* another page opens at its top */ if (to !== this.panel) for (const e of this.root.querySelectorAll(".sheet, .drawer, main")) e.scrollTop = 0; this.panel = to; if (to === "tutorial" && !this.s.toured) { this.s.toured = true; this.save(); } if (to === "loadout") this.bench.open(at); if (to === "character") this.cast.open(); this.render(); }
 
-  show(p: Phase, r?: Result) { if (r?.rated) this.account.rating = { r: r.rated.r, rd: r.rated.rd, wins: r.rated.wins, losses: r.rated.losses }; if (!this.game.search && !this.entering) this.card.show(null); this.asking = null; this.bench.close(); this.reel?.stop(); this.shelf?.close(); this.watching = p === "over" || p === "menu"; this.phase = p; this.result = r ?? null; this.panel = "none"; this.root.dataset.phase = p; this.root.classList.toggle("on", p !== "playing"); this.render(); }
+  show(p: Phase, r?: Result) { if (r?.rated) this.account.rating = { r: r.rated.r, rd: r.rated.rd, wins: r.rated.wins, losses: r.rated.losses }; if (!this.game.search && !this.entering) this.card.show(null); this.asking = null; this.bench.close(); this.reel?.stop(); this.shelf?.close(); /* a public room's break has screens of its own */ this.watching = (p === "over" || p === "menu") && !this.game.live?.room; this.phase = p; this.result = r ?? null; this.panel = "none"; this.root.dataset.phase = p; this.root.classList.toggle("on", p !== "playing"); this.render(); }
   /** The account has something new to say. Not worth losing what you're typing or doing over. */
   private news() { if (this.phase === "playing" || this.busy || this.asking || !["none", "stats", "account", "ranked"].includes(this.panel) || (this.panel !== "account" && document.activeElement?.tagName === "INPUT")) return; this.render(); }
   /** There's more of the reel than there was. */
@@ -178,8 +180,11 @@ export class Menu {
     try {
       if (this.phase === "paused") this.game.resume(fresh);
       else if (this.ready) { this.ready = false; this.card.show(null); this.game.start(); }
-      else { this.game.leaveOther(); const map = this.ground; if (!this.game.has(map)) await boot.over(map, this.game.mode, (after) => this.game.load(map, after));
-        if (run) { /* nothing to find or join */ } else if (this.s.mode === "ranked") { this.game.seek(); this.card.show(this.game.search); } else if (online(this.s.mode)) { const go = this.root.querySelector(".play"); if (!this.game.live && go) go.textContent = "Joining"; const seat = this.seat; this.seat = undefined; await this.game.join(seat); await this.nextRound(); }
+      else { this.game.leaveOther();
+        // a public room is on whatever map it's on, and in its break the screens between matches take you in
+        if (!run && this.s.mode === "live") { const go = this.root.querySelector(".play"); if (!this.game.live && go) go.textContent = "Joining"; const seat = this.seat; this.seat = undefined; await this.game.join(seat); if (this.game.live?.poll) return; }
+        const map = !run && this.s.mode === "live" ? this.game.live!.map : this.ground; if (!this.game.has(map)) await boot.over(map, this.game.mode, (after) => this.game.load(map, after));
+        if (run) { /* nothing to find or join */ } else if (this.s.mode === "ranked") { this.game.seek(); this.card.show(this.game.search); } else if (online(this.s.mode)) { const go = this.root.querySelector(".play"); if (!this.game.live && go) go.textContent = "Joining"; await this.game.join(); await this.nextRound(); }
         this.game.start(); }
     } catch (e) { this.trouble = (e as Error).message; document.exitPointerLock?.(); this.render(); } finally { this.busy = false; }
   }

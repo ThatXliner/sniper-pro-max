@@ -27,17 +27,22 @@ describe("the server that gets deployed", () => {
     const read = server.stdout.getReader(); at = /127\.0\.0\.1:\d+/.exec(new TextDecoder().decode((await read.read()).value))![0];
   });
   afterAll(() => { server?.kill(); rmSync(dir, { recursive: true, force: true }); });
-  const knock = (map: string) => new WebSocket(`ws://${at}/live?${new URLSearchParams({ kind: "live", map, room: "open", name: "Ann" })}`, { headers: { origin: `http://${at}` } } as never);
-  const seat = (map: string) => new Promise<{ ws: WebSocket; m: Down }>((ok, no) => { const ws = knock(map); ws.onmessage = (e) => ok({ ws, m: JSON.parse(e.data as string) as Down }); ws.onclose = () => no(new Error("hung up")); });
-  const people = async () => (await (await fetch(`http://${at}/live/status`)).json()) as Record<string, number>;
-  test("two people who come at once sit down in the same game, and somebody else can play another map", async () => {
-    const [a, b, c] = await Promise.all([seat("souk"), seat("souk"), seat("annex")]); for (const { m } of [a, b, c]) expect(m.t).toBe("welcome"); const ids = [a, b].map(({ m }) => (m.t === "welcome" ? m.id : 0)); expect(ids[0]).not.toBe(ids[1]);
-    expect(await people()).toMatchObject({ souk: 2, annex: 1, dunes: 0 }); for (const { ws } of [a, b, c]) ws.close();
+  const knock = (map: string, room = "") => new WebSocket(`ws://${at}/live?${new URLSearchParams({ kind: "live", map, room: "open", at: room, name: "Ann" })}`, { headers: { origin: `http://${at}` } } as never);
+  const seat = (map: string, room = "") => new Promise<{ ws: WebSocket; m: Down }>((ok, no) => { const ws = knock(map, room); ws.onmessage = (e) => ok({ ws, m: JSON.parse(e.data as string) as Down }); ws.onclose = () => no(new Error("hung up")); });
+  const rooms = async () => ((await (await fetch(`http://${at}/live/status`)).json()) as { rooms: { id: string; map: string; people: number; seats: number }[] }).rooms;
+  const welcome = (m: Down) => { if (m.t !== "welcome") throw new Error(`got ${m.t}`); return m; };
+  test("people who come at once all sit down in the one public room, whatever map they had picked", async () => {
+    const [a, b, c] = await Promise.all([seat("souk"), seat("souk"), seat("annex")]), w = [a, b, c].map(({ m }) => welcome(m)); expect(new Set(w.map((m) => m.id)).size).toBe(3); expect(new Set(w.map((m) => m.room))).toEqual(new Set(["1"]));
+    const list = await rooms(); expect(list).toEqual([{ id: "1", map: w[0]!.map, people: 3, seats: 16 }]); expect(["souk", "annex"]).toContain(list[0]!.map); for (const { ws } of [a, b, c]) ws.close();
+  });
+  test("a room can be joined by its number, and a number that has gone finds the fullest", async () => {
+    const a = await seat("souk"), b = await seat("", "1"), c = await seat("", "9"); for (const p of [b, c]) expect(welcome(p.m).room).toBe(welcome(a.m).room); expect((await rooms())[0]!.people).toBe(3); for (const { ws } of [a, b, c]) ws.close();
   });
   test("whoever talks or leaves before the map is ready does no harm, and doesn't hold a seat", async () => {
-    const ws = knock("quarry"); await new Promise((r) => (ws.onopen = r)); ws.send("{}"); ws.close(); const { ws: other, m } = await seat("quarry"); expect(m.t).toBe("welcome"); expect((await people()).quarry).toBe(1); other.close();
+    await Bun.sleep(50); expect(await rooms()).toEqual([]);
+    const ws = knock("quarry"); await new Promise((r) => (ws.onopen = r)); ws.send("{}"); ws.close(); const { ws: other, m } = await seat("quarry"); expect(welcome(m).map).toBe("quarry"); expect((await rooms()).map((r) => r.people)).toEqual([1]); other.close();
   });
-  test("a map that doesn't exist has no room", async () => { const { m } = await seat("atlantis"); expect(m.t).toBe("full"); });
+  test("a map that doesn't exist still finds a game, on one that does", async () => { const { ws, m } = await seat("atlantis"); expect(m.t).toBe("welcome"); expect(welcome(m).map).not.toBe("atlantis"); ws.close(); });
 
   /** A socket that keeps what it hears, and waits for the next thing like this. */
   const talk = <M extends { t: string }>(path: string, q: Record<string, string>, cookie = "") => {

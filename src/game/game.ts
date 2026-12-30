@@ -321,8 +321,9 @@ export class Game {
 
   /** All the points you've ever banked, for the number beside your name. Cosmetic */ xp: () => number = () => 0;
   /** What you've done with each gun, by name, this match included, so the guns you use most come first in the row */ uses: () => Guns = () => ({});
-  /** Takes a seat in the live game the settings ask for, or keeps the one you have. `room` is one from `/live/status`; without it the server picks. */
-  async join(room?: string) { const s = this.settings; this.live ??= await Live.join({ kind: "live", map: s.map, room: s.mode === "private" ? s.code : room ?? "open", name: s.name, bots: s.difficulty, lv: String(levelFor(this.xp())) }, this.wanted); }
+  /** Takes a seat in the live game the settings ask for, or keeps the one you have. */
+  /** `room` is a public room's number, to play with whoever is in it. Without one, Live goes to the fullest. */
+  async join(room = "") { const s = this.settings; if (room && this.live && this.live.room !== room) { this.live.close(); this.live = null; } this.live ??= await Live.join({ kind: "live", map: s.map, room: s.mode === "private" ? s.code : "open", at: room, name: s.name, bots: s.difficulty, lv: String(levelFor(this.xp())) }, this.wanted); }
   /** Whether the settings ask for a private room: the one kind with a lobby. */
   get lobbied() { return this.mode === "private"; }
   /** Warms up against a bot while the queue looks for a ranked match. */
@@ -330,10 +331,10 @@ export class Game {
   /** Leaves the warm-up for the match the queue found, on the map it chose. Does not start it. */
   async match(f: Found) {
     this.search?.close(); this.toMenu(); const s = this.settings; await this.load(f.map);
-    this.live = await Live.join({ kind: "ranked", map: f.map, room: f.room, name: s.name, bots: "normal", lv: String(levelFor(this.xp())) }, `ranked ${f.room}`, true);
+    this.live = await Live.join({ kind: "ranked", map: f.map, room: f.room, at: "", name: s.name, bots: "normal", lv: String(levelFor(this.xp())) }, `ranked ${f.room}`, true);
   }
   /** The live game the settings ask for, or nothing for a match of your own. */
-  private get wanted() { const s = this.settings; return s.mode === "live" ? `live ${s.map} open` : s.mode === "private" ? `live private ${s.code}` : ""; }
+  private get wanted() { const s = this.settings; return s.mode === "live" ? "live open" : s.mode === "private" ? `live private ${s.code}` : ""; }
   /** Gives up a seat in any other game than the one you're about to play. */
   leaveOther() { if (this.live && this.live.game !== this.wanted) { this.live.close(); this.live = null; } }
 
@@ -379,8 +380,10 @@ export class Game {
     this.fitLegs(); this.player.onEvent = (ev, p) => this.onMove(ev, p);
     if (!this.watch) this.spawn(true); this.setPhase("playing"); this.audio.playMusic(`music_${w.def.sound.music}`); this.outdoors();
     const who = characterOf(s.tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
-    this.hud.tip(this.search || this.tutorial || this.watch ? [] : this.sandbox ? TIPS : [...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), ...(unscopes(this.primary, true) ? [`Working the bolt knocks you out of the scope. Hold ${k("ads")} to come back in, or fit a straight-pull bolt in the loadout`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} drops you flat. Press it near the top of a jump to go higher`, ...(blastOf(this.primary) ? [`${k("barrels")} fires both barrels of the ${this.primary.name} at once. It kicks like a mule and leaves you reloading`] : []), ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
+    this.hud.tip(this.search || this.tutorial || this.watch ? [] : this.sandbox ? TIPS : [...this.told(), ...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), ...(unscopes(this.primary, true) ? [`Working the bolt knocks you out of the scope. Hold ${k("ads")} to come back in, or fit a straight-pull bolt in the loadout`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} drops you flat. Press it near the top of a jump to go higher`, ...(blastOf(this.primary) ? [`${k("barrels")} fires both barrels of the ${this.primary.name} at once. It kicks like a mule and leaves you reloading`] : []), ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
   }
+  /** In your first public match ever, what comes after it. Once. */
+  private told() { const s = this.settings; if (!this.live?.room || s.loopTold) return []; s.loopTold = true; saveSettings(s); return [`<b>The match ends at ${this.goal}.</b> Then you get the results and pick the next map.`]; }
   /** The map's own sounds, heard from wherever you are in it. */
   private outdoors() { const { def, collision } = this.world!; this.audio.playBed(`amb_${def.sound.bed}`); this.audio.ambience(def.ambience ?? []); this.audio.setSpace(def.sound.space, (o, d, far) => collision.cast(o, d, far)); }
   private indoors() { this.audio.playBed(null); this.audio.ambience([]); this.audio.outside(); }

@@ -10,7 +10,8 @@ import type { Rig } from "../game/rig";
 import { shatters, type Held, type Tool } from "../game/config";
 import type { Chip } from "../game/wall";
 import { strike, type Rules } from "./rules";
-import { BREAK, r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "./protocol";
+import type { Poll, Thumb } from "./poll";
+import { r2, r3, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "./protocol";
 
 /** What everybody else is told of something your legs or your power just did, if anything. A double jump is a jump to them, and a tuck is part of the slide they already heard. */
 export const cueOf = (e: MoveEvent | "pulse" | "updraft"): Own | null => (e === "double" ? "jump" : OWN.includes(e as Own) ? (e as Own) : null);
@@ -18,7 +19,8 @@ export const cueOf = (e: MoveEvent | "pulse" | "updraft"): Own | null => (e === 
 const BEHIND = 0.1;
 /** Seconds a dropped ranked match is tried for. The server holds the seat for twenty. */
 const REJOIN = 18;
-type Query = { kind: Kind; map: string; room: string; name: string; bots: string; lv: string };
+/** `room` is a private room's code, or "open" for public; `at` is a public room's number, or "" for the fullest. */
+type Query = { kind: Kind; map: string; room: string; at: string; name: string; bots: string; lv: string };
 const flat = (v: THREE.Vector3): V => [r2(v.x), r2(v.y), r2(v.z)], unit = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)];
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
@@ -55,6 +57,8 @@ export class Live implements Cast {
   /** what a ranked match did to your rating, once it has */ rated: Extract<Down, { t: "rated" }> | null = null;
   private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private born = 0; private said = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
   /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
+  /** the map the room is on, and a public room's number, "" for any other */ map = ""; room = "";
+  /** how a public room's vote stands, between matches, and your own say in it */ poll: Poll | null = null; thumbs: { rate: Thumb; picks: Record<string, Thumb> } = { rate: 0, picks: {} }; /** the break or the vote moved on */ onPoll: (() => void) | null = null;
   private constructor(private ws: WebSocket, readonly id: number, /** which end of the map you're on */ public side: Team, public roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** glass that had gone by then */ private panes: Extract<Down, { t: "welcome" }>["panes"], /** the game it belongs to */ readonly game: string, private q: Query, /** a ranked match, which holds your seat for a while if you drop */ private ranked: boolean) {}
 
   /** Takes a seat, or says in plain words why it couldn't. */
@@ -79,9 +83,17 @@ export class Live implements Cast {
   }
   /** A welcome: the first one when you arrive, and for a private room another each time its match starts. */
   private begin(m: Extract<Down, { t: "welcome" }>) {
+    if (this.stage) this.leaveStage(); this.map = m.map; this.room = m.room ?? ""; this.vote(m.poll ?? null);
     this.side = m.team; this.roster = m.seats; this.clouds = m.smoke; this.walls = m.walls; this.panes = m.panes; this.next = m.rest ? performance.now() + m.rest * 1000 : 0; this.snaps = []; this.early = []; this.ahead = -Infinity; this.score = [0, 0]; this.clock = 0;
     if (m.priv) { this.rules = m.priv.rules; this.owner = m.priv.owner; this.lobby = m.priv.lobby; this.ready = m.priv.ready; }
   }
+  private vote(p: Poll | null) { if (p?.played !== this.poll?.played) this.thumbs = { rate: 0, picks: {} }; this.poll = p; }
+  /** What you thought of the map just played. */
+  rate(v: Thumb) { this.thumbs.rate = v; this.send({ t: "rate", v }); this.onPoll?.(); }
+  /** What you think of a map on offer for the next match. */
+  pick(map: string, v: Thumb) { this.thumbs.picks[map] = v; this.send({ t: "pick", map, v }); this.onPoll?.(); }
+  /** The connection went, for good. */
+  get gone() { return this.closed; }
   /** Whether this screen is the owner's, who can change a private room's rules. */
   get owns() { return this.owner === this.id; }
   /** Asks to change the rules, or to start. The server only listens to the owner, in the lobby. */
@@ -114,8 +126,9 @@ export class Live implements Cast {
   private claim(p: Puppet, h: Hit) { if (!h.from.human) return; p.struck = this.t; p.sure = false; this.send({ t: "hit", v: p.id, life: p.life, zone: h.zone, damage: r2(h.damage), gun: h.weapon, p: flat(h.point), n: unit(h.dir) }); }
 
   private hear(m: Down) {
-    if (m.t === "over") this.next = performance.now() + BREAK * 1000; else if (m.t === "round") this.next = 0;
-    if (m.t === "welcome") { this.begin(m); this.onRoom?.(); return; }
+    if (m.t === "over") this.next = performance.now() + m.rest * 1000; else if (m.t === "round") this.next = 0;
+    if (m.t === "poll") { this.next = performance.now() + m.rest * 1000; this.vote(m.poll); this.onPoll?.(); return; }
+    if (m.t === "welcome") { this.begin(m); this.onRoom?.(); this.onPoll?.(); return; }
     if (m.t === "rules") { this.rules = m.rules; this.owner = m.owner; this.ready = m.ready; this.onRoom?.(); return; }
     if (m.t === "lobby") { this.lobby = true; this.next = 0; const s = this.stage; if (s) s.lobby(); this.onRoom?.(); return; }
     if (m.t === "seats" && !this.stage) { this.roster = m.seats; this.onRoom?.(); return; }
