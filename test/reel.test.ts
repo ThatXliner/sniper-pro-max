@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "bun:test";
+import { expect, test, mock } from "bun:test";
 import * as THREE from "three";
 import type { Audio } from "../src/engine/audio";
 import { keysFrom } from "../src/engine/keys";
@@ -126,3 +126,14 @@ for (const def of MAPS) test(`whoever you hit in ${def.name} is seen getting hit
   }
   expect(seen / moments).toBeGreaterThan(0.8);
 }, 30000);
+
+test("the game picks moments to play back even when they won't be kept, and none when you want neither", () => {
+  const good = (o: object) => { const { reel, play } = match(o); play(25, (t) => { if (Math.abs(t - 10) < 0.005) for (let i = 0; i < 6; i++) reel.hop(true); }); return reel; };
+  expect(good({ clips: true, showClips: false }).clips.length).toBeGreaterThan(0); expect(good({ clips: false, showClips: true }).clips.length).toBeGreaterThan(0); expect(good({ clips: false, showClips: false }).clips).toHaveLength(0);
+});
+
+test("only what's to be kept goes to the shelf, and your own recording always does", async () => {
+  const put: boolean[] = []; mock.module("../src/engine/shelf", () => ({ NO_ROOM: "", put: async (c: { mine: boolean }) => { put.push(c.mine); return true; } }));
+  const run = async (clips: boolean) => { put.length = 0; const { reel, play } = match({ clips, showClips: true }); play(25, (t) => { if (Math.abs(t - 10) < 0.005) for (let i = 0; i < 6; i++) reel.hop(true); }); reel.keep(); reel.leave(); await reel.written; return [...put]; };
+  expect(await run(false)).toEqual([true]); const all = await run(true); expect(all).toContain(false); expect(all).toContain(true);
+});

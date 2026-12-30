@@ -86,7 +86,7 @@ export class Highlights {
   close() { this.p.stop(); this.choose(false); }
   private draw(said = "") {
     const { all, list } = this, say = (t: string) => h("p", "", t), top = list.scrollTop, k = (a: Action) => this.game.key(a), trouble = said || this.game.reel.trouble; this.stage.hidden = !all.length; this.show(false);
-    list.replaceChildren(h("h2", "", "Highlights"), ...(trouble ? [h("p", "trouble", trouble)] : []), say(`${all.length ? `Your best moments, ${all.length === 1 ? "one clip" : `${all.length} clips`} kept on this device only.` : "Nothing here yet. Do something good in a match and it shows up."} Press ${k("record")} while you play to record something yourself, or ${k("keep")} to keep the last 20 seconds.`), ...(this.s.clips ? [] : [say("The game isn't picking any by itself. You can turn that on in Settings.")]),
+    list.replaceChildren(h("h2", "", "Highlights"), ...(trouble ? [h("p", "trouble", trouble)] : []), say(`${all.length ? `Your best moments, ${all.length === 1 ? "one clip" : `${all.length} clips`} kept on this device only.` : this.s.clips ? "Nothing here yet. Do something good in a match and it shows up." : "Nothing here yet."} Press ${k("record")} while you play to record something yourself, or ${k("keep")} to keep the last 20 seconds.`), ...(this.s.clips ? [] : [say("Only what you record is being kept. To keep your best moments too, turn that on in Settings.")]),
       ...(all.length > 1 ? [this.tools] : []), ...(this.p.pick ? [this.bulk] : []), ...(all.length ? [this.p.list, this.none, say(`${mb(all.reduce((n, c) => n + c.bytes, 0))} of ${mb(ROOM)}. When it's full, the weakest go, but never yours.`)] : [])); list.scrollTop = top; this.p.draw();
   }
   /** Lists the ones the search finds, in the order picked. */

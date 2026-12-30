@@ -116,7 +116,7 @@ export class Menu {
   get editing() { return this.panel === "loadout" || this.panel === "character"; }
   private go(to: Menu["panel"], at?: Bench) { this.asking = null; if (this.panel === "loadout" || this.panel === "character") this.bench.close(); if (this.panel === "highlights") this.shelf?.close(); if (this.panel === "none") this.reel?.stop(); /* another page opens at its top */ if (to !== this.panel) for (const e of this.root.querySelectorAll(".sheet, .drawer, main")) e.scrollTop = 0; this.panel = to; if (to === "tutorial" && !this.s.toured) { this.s.toured = true; this.save(); } if (to === "loadout") this.bench.open(at); if (to === "character") this.cast.open(); this.render(); }
 
-  show(p: Phase, r?: Result) { if (r?.rated) this.account.rating = { r: r.rated.r, rd: r.rated.rd, wins: r.rated.wins, losses: r.rated.losses }; if (!this.game.search && !this.entering) this.card.show(null); this.asking = null; this.bench.close(); this.reel?.stop(); this.shelf?.close(); /* a public room's break has screens of its own */ this.watching = (p === "over" || p === "menu") && !this.game.live?.room; this.phase = p; this.result = r ?? null; this.panel = "none"; this.root.dataset.phase = p; this.root.classList.toggle("on", p !== "playing"); this.render(); }
+  show(p: Phase, r?: Result) { if (r?.rated) this.account.rating = { r: r.rated.r, rd: r.rated.rd, wins: r.rated.wins, losses: r.rated.losses }; if (!this.game.search && !this.entering) this.card.show(null); this.asking = null; this.bench.close(); this.reel?.stop(); this.shelf?.close(); /* a public room's break has screens of its own */ /* picks that aren't kept are gone once you leave */ this.watching = this.s.showClips && (p === "over" || (p === "menu" && this.s.clips)) && !this.game.live?.room; this.phase = p; this.result = r ?? null; this.panel = "none"; this.root.dataset.phase = p; this.root.classList.toggle("on", p !== "playing"); this.render(); }
   /** The account has something new to say. Not worth losing what you're typing or doing over. */
   private news() { if (this.phase === "playing" || this.busy || this.asking || !["none", "stats", "account", "ranked"].includes(this.panel) || (this.panel !== "account" && document.activeElement?.tagName === "INPUT")) return; this.render(); }
   /** There's more of the reel than there was. */
@@ -255,6 +255,11 @@ export class Menu {
   private clear: ReturnType<typeof setTimeout> | undefined;
   /** Shows them off for a moment, with the picture behind a paused game sharp enough to see them on. */
   private showSpeed() { this.game.showSpeed(); this.root.classList.toggle("sharp", this.s.speedFx); clearTimeout(this.clear); this.clear = setTimeout(() => this.root.classList.remove("sharp"), 1200); }
+  /** What becomes of the moments the game picks out: played back, kept, both or neither. */
+  private clips() {
+    const s = this.s, f = h("fieldset", "choice picks", "<legend>Highlights</legend>"), about = "Your best moments, picked out for you. With both off, the game doesn't pick any. Whatever you record yourself is always kept."; f.querySelector("legend")!.append(info(about, "Highlights"));
+    f.append(this.toggle("Play them after a match", s.showClips, (v) => (s.showClips = v)), this.toggle("Keep them after I leave", s.clips, (v) => (s.clips = v), "Saves them to your Highlights page, on this device.")); return f;
+  }
   /** How strong each of the Speed effects is, under their switch. Moving one shows them off behind the menu. */
   private speeds() {
     const m = this.s.speedMix, d = h("div", "speeds");
@@ -298,7 +303,7 @@ export class Menu {
       game: () => [
         this.choice("Legs", [{ v: "flow", label: "Flow", note: LEGS.flow }, { v: "classic", label: "Classic", note: LEGS.classic }], s.legs, (v) => { s.legs = v; }), this.named(),
         this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
-        this.toggle("Enemy markers", s.markers, (v) => (s.markers = v), "A mark over enemies you can see, offline only."), this.toggle("Centre dot", s.dot, (v) => (s.dot = v), "A dot in the middle of the screen when you aren't scoped."), this.toggle("Speed effects", s.speedFx, (v) => { s.speedFx = v; this.showSpeed(); }, "What you see in slides and big jumps. Set how strong each part is."), this.speeds(), this.toggle("Keep highlights", s.clips, (v) => (s.clips = v), "Keeps your best moments after a match.")],
+        this.toggle("Enemy markers", s.markers, (v) => (s.markers = v), "A mark over enemies you can see, offline only."), this.toggle("Centre dot", s.dot, (v) => (s.dot = v), "A dot in the middle of the screen when you aren't scoped."), this.toggle("Speed effects", s.speedFx, (v) => { s.speedFx = v; this.showSpeed(); }, "What you see in slides and big jumps. Set how strong each part is."), this.speeds(), this.clips()],
       controls: () => [
         this.slider("Mouse sensitivity", Math.log(s.sens), Math.log(SENS.min), Math.log(SENS.max), 0.005, (v) => (s.sens = +Math.exp(v).toPrecision(3)), (v) => `${Math.exp(v).toFixed(2)}, ${((TURN * Math.exp(v) * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct),
         this.choice("Mouse wheel", [{ v: "kinetic", label: "Kinetic" }, { v: "discrete", label: "Discrete" }], s.wheel, (v) => { s.wheel = v; g.input.wheelMode = v; }, "Kinetic: one roll of the wheel swaps guns once, however many clicks it has. Let it rest a moment to swap back.\nDiscrete: every click of the wheel is a swap."),

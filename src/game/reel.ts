@@ -43,7 +43,7 @@ export class Reel {
   kill(kill: NonNullable<Moment["kill"]>) { const flying = this.now - this.hopAt < FLIGHT && (this.landAt < this.hopAt || this.now - this.landAt < LANDED); this.waiting.push({ hops: flying ? this.hops : 0, kill }); }
   /** Your last kill won it. */
   won() { this.flush(); this.clipper?.won(); }
-  private flush() { for (const w of this.waiting) { const m = { ...w, at: this.now }; this.all.push(m); if (this.picks && this.settings.clips) this.clipper!.add(m); } this.waiting = []; }
+  private flush() { for (const w of this.waiting) { const m = { ...w, at: this.now }; this.all.push(m); if (this.picks && (this.settings.clips || this.settings.showClips)) this.clipper!.add(m); } this.waiting = []; }
 
   // ---- recording by hand --------------------------------------------------
   /** Seconds you've been recording, or null when you aren't. */
@@ -70,10 +70,10 @@ export class Reel {
   get best() { return [...pick(this.clips, REEL.most, REEL.seconds), ...this.takes]; }
   /** Once everything there is has been put away. */
   get written() { return this.writing ?? Promise.resolve(); }
-  /** Puts clips away. Only between matches or on a break, since it takes a few milliseconds nobody should notice. */
+  /** Puts clips away: yours always, and the game's picks if you want those kept. Only between matches or on a break, since it takes a few milliseconds nobody should notice. */
   private write(all: readonly Cut[] = this.best) {
     return (this.writing = (this.writing ?? Promise.resolve()).then(async () => {
-      for (const c of all) { if (this.stored.has(c)) continue; this.stored.add(c); const { put, NO_ROOM } = await import("../engine/shelf"); try { if (!(await put(c))) { this.trouble = NO_ROOM; this.onChange(); } } catch (e) { console.warn("highlights", e); if (c.mine) { this.trouble = "This browser won't keep files, so your recording goes when you leave this page"; this.onChange(); } } }
+      for (const c of all) { if (this.stored.has(c) || !(c.mine || this.settings.clips)) continue; this.stored.add(c); const { put, NO_ROOM } = await import("../engine/shelf"); try { if (!(await put(c))) { this.trouble = NO_ROOM; this.onChange(); } } catch (e) { console.warn("highlights", e); if (c.mine) { this.trouble = "This browser won't keep files, so your recording goes when you leave this page"; this.onChange(); } } }
     }));
   }
   /** What recording holds in memory, for `tools/reel.ts`. */
