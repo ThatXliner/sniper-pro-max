@@ -7,7 +7,7 @@ import { costliest, measuredOn, presetSaves } from "../engine/cost";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
-import { DIFFICULTY, levelOf, online, SENS, TURN, saveSettings, weaponOf, type Settings } from "../game/config";
+import { DIFFICULTY, LEVELS, levelOf, online, SENS, TURN, saveSettings, weaponOf, type Difficulty, type Settings } from "../game/config";
 import type { Account } from "../net/account";
 import type { Game, Phase, Result } from "../game/game";
 import { levelFor } from "../game/level";
@@ -145,6 +145,8 @@ export class Menu {
   private where() { const u = this.account.user, p = h("p", "", u ? "Kept on your account, wherever you play." : "Kept in this browser only. "); if (!u) p.append(button("link", "Sign in to keep them", () => { this.click(); this.go("account"); })); return p; }
   private save() { saveSettings(this.s); }
   private click() { this.game.audio.play("ui_click", { bus: "ui" }); }
+  /** The click of the difficulty slider, higher the harder it gets. */
+  private notch(d: Difficulty) { this.game.audio.play("ui_click", { bus: "ui", rate: 0.8 + LEVELS.indexOf(d) * 0.12, vary: 0 }); }
 
   private key(e: KeyboardEvent) {
     // Ctrl or Cmd with - or 0 is the browser's own zoom
@@ -313,7 +315,7 @@ export class Menu {
     if (tutor) { k.append(h("h1", "", "Paused"), held(tutor, s.lessons, () => { this.click(); void this.play(); }, () => { this.click(); this.go("tutorial"); })); return k; }
     if (paused) k.append(this.halt()); else if (this.result) k.append(this.report(this.result));
     if (this.phase === "over" && this.result?.rated) return k;
-    if (!online(s.mode)) opts.append(levelPicker(sandbox ? "How good they are" : "Bots", levelOf(s), null, (v) => { if (box) box.train(v); else if (sandbox) s.sandbox.level = v; else { s.difficulty = v; if (paused) this.game.train(); } this.save(); this.click(); }));
+    if (!online(s.mode)) opts.append(levelPicker(sandbox ? "How good they are" : "Bots", levelOf(s), null, (v) => { if (box) box.train(v); else if (sandbox) s.sandbox.level = v; else { s.difficulty = v; if (paused) this.game.train(); } this.save(); this.notch(v); }));
     if (sandbox) { const legs = this.choice("Legs", [{ v: "classic", label: "Classic", note: LEGS.classic }, { v: "flow", label: "Flow", note: LEGS.flow }], s.legs, (v) => { s.legs = v; });
       const redo = () => { this.save(); this.click(); this.render(); }; opts.prepend(crowd(box?.count ?? s.sandbox.bots, (n) => { if (box) box.crowd(n); else s.sandbox.bots = n; redo(); }, box ? cap(this.game, "clear") : ""), legs); if (box) opts.prepend(tools(this.game, () => void this.play())); opts.append(switches(this.game, s.sandbox, box, redo));
       if (box) { const g = this.grounds ??= new MapPicker((id) => this.resettle(id)); g.show(s.sandboxMap); k.append(opts, g.root); return k; } }
@@ -467,7 +469,7 @@ export class Menu {
     const s = this.s, rated = this.account.user && this.account.rating && this.account.rating.rd <= PLACED ? this.account.rating : null, mine = rated ? levelForRating(rated.r) : null, sum = h("span", "sum", this.summary());
     const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like." };
     const mode = this.choice("Match", (Object.keys(AGAINST) as Against[]).map((v) => ({ v, label: AGAINST[v], note: notes[v] })), this.against, (v) => { this.against = v; }); mode.classList.add("kinds");
-    const bots = levelPicker("How good they are", s.difficulty, mine, (v) => { s.difficulty = v; this.save(); this.click(); sum.textContent = this.summary(); });
+    const bots = levelPicker("How good they are", s.difficulty, mine, (v) => { s.difficulty = v; this.save(); this.notch(v); sum.textContent = this.summary(); });
     this.maps.show(s.map); if (connected()) this.maps.away(null); else void kept(CATALOGUE.map((m) => m.id)).then((r) => { if (this.game.world) r.add(this.game.world.def.id); this.maps.away(r); });
     const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), sum, button("link", "Look around", () => void this.look())); return ["Against bots", [mode, bots, this.maps.root], foot];
   }
