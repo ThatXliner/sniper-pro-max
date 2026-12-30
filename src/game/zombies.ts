@@ -3,6 +3,7 @@ import type { Block, Collision } from "../engine/world";
 import type { Actor, Hit, Person } from "./actor";
 import { noTags, segSeg } from "./actor";
 import { Bot, animate, collapse, type Cast, type Guise } from "./bots";
+import { Flow } from "./flow";
 import type { Nav } from "./nav";
 import { HITBOX, JOINTS, type Joint, type Rig, type Zone } from "./rig";
 import type { Base, WardPlan } from "./bases";
@@ -84,14 +85,14 @@ const TOLL = 30;
 
 // ---------------------------------------------------------------- when they come
 
-/** Seconds before the first wave, and after which the next one comes whether or not the last is dealt with. The wave from which nothing gets any harder, and the most zombies on the field at once. */
-export const DIRECTOR = { first: 8, cap: 80, plateau: 12, pool: 28 };
-export interface Wave { n: number; /** 0 in the first wave to 1 once they're as fast as they get */ pace: number; /** seconds between one coming and the next */ gap: number; /** seconds of quiet once it's dealt with */ rest: number; pack: Record<ZombieKind, number> }
+/** Seconds before the first wave, and after which the next one comes whether or not the last is dealt with. The wave from which nothing gets any harder, the most zombies on the field at once, and the bodies there are for them, dead ones lying about included. */
+export const DIRECTOR = { first: 8, cap: 80, plateau: 12, crowd: 60, pool: 72 };
+export interface Wave { n: number; /** 0 in the first wave to 1 once they're as fast as they get */ pace: number; /** how many come out of the ground together, and seconds from one lot to the next */ surge: number; gap: number; /** seconds of quiet once it's dealt with */ rest: number; pack: Record<ZombieKind, number> }
 /** What wave `n` is for a crew of this many, counting from 1. Past the plateau every wave is the same one. Everybody past the first brings more of them, and brings them closer together. */
 export function waveOf(n: number, crew = 1): Wave {
   const pace = Math.min(1, (n - 1) / (DIRECTOR.plateau - 1));
   const more = 1 + 0.6 * (crew - 1), of = (k: number) => Math.round(k * more);
-  return { n, pace, gap: mix(2.4, 0.75, pace) / more, rest: mix(12, 5, pace), pack: { walker: of(mix(5, 30, pace)), runner: n < 2 ? 0 : of(mix(1, 11, pace)), bomber: n < 3 ? 0 : of(mix(1, 6, pace)), titan: n < 5 ? 0 : of(pace < 1 ? 1 : 2) } };
+  return { n, pace, surge: of(mix(12, 55, pace)), gap: mix(14, 11, pace) / (1 + 0.15 * (crew - 1)), rest: mix(12, 5, pace), pack: { walker: of(mix(12, 104, pace)), runner: n < 2 ? 0 : of(mix(4, 28, pace)), bomber: n < 2 ? 0 : of(mix(1, 15, pace)), titan: n < 5 ? 0 : of(pace < 1 ? 1 : 2) } };
 }
 /** Who comes in a wave, in the order they come: the kinds dealt out evenly, then shuffled a little so no two waves are alike. */
 export function lineup(w: Wave, roll: () => number): ZombieKind[] {
@@ -148,7 +149,7 @@ export const kindOf = (b: Bot) => kinds.get(b);
 
 /** What one of them is up to. */
 interface Mind {
-  kind: ZombieKind; breed: Breed; speed: number; /** where it's headed, and how far along the way it is */ path: THREE.Vector3[]; step: number; /** what the way was found for */ goal: THREE.Vector3; made: number;
+  kind: ZombieKind; breed: Breed; speed: number; /** what it walks straight at for now, seconds until it looks for the next, and which defences stood when it did */ to: THREE.Vector3; look: number; made: number; /** metres of the way still to go, and the floor under it */ far: number; floor: number; /** seconds until it's out of the ground, out of `RISE` */ rise: number; /** how fast the lot it came with goes while they're all still far off */ march: number;
   /** who it's after */ prey: Person | null; /** seconds until its hands come down again, and until what it carries goes off */ swing: number; fuse: number; /** seconds it stands there not knowing where it is */ dazed: number; /** when it died, on the horde's clock */ fell: number;
   /** it's dead and that has been seen to */ done: boolean; /** metres to one side of the way it keeps, so they don't walk in a line */ lane: number; /** how it gets about, by name in `MOVES` */ move: keyof typeof MOVES; stuck: number;
 }
@@ -164,14 +165,22 @@ export interface HordeHooks {
 }
 const QUIET: HordeHooks = { came() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {} };
 
+/** Metres from where they're going at which a lot that came together breaks into its own paces. Until then the quick ones keep to the crowd, and so does whatever they carry. */
+const CHARGE = 20;
+/** Metres one keeps from another for each of their sizes, and the most that comes to for any two. */
+const GIRTH = 0.42, WIDEST = GIRTH * 4;
+/** Seconds one takes to climb out of the ground. */
+const RISE = 1.3;
+/** Seconds between one's looks at the way ahead. */
+const LOOK = 0.25;
+
 /** How one of them gets from where it is to where it's going. Walking the floor is the only way they know so far; another goes in here by name, and `Horde.gait` picks one for each zombie as it comes. */
 export const MOVES = {
   walk(h: Horde, z: Bot, m: Mind, dt: number) {
-    const to = m.path[m.step]; if (!to) { z.vel.set(0, 0, 0); return; }
-    const dx = to.x - z.pos.x, dz = to.z - z.pos.z, L = Math.hypot(dx, dz); if (L < 0.35 && m.step < m.path.length - 1) { m.step++; return; }
-    const go = Math.min(m.speed * dt, L), ux = L > 1e-4 ? dx / L : 0, uz = L > 1e-4 ? dz / L : 0; z.pos.x += ux * go; z.pos.z += uz * go;
-    const y = h.nav.floor(z.pos); if (y !== null) z.pos.y += THREE.MathUtils.clamp(y - z.pos.y, -9 * dt, 6 * dt); else z.pos.y += THREE.MathUtils.clamp(to.y - z.pos.y, -4 * dt, 4 * dt);
-    z.vel.set(ux * m.speed, 0, uz * m.speed); if (L > 0.05) z.yaw += Math.atan2(Math.sin(Math.atan2(-ux, -uz) - z.yaw), Math.cos(Math.atan2(-ux, -uz) - z.yaw)) * Math.min(1, 6 * dt);
+    const dx = m.to.x - z.pos.x, dz = m.to.z - z.pos.z, L = Math.hypot(dx, dz), pace = m.far > CHARGE ? m.march : m.speed; if (L < 0.35) m.look = 0; if (L < 0.05) { z.vel.set(0, 0, 0); return; }
+    const go = Math.min(pace * dt, L), ux = dx / L, uz = dz / L; z.pos.x += ux * go; z.pos.z += uz * go;
+    z.pos.y += THREE.MathUtils.clamp(h.under(z, m) - z.pos.y, -9 * dt, 6 * dt);
+    z.vel.set(ux * pace, 0, uz * pace); const by = Math.atan2(-ux, -uz) - z.yaw; z.yaw += Math.atan2(Math.sin(by), Math.cos(by)) * Math.min(1, 6 * dt);
   },
 } satisfies Record<string, (h: Horde, z: Bot, m: Mind, dt: number) => void>;
 
@@ -180,11 +189,11 @@ export class Horde implements Cast {
   readonly bots: Bot[] = []; readonly wards: Defenses;
   /** the wave that's on, or the last one that was */ wave = 0; phase: Phase = { at: "rest", left: DIRECTOR.first }; /** seconds anybody has been standing */ clock = 0;
   /** how many have died, and the most there have been at once */ killed = 0; most = 0;
-  private minds = new Map<Bot, Mind>(); private routes = new Map<string, THREE.Vector3[] | null>(); private routed = -1; private now = 0; private blasts: { at: THREE.Vector3; breed: Breed; by: Bot; t: number }[] = [];
+  private minds = new Map<Bot, Mind>(); private flow: Flow; private core: THREE.Vector3; private frame = 0; private row: Bot[] = []; private now = 0; private blasts: { at: THREE.Vector3; breed: Breed; by: Bot; t: number }[] = [];
   /** which way of getting about the next zombie is given. Whoever teaches them another sets this, from how far along the run is */ gait: (kind: ZombieKind, h: Horde) => keyof typeof MOVES = () => "walk";
   /** @param draws somebody is looking, so bodies are posed and lie where they fall */
   constructor(readonly base: Base, private world: Collision, readonly nav: Nav, private people: () => readonly Person[], makeRig: () => Rig, private hooks: HordeHooks = QUIET, private roll: () => number = Math.random, private draws = true) {
-    this.wards = new Defenses(base.wards, world, (i, w, was) => this.hooks.ward(i, w, was));
+    this.wards = new Defenses(base.wards, world, (i, w, was) => this.hooks.ward(i, w, was)); this.flow = new Flow(nav, this.wards.toll); this.core = vec(base.core);
     for (let i = 0; i < DIRECTOR.pool; i++) { const b = new Bot(200 + i, BREEDS.walker.name, 1, makeRig()); turn(b, "walker"); this.bots.push(b); }
   }
   get enemies() { return this.bots; }
@@ -194,14 +203,14 @@ export class Horde implements Cast {
   private standing() { return this.people().filter((p) => p.alive && !p.down); }
   kindOf(b: Bot) { return this.minds.get(b)?.kind ?? "walker"; }
   /** Metres one still has to go to whatever it's after, for anybody working out which to deal with first. */
-  left(b: Bot) { const m = this.minds.get(b); if (!m) return Infinity; let d = 0, at = b.pos; for (let i = m.step; i < m.path.length; i++) { d += Math.hypot(m.path[i]!.x - at.x, m.path[i]!.z - at.z); at = m.path[i]!; } return d; }
+  left(b: Bot) { return this.minds.get(b)?.far ?? Infinity; }
   speedOf(b: Bot) { return this.minds.get(b)?.speed ?? 0; }
 
   update(dt: number) {
     this.now += dt; const up = this.standing();
     // with nobody on their feet, before the first of you is in or while the only one has paused, they all wait
     if (!up.length) { for (const z of this.bots) z.vel.set(0, 0, 0); if (this.draws) this.show(dt); return; }
-    this.clock += dt; this.direct(dt);
+    this.clock += dt; this.frame++; this.flow.aim(up.map((p) => p.pos), this.core, this.wards.version); this.direct(dt);
     let alive = 0; for (const z of this.bots) { const m = this.minds.get(z); if (!m) continue; if (z.alive) { alive++; this.think(z, m, up, dt); } else if (!m.done) this.died(z, m); }
     this.most = Math.max(this.most, alive); this.apart();
     for (let i = this.blasts.length - 1; i >= 0; i--) { const b = this.blasts[i]!; if ((b.t -= dt) <= 0) { this.blasts.splice(i, 1); this.blast(b.at, b.breed.blast!.radius, b.breed.blast!.damage, b.by, b.breed.blast!.breach, b.breed); } }
@@ -215,10 +224,16 @@ export class Horde implements Cast {
     const p = this.phase, alive = this.bots.reduce((n, z) => n + +z.alive, 0);
     if (p.at === "rest") { if ((p.left -= dt) > 0) return; this.next(); return; }
     p.age += dt; p.next -= dt;
-    if (p.queue.length && p.next <= 0 && alive < DIRECTOR.pool) { this.raise(p.queue.shift()!); p.next = this.on.gap; }
+    // a lot at a time, all out of the same ground, and none until there's room for most of one
+    if (p.queue.length && p.next <= 0 && DIRECTOR.crowd - alive >= Math.min(p.queue.length, this.on.surge) * 0.6) { this.surge(p.queue.splice(0, Math.min(this.on.surge, DIRECTOR.crowd - alive))); p.next = this.on.gap; }
     if (p.queue.length) return;
     if (!alive) { const rest = this.on.rest; this.phase = { at: "rest", left: rest }; this.wards.mend(); this.hooks.lull(rest); }
     else if (p.age > DIRECTOR.cap) { this.next(); }
+  }
+  /** Brings up a lot of them together, in a crowd at one of the places they come from. */
+  private surge(kinds: readonly ZombieKind[]) {
+    const gates = this.base.gates, [x, y, z] = gates[Math.floor(this.roll() * gates.length)]!, wide = 1 + Math.sqrt(kinds.length) * 0.75, slow = Math.min(...kinds.map((k) => BREEDS[k]).filter((b) => !b.spots).map((b) => mix(...b.speed, this.on.pace)));
+    kinds.forEach((kind) => { const a = this.roll() * Math.PI * 2, d = wide * Math.sqrt(this.roll()), b = this.raise(kind, this.nav.footing(P.set(x + Math.cos(a) * d * 1.5, y, z + Math.sin(a) * d), 8)); if (!b) return; const m = this.minds.get(b)!; m.rise = RISE * (1 + this.roll()); if (Number.isFinite(slow)) m.march = Math.min(m.speed, slow * (0.96 + 0.14 * this.roll())); });
   }
   /** Stands one of a kind up, out at one of the places they come from or at `where`. Null when every body is in use. */
   raise(kind: ZombieKind, where?: THREE.Vector3) {
@@ -226,29 +241,24 @@ export class Horde implements Cast {
     let z: Bot | null = null, since = Infinity; for (const b of this.bots) { const m = this.minds.get(b); if (b.alive || (m && !m.done)) continue; const t = m?.fell ?? -1; if (t < since) { since = t; z = b; } } if (!z) return null;
     const breed = BREEDS[kind], g = this.base.gates[Math.floor(this.roll() * this.base.gates.length)]!, at = where?.clone() ?? this.nav.footing(new THREE.Vector3(g[0] + (this.roll() - 0.5) * 5, g[1], g[2] + (this.roll() - 0.5) * 5), 8), w = waveOf(this.wave);
     turn(z, kind); z.life++; z.alive = true; z.hp = breed.hp; z.pos.copy(at); z.vel.set(0, 0, 0); z.yaw = Math.atan2(-(this.base.core[0] - at.x), -(this.base.core[2] - at.z)); z.flinch = z.recoil = 0; z.credit.settle(z, z); z.wound = null;
-    this.minds.set(z, { kind, breed, speed: mix(breed.speed[0], breed.speed[1], w.pace) * (0.92 + 0.16 * this.roll()), path: [], step: 0, goal: new THREE.Vector3(Infinity, 0, 0), made: -1, prey: null, swing: 0, fuse: -1, dazed: 0, fell: 0, done: false, lane: (this.roll() - 0.5) * 1.4, move: this.gait(kind, this), stuck: 0 });
-    this.hooks.came(z, kind); if (this.draws) { z.rig.setVisible(true); animate(z, Infinity, () => {}); } return z;
+    const speed = mix(breed.speed[0], breed.speed[1], w.pace) * (0.92 + 0.16 * this.roll()); this.minds.set(z, { kind, breed, speed, to: at.clone(), look: 0, made: -1, far: this.flow.left(this.nav.at(at.x, at.y, at.z)), floor: at.y, rise: where ? 0 : RISE, march: speed, prey: null, swing: 0, fuse: -1, dazed: 0, fell: 0, done: false, lane: (this.roll() - 0.5) * 1.4, move: this.gait(kind, this), stuck: 0 });
+    if (!this.row.includes(z)) this.row.push(z); this.hooks.came(z, kind); if (this.draws) { z.rig.setVisible(true); animate(z, Infinity, () => {}); } return z;
   }
-  /** The way from `a` to `b` with the defences as they stand. Many of them ask for the same one. */
-  private route(a: THREE.Vector3, b: THREE.Vector3) {
-    if (this.routed !== this.wards.version) { this.routes.clear(); this.routed = this.wards.version; }
-    const q = (n: number) => Math.round(n / 2), key = `${q(a.x)},${q(a.y)},${q(a.z)}>${q(b.x)},${q(b.y)},${q(b.z)}`; let r = this.routes.get(key);
-    if (r === undefined) { r = this.nav.path(a, b, this.wards.toll); this.routes.set(key, r); if (this.routes.size > 600) this.routes.delete(this.routes.keys().next().value!); }
-    return r;
+  /** Finds the next place on the way for one to walk straight at. */
+  private aim(z: Bot, m: Mind) {
+    if ((m.look > 0 && m.made === this.wards.version)) return; m.look = LOOK; m.made = this.wards.version; let c = this.nav.at(z.pos.x, m.floor, z.pos.z); if (c < 0) c = this.nav.nearest(z.pos); if (c < 0) return;
+    m.far = this.flow.left(c); if (!this.flow.ahead(c, m.lane, m.to) && m.prey) m.to.copy(m.prey.pos);
   }
-  private head(z: Bot, m: Mind, to: THREE.Vector3) {
-    if (m.made === this.wards.version && m.goal.distanceToSquared(to) < 9 && m.step < m.path.length) return;
-    const r = this.route(z.pos, to) ?? this.route(z.pos, vec(this.base.core)); m.goal.copy(to); m.made = this.wards.version; m.step = 0;
-    // each keeps a little to one side of the way, except at the end of it
-    m.path = (r ?? [to]).map((p, i, all) => { if (i === all.length - 1) return p.clone(); const n = all[i + 1]!, dx = n.x - p.x, dz = n.z - p.z, L = Math.hypot(dx, dz) || 1, q = new THREE.Vector3(p.x - (dz / L) * m.lane, p.y, p.z + (dx / L) * m.lane); return this.nav.open(p, q) ? q : p.clone(); });
-  }
+  /** How high the floor is under one. Asking the map itself costs a ray, so each asks every few steps and goes by its last answer in between. */
+  under(z: Bot, m: Mind) { if ((this.frame + z.id) % 4 === 0) { const c = this.nav.at(z.pos.x, m.floor, z.pos.z); m.floor = this.nav.floor(P.set(z.pos.x, m.floor, z.pos.z)) ?? (c >= 0 ? this.nav.y[c]! : m.floor); } return m.floor; }
   private think(z: Bot, m: Mind, up: readonly Person[], dt: number) {
-    const b = m.breed, w = this.wards; m.swing -= dt;
+    const b = m.breed, w = this.wards; m.swing -= dt; m.look -= dt;
+    if (m.rise > 0) { m.rise -= dt; z.vel.set(0, 0, 0); z.pos.y = m.floor - 1.95 * b.scale * THREE.MathUtils.smoothstep(m.rise, 0, RISE); return; }
     if (m.dazed > 0 && m.fuse < 0) { m.dazed -= dt; z.vel.set(0, 0, 0); return; }
     if (m.fuse >= 0) { z.vel.set(0, 0, 0); if ((m.fuse -= dt) <= 0) this.slay(z, z.pos, new THREE.Vector3(0, 1, 0)); return; }
     // they all go for the nearest of you. What a bomber carries is for the first defence in its way, and for you only once nothing is
-    let prey: Person | null = null, pd = Infinity; for (const p of up) { const d = p.pos.distanceToSquared(z.pos); if (d < pd) { pd = d; prey = p; } } m.prey = prey;
-    const goal = prey ? prey.pos : P.set(...this.base.core), at = w.against(z.pos, 1.15), barred = at >= 0 && this.blocked(z, m, at);
+    let prey: Person | null = null, pd = Infinity; for (const p of up) { const d = p.pos.distanceToSquared(z.pos); if (d < pd) { pd = d; prey = p; } } m.prey = prey; this.aim(z, m);
+    const at = w.against(z.pos, 1.15), barred = at >= 0 && this.blocked(z, m, at);
     if (b.blast && (barred || (!!prey && pd < 2.2 ** 2))) { m.fuse = b.blast.fuse; this.hooks.armed(z); return; }
     if (prey && b.swipe && pd < b.swipe.reach ** 2 && Math.abs(prey.pos.y - z.pos.y) < 2.2 * b.scale) {
       z.vel.set(0, 0, 0); z.yaw = Math.atan2(-(prey.pos.x - z.pos.x), -(prey.pos.z - z.pos.z));
@@ -257,16 +267,19 @@ export class Horde implements Cast {
     }
     // a defence in the way is beaten on until it gives
     if (barred) { z.vel.set(0, 0, 0); if (m.swing <= 0) { m.swing = 0.9; z.recoil = 1; } w.hurt(at, b.pound * dt); return; }
-    this.head(z, m, goal); const was = P.copy(z.pos); MOVES[m.move](this, z, m, dt);
+    const wx = z.pos.x, wz = z.pos.z; MOVES[m.move](this, z, m, dt);
     // somewhere it can't get out of: it starts again from where it came in
-    if (z.pos.distanceToSquared(was) < (m.speed * dt * 0.2) ** 2) { if ((m.stuck += dt) > 6) { m.stuck = 0; m.made = -1; if (m.path.length <= 1) z.pos.copy(this.nav.footing(vec(this.base.gates[0]!), 8)); } } else m.stuck = 0;
+    if (Math.hypot(z.pos.x - wx, z.pos.z - wz) < m.march * dt * 0.2) { if ((m.stuck += dt) > 6) { m.stuck = 0; m.look = 0; if (m.far > 500) { z.pos.copy(this.nav.footing(vec(this.base.gates[0]!), 8)); m.floor = z.pos.y; } } } else m.stuck = 0;
   }
   /** Whether the defence it's up against is between it and where it's going. */
-  private blocked(z: Bot, m: Mind, i: number) { const to = m.path[m.step] ?? m.goal, { block: b, at } = this.wards.list[i]!, side = (p: THREE.Vector3) => (p.z - at.z) * b.ux - (p.x - at.x) * b.uz; return side(z.pos) * side(to) <= 0 || this.wards.gap(i, to) < 1.2 || this.wards.gap(i, z.pos) < 0.5; }
+  private blocked(z: Bot, m: Mind, i: number) { const to = m.to, { block: b, at } = this.wards.list[i]!, side = (p: THREE.Vector3) => (p.z - at.z) * b.ux - (p.x - at.x) * b.uz; return side(z.pos) * side(to) <= 0 || this.wards.gap(i, to) < 1.2 || this.wards.gap(i, z.pos) < 0.5; }
   /** Keeps them from standing in one another. */
   private apart() {
-    const zs = this.bots; for (let i = 0; i < zs.length; i++) { const a = zs[i]!; if (!a.alive) continue; for (let k = i + 1; k < zs.length; k++) { const b = zs[k]!; if (!b.alive) continue; const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d2 = dx * dx + dz * dz, r = 0.42 * (BREEDS[this.kindOf(a)].scale + BREEDS[this.kindOf(b)].scale); if (d2 >= r * r || d2 < 1e-6 || Math.abs(a.pos.y - b.pos.y) > 2) continue; const d = Math.sqrt(d2), push = (r - d) * 0.5 / d; P.set(a.pos.x - dx * push, a.pos.y, a.pos.z - dz * push); V.set(b.pos.x + dx * push, b.pos.y, b.pos.z + dz * push); if (this.nav.open(a.pos, P)) { a.pos.x = P.x; a.pos.z = P.z; } if (this.nav.open(b.pos, V)) { b.pos.x = V.x; b.pos.z = V.z; } } }
+    // in order from west to east, each only has to look as far east as the widest pair could touch. The order hardly changes from one step to the next, so putting it right costs next to nothing
+    const zs = this.row; let n = 0; for (const z of zs) if (z.alive) zs[n++] = z; zs.length = n; for (let i = 1; i < n; i++) { const z = zs[i]!; let k = i - 1; for (; k >= 0 && zs[k]!.pos.x > z.pos.x; k--) zs[k + 1] = zs[k]!; zs[k + 1] = z; }
+    for (let i = 0; i < n; i++) { const a = zs[i]!, ma = this.minds.get(a)!; for (let k = i + 1; k < n; k++) { const b = zs[k]!, dx = b.pos.x - a.pos.x; if (dx > WIDEST) break; const dz = b.pos.z - a.pos.z; if (dz > WIDEST || dz < -WIDEST) continue; const mb = this.minds.get(b)!, d2 = dx * dx + dz * dz, r = GIRTH * (ma.breed.scale + mb.breed.scale); if (d2 >= r * r || d2 < 1e-6 || Math.abs(ma.floor - mb.floor) > 2) continue; const d = Math.sqrt(d2), push = ((r - d) * 0.5) / d; this.nudge(a, ma, -dx * push, -dz * push); this.nudge(b, mb, dx * push, dz * push); } }
   }
+  private nudge(z: Bot, m: Mind, x: number, z2: number) { if (this.nav.at(z.pos.x + x, m.floor, z.pos.z + z2, 0.6) >= 0) { z.pos.x += x; z.pos.z += z2; } }
   /** One has died, however it happened: what it carried goes off where it fell. */
   private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now; this.killed++; if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
   private slay(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor = z) { if (!z.alive) return; z.hurt({ zone: "torso", point: at.clone(), dir, damage: 1e5, from: by, weapon: BREEDS.bomber.weapon, distance: 0, tags: { ...noTags(), by: "blast" } }); this.hooks.fell(z, at, dir); }

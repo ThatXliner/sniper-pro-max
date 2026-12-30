@@ -7,7 +7,7 @@ export interface Fixture { id: string; kind: "station" | "turret"; at: V3; yaw: 
 /** A place to defend on one map. */
 export interface Base {
   map: string; /** the middle of it, where zombies go with nobody left to go for */ core: V3; /** where the defenders start */ spawns: V3[];
-  /** where zombies come from */ gates: V3[]; wards: WardPlan[]; /** named places for gun stations and turrets */ fixtures: Fixture[];
+  /** where zombies come from */ gates: V3[]; wards: WardPlan[]; /** the ways a behemoth can come, from where it rises to where it stops to batter the walls: it's too big for the ones the rest take */ lanes: V3[][]; /** named places for gun stations and turrets */ fixtures: Fixture[];
   /** where one sniper sees the most of the ways in */ perch: V3;
 }
 const WARD_HP = 1000;
@@ -24,6 +24,7 @@ export const BASES: Record<string, Base> = {
       { id: "watergate", name: "Water gate", at: [-34.7, -3.2, 34], yaw: Math.PI / 2, wide: 1.75, tall: 3.5, hp: WARD_HP },
       { id: "postern", name: "Postern", at: [34.7, 0, 38], yaw: Math.PI / 2, wide: 1.1, tall: 2.6, hp: WARD_HP },
     ],
+    lanes: [[[0, 0, -82], [0, 0, -62], [1, 0, -34], [0, 0, -12]], [[18, 0, -78], [20, 0, -58], [21, 0, -34], [22, 0, -12.5]], [[-20, 0, -76], [-13, 0, -52], [-11, 0, -30], [-12, 0, -13]]],
     fixtures: [
       { id: "yard", kind: "station", at: [3.5, 0, 13.5], yaw: Math.PI }, { id: "inn", kind: "station", at: [-12, 0, 30], yaw: Math.PI / 2 }, { id: "keep", kind: "station", at: [3, 0, 42], yaw: 0 },
       { id: "tooth", kind: "turret", at: [22, 7, 1.3], yaw: 0 }, { id: "gatehouse", kind: "turret", at: [0, 10.5, 0], yaw: 0 }, { id: "west-wall", kind: "turret", at: [-15.5, 7, 1.3], yaw: 0 },

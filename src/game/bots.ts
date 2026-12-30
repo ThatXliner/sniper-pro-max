@@ -73,7 +73,7 @@ export class Bot implements Actor {
   /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99; /** where somebody stood it. It holds that spot and comes back to it */ home: { at: THREE.Vector3; yaw: number } | null = null;
   /** legs like yours, the same at every level. A puppet has none: somebody else's move it */ feet: Feet | null = null;
   /** nobody is playing, so it stands in for a person: another bot's rounds hit it as hard as they would you */ stands = false;
-  /** what this room does to a gun, and to a hit on whoever's holding it */ ruled: (g: Rifle) => Rifle = (g) => g; strike: (h: Hit) => number = (h) => h.damage;
+  /** what this room does to a gun, and to a hit on whoever's holding it */ ruled: (g: Rifle) => Rifle = (g) => g; strike: (h: Hit) => number = (h) => h.damage; /** told of every hit it takes, for a body that keeps count of its parts */ marked: ((h: Hit) => void) | null = null;
   /** seconds since they last called up a wall of ice */ hauled = 9;
   constructor(readonly id: number, readonly name: string, readonly team: 0 | 1, readonly rig: Rig) { rig.setVisible(false); }
   /** What its body is doing, by the names in tape.ts. */
@@ -113,7 +113,7 @@ export class Bot implements Actor {
   }
   hurt(h: Hit) {
     if (!this.alive) return false;
-    const full = h.from.human || this.stands, dealt = this.strike(h) * (full ? 1 : 0.34); this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
+    const full = h.from.human || this.stands, dealt = this.strike(h) * (full ? 1 : 0.34); this.marked?.(h); this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
     if (this.hp > 0) return false;
     this.alive = false; this.deaths++; this.hang = 0; if (this.guise) { this.guise.fall(this, h); return true; } const blunt = h.tags?.by === "blunt";
     this.rig.startRagdoll(full ? this.vel.clone().addScaledVector(h.dir, blunt ? 4.2 : h.zone === "head" ? 3.2 : 2.2).add(new THREE.Vector3(0, blunt ? 1.8 : h.zone === "head" ? 1.6 : 0.8, 0)) : this.vel, h.point, h.dir.clone().multiplyScalar(full ? (h.zone === "head" ? 13 : blunt ? 12 : 9) : 3).add(new THREE.Vector3(0, !full ? 0.8 : h.zone === "head" || blunt ? 2.6 : 1.4, 0)));

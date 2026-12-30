@@ -39,7 +39,7 @@ describe("how hard it gets", () => {
   });
   test("more of you bring more of them", () => { expect(waveOf(8, 4).pack.walker).toBeGreaterThan(waveOf(8, 1).pack.walker); expect(waveOf(8, 4).gap).toBeLessThan(waveOf(8, 1).gap); });
   test("a perfect Scout alone is never even touched, two hours in", () => {
-    for (const seed of [1, 2]) { const o = survive(f, scout, PERFECT, 7200, seed); expect(o).toMatchObject({ held: true, took: 0, fell: 0 }); expect(o.wave).toBeGreaterThan(DIRECTOR.plateau * 4); expect(o.spare).toBeGreaterThan(3); }
+    for (const seed of [1, 2]) { const o = survive(f, scout, PERFECT, 7200, seed); expect(o).toMatchObject({ held: true, took: 0, fell: 0 }); expect(o.wave).toBeGreaterThan(DIRECTOR.plateau * 4); expect(o.wards).toBeGreaterThan(0.5); }
   });
   test("somebody who lands six in ten is got in the end", () => { for (const seed of [1, 2, 3]) expect(survive(f, scout, { soft: 0.6, react: 0.5, swing: 0.45 }, 7200, seed).held).toBe(false); });
 });
