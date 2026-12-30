@@ -112,12 +112,12 @@ const scoped = RIFLES.filter((r) => picture(r) && !r.throws);
 const STONE = 0.42 / 0.1, PARTITION = 0.25 / 0.12, SLANT = 1 / Math.cos(Math.PI / 4);
 
 describe("Intervention: the plain sniper, the same near or far until it tires", () => {
-  test("one body shot kills from point blank out to about 110 m, and a body takes two past that", () => {
-    for (const m of [0, 10, 40, 75, 100]) expect(takes("intervention", "torso", m)).toBe(1);
-    for (const m of [120, 150, 290]) expect(takes("intervention", "torso", m)).toBe(2);
+  test("one body shot kills from point blank out to about 165 m, and a body takes two past that", () => {
+    for (const m of [0, 10, 40, 100, 160]) expect(takes("intervention", "torso", m)).toBe(1);
+    for (const m of [175, 200, 290]) expect(takes("intervention", "torso", m)).toBe(2);
   });
   test("its damage holds steady and then only falls away, and a head dies to one round anywhere", () => {
-    const r = rifle("intervention"); expect(fade(r, 0)).toBe(fade(r, 75)); expect(fade(r, 150)).toBeLessThan(fade(r, 50));
+    const r = rifle("intervention"); expect(fade(r, 0)).toBe(fade(r, 100)); expect(fade(r, 200)).toBeLessThan(fade(r, 50));
     for (const m of EVERY) expect(takes("intervention", "head", m)).toBe(1);
   });
   test("past the AWP's reach and out to about 80 m it kills a body sooner than any other scoped gun", () => { for (const m of [60, 70, 80]) for (const r of scoped) if (r.id !== "intervention") expect(body("intervention", m)).toBeLessThan(ttk(r, "torso", m)); });
