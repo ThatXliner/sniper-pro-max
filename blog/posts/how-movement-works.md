@@ -1,8 +1,8 @@
 ---
 title: How movement works, and how it compares to other shooters
-date: 2026-12-29
+date: 2026-12-30
 description: Thirteen rules for the ground, slides, the air and walls, where every fancy move comes from, and how it stacks up against Quake, Counter-Strike, Titanfall, Apex, Black Ops 6, Valorant, Phantom Forces and Ultrakill.
-draft: true
+draft: false
 ---
 
 I rewrote the movement in December, and this post walks through how it works now: the rules, the moves that come out of them, a couple of bugs I ran into, and how it compares to the shooters I've played and borrowed from. All the numbers come from scripted inputs that I ran through the real player code, so they're right at the time of writing, though a rebalance will probably move some of them.
