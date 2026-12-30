@@ -1009,27 +1009,6 @@ def soldier():
     for part in dish: g(turned(turned(part, (0, 0, 0), 55), D, 35, "Z"), "chest")
     g(turned(box((0, 0, 0), (.085, .06, .016), "black", .004), (-.455, -.002, 1.16), -47, "Y"), "foreArmL")
 
-    # ---- Gust: light. Two fans to go up on, and a glider furled on its two spars to come down on
-    kit[0] = "updraft"
-    shell([((0, -.012, 1.7), (0, -.012, 1.715), .116, .114), ((0, -.03, 1.63), (0, -.02, 1.68), .106, .11)], "vest", ((0, .17, 1.585), (.4, .25, .17)), 800)
-    # goggles: one frame, two lenses and the strap that holds them on
-    ring(1.66, .118, .124, .005, "black", "head", wide=.024); g(box((0, .104, 1.66), (.176, .034, .064), "black", .012), "head")
-    for sx, s in sides:
-        g(egg((sx * .043, .12, 1.66), (.03, .008, .02), "visor", 10), "head")
-        g(box((sx * .108, -.005, 1.61), (.02, .08, .09), "vest", .008), "head")
-        g(hose([torso(sx * 35, 1.22, .008), torso(sx * 35, 1.35, .008), torso(sx * 36, 1.45, .008), (sx * .13, .05, 1.5), (sx * .135, 0, 1.52), (sx * .13, -.05, 1.5), torso(sx * 150, 1.44, .008)], .006, "black", 6, wide=.04, about=over), "chest")
-        # a fan in a deep shroud, facing back and a little down, so you see the blades from behind
-        C = (sx * .115, -.285, 1.2); fan = [band(circle(.08, 0, 16), -.06, .06, .022, "helmet"), rod((0, -.06, 0), (0, -.045, 0), .09, .09, "black", 16), rod((0, -.045, 0), (0, .05, 0), .03, .01, "steel", 8)]
-        fan += [turned(box((.047, .012, 0), (.066, .006, .036), "steel", 0), (0, 0, 0), i * 60, "Y") for i in range(6)]
-        for part in fan: g(turned(part, C, 200), "chest")
-        # a spar on a hinge, with the cloth rolled along it and tied down
-        A, Z = Vector((sx * .07, -.25, 1.32)), Vector((sx * .33, -.42, 1.84)); at = lambda k: A + (Z - A) * k; g(rod(A, Z, .012, .01, "steel", 6), "chest"); g(egg(Z, (.018, .018, .018), "steel", 8), "chest"); g(box(A, (.05, .05, .05), "black", .008), "chest")
-        g(rod(at(.08), at(.84), .04, .022, "cloth", 10), "chest")
-        for k in (.18, .45, .72): g(rod(at(k - .012), at(k + .012), .045 - .024 * k, .045 - .024 * k, "black", 10, 0), "chest")
-    g(box((0, -.2, 1.3), (.22, .11, .3), "vest", .02), "chest"); g(hose([torso(a, 1.3, .008) for a in range(0, 360, 25)], .006, "black", 6, wide=.04, closed=True), "chest"); belt()
-    ring(1.545, .1, .09, .034, "cloth", "chest", seg=7)
-    g(sheet([[(-.035, -.1, 1.56), (.035, -.1, 1.56)], [(-.045, -.17, 1.52), (.04, -.17, 1.52)], [(-.055, -.265, 1.45), (.03, -.265, 1.455)], [(-.065, -.268, 1.3), (.02, -.268, 1.32)]], "cloth", .012), "chest")
-
     arm = bpy.data.armatures.new("rig"); ao = bpy.data.objects.new("rig", arm); bpy.context.collection.objects.link(ao)
     bpy.context.view_layer.objects.active = ao; bpy.ops.object.mode_set(mode="EDIT")
     parent = {"spine": "hips", "chest": "spine", "head": "chest"}
