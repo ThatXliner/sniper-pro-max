@@ -340,7 +340,7 @@ const climbing = (fail: Fail): Judge => {
 };
 
 export const LESSONS: Lesson[] = [
-  { id: "sprint", group: "Movement", name: "Sprint", blurb: "Run instead of walk.", at: "field", say: (k) => `Hold ${k("forward")} and ${k("sprint")} to run.`, watch: () => hold(1.2, ({ p, held }) => held("sprint") && held("forward") && p.move.at === "ground" && p.speed > RUNNING) },
+  { id: "sprint", group: "Movement", name: "Sprint", blurb: "Run instead of walk.", at: "field", say: (k) => `Hold ${k("forward")} and ${k("sprint")} to run.`, watch: () => hold(0.3, ({ p, held }) => held("sprint") && held("forward") && p.move.at === "ground" && p.speed > RUNNING) },
   { id: "slide", group: "Movement", name: "Slide", blurb: "Drop low and keep your speed.", at: "field", say: (k) => `Sprint, then tap ${k("slide")} to slide.`, watch: () => once("slide") },
   {
     id: "hop", group: "Movement", name: "Jump out of a slide", blurb: "Take the slide's speed into the air.", at: "field", say: (k) => `Slide, get up with ${k("sprint")} while it's still fast, and jump with ${k("jump")} straight away. You keep the slide's speed in the air. ${k("jump")} in a slide gets you up too, so pressing it twice works.`, beats: [BEAT.slide, BEAT.up, BEAT.hopOut],
