@@ -413,7 +413,7 @@ export const rifleOf = (l: Loadout) => GUNS.find((r) => r.id === l.rifle) ?? RIF
 /** How Highlights lists them: the shelf's own order, by date either way, or by name. */
 export const ORDERS = ["best", "new", "old", "name"] as const; export type Order = (typeof ORDERS)[number];
 export interface Settings {
-  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** ids of the tutorial lessons you've done */ lessons: string[]; /** you've opened the Tutorial page, so its tab stops flashing */ toured: boolean;
+  /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** ids of the tutorial lessons you've done */ lessons: string[]; /** you've opened the Tutorial page, so its tab stops flashing */ toured: boolean; /** you've been told, in your first public match, what comes after it */ loopTold: boolean;
   tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; /** how good the bots are in a match you watch, apart from the ones you play */ watch: Difficulty; map: string; /** what other people call you */ name: string; /** the code of the private game you play in */ code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; /** use the OS pointer speed and acceleration instead of raw mouse counts; off by default since Chrome adds false jumps to adjusted input */ systemMouse: boolean; /** whether a roll of the wheel or each click of it is one swap or zoom step */ wheel: Wheel; volume: number; music: number; /** how much of the picture is drawn, a level for each control */ graphics: Graphics; /** the game picks the levels itself, by how smoothly it runs. Off once you pick a preset */ auto: boolean; /** the levels you picked with that on, which it leaves alone */ pins: Pins; /** what it found out, by graphics card and screen */ tuned: Record<string, Tuned>;
   /** only the actions this player changed */ keys: Partial<Keys>;
@@ -422,7 +422,7 @@ export interface Settings {
 /** The view everybody starts with, in vertical degrees. Bots see as much as this shows */
 export const VIEW = 80;
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, lessons: [], toured: false, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, watch: "sweaty", map: "souk", name: "", code: "",
+  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, lessons: [], toured: false, loopTold: false, tool: "grapple", legs: "classic", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, watch: "sweaty", map: "souk", name: "", code: "",
   sens: 1, scopeSens: 1, view: VIEW, systemMouse: false, wheel: "kinetic", volume: 0.8, music: 0.45, graphics: PRESETS.high, auto: true, pins: {}, tuned: {}, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, fps: false, shake: 1, speedFx: false, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */

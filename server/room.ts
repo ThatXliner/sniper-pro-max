@@ -16,10 +16,12 @@ import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
 import { FALL, WALL, Walls, owner } from "../src/game/wall";
 import { AGAIN, BREAK, EVERY, GRACE, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Seat, type Team, type Up, type V } from "../src/net/protocol";
 import { LIVE, botsFor, fresh, mend, playable, strike, type Rules } from "../src/net/rules";
+import { BETWEEN, stepAt } from "../src/net/poll";
 import { cardOf } from "../src/world/catalogue";
 import type { MapDef } from "../src/world/kit";
 import type { Rated } from "../src/net/glicko";
 import { Ledger, judge, record } from "./verify";
+import { Ballots, type Closed, type Rotation } from "./rotation";
 
 /** A map as the server needs it. Shared by every room that plays on it. */
 export interface Ground { def: MapDef; collision: Collision; nav: Nav; soldier: THREE.Object3D; /** glass that can be broken */ panes?: readonly Sheet[] }
@@ -34,6 +36,11 @@ const ARRIVE = 60;
 const SPOT = 2.5;
 /** Settles a ranked match in the ratings, once however often it's asked. */
 export type Rate = (winner: number, loser: number) => { winner: Rated; loser: Rated };
+/** What a public room needs to go from one map to the next by a vote between matches. */
+export interface Loop { /** the number people see */ id: string; grounds: (map: string) => Promise<Ground>; rotation: Rotation; /** keeps a finished vote */ save: (c: Closed) => void }
+/** Seconds between telling everyone how a vote stands, however fast the votes come. */
+const TALLY = 0.25;
+
 /** The most one message may take off a wall: a whole part, which a grenade beside it does. */
 const DENT = WALL.hp;
 
@@ -70,11 +77,12 @@ export class Room {
   people: Guest[] = []; squad!: Squad; score: [number, number] = [0, 0]; clock = 0; /** seconds of the break left, 0 while playing */ rest = 0;
   /** what the owner of a private room has set, or what an open one always is */ rules: Rules; /** who holds a private room's rules: whoever has been in it longest */ owner: Guest | null = null; /** a private room's people are in the lobby, not a match */ lobby: boolean;
   private bullets!: Bullets; private smoke!: Smoke; private walls!: Walls; /** the map and this room's walls on it */ private world!: Collision; /** panes that have gone since the round began, where each was hit and which way */ private panes = new Map<number, [V, V]>(); /** seconds this room has run */ now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000; /** the two who play a ranked match, and what settles it */ private match: { users: [number, number]; rate: Rate; born: number } | null = null; /** both have arrived and it has begun */ private begun = false; /** it has been settled */ done = false; /** a map for the lobby is being built */ private laying = false;
+  /** a public room's say on the maps, between matches */ private ballots: Ballots | null = null; /** the map the vote picked, once it's built */ private coming: Ground | null = null; /** when everyone was last told how the vote stands */ private tallied = 0;
   /** `grounds` makes it private: a lobby where the owner picks the map and the rules, and starts the match. */
-  constructor(readonly key: string, public ground: Ground, difficulty: Difficulty = "normal", readonly kind: Kind = "live", private grounds?: (map: string) => Promise<Ground>) {
+  constructor(readonly key: string, public ground: Ground, difficulty: Difficulty = "normal", readonly kind: Kind = "live", private grounds?: (map: string) => Promise<Ground>, readonly loop?: Loop) {
     const k = RULES[kind], side = { seats: k.seats, bots: kind !== "ranked" };
     this.rules = grounds ? fresh(ground.def.id, difficulty) : { ...structuredClone(LIVE), map: ground.def.id, skill: difficulty, sides: [{ ...side }, { ...side }], goal: k.goal, limit: k.limit };
-    this.lobby = !!grounds; if (!this.lobby) this.arena();
+    this.lobby = !!grounds; if (!this.lobby) this.arena(); loop?.rotation.play(ground.def.id);
   }
   /** Builds the map's world and everybody in it who isn't a person, from the rules as they stand. */
   private arena() {
@@ -103,6 +111,8 @@ export class Room {
   /** The map the rules ask for is the one that's laid out. In a lobby it takes a moment after the owner picks another. */
   get ready() { return this.ground.def.id === this.rules.map; }
   get ranked() { return this.kind === "ranked"; }
+  /** A public room's number, or "" for any other. */
+  get id() { return this.loop?.id ?? ""; }
   /** Open to anyone: its bots are a lobby of Normal players with a few sweats, not one level. */
   get open() { return this.kind === "live" && !this.grounds; }
   /** Nobody is coming and nobody is left, so the room can go. */
@@ -133,13 +143,13 @@ export class Room {
     if (this.ranked && this.full && !this.begun) { this.begun = true; this.fresh(); }
     return g;
   }
-  private hello(g: Guest): Down { return { t: "welcome", id: g.id, team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), panes: this.lobby ? [] : [...this.panes].map(([i, [p, d]]) => [i, ...p, ...d]), rest: r2(this.rest === Infinity ? 0 : this.rest), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby, ready: this.ready } } : {}) }; }
+  private hello(g: Guest): Down { return { t: "welcome", id: g.id, team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), panes: this.lobby ? [] : [...this.panes].map(([i, [p, d]]) => [i, ...p, ...d]), rest: r2(this.rest === Infinity ? 0 : this.rest), map: this.ground.def.id, ...(this.loop ? { room: this.loop.id } : {}), ...(this.ballots ? { poll: this.ballots.poll } : {}), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby, ready: this.ready } } : {}) }; }
   private welcome(g: Guest) { g.send(this.hello(g)); }
   leave(g: Guest) {
     const i = this.people.indexOf(g); if (i < 0) return;
     // somebody in a ranked match who drops out keeps their seat for a while
     if (this.match && !this.done) { g.gone = this.now; g.send = () => {}; this.away(g); return; }
-    this.people.splice(i, 1); if (!this.lobby) for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.fill(g.team); this.tell({ t: "seats", seats: this.seats() });
+    this.people.splice(i, 1); this.ballots?.drop(g.id); if (!this.lobby) for (const b of this.squad.bots) if (b.target === g) { b.target = null; b.seen = false; } this.fill(g.team); this.tell({ t: "seats", seats: this.seats() });
     if (g === this.owner) { this.owner = this.people[0] ?? null; if (this.grounds) this.post(); }
   }
   /** Tells everyone how a private room stands. */
@@ -169,16 +179,47 @@ export class Room {
   private settle() {
     if (this.rest || !settled(this.rules, ...this.score, this.clock)) return;
     if (this.ranked) { this.conclude(this.match!.users[this.score[0] > this.score[1] ? 0 : 1], "score"); return; }
-    this.rest = BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score }); for (const g of this.people) g.alive = false; }
+    this.rest = this.loop ? BETWEEN : BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score, rest: this.rest }); for (const g of this.people) g.alive = false;
+    if (this.loop) { this.ballots = new Ballots(this.ground.def.id); this.coming = null; this.vote(); }
+  }
   private begin() { this.panes.clear(); this.rest = this.clock = this.quiet = 0; this.score = [0, 0]; for (const a of [...this.people, ...this.squad.bots]) a.kills = a.assists = a.deaths = 0; for (const g of this.people) { g.diedAt = -Infinity; g.paused = false; } this.tell({ t: "round" }); this.tell({ t: "seats", seats: this.seats() }); }
   /** A ranked match is over, and `winner`, an account, took it. The rating moves, each player is told what it did, and nothing more is played. */
   private conclude(winner: number, why: "score" | "forfeit") {
     const m = this.match!, loser = m.users.find((u) => u !== winner)!, out = m.rate(winner, loser); this.done = true; this.rest = Infinity; this.bullets.clear();
     for (const g of this.people) { const won = g.user === winner, o = won ? out.winner : out.loser; g.send({ t: "rated", won, change: o.change, r: o.r, rd: o.rd, wins: o.wins, losses: o.losses, why }); }
-    this.tell({ t: "over", score: this.score }); for (const g of this.people) g.alive = false;
+    this.tell({ t: "over", score: this.score, rest: 0 }); for (const g of this.people) g.alive = false;
     // somebody who dropped out has nobody to leave from
     this.people = this.people.filter((g) => g.gone === null);
   }
+  /** Tells everyone how the vote stands. */
+  private vote() { const b = this.ballots; if (!b) return; b.dirty = false; this.tallied = this.now; this.tell({ t: "poll", poll: b.poll, rest: r2(this.rest) }); }
+  /** Somebody's thumb on the map just played, until the vote on the next one closes, or on a map on offer while that vote is open. */
+  private ballot(g: Guest, m: Extract<Up, { t: "rate" | "pick" }>) {
+    const b = this.ballots; if (!b || stepAt(this.rest) === "next") return;
+    if (m.t === "rate") b.rate(g.id, m.v); else b.pick(g.id, m.map, m.v);
+  }
+  /** A public room's break: the results, then the vote, then a countdown on the map it picked, which waits for that map to be built. */
+  private between(dt: number) {
+    const b = this.ballots!, was = stepAt(this.rest); this.rest = Math.max(this.rest - dt, this.coming ? 0 : 1e-3); const now = stepAt(this.rest);
+    if (was === "results" && now !== "results") { b.offered = this.loop!.rotation.offer(); this.vote(); }
+    else if (was === "vote" && now === "next") { this.close(b); this.vote(); }
+    else if (b.dirty && this.now - this.tallied >= TALLY) this.vote();
+    if (this.rest <= 0) this.restart();
+  }
+  /** The vote is over: keeps it, and starts building the winner. If it won't build, the room stays where it is. */
+  private close(b: Ballots) {
+    const loop = this.loop!, next = b.next = loop.rotation.close(b.poll.picks); loop.save(b.closed(loop.id));
+    loop.grounds(next).then((g) => { if (this.ballots === b) this.coming = g; }, (e) => { console.error(next, e); if (this.ballots === b) { b.next = this.ground.def.id; this.coming = this.ground; } });
+  }
+  /** The next match, on the map the vote picked: teams evened up, bots in the empty seats, and everyone welcomed to it. */
+  private restart() {
+    const g = this.coming!; this.ground = g; this.coming = this.ballots = null; this.rules = { ...this.rules, map: g.def.id }; this.loop!.rotation.play(g.def.id); this.even();
+    this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; this.arena();
+    for (const p of this.people) { p.kills = p.assists = p.deaths = p.heads = 0; p.alive = p.paused = false; p.diedAt = -Infinity; p.hp = 100; p.heard = p.played = this.now; p.thrown = []; p.decoy = null; p.sent = []; p.blasts = []; }
+    for (const p of this.people) this.welcome(p);
+  }
+  /** Moves people from the bigger team to the smaller until they're a person apart at most. */
+  private even() { for (;;) { const a = this.count(0), b = this.count(1); if (Math.abs(a - b) <= 1) return; const from: Team = a > b ? 0 : 1; this.people.findLast((p) => p.team === from)!.team = from ? 0 : 1; } }
   /** Whoever has been gone too long, and a match that never began. */
   private watch() {
     const m = this.match!, [a, b] = m.users;
@@ -213,6 +254,7 @@ export class Room {
 
   hear(g: Guest, m: Up) {
     if (m.t === "rules" || m.t === "move" || m.t === "start") { this.manage(g, m); return; }
+    if (m.t === "rate" || m.t === "pick") { this.ballot(g, m); return; }
     if (this.lobby && m.t !== "lv" && m.t !== "hold" && m.t !== "wear") return;
     // looking around while dead keeps your seat, except in a ranked match, where staying out would be a way to sit on a lead
     if (m.t === "here") { if (!this.ranked) g.heard = g.played = this.now; return; }
@@ -291,7 +333,8 @@ export class Room {
   tick(dt: number) {
     if (!this.people.length && !(this.ranked && !this.dead)) return; if (this.lobby) return; this.now += dt;
     if (this.match && !this.done) this.watch(); if (this.ranked && !this.begun) return;
-    if (this.rest) { this.rest -= dt; if (this.rest <= 0) { if (this.grounds) this.toLobby(); else this.begin(); } }
+    if (this.rest && this.ballots) this.between(dt);
+    else if (this.rest) { this.rest -= dt; if (this.rest <= 0) { if (this.grounds) this.toLobby(); else this.begin(); } }
     else {
       this.clock += dt; this.squad.rush = this.rules.limit > 0 && this.rules.limit - this.clock <= FINAL.seconds; if (this.ranked && (this.quiet += dt) > QUIET) { this.quiet -= AGAIN; this.tell({ t: "ping" }); } this.smoke.update(dt); this.walls.update(dt); this.squad.update(dt); this.bullets.update(dt); this.settle();
       for (const g of this.people) { if (g.alive && this.now - g.heard > SILENT) this.recall(g); if (g.alive && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = healed(g.hp, dt, this.now - g.hitAt); }
