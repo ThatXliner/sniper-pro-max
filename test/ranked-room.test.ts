@@ -199,7 +199,7 @@ describe("the room checks what it's told in a ranked match", () => {
 
 describe("what a shooter's own screen works out is what the room accepts", () => {
   // the real bullets, on the real map, against a real body, with the hit sent the way the browser sends it
-  const still = new Proxy({}, { get: (_, k) => (k === "seen" ? null : () => {}) }) as unknown as Fx;
+  const still = new Proxy({}, { get: (_, k) => (k === "seen" || k === "water" ? null : () => {}) }) as unknown as Fx;
   function shoot(gun: (typeof GUNS)[number], metres: number, blocked = false) {
     const t = start(), [p, q] = pair(metres, blocked); put(t.room, t.a.g, p); put(t.room, t.b.g, q); run(t.room, 0.2);
     const foe = new Bot(7, "foe", 1, new Bones(ground.soldier)); foe.pos.set(...q); foe.alive = true; animate(foe, 0.016, () => {});

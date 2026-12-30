@@ -461,6 +461,11 @@ for i, (a, d) in enumerate(((5.12, .4), (7.85, .34), (9.16, .32), (10.62, .4)), 
 for i, (a, d) in enumerate(((2.93, .9), (.49, .6), (8.81, .8)), 1): out(f"pot_smash{i}", LOOSE(399080, 2247456, a, d, 90), -14, 96, i=.001, o=.2)
 # a tree or a bush that's shot, one recording at the speed it was made (Plants or ferns - Manipulation & Hit) by Vrymaa, CC0: a real plant struck, with its leaves still rustling after
 for i, (a, d, r) in enumerate(((18.13, .95, 8.0), (20.57, .55, 9.0), (14.57, .5, 7.7)), 1): out(f"leaf_burst{i}", mix(1.3, (LOOSE(770112, 13973196, a, d, 160), 0, 1), (fade(LOOSE(770112, 13973196, r, 1.1, 250), .25, .6), .15, .3)), -17, 80, i=.002, o=.35)
+# water, all CC0 and at the speed they were made: real rounds going into it (S31-17 Bullets hitting water) by craigsmith, somebody wading (Wading in Shallow Water) by ryansitz, and somebody jumping into a pool (jump into water splash sound) by NIkhill Kumar
+WATER = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "water"), a, d), lo))
+for i, a in enumerate((.935, 4.185, 6.875, 8.535), 1): out(f"hit_water{i}", WATER(675947, 2524442, a, .62, 90), -15, 80, i=.002, o=.25)
+for i, (a, d) in enumerate(((18.86, .55), (21.47, .5), (24.25, .6), (12.31, .42)), 1): out(f"wade{i}", WATER(342932, 5800259, a, d, 90), -20, 80, i=.004, o=.2)
+out("plunge", WATER(320330, 1589106, 2.42, 1.7, 50), -15, 96, i=.004, o=1.0)
 # a clapperboard, one real one (Clapboard sound) by uEffects, CC0
 out("slate_clap", LOOSE(207867, 2901073, 0, .38, 120), -13, 96, i=.0004, o=.05)
 # an airport's luggage, recordings at the speed they were made, both CC0. A belt running (Industrial Conveyor Belt) by Kinoton, in lengths that fade into each other for as long as it goes, and a suitcase let go on its wheels (Rolling suitcase 5) by Aurelon

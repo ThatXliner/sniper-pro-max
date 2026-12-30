@@ -30,7 +30,7 @@ const FIRST = {
   sound: "wnnnnbwbv", dip: "nn", can: "nwvnn", hold: "w", arm: "nw", pin: "w", wear: "w", shot: "vvnnb", hit: "bb", kill: "wwbnvvn",
 } as const;
 /** Things added since. They go after the rest and stay out of FORMAT, so the clips people kept before there were any still play. */
-const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw", "bells.strike": "nvv", "punch.land": "avvwnnb", "vm.bump": "n", "panes.strike": "nvv", "panes.fell": "nvvn", "panes.clear": "", "panes.fling": "vn", ours: "w", "stirs.round": "vv", "stirs.blast": "vnn", "bells.brush": "nv", "fixtures.strike": "nvv", "fixtures.clear": "", "loose.strike": "nvv", "loose.shed": "nvvn", "loose.clear": "", "bells.board": "nvb", "cracks.strike": "vn", "cracks.clear": "", /** a sound that moves, and its way as text */ run: "wnnnnbwbvw", "fixtures.slam": "nvvn" } as const;
+const OPS = { ...FIRST, "gadgets.wall": "vnwnn", crack: "wn", suit: "nw", "bells.strike": "nvv", "punch.land": "avvwnnb", "vm.bump": "n", "panes.strike": "nvv", "panes.fell": "nvvn", "panes.clear": "", "panes.fling": "vn", ours: "w", "stirs.round": "vv", "stirs.blast": "vnn", "bells.brush": "nv", "fixtures.strike": "nvv", "fixtures.clear": "", "loose.strike": "nvv", "loose.shed": "nvvn", "loose.clear": "", "bells.board": "nvb", "cracks.strike": "vn", "cracks.clear": "", /** a sound that moves, and its way as text */ run: "wnnnnbwbvw", "fixtures.slam": "nvvn", "fx.splash": "vnn" } as const;
 export type Op = keyof typeof OPS;
 const NAMES = Object.keys(OPS) as Op[], CODE = Object.fromEntries(NAMES.map((n, i) => [n, i])) as Record<Op, number>;
 const SPARK = ["life", "size", "grow", "alpha", "drag", "grav", "glow", "stretch"] as const, BLANK = [0, 0.2, 0, 1, 1, 0, 0, 0];

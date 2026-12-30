@@ -7,6 +7,8 @@ import { surfaceOf, type Impact } from "../world/surfaces";
 import { CHUNKS, Chunks, around, bounce, chunksOff, lump, shove, stuffOf, tumble } from "./blast";
 import type { Thrown } from "./bullets";
 import { splinters } from "./splinters";
+import { Rings } from "../engine/rings";
+import type { Water } from "./water";
 import { dice } from "./panes";
 import { r2 } from "../net/protocol";
 
@@ -35,7 +37,7 @@ export class Fx {
   private chunks: Chunks; /** the last blast still lighting things up: where, how big and seconds since */ private blaze = { p: new THREE.Vector3(), k: 0, t: 9 };
   private rods: { mesh: THREE.Mesh; life: number; /** seconds since it stuck, or -1 in the air */ stuck: number; lie: THREE.Quaternion }[] = []; private ri = 0;
   onTink: (p: THREE.Vector3) => void = () => {}; /** whether something there may move away, so a mark would be left hanging in the air */ loose: (p: THREE.Vector3) => boolean = () => false;
-  /** what the map looks like, so marks go on that and not on the plainer shape that stops bullets */ seen: Seen | null = null;
+  /** what the map looks like, so marks go on that and not on the plainer shape that stops bullets */ seen: Seen | null = null; /** where there's water for things to fall into */ water: Water | null = null; private rings = new Rings();
 
   constructor(private world: Collision) {
     const quad = new THREE.PlaneGeometry(1, 1);
@@ -95,7 +97,7 @@ export class Fx {
     // a musket's ramrod, tip at the origin and pointing along z. Twice as thick as it is in the hand, or nobody would see it
     const rod = new THREE.LatheGeometry([[0, 0], [0.018, 0], [0.021, 0.014], [0.012, 0.045], [0.0105, 1.02], [0, 1.02]].map(([x, y]) => new THREE.Vector2(x, y)), 10).rotateX(-Math.PI / 2), steel = lit(new THREE.MeshStandardMaterial({ color: 0xd2d4d6, metalness: 0.3, roughness: 0.35, side: THREE.DoubleSide }), "prop");
     for (let i = 0; i < RODS; i++) { const mesh = new THREE.Mesh(rod, steel); mesh.visible = false; mesh.layers.enable(LAYER.dynShadow); this.rods.push({ mesh, life: 0, stuck: -1, lie: new THREE.Quaternion() }); }
-    this.flash.layers = everywhere(); this.group.add(pm, tm, this.holes, ...this.bitMeshes, ...this.rods.map((r) => r.mesh), this.flash);
+    this.flash.layers = everywhere(); this.group.add(pm, tm, this.rings.mesh, this.holes, ...this.bitMeshes, ...this.rods.map((r) => r.mesh), this.flash);
   }
 
   emit(o: Partial<Omit<P, "color" | "pos" | "vel" | "life">> & { pos: THREE.Vector3; vel?: THREE.Vector3; color: number; life: number }) {
@@ -132,6 +134,15 @@ export class Fx {
     if (kind !== "cloth" && kind !== "metal" && kind !== "ice") for (let i = 0; i < bits.of(3 * power); i++) this.bit(2, p, this.rv(1.4).addScaledVector(n, 2 + Math.random() * 3), new THREE.Vector3().setScalar(0.014 + Math.random() * 0.03), 2.5, 0, a);
     // the biggest rounds knock pieces out of it
     if (power > 1.5) { const h = this.world.cast(S1.copy(p).addScaledVector(n, 0.06), S2.copy(n).negate(), 0.2); if (h) { NEAR.length = 0; NEAR.push(h); chunksOff(NEAR, 0.32, this.chunks, this.dye, dice(1, 0, p)); } }
+  }
+  /** Something went into the water at `p`: `k` is 1 for a rifle's round. A round throws up a thin column, and whatever is `wide`, from 0 to 1, a crown round itself. */
+  splash(p: THREE.Vector3, k: number, wide: number) {
+    if (!this.water?.rough) this.rings.add(p, k); const tall = Math.sqrt(k), r = Math.random;
+    // the drops last until they're back down
+    const drop = (up: number, out: number, off: number, size: number) => { const a = r() * 6.283, c = Math.cos(a), s = Math.sin(a); this.emit({ pos: S2.copy(p).add(S3.set(c * off, 0.01, s * off)), vel: S1.set(c * out, up, s * out), color: r() < 0.5 ? 0xffffff : 0xdcecf4, life: Math.min(1.4, (2 * up) / 9.8), size, alpha: 0.85, drag: 0.1, grav: 9.8, stretch: 0.02 + 0.012 * r() }); };
+    for (let i = 0, n = bits.of(Math.round(8 + 16 * Math.min(k, 3))); i < n; i++) { const mid = r() > wide; drop(tall * (mid ? 1.6 + 3.2 * r() : 1.1 + 1.5 * r()), tall * (mid ? 0.1 + 0.55 * r() : 0.7 + 1.1 * r()), 0.03 + wide * 0.2 * tall, 0.012 + 0.02 * r() * Math.min(1.4, tall)); }
+    // the body of it: white water that goes up in one piece and comes apart
+    for (let i = 0, n = Math.round(3 + 4 * Math.min(k, 3)); i < n; i++) { const up = tall * (1 - wide * 0.45) * (0.8 + (3 * i) / n), a = r() * 6.283, out = wide * tall * (0.4 + 0.5 * r()); this.emit({ pos: S2.copy(p).add(S3.set(Math.cos(a) * wide * 0.16, 0.02, Math.sin(a) * wide * 0.16)), vel: S1.set(Math.cos(a) * out, up, Math.sin(a) * out), color: 0xf4f9fc, life: 0.28 + 0.1 * up * r(), size: 0.05 + 0.05 * tall, grow: 0.35 * tall, alpha: 0.5, drag: 1.2, grav: 8, stretch: 0.045 }); }
   }
   private hole(p: THREE.Vector3, n: THREE.Vector3, size: number) {
     if (this.loose(p)) return; const on = this.seen ? this.seen.land(p, n, size) : { p, n, fits: 1 }; if (!on) return;
@@ -222,7 +233,7 @@ export class Fx {
     for (const b of this.bits) if (b.life > 0 && shove(at, 5 * k, 9 * k, b.pos, b.vel, b.w)) b.life = Math.max(b.life, 1.5); this.chunks.push(at, 5 * k, 9 * k); chunksOff(near, k, this.chunks, this.dye, dice(1, 0, at));
     stuffOf(floor?.surface ?? "sand", C1).lerp(C2.set(0xb8a58a), 0.5); const dust = C1.getHex();
     for (let i = 0; i < 20; i++) { const a = (i / 20) * 6.28 + roll(-0.1, 0.1); this.emit({ pos: at, vel: S1.set(Math.cos(a) * 9 * k, 0.5, Math.sin(a) * 9 * k), color: dust, life: roll(0.6, 1.1), size: 0.3, grow: 1.8, alpha: 0.35, drag: 4.5 }); }
-    this.fireball(at, k, roll);
+    this.fireball(at, k, roll); const wet = this.water?.level(at.x, at.z, at.y - 0.8 * k, at.y + 1.2); if (wet != null) for (const [x, z, big] of [[0, 0, 4], [0.5, 0.2, 2], [-0.3, 0.5, 2], [-0.2, -0.5, 2]] as const) this.splash(new THREE.Vector3(at.x + x * k, wet, at.z + z * k), big * k, 0.5);
     for (let i = 0; i < (few ? 40 : 70) * k; i++) this.emit({ pos: at, vel: S1.set(roll(-11, 11), roll(-6, 16), roll(-11, 11)), color: i % 3 ? 0xffb45e : 0xff7a2c, life: roll(0.25, 0.85), size: roll(0.014, 0.026), glow: 10, drag: 1.6, grav: 13, stretch: 0.03 });
     if (floor) {
       const { normal } = floor, on = this.seen ? this.seen.meet(floor.point, S1.copy(normal).negate(), 0.8)?.p : floor.point;
@@ -255,6 +266,7 @@ export class Fx {
     p.pos.copy(at); p.vel.set(0, 0, 0); p.life = p.max = 1; p.size = size; p.grow = 0; p.color.set(0xff2030); p.alpha = 1; p.drag = 1; p.grav = 0; p.glow = 9; p.stretch = 0; p.hang = 0; p.heat = 0;
   }
   update(dt: number) {
+    this.rings.update(dt);
     const { pos, vel, col, misc } = this.a; let any = false;
     if (!this.lit) this.ps[DOT]!.life = 0; this.lit = false;
     for (let i = 0; i < N; i++) {

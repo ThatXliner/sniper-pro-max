@@ -31,6 +31,7 @@ import type { Part } from "../ui/boot";
 import { ready, rehearse, turns } from "./rehearse";
 import { LIE, relief } from "./relief";
 import { isWet, shoreOf } from "./shore";
+import { Water } from "../game/water";
 import { Seen } from "./seen";
 import { loadSky } from "./sky";
 import { setSkyHue } from "./rich";
@@ -129,7 +130,7 @@ let shade: THREE.MeshBasicMaterial | null = null;
 /** Leaves cast the shadow of a leaf and not of the card it's on. */
 const leafShade = () => (shade ??= Object.assign(new THREE.MeshBasicMaterial({ alphaMap: surfaceMap("leaves", "arm"), alphaTest: 0.4, colorWrite: false, side: THREE.DoubleSide }), { allowOverride: false }));
 
-export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where feet can go on it. Big maps take seconds, and only a match needs it */ nav: Promise<Nav>; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings; looseDrawn: LooseDrawn; cracksDrawn: CracksDrawn; /** what it looks like, for marks */ seen: Seen; /** the steel boxes that boom */ hollows: readonly Hollow[] }
+export interface World { def: MapDef; group: THREE.Group; collision: Collision; /** where its water lies */ water: Water; /** where feet can go on it. Big maps take seconds, and only a match needs it */ nav: Promise<Nav>; sun: THREE.Vector3; bounds: THREE.Box3; /** a number for its shape */ stamp: number; belfry: Belfry; glazing: Glazing; fittings: Fittings; looseDrawn: LooseDrawn; cracksDrawn: CracksDrawn; /** what it looks like, for marks */ seen: Seen; /** the steel boxes that boom */ hollows: readonly Hollow[] }
 
 const propCache = new Map<PropId, Promise<THREE.Mesh[]>>();
 function propMeshes(id: PropId) {
@@ -262,5 +263,5 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
   await swap({ group, sky: hdr, light });
   const nav = floor.then((on) => on(collision));
-  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn, cracksDrawn: new CracksDrawn(def.ice ?? [], group), seen, hollows: kit.hollows };
+  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn, cracksDrawn: new CracksDrawn(def.ice ?? [], group), seen, hollows: kit.hollows, water: new Water(kit.batches, rough) };
 }

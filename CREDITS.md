@@ -107,6 +107,12 @@ Block Party's noises are cut from these, all CC0 and all at the speed they were 
 - [Arcade Change](https://freesound.org/people/HarryPeeks/sounds/242138/) by HarryPeeks: coins pouring out of a machine
 - [Fire Hydrant Flushing to street](https://freesound.org/people/jdr3productions/sounds/637125/) by jdr3productions: a hydrant going off
 
+Water is cut from these, all CC0 and all at the speed they were recorded:
+
+- [S31-17 Bullets hitting water](https://freesound.org/people/craigsmith/sounds/675947/) by craigsmith: rounds and grenades going in
+- [Wading in Shallow Water](https://freesound.org/people/ryansitz/sounds/342932/) by ryansitz: somebody wading
+- [jump into water splash sound](https://freesound.org/people/NIkhill%20Kumar/sounds/320330/) by NIkhill Kumar: somebody falling in
+
 The melee weapons are trimmed, filtered and level-matched from these, all at the speed they were recorded. CC0 unless marked:
 
 - [Swinging a Large Knife or Sword](https://freesound.org/people/MoveAwayPodcast/sounds/555732/) by MoveAwayPodcast, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): the machete's swing

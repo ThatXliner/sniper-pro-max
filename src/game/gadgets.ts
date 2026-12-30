@@ -58,7 +58,7 @@ export class Gadgets {
   private flying: { t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   /** you stepped through the dark, from here */ onStep: (from: THREE.Vector3) => void = () => {};
   onBlast: (kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
-  onEvent: (e: "crack" | "gulp" | "pin" | "throw" | "bounce" | "land" | "pop" | "shoot" | "bite" | "miss" | "blink" | "mark" | "fade" | "through" | "wall" | "pulse" | "empty", at: THREE.Vector3) => void = () => {};
+  onEvent: (e: "crack" | "gulp" | "pin" | "throw" | "bounce" | "splash" | "land" | "pop" | "shoot" | "bite" | "miss" | "blink" | "mark" | "fade" | "through" | "wall" | "pulse" | "empty", at: THREE.Vector3) => void = () => {};
   /** your own throws, for telling others */ onThrow: (n: number, kind: NadeId, pos: THREE.Vector3, vel: THREE.Vector3) => void = () => {}; onBurst: (n: number, kind: NadeId, at: THREE.Vector3, cooked: number) => void = () => {};
   /** a wall of your own went up */ onWall: (n: number, at: THREE.Vector3, yaw: number) => void = () => {}; /** a part of anybody's wall is gone, shot down or not */ onBroke: (key: string, i: number, at: THREE.Vector3, shot: boolean) => void = () => {};
   readonly group = new THREE.Group();
@@ -163,12 +163,14 @@ export class Gadgets {
     this.stepping(dt, p); this.preview(p);
     this.cans = this.cans.filter((c) => {
       const n = NADES[c.kind], steps = Math.max(1, Math.ceil(dt * 90)); let done = false;
+      const was = c.mesh.position.clone();
       for (let i = 0; i < steps && !done; i++) {
         const h = step(this.world, c.mesh.position, c.vel, dt / steps); c.t += dt / steps; done = c.t >= n.fuse && !c.key;
         if (!h) continue;
         if (c.key && n.touch) c.vel.set(0, 0, 0); c.spin.multiplyScalar(c.vel.lengthSq() ? 0.6 : 0); if (h.into > 1.5) this.onEvent("bounce", c.mesh.position);
         if (c.key) continue; if (n.touch && (c.kind !== "smoke" || h.normal.y > 0.6)) done = true; else if (!c.landed) { c.landed = true; if (n.damage) this.onEvent("land", c.mesh.position); }
       }
+      const wet = this.fx.water?.enters(was, c.mesh.position); if (wet) { c.vel.multiplyScalar(0.35); this.fx.splash(wet, 0.7, 0.6); this.onEvent("splash", wet); }
       c.mesh.rotation.x += dt * c.spin.x; c.mesh.rotation.z += dt * c.spin.z;
       if (!done && c.t < 12) return true; this.group.remove(c.mesh); if (!c.key) this.burst(c.kind, c.mesh.position, c.cooked, c.n); return false;
     });
