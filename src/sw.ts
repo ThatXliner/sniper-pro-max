@@ -4,8 +4,6 @@
 
 /** Filled in by the build (`vite.config.ts`): the shell's addresses, and a name that changes with them. */
 const SHELL = JSON.parse("__SHELL__") as string[], VERSION = "__VERSION__";
-/** Built files only smarter matching asks for: kept as they're first fetched, across builds, and dropped once a build no longer has them. */
-const LAZY = new Set(JSON.parse("__LAZY__") as string[]);
 /** A short hash of every file in public/, the same one `src/engine/files.ts` puts in each address. */
 declare const __FILES__: Record<string, string>;
 const HASHES = __FILES__;
@@ -17,9 +15,7 @@ interface Told extends Waits { data: unknown; source: { postMessage(m: unknown):
 interface Worker { skipWaiting(): Promise<void>; clients: { claim(): Promise<void> }; addEventListener(type: "install" | "activate", f: (e: Waits) => void): void; addEventListener(type: "fetch", f: (e: Fetching) => void): void; addEventListener(type: "message", f: (e: Told) => void): void }
 const sw = self as unknown as Worker;
 
-const SHELLS = "shell-", PAGE = `${SHELLS}${VERSION}`, FILES = "files", ASIDE = "lazy";
-/** transformers.js keeps the sound model and its runtime here itself. */
-const MODELS = "transformers-cache";
+const SHELLS = "shell-", PAGE = `${SHELLS}${VERSION}`, FILES = "files";
 /** The files from public/ that are kept as they're fetched. */
 const KEPT = /^\/(audio|bake|models|tex|ui|icons)\//;
 /** How long the page waits on the network before starting from what it has. */
@@ -41,9 +37,7 @@ sw.addEventListener("install", (e) => e.waitUntil((async () => {
 sw.addEventListener("activate", (e) => e.waitUntil((async () => {
   // this build's shell and the one before it, which a tab still open on it can load its last few scripts from
   const shells = (await caches.keys()).filter((k) => k.startsWith(SHELLS) && k !== PAGE);
-  await Promise.all([...shells.slice(0, -1).map((k) => caches.delete(k)), ...(await caches.keys()).filter((k) => !k.startsWith(SHELLS) && ![FILES, ASIDE, MODELS].includes(k)).map((k) => caches.delete(k))]);
-  const aside = await caches.open(ASIDE);
-  await Promise.all((await aside.keys()).map((r) => (LAZY.has(new URL(r.url).pathname) ? null : aside.delete(r))));
+  await Promise.all([...shells.slice(0, -1).map((k) => caches.delete(k)), ...(await caches.keys()).filter((k) => !k.startsWith(SHELLS) && k !== FILES).map((k) => caches.delete(k))]);
   // files this build no longer has, or has changed
   const files = await caches.open(FILES);
   await Promise.all((await files.keys()).map((r) => { const u = new URL(r.url); return u.search === `?v=${HASHES[u.pathname]}` ? null : files.delete(r); }));
@@ -61,12 +55,6 @@ async function page(req: Request) {
 async function built(req: Request) {
   const hit = await caches.match(req); if (hit) return hit;
   const r = await fetch(req); if (r.ok) await (await caches.open(PAGE)).put(req, r.clone()); return r;
-}
-
-/** A built file only smarter matching asks for, from what's kept or from the network and then kept. */
-async function aside(req: Request) {
-  const c = await caches.open(ASIDE), hit = await c.match(req); if (hit) return hit;
-  const r = await fetch(req); if (r.ok) await c.put(req, r.clone()); return r;
 }
 
 /** Fetches a public file whole and keeps it. */
@@ -90,7 +78,6 @@ sw.addEventListener("fetch", (e) => {
   const req = e.request; if (req.method !== "GET") return;
   const url = new URL(req.url); if (url.origin !== location.origin) return;
   if (req.mode === "navigate" && url.pathname === "/") return e.respondWith(page(req));
-  if (LAZY.has(url.pathname)) return e.respondWith(aside(req));
   if (url.pathname.startsWith("/assets/")) return e.respondWith(built(req));
   if (url.pathname === "/manifest.webmanifest") return e.respondWith(caches.match(url.pathname).then((r) => r ?? fetch(req)));
   const key = keyOf(url); if (key) e.respondWith(file(req, key, (p) => e.waitUntil(p)));
@@ -99,8 +86,6 @@ sw.addEventListener("fetch", (e) => {
 
 /** The page names what it loaded before this worker was looking after it, so the first visit is kept too. */
 sw.addEventListener("message", (e) => {
-  // smarter matching came up: keep all it needs, in case some of it was fetched before this worker was looking
-  if ((e.data as { aside?: unknown } | null)?.aside) return e.waitUntil(Promise.all([...LAZY].map((p) => aside(new Request(p)).catch(() => {}))));
   const list = (e.data as { keep?: unknown } | null)?.keep; if (!Array.isArray(list)) return;
   e.waitUntil((async () => {
     const keys = [...new Set((list as unknown[]).flatMap((u) => { try { const k = keyOf(new URL(String(u), location.origin)); return k ? [k] : []; } catch { return []; } }))] as string[];

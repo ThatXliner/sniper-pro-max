@@ -59,7 +59,7 @@ export class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); 
 
 /** A person in a room. Where they are is their word; whether they live is the room's. */
 export class Guest implements Person {
-  readonly human = true; /** on the floor in a zombies run, waiting for a hand up */ down = false; /** bled out, and out of this run */ out = false; level = 0; /** the level their rank is worth, or null if they have none. The bots go by this before `level` */ rank: number | null = null; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); life = 0; notice = 0; decoy: Person["decoy"] = null;
+  readonly human = true; /** on the floor in a zombies run, waiting for a hand up */ down = false; /** bled out, and out of this run */ out = false; /** what they're known by if they leave and come back: their account, and their browser */ me: readonly string[] = []; level = 0; /** the level their rank is worth, or null if they have none. The bots go by this before `level` */ rank: number | null = null; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); life = 0; notice = 0; decoy: Person["decoy"] = null;
   pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; /** when somebody last killed them in this match */ diedAt = -Infinity; /** they paused in the middle of a life, which they may still give up */ paused = false; /** when they raised their last two walls, the older first */ walled: [number, number] = [-9, -9]; /** when they were last told to come back */ told = -9; /** what they've thrown that hasn't landed yet */ thrown: { w: string; at: number; o: THREE.Vector3 }[] = []; /** shots and blasts of theirs that could still break a pane, and when they last broke some */ sent: { at: number; o: V; d: V }[] = []; blasts: { at: number; p: V; kind: NadeId }[] = []; broke: number[] = []; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; /** whose clothes they have on, once they've said */ tool?: Tool;
   /** what this room makes of a hit on them */ strike: (h: Hit) => number = (h) => h.damage;
   /** cues they may still send, and when that was worked out */ private cues = CUES; private cued = 0;
@@ -76,7 +76,7 @@ export class Guest implements Person {
 }
 
 export class Room {
-  people: Guest[] = []; squad!: Squad; /** the zombies, when that's what the room is playing. The squad is empty then */ horde: Horde | null = null; private downs = new Downs(); /** what they've built, beside the horde */ works: Works | null = null; score: [number, number] = [0, 0]; clock = 0; /** seconds of the break left, 0 while playing */ rest = 0;
+  people: Guest[] = []; squad!: Squad; /** the zombies, when that's what the room is playing. The squad is empty then */ horde: Horde | null = null; private downs = new Downs(); /** who left in the middle of this run, by what they're known by, and how they were */ private left = new Map<string, { out: boolean; hp: number }>(); /** what they've built, beside the horde */ works: Works | null = null; score: [number, number] = [0, 0]; clock = 0; /** seconds of the break left, 0 while playing */ rest = 0;
   /** what the owner of a private room has set, or what an open one always is */ rules: Rules; /** who holds a private room's rules: whoever has been in it longest */ owner: Guest | null = null; /** a private room's people are in the lobby, not a match */ lobby: boolean;
   private bullets!: Bullets; private smoke!: Smoke; private walls!: Walls; /** the map and this room's walls on it */ private world!: Collision; /** panes that have gone since the round began, where each was hit and which way */ private panes = new Map<number, [V, V]>(); /** seconds this room has run */ now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000; /** the two who play a ranked match, and what settles it */ private match: { users: [number, number]; rate: Rate; born: number } | null = null; /** both have arrived and it has begun */ private begun = false; /** it has been settled */ done = false; /** a map for the lobby is being built */ private laying = false;
   /** a public room's say on the maps, between matches */ private ballots: Ballots | null = null; /** the map the vote picked, once it's built */ private coming: Ground | null = null; /** when everyone was last told how the vote stands */ private tallied = 0;
@@ -110,9 +110,9 @@ export class Room {
       cue: (b, kind, at) => { if (kind !== "land" && kind !== "mantle") this.tell({ t: "cue", id: b.id, kind: kind === "dive" ? "jump" : kind, p: flat(at) }); },
       step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
     }, () => new Bones(soldier), [botsFor(this.rules, 0, this.count(0)), botsFor(this.rules, 1, this.count(1))], levels ? "nobody" : "both sides", this.open ? LOBBY.map(({ level, share }) => ({ skill: DIFFICULTY[level], share })) : []);
-    this.squad.rule(this.rules); this.horde = this.works = null; this.downs.clear(); const base = this.rules.game === "zombies" ? baseOf(def.id) : undefined; if (!base) return;
+    this.squad.rule(this.rules); this.horde = this.works = null; this.downs.clear(); this.left.clear(); const base = this.rules.game === "zombies" ? baseOf(def.id) : undefined; if (!base) return;
     this.horde = new Horde(base, collision, nav, () => this.people.filter((p) => p.alive), () => new Bones(soldier), {
-      boom: (at, _breed, by) => this.tell({ t: "boom", id: by.id, p: flat(at) }), armed: (z) => this.tell({ t: "armed", id: z.id }), wave: (n) => this.tell({ t: "wave", n }), lull: (rest) => this.tell({ t: "lull", rest }), ward() {}, step() {}, came() {},
+      boom: (at, _breed, by) => this.tell({ t: "boom", id: by.id, p: flat(at) }), armed: (z) => this.tell({ t: "armed", id: z.id }), wave: (n) => this.tell({ t: "wave", n }), lull: (rest) => this.tell({ t: "lull", rest }), ward() {}, step() {}, came() {}, heaped: (w, at) => this.tell({ t: "heap", w, p: flat(at) }),
       fell: (z, at, dir, by, weapon) => this.kill(by instanceof Guest ? by : z, z, weapon, false, at, dir), paid: (z, kind, by, soft) => this.works?.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1),
       mauled: (z, who, h, dead) => { const g = who as Guest; g.hitAt = this.now; this.downs.jolt(g.id); g.send({ t: "hurt", from: z.id, hp: Math.max(0, r2(g.hp)), damage: r2(h.damage), gun: h.weapon, head: false }); if (dead) this.kill(z, g, h.weapon, false, h.point, h.dir); else this.struck(g, h.point, h.dir, false, g); },
     }, Math.random, false);
@@ -156,20 +156,22 @@ export class Room {
     while (have > want && this.squad.drop(team)) have--; while (have < want) { this.squad.add(team); have++; }
   }
 
-  join(name: string, send: (m: Down) => void, want?: Team, level = 0, rank: number | null = null): Guest {
+  join(name: string, send: (m: Down) => void, want?: Team, level = 0, rank: number | null = null, me: readonly string[] = []): Guest {
     const a = this.count(0), b = this.count(1), open = [this.free(0) > 0, this.free(1) > 0], even: Team = open[0] && (!open[1] || a <= b) ? 0 : 1, team = this.horde ? 0 : want !== undefined && open[want] ? want : even;
     const taken = new Set(this.seats().map((s) => s.name)); let n = name || "Guest"; for (let i = 2; taken.has(n); i++) n = `${name || "Guest"} ${i}`;
-    const g = new Guest(this.nextId++, n, team, send); g.strike = (h) => strike(this.rules, h.zone, h.weapon, h.damage); g.level = cleanLevel(level); g.rank = rank; g.heard = g.played = this.now; this.people.push(g); this.owner ??= g; this.reseason(); this.fill(team);
+    const g = new Guest(this.nextId++, n, team, send); g.strike = (h) => strike(this.rules, h.zone, h.weapon, h.damage); g.level = cleanLevel(level); g.rank = rank; g.heard = g.played = this.now; g.me = me; this.people.push(g); this.owner ??= g; const was = this.horde && me.map((k) => this.left.get(k)).find((w) => w); if (was) { g.hp = was.hp; if (was.out) { g.out = true; this.downs.gone.add(g.id); } } this.reseason(); this.fill(team);
     this.welcome(g); this.tell({ t: "seats", seats: this.seats() }, g);
     if (this.ranked && this.full && !this.begun) { this.begun = true; this.fresh(); }
     return g;
   }
-  private hello(g: Guest): Down { return { t: "welcome", id: g.id, team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), panes: this.lobby ? [] : [...this.panes].map(([i, [p, d]]) => [i, ...p, ...d]), rest: r2(this.rest === Infinity ? 0 : this.rest), map: this.ground.def.id, ...(this.loop ? { room: this.loop.id } : {}), ...(this.ballots ? { poll: this.ballots.poll } : {}), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby, ready: this.ready } } : {}) }; }
+  private hello(g: Guest): Down { return { t: "welcome", id: g.id, ...(this.horde && (g.out || g.hp < 100) ? { as: { out: g.out, hp: r2(g.hp) } } : {}), team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), panes: this.lobby ? [] : [...this.panes].map(([i, [p, d]]) => [i, ...p, ...d]), rest: r2(this.rest === Infinity ? 0 : this.rest), map: this.ground.def.id, ...(this.loop ? { room: this.loop.id } : {}), ...(this.ballots ? { poll: this.ballots.poll } : {}), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby, ready: this.ready } } : {}) }; }
   private welcome(g: Guest) { g.send(this.hello(g)); }
   leave(g: Guest) {
     const i = this.people.indexOf(g); if (i < 0) return;
     // somebody in a ranked match who drops out keeps their seat for a while
     if (this.match && !this.done) { g.gone = this.now; g.send = () => {}; this.away(g); return; }
+    // a run is one life, so going out of the door isn't a way to get another: whoever is down or out when they leave is out when they come back
+    if (this.horde && !this.lobby) for (const k of g.me) this.left.set(k, { out: g.out || g.down, hp: g.hp });
     this.people.splice(i, 1); this.reseason(); this.ballots?.drop(g.id); if (!this.lobby) for (const b of this.bots) if (b.target === g) { b.target = null; b.seen = false; } this.fill(g.team); this.tell({ t: "seats", seats: this.seats() });
     if (g === this.owner) { this.owner = this.people[0] ?? null; if (this.grounds) this.post(); }
   }
@@ -354,7 +356,7 @@ export class Room {
     const point = vec(m.p), dir = vec(m.n), dead = v.hurt({ zone: m.zone, point, dir, damage, from: g, weapon: m.gun, distance, tags: null! });
     if (v instanceof Guest) { v.hitAt = this.now; v.send({ t: "hurt", from: g.id, hp: Math.max(0, r2(v.hp)), damage: r2(damage), gun: m.gun, head: m.zone === "head" }); }
     const dark = blinds(thrower(m.gun)?.throws, m.zone === "head"); if (dark && !dead && v instanceof Bot) (this.horde ?? this.squad).blind(v, dark);
-    if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun === MOUNTED.name ? this.works?.tier(this.works.seatOf(g.id))?.name ?? m.gun : m.gun, m.zone === "head", point, dir); } else this.struck(v, point, dir, m.zone === "head", g);
+    if (dead) { if (m.zone === "head") g.heads++; this.kill(g, v, m.gun, m.zone === "head", point, dir); } else this.struck(v, point, dir, m.zone === "head", g);
   }
 
   tick(dt: number) {

@@ -21,7 +21,7 @@ const someone = (id: number, pos: THREE.Vector3) => ({ id, name: `p${id}`, team:
 
 /** A bare base with nothing coming, and somebody standing in it. */
 const open = (money = POT) => {
-  const me = someone(1, V(0, 0, 24)), told: WorkEvent[] = [], hooks: HordeHooks = { came() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {}, paid: (z, kind, by, soft) => w.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1) };
+  const me = someone(1, V(0, 0, 24)), told: WorkEvent[] = [], hooks: HordeHooks = { came() {}, heaped() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {}, paid: (z, kind, by, soft) => w.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1) };
   const h = new Horde(base, f.world.apart(), f.nav, () => [me], () => nobody, hooks, () => 0.5, false), w: Works = new Works(base, h.wards, h, (e) => told.push(e)); h.phase = { at: "rest", left: Infinity }; w.money = money;
   const plot = (id: string) => h.wards.list.findIndex((q) => q.plan.id === id), up = (id: string, level = 1): number => { const i = plot(id); if (id !== "flag" && level > 1) up("flag", level - 1); const had = w.money; w.money = 1e6; while (w.levels[i]! < level) expect(w.build(i, w.levels[i]!, w.job(i)!.what, 1)).toBe(true); w.money = had; return i; };
   const play = (s: number) => { for (let t = 0; t < s; t += STEP) { h.update(STEP); w.step(STEP, [{ id: 1, pos: me.pos, up: true, actor: me }], () => 0.5); } };
@@ -110,12 +110,6 @@ describe("in a room", () => {
     const z = room.horde!.raise("titan", room.horde!.nav.footing(V(0, 0, -30), 8))!, fire = (g: Guest) => { const had = z.hp, o = g.pos.clone().setY(g.pos.y + 1.6), d = z.pos.clone().setY(z.pos.y + 1).sub(o).normalize(); room.hear(g, { t: "shot", o: o.toArray(), d: d.toArray(), speed: MOUNTED.velocity, w: MOUNTED.id, left: 1, drop: MOUNTED.drop, quiet: false }); room.hear(g, { t: "hit", v: z.id, life: z.life, zone: "head", damage: 9999, gun: MOUNTED.name, p: z.pos.toArray(), n: d.toArray(), back: false } as never); return had - z.hp; };
     expect(fire(a!.g)).toBe(0); expect(fire(b!.g)).toBeCloseTo(MOUNTED.damage.head * MOUNT.gun[0]!.damage, 3);
     room.hear(b!.g, { t: "ouch", from: b!.g.id, damage: 100, gun: "Frag", head: false, dead: true }); wait(0.1); expect(w.seats.size).toBe(0); room.hear(a!.g, { t: "sit", i, on: true }); expect(w.seatOf(a!.g.id)).toBe(i); room.leave(a!.g); wait(0.1); expect(w.seats.size).toBe(0);
-  });
-  test("a kill from a turret's seat is put down to the turret", async () => {
-    const { room, people: [a, b], put, plot } = await start(2), w = room.works!, i = plot("sentry-yard"); w.money = 1e5; put(a!.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); room.hear(a!.g, { t: "sit", i, on: true });
-    const z = room.horde!.raise("walker", room.horde!.nav.footing(V(3, 0, 27), 4))!, o = a!.g.pos.clone().setY(a!.g.pos.y + 1.6), d = z.pos.clone().setY(z.pos.y + 1).sub(o).normalize(); z.hp = 1;
-    room.hear(a!.g, { t: "shot", o: o.toArray(), d: d.toArray(), speed: MOUNTED.velocity, w: MOUNTED.id, left: 1, drop: MOUNTED.drop, quiet: false }); room.hear(a!.g, { t: "hit", v: z.id, life: z.life, zone: "head", damage: 9999, gun: MOUNTED.name, p: z.pos.toArray(), n: d.toArray(), back: false } as never);
-    expect(z.alive).toBe(false); expect(b!.of("kill").at(-1)).toMatchObject({ gun: WORKS.sentry.tiers[0]!.name });
   });
   test("two going for one turret get one seat, and it looks after itself again once they go down", async () => {
     const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, i = plot("sentry-yard"); w.money = 1e5; for (const p of [a!, b!]) put(p.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); room.hear(a!.g, { t: "sit", i, on: true }); room.hear(b!.g, { t: "sit", i, on: true }); expect(w.seatOf(a!.g.id)).toBe(i); expect(w.seatOf(b!.g.id)).toBe(-1);

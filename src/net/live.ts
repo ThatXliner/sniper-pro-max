@@ -16,7 +16,7 @@ import { ZOMBIES, type ZombieKind } from "../game/zombies";
 import type { Job, WorkEvent } from "../game/works";
 
 /** Something that happened in a zombies run, as the server tells it. */
-export type Zed = { t: "boom"; by: Bot | undefined; at: THREE.Vector3 } | { t: "armed"; b: Bot } | { t: "wave"; n: number } | { t: "lull"; rest: number } | { t: "down" | "up" | "bled"; id: number; you: boolean; name: string };
+export type Zed = { t: "boom"; by: Bot | undefined; at: THREE.Vector3 } | { t: "armed"; b: Bot } | { t: "wave"; n: number } | { t: "lull"; rest: number } | { t: "heap"; w: number; at: THREE.Vector3 } | { t: "down" | "up" | "bled"; id: number; you: boolean; name: string };
 
 /** What everybody else is told of something your legs or your power just did, if anything. A double jump is a jump to them, and a tuck is part of the slide they already heard. */
 export const cueOf = (e: MoveEvent | "pulse"): Own | null => (e === "double" ? "jump" : OWN.includes(e as Own) ? (e as Own) : null);
@@ -26,6 +26,8 @@ const BEHIND = 0.1;
 const REJOIN = 18;
 /** `room` is a private room's code, or "open" for public; `at` is a public room's number, or "" for the fullest. */
 type Query = { kind: Kind; map: string; room: string; at: string; name: string; bots: string; lv: string };
+/** What this browser is known by, so a run knows somebody who left it from somebody new. */
+const me = (() => { let id = ""; return () => { try { id ||= localStorage.getItem("sniper-pro-max-me") ?? ""; if (!id) localStorage.setItem("sniper-pro-max-me", (id = crypto.randomUUID())); } catch { id ||= String(Math.random()); } return id; }; })();
 const flat = (v: THREE.Vector3): V => [r2(v.x), r2(v.y), r2(v.z)], unit = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)];
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
@@ -63,6 +65,7 @@ export class Live implements Cast {
   /** what a ranked match did to your rating, once it has */ rated: Extract<Down, { t: "rated" }> | null = null;
   private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private born = 0; private said = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
   /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
+  /** how you were when you left the zombies run you're back in */ as: { out: boolean; hp: number } | null = null;
   /** the map the room is on, and a public room's number, "" for any other */ map = ""; room = "";
   /** how a public room's vote stands, between matches, and your own say in it */ poll: Poll | null = null; thumbs: { rate: Thumb; picks: Record<string, Thumb> } = { rate: 0, picks: {} }; /** the break or the vote moved on */ onPoll: (() => void) | null = null;
   private constructor(private ws: WebSocket, public id: number, /** which end of the map you're on */ public side: Team, public roster: Seat[], private clouds: [...V, number][], private walls: Extract<Down, { t: "welcome" }>["walls"], /** glass that had gone by then */ private panes: Extract<Down, { t: "welcome" }>["panes"], /** the game it belongs to */ readonly game: string, private q: Query, /** a ranked match, which holds your seat for a while if you drop */ private ranked: boolean) {}
@@ -76,7 +79,7 @@ export class Live implements Cast {
       ws.onclose = (e) => { clearTimeout(late); if (live) live.dropped(e.code); else no(new Error("Couldn't reach the live server.")); };
     });
   }
-  private static open(q: Query) { return new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams(q)}`); }
+  private static open(q: Query) { return new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${new URLSearchParams({ ...q, me: me() })}`); }
   /** Where to ask for a seat again. A ranked or private match is where it was. A public room goes on to the map its vote picked, or in a break without one, anywhere. */
   private get again(): Query { return this.ranked ? this.q : { ...this.q, at: this.room, map: this.poll ? this.poll.next ?? "" : this.map }; }
   /** The connection went, most likely because the server is being updated, so it tries to get back in. Not if the server hung up on purpose. */
@@ -92,7 +95,7 @@ export class Live implements Cast {
   /** A welcome: the first one when you arrive, and for a private room another each time its match starts. */
   private begin(m: Extract<Down, { t: "welcome" }>) {
     if (this.stage) this.leaveStage(); this.map = m.map; this.room = m.room ?? ""; this.vote(m.poll ?? null);
-    this.side = m.team; this.roster = m.seats; this.clouds = m.smoke; this.walls = m.walls; this.panes = m.panes; this.next = m.rest ? performance.now() + m.rest * 1000 : 0; this.snaps = []; this.early = []; this.ahead = -Infinity; this.score = [0, 0]; this.clock = 0; this.run = this.ended = null;
+    this.side = m.team; this.roster = m.seats; this.clouds = m.smoke; this.walls = m.walls; this.panes = m.panes; this.next = m.rest ? performance.now() + m.rest * 1000 : 0; this.snaps = []; this.early = []; this.ahead = -Infinity; this.score = [0, 0]; this.clock = 0; this.run = this.ended = null; this.as = m.as ?? null;
     if (m.priv) { this.rules = m.priv.rules; this.owner = m.priv.owner; this.lobby = m.priv.lobby; this.ready = m.priv.ready; }
   }
   private vote(p: Poll | null) { if (p?.played !== this.poll?.played) this.thumbs = { rate: 0, picks: {} }; this.poll = p; }
@@ -143,7 +146,7 @@ export class Live implements Cast {
     const s = this.stage; if (!s) { this.early.push(m); if (this.early.length > 400) this.early.shift(); return; }
     const by = (id: number) => this.bots.find((b) => b.id === id);
     const who = (id: number) => ({ id, you: id === this.id, name: this.roster.find((x) => x.id === id)?.name ?? "Somebody" });
-    if (m.t === "boom") s.zed({ t: "boom", by: by(m.id), at: new THREE.Vector3(...m.p) }); else if (m.t === "armed") { const b = by(m.id); if (b) s.zed({ t: "armed", b }); } else if (m.t === "wave") s.zed(m); else if (m.t === "lull") s.zed(m); else if (m.t === "down" || m.t === "up" || m.t === "bled") s.zed({ t: m.t, ...who(m.id) });
+    if (m.t === "boom") s.zed({ t: "boom", by: by(m.id), at: new THREE.Vector3(...m.p) }); else if (m.t === "armed") { const b = by(m.id); if (b) s.zed({ t: "armed", b }); } else if (m.t === "wave") s.zed(m); else if (m.t === "heap") s.zed({ t: "heap", w: m.w, at: new THREE.Vector3(...m.p) }); else if (m.t === "lull") s.zed(m); else if (m.t === "down" || m.t === "up" || m.t === "bled") s.zed({ t: m.t, ...who(m.id) });
     if (m.t === "work") s.work({ e: m.e, i: m.i, by: m.by }); else if (m.t === "strike" || m.t === "shell") s.work({ e: m.t, at: new THREE.Vector3(...m.p), by: m.by });
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.run = m.z ?? null; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
     else if (m.t === "seats") { this.seat(m.seats); this.onRoom?.(); } else if (m.t === "rated") this.rated = m;

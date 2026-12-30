@@ -22,6 +22,7 @@ Where things live, how the bigger parts work, and the tools for changing them. T
 | Explosions: the fire, the smoke it leaves, the pieces that fly off | `fireball` and `explode` in `src/game/fx.ts` for what's thrown where, `src/engine/fire.ts` for how fire and smoke look, `src/game/blast.ts` for the pieces and how anything loose bounces. A blast's own place throws its dice, so it's the same on every screen. `bun tools/blasts.ts` photographs one a moment at a time, times ten and measures how much they hide |
 | Kill names and points | `src/game/score.ts` |
 | Zombies: the waves, and what each kind does | `src/game/zombies.ts`. `bun tools/zombies.ts` plays runs with no browser, for a perfect Scout and for ordinary players, with and without building |
+| Zombies: how they get to places nobody can walk to | `src/game/ways.ts` finds the ways up and `src/game/climbs.ts` climbs them. `bun tools/perches.ts` checks the castle for places they can't reach, and fails if there are any |
 | Zombies: what can be built, what it costs and what it does | `WORKS`, `SENTRY`, `MOUNT` and `STRIKE` in `src/game/works.ts`, which the game and the server share. Where things stand is `src/game/bases.ts`. How they look is `src/game/worksite.ts`, and the castle's stages are in `src/game/stages.ts` |
 | The sandbox: marker, bots, switches | `src/game/sandbox.ts` for the rules, `src/ui/sandbox.ts` for its part of the paused screen. Its keys are `TWEAKS` in `src/engine/keys.ts` |
 | Your all-time stats | `src/game/career.ts` keeps them, `src/ui/record.ts` shows them |

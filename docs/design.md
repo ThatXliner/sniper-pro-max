@@ -105,6 +105,8 @@ Co-op base defense with endless waves that speed up. It ships through PR #43 (br
 - The base builds up like a tycoon: kill money buys barricades, turrets and stations. Automated turrets can also be manned; mounted guns are manned only. Orbital strikes come every so often.
 - Titans are big (about 6 m, colossal about 18 m) with clearly marked weak spots: grapple on and cut the neck, or wear down the legs so it falls and crushes zombies. Colossal titans reach to grab you; dodge or cut the hand off. Our own design, nothing copied.
 - Hordes grow massive by around wave 30. Later, zombies pile on each other to climb walls (stage 2).
+- Nowhere is out of reach. Zombies climb by hand after anybody they can't walk to, in every wave, and a hit knocks a climber down. After changing the castle, run `bun tools/perches.ts`.
+- Somebody who bled out or left while down stays out of that run; somebody who only lost the connection comes back with the health they had.
 - A perfect Scout player must survive forever solo, so wave speed levels off at that limit. Every balance change checks the perfect-Scout simulation (`tools/zombies.ts`).
 
 ## Promotion

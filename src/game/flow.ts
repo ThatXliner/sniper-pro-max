@@ -15,16 +15,18 @@ export class Flow {
   private far: Float32Array; private next: Int32Array; private far2: Float32Array; private next2: Int32Array; private done: Uint8Array;
   private hf = new Float32Array(4096); private hi = new Int32Array(4096); private n = 0;
   /** what the way being read leads to, and what the one being worked out will */ private to: number[] = []; private due: number[] | null = null; private key = NaN; private dueKey = NaN; private ready = false;
+  /** Whether there's a way worked out to go by. */
+  get set() { return this.ready; }
   constructor(private nav: Nav, private toll: (x: number, z: number) => number) { const N = nav.size; this.far = new Float32Array(N).fill(Infinity); this.next = new Int32Array(N).fill(-1); this.far2 = new Float32Array(N); this.next2 = new Int32Array(N); this.done = new Uint8Array(N); }
 
   /** Where everybody is going now, and a number that changes when the ways there do, as when a gate falls. */
   /** @param last where anybody goes who can't get to any of those: it counts as `FAR` metres behind them */
-  aim(goals: readonly THREE.Vector3[], last: THREE.Vector3, key: number) {
+  aim(goals: readonly THREE.Vector3[], last: THREE.Vector3, key: number, most = GULP) {
     const to = [this.nav.nearest(last), ...goals.map((g) => this.nav.nearest(g))]; if (to[0]! < 0) return;
     const same = (a: readonly number[] | null) => !!a && a.length === to.length && a.every((i, k) => i === to[k]);
     // one that's half worked out is finished first, or somebody who never stops running would never be found
     if (!this.due && !(same(this.to) && key === this.key)) this.begin(to, key);
-    if (this.due) this.grow(this.ready ? GULP : Infinity);
+    if (this.due) this.grow(this.ready ? most : Infinity);
   }
   private begin(to: number[], key: number) { this.due = to; this.dueKey = key; this.far2.fill(Infinity); this.next2.fill(-1); this.done.fill(0); this.n = 0; to.forEach((i, k) => { if (i < 0) return; const f = k ? 0 : FAR; if (f >= this.far2[i]!) return; this.far2[i] = f; this.push(f, i); }); }
   private push(f: number, i: number) { if (this.n === this.hf.length) { const F = new Float32Array(this.n * 2), I = new Int32Array(this.n * 2); F.set(this.hf); I.set(this.hi); this.hf = F; this.hi = I; } const { hf, hi } = this; let c = this.n++; while (c > 0) { const p = (c - 1) >> 1; if (hf[p]! <= f) break; hf[c] = hf[p]!; hi[c] = hi[p]!; c = p; } hf[c] = f; hi[c] = i; }

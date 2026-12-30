@@ -7,6 +7,8 @@ import { Flow } from "./flow";
 import type { Nav } from "./nav";
 import { HITBOX, JOINTS, type Joint, type Rig, type Zone } from "./rig";
 import type { Base, WardPlan } from "./bases";
+import { Climbs } from "./climbs";
+import { Wits } from "./wits";
 
 const vec = (v: readonly number[]) => new THREE.Vector3(v[0], v[1], v[2]), mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -85,7 +87,8 @@ export class Defenses {
   /** The standing one nearest to `p`, which is what a bomber goes for, or null with nothing up. */
   nearest(p: THREE.Vector3): { at: THREE.Vector3; gap: number } | null { let best: { at: THREE.Vector3; gap: number } | null = null; this.list.forEach((w, i) => { if (w.hp <= 0 || w.safe) return; const gap = this.gap(i, p); if (!best || gap < best.gap) best = { at: w.at, gap }; }); return best; }
   /** How much worse than open ground a step at x,z is: standing defences are in the way, so the way round through a gap is taken when there is one. */
-  toll = (x: number, z: number) => { for (const w of this.list) if (w.hp > 0 && Math.hypot(x - w.at.x, z - w.at.z) < w.plan.wide + 0.6) return TOLL; return 1; };
+  toll = (x: number, z: number) => { for (const w of this.list) if (w.hp > 0 && (x - w.at.x) ** 2 + (z - w.at.z) ** 2 < (w.plan.wide + 0.6) ** 2) return TOLL * (1 - 0.6 * this.keen() * (1 - w.hp / w.full)); return 1; };
+  /** 0 to 1: how much they go for a defence that's nearly down over one that isn't */ keen = () => 0;
   /** Takes them out of the world they stood in. */
   clear() { if (!this.world) return; for (const w of this.list) { const i = this.world.blocks.indexOf(w.block); if (i >= 0) this.world.blocks.splice(i, 1); } this.world.stir(); }
 }
@@ -128,7 +131,7 @@ function guiseOf(kind: ZombieKind): Guise {
     // a big one is posed as a body of ordinary size in a world that much smaller, then drawn and measured that much bigger, so its feet stay where they tread
     pose(b, dt) {
       const r = b.rig, own = (k: number) => { const x = Math.sin(b.id * 12.99 + k * 78.23) * 43758.55; return x - Math.floor(x); }, lurch = Math.sin(b.phase * Math.PI * 2 + b.id) * 0.1 + (own(1) - 0.5) * 0.16; r.root.position.set(0, 0, 0); r.root.quaternion.identity(); r.root.scale.setScalar(s);
-      r.pose({ dt, pos: P.copy(b.pos).divideScalar(s), yaw: b.yaw, pitch: -0.14 - 0.36 * own(2), vel: V.copy(b.vel).divideScalar(s), crouch: (kind === "runner" ? 0.22 : 0.02) + 0.2 * own(3), aim: 0, recoil: 0, air: 0, flinch: b.flinch, tilt: lurch }); r.grope(b.yaw, kind === "bomber" ? 0.55 : 0.68 + 0.27 * own(4), lurch * 1.6 + (own(5) - 0.5) * (kind === "bomber" ? 0 : 0.9), /* a titan's arms hang wide of what it has to hide */ breed.spots ? b.recoil * 1.7 - 1.15 : b.recoil, breed.spots ? 0.85 : undefined);
+      r.pose({ dt, pos: P.copy(b.pos).divideScalar(s), yaw: b.yaw, pitch: -0.14 - 0.36 * own(2) + 0.7 * b.aim, vel: V.copy(b.vel).divideScalar(s), crouch: Math.min(1, (kind === "runner" ? 0.22 : 0.02) + 0.2 * own(3) + b.crouch * 0.8), aim: 0, recoil: 0, air: 0, flinch: b.flinch, tilt: lurch }); r.grope(b.yaw, kind === "bomber" ? 0.55 : 0.68 + 0.27 * own(4), lurch * 1.6 + (own(5) - 0.5) * (kind === "bomber" ? 0 : 0.9), /* a titan's arms hang wide of what it has to hide */ breed.spots ? b.recoil * 1.7 - 1.15 : b.recoil + /* hands over its head on the way up, one then the other */ b.aim * (0.75 + 0.3 * Math.sin(b.pos.y * 5 + b.id)), breed.spots ? 0.85 : undefined);
       b.phase = r.gait.phase; r.gun.visible = r.palm.visible = false; if (s !== 1) for (const n of JOINTS) r.j[n].multiplyScalar(s);
     },
     trace(b, a, c, slack) {
@@ -170,10 +173,11 @@ export interface HordeHooks {
   /** one is dead, however it happened, by whoever's hand. `soft` when the hit that did it was to the head or a weak spot */ paid?(z: Bot, kind: ZombieKind, by: Actor, soft: boolean): void;
   /** one is at a defence and about to go off */ armed(z: Bot): void;
   /** one has come, of this kind */ came(z: Bot, kind: ZombieKind): void;
+  /** enough of them are on each other's backs to call it a pile: at this defence, or at a wall for -1 */ heaped(ward: number, at: THREE.Vector3): void;
   wave(n: number): void; /** the field is clear and the next wave is `rest` seconds off */ lull(rest: number): void;
   ward(i: number, w: Ward, was: number): void; step(z: Bot): void;
 }
-const QUIET: HordeHooks = { came() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {} };
+const QUIET: HordeHooks = { came() {}, heaped() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {} };
 
 /** Metres from where they're going at which a lot that came together breaks into its own paces. Until then the quick ones keep to the crowd, and so does whatever they carry. */
 const CHARGE = 20;
@@ -201,11 +205,12 @@ export class Horde implements Cast {
   readonly bots: Bot[] = []; readonly wards: Defenses;
   /** the wave that's on, or the last one that was */ wave = 0; phase: Phase = { at: "rest", left: DIRECTOR.first }; /** seconds anybody has been standing */ clock = 0;
   /** how many have died, and the most there have been at once */ killed = 0; most = 0;
-  private minds = new Map<Bot, Mind>(); private flow: Flow; private core: THREE.Vector3; private frame = 0; private row: Bot[] = []; private now = 0; private blasts: { at: THREE.Vector3; breed: Breed; by: Bot; t: number }[] = [];
+  readonly climbs: Climbs; readonly wits = new Wits(() => this.stage);
+  private minds = new Map<Bot, Mind>(); private flow: Flow; /** the way to the foot of any wall worth piling against, for those who go for one */ private walls: Flow; private core: THREE.Vector3; private frame = 0; private row: Bot[] = []; private now = 0; private blasts: { at: THREE.Vector3; breed: Breed; by: Bot; t: number }[] = [];
   /** which way of getting about the next zombie is given. Whoever teaches them another sets this, from how far along the run is */ gait: (kind: ZombieKind, h: Horde) => keyof typeof MOVES = () => "walk";
   /** @param draws somebody is looking, so bodies are posed and lie where they fall */
   constructor(readonly base: Base, private world: Collision, readonly nav: Nav, private people: () => readonly Person[], makeRig: () => Rig, private hooks: HordeHooks = QUIET, private roll: () => number = Math.random, private draws = true) {
-    this.wards = new Defenses(base.wards, world, (i, w, was) => this.hooks.ward(i, w, was)); this.flow = new Flow(nav, this.wards.toll); this.core = vec(base.core);
+    this.wards = new Defenses(base.wards, world, (i, w, was) => this.hooks.ward(i, w, was)); this.wards.keen = () => this.wits.keen; const toll = (x: number, z: number) => this.wards.toll(x, z) * this.wits.toll(x, z); this.flow = new Flow(nav, toll); this.walls = new Flow(nav, toll); this.climbs = new Climbs(world, nav, this.wards, base.gates.map(vec), () => this.stage, (i, at) => this.hooks.heaped(i, at)); this.core = vec(base.core);
     for (let i = 0; i < DIRECTOR.pool; i++) { const b = new Bot(200 + i, BREEDS.walker.name, 1, makeRig()); turn(b, "walker"); this.bots.push(b); }
   }
   get enemies() { return this.bots; }
@@ -215,14 +220,14 @@ export class Horde implements Cast {
   private standing() { return this.people().filter((p) => p.alive && !p.down); }
   kindOf(b: Bot) { return this.minds.get(b)?.kind ?? "walker"; }
   /** Metres one still has to go to whatever it's after, for anybody working out which to deal with first. */
-  left(b: Bot) { return this.minds.get(b)?.far ?? Infinity; }
+  left(b: Bot) { const m = this.minds.get(b); return m ? this.climbs.left(b, m.speed) ?? m.far : Infinity; }
   speedOf(b: Bot) { return this.minds.get(b)?.speed ?? 0; }
 
   update(dt: number) {
     this.now += dt; const up = this.standing();
     // with nobody on their feet, before the first of you is in or while the only one has paused, they all wait
     if (!up.length) { for (const z of this.bots) z.vel.set(0, 0, 0); if (this.draws) this.show(dt); return; }
-    this.clock += dt; this.frame++; this.flow.aim(up.map((p) => p.pos), this.core, this.wards.version); this.direct(dt);
+    this.clock += dt; this.frame++; this.wits.update(dt); this.climbs.update(dt, up); const key = this.wards.version + this.wits.version; this.flow.aim(this.climbs.goals, this.core, key); if (this.climbs.walls.length) this.walls.aim(this.climbs.walls, this.core, key, 1500); this.direct(dt);
     let alive = 0; for (const z of this.bots) { const m = this.minds.get(z); if (!m) continue; if (z.alive) { alive++; this.think(z, m, up, dt); } else if (!m.done) this.died(z, m); }
     this.most = Math.max(this.most, alive); this.apart();
     for (let i = this.blasts.length - 1; i >= 0; i--) { const b = this.blasts[i]!; if ((b.t -= dt) <= 0) { this.blasts.splice(i, 1); this.blast(b.at, b.breed.blast!.radius, b.breed.blast!.damage, b.by, b.breed.blast!.breach, b.breed); } }
@@ -252,14 +257,16 @@ export class Horde implements Cast {
     // whoever has been dead longest gets up again, so bodies lie where they fell for as long as they can
     let z: Bot | null = null, since = Infinity; for (const b of this.bots) { const m = this.minds.get(b); if (b.alive || (m && !m.done)) continue; const t = m?.fell ?? -1; if (t < since) { since = t; z = b; } } if (!z) return null;
     const breed = BREEDS[kind], g = this.base.gates[Math.floor(this.roll() * this.base.gates.length)]!, at = where?.clone() ?? this.nav.footing(new THREE.Vector3(g[0] + (this.roll() - 0.5) * 5, g[1], g[2] + (this.roll() - 0.5) * 5), 8), w = waveOf(this.wave);
-    turn(z, kind); z.life++; z.alive = true; z.hp = breed.hp; z.pos.copy(at); z.vel.set(0, 0, 0); z.yaw = Math.atan2(-(this.base.core[0] - at.x), -(this.base.core[2] - at.z)); z.flinch = z.recoil = 0; z.credit.settle(z, z); z.wound = null;
-    const speed = mix(breed.speed[0], breed.speed[1], w.pace) * (0.92 + 0.16 * this.roll()); this.minds.set(z, { kind, breed, speed, to: at.clone(), look: 0, made: -1, far: this.flow.left(this.nav.at(at.x, at.y, at.z)), floor: at.y, rise: where ? 0 : RISE, march: speed, prey: null, swing: 0, fuse: -1, dazed: 0, fell: 0, done: false, lane: (this.roll() - 0.5) * 1.4, move: this.gait(kind, this), stuck: 0 });
+    turn(z, kind); z.life++; z.alive = true; z.hp = breed.hp; z.pos.copy(at); z.vel.set(0, 0, 0); z.yaw = Math.atan2(-(this.base.core[0] - at.x), -(this.base.core[2] - at.z)); z.flinch = z.recoil = z.aim = z.crouch = 0; this.climbs.forget(z); z.credit.settle(z, z); z.wound = null;
+    const speed = mix(breed.speed[0], breed.speed[1], w.pace) * (0.92 + 0.16 * this.roll()); this.minds.set(z, { kind, breed, speed, to: at.clone(), look: 0, made: -1, far: this.flow.left(this.nav.at(at.x, at.y, at.z)), floor: at.y, rise: where ? 0 : RISE, march: speed, prey: null, swing: 0, fuse: -1, dazed: 0, fell: 0, done: false, lane: (this.roll() - 0.5) * 1.4 * this.wits.spread, move: this.gait(kind, this), stuck: 0 });
     if (!this.row.includes(z)) this.row.push(z); this.hooks.came(z, kind); if (this.draws) { z.rig.setVisible(true); animate(z, Infinity, () => {}); } return z;
   }
+  /** Which way one goes: straight for somebody, or for one in three of them, a wall to pile up. */
+  private way(z: Bot, m: Mind) { return z.id % 3 === 0 && this.climbs.piler(m.kind) && this.climbs.walls.length && this.walls.set ? this.walls : this.flow; }
   /** Finds the next place on the way for one to walk straight at. */
   private aim(z: Bot, m: Mind) {
     if ((m.look > 0 && m.made === this.wards.version)) return; m.look = LOOK; m.made = this.wards.version; let c = this.nav.at(z.pos.x, m.floor, z.pos.z); if (c < 0) c = this.nav.nearest(z.pos); if (c < 0) return;
-    m.far = this.flow.left(c); if (!this.flow.ahead(c, m.lane, m.to) && m.prey) m.to.copy(m.prey.pos);
+    const flow = this.way(z, m); m.far = flow.left(c); if (!flow.ahead(c, m.lane, m.to) && m.prey && this.nav.straight(c, this.nav.nearest(m.prey.pos))) m.to.copy(m.prey.pos);
     // what a bomber carries is for whatever has been built, so it turns aside for anything near its way
     if (m.breed.blast) { const w = this.wards.nearest(z.pos), k = w && w.gap < SWERVE ? this.nav.nearest(w.at) : -1; if (k >= 0 && this.nav.straight(c, k)) m.to.copy(w!.at); }
   }
@@ -268,17 +275,19 @@ export class Horde implements Cast {
   private think(z: Bot, m: Mind, up: readonly Person[], dt: number) {
     const b = m.breed, w = this.wards; m.swing -= dt; m.look -= dt;
     if (m.rise > 0) { m.rise -= dt; z.vel.set(0, 0, 0); z.pos.y = m.floor - 1.95 * b.scale * THREE.MathUtils.smoothstep(m.rise, 0, RISE); return; }
+    if (this.climbs.slips(z, m, dt)) return;
     if (m.dazed > 0 && m.fuse < 0) { m.dazed -= dt; z.vel.set(0, 0, 0); return; }
     if (m.fuse >= 0) { z.vel.set(0, 0, 0); if ((m.fuse -= dt) <= 0) this.slay(z, z.pos, new THREE.Vector3(0, 1, 0)); return; }
     // they all go for the nearest of you. What a bomber carries is for the first defence in its way, and for you only once nothing is
-    let prey: Person | null = null, pd = Infinity; for (const p of up) { const d = p.pos.distanceToSquared(z.pos); if (d < pd) { pd = d; prey = p; } } m.prey = prey; this.aim(z, m);
-    const mark = b.blast ? w.nearest(z.pos) : null, at = w.against(z.pos, 1.15), barred = at >= 0 && this.blocked(z, m, at);
+    let prey: Person | null = null, pd = Infinity; for (const p of up) { const d = p.pos.distanceToSquared(z.pos); if (d < pd) { pd = d; prey = p; } } m.prey = prey; const busy = this.climbs.busy(z); if (!busy) this.aim(z, m);
+    const mark = b.blast ? w.nearest(z.pos) : null, at = busy ? -1 : w.against(z.pos, 1.15), barred = at >= 0 && this.blocked(z, m, at);
     if (b.blast && (barred || (!!mark && mark.gap < 1.6) || (!!prey && pd < 2.2 ** 2))) { m.fuse = b.blast.fuse; this.hooks.armed(z); return; }
     if (prey && b.swipe && pd < b.swipe.reach ** 2 && Math.abs(prey.pos.y - z.pos.y) < 2.2 * b.scale) {
-      z.vel.set(0, 0, 0); z.yaw = Math.atan2(-(prey.pos.x - z.pos.x), -(prey.pos.z - z.pos.z));
+      z.vel.set(0, 0, 0); if (busy) this.climbs.settle(z, m, dt); z.yaw = Math.atan2(-(prey.pos.x - z.pos.x), -(prey.pos.z - z.pos.z));
       if (m.swing <= 0) { m.swing = b.swipe.every; z.recoil = 1; const dir = new THREE.Vector3().subVectors(prey.pos, z.pos).setY(0).normalize(), h: Hit = { zone: "torso", point: prey.chest(new THREE.Vector3()), dir, damage: b.swipe.damage, from: z, weapon: b.weapon, distance: Math.sqrt(pd), tags: noTags() }; this.hooks.mauled(z, prey, h, prey.hurt(h)); }
       return;
     }
+    if (this.climbs.step(z, m, prey, barred ? at : -1, dt)) return;
     // a defence in the way is beaten on until it gives
     if (barred) { z.vel.set(0, 0, 0); if (m.swing <= 0) { m.swing = 0.9; z.recoil = 1; } w.hurt(at, b.pound * dt); return; }
     const wx = z.pos.x, wz = z.pos.z; MOVES[m.move](this, z, m, dt);
@@ -291,11 +300,11 @@ export class Horde implements Cast {
   private apart() {
     // in order from west to east, each only has to look as far east as the widest pair could touch. The order hardly changes from one step to the next, so putting it right costs next to nothing
     const zs = this.row; let n = 0; for (const z of zs) if (z.alive) zs[n++] = z; zs.length = n; for (let i = 1; i < n; i++) { const z = zs[i]!; let k = i - 1; for (; k >= 0 && zs[k]!.pos.x > z.pos.x; k--) zs[k + 1] = zs[k]!; zs[k + 1] = z; }
-    for (let i = 0; i < n; i++) { const a = zs[i]!, ma = this.minds.get(a)!; for (let k = i + 1; k < n; k++) { const b = zs[k]!, dx = b.pos.x - a.pos.x; if (dx > WIDEST) break; const dz = b.pos.z - a.pos.z; if (dz > WIDEST || dz < -WIDEST) continue; const mb = this.minds.get(b)!, d2 = dx * dx + dz * dz, r = GIRTH * (ma.breed.scale + mb.breed.scale); if (d2 >= r * r || d2 < 1e-6 || Math.abs(ma.floor - mb.floor) > 2) continue; const d = Math.sqrt(d2), push = ((r - d) * 0.5) / d; this.nudge(a, ma, -dx * push, -dz * push); this.nudge(b, mb, dx * push, dz * push); } }
+    for (let i = 0; i < n; i++) { const a = zs[i]!; if (this.climbs.busy(a)) continue; const ma = this.minds.get(a)!; for (let k = i + 1; k < n; k++) { const b = zs[k]!, dx = b.pos.x - a.pos.x; if (dx > WIDEST) break; if (this.climbs.busy(b)) continue; const dz = b.pos.z - a.pos.z; if (dz > WIDEST || dz < -WIDEST) continue; const mb = this.minds.get(b)!, d2 = dx * dx + dz * dz, r = GIRTH * (ma.breed.scale + mb.breed.scale); if (d2 >= r * r || d2 < 1e-6 || Math.abs(ma.floor - mb.floor) > 2) continue; const d = Math.sqrt(d2), push = ((r - d) * 0.5) / d; this.nudge(a, ma, -dx * push, -dz * push); this.nudge(b, mb, dx * push, dz * push); } }
   }
   private nudge(z: Bot, m: Mind, x: number, z2: number) { if (this.nav.at(z.pos.x + x, m.floor, z.pos.z + z2, 0.6) >= 0) { z.pos.x += x; z.pos.z += z2; } }
   /** One has died, however it happened: what it carried goes off where it fell. */
-  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now; this.killed++; /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false); if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
+  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now; this.killed++; this.climbs.forget(z); this.wits.mark(z.pos.x, z.pos.z); /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false); if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
   private slay(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor = z) { if (!z.alive) return; z.hurt({ zone: "torso", point: at.clone(), dir, damage: 1e5, from: by, weapon: BREEDS.bomber.weapon, distance: 0, tags: { ...noTags(), by: "blast" } }); this.hooks.fell(z, at, dir, by, BREEDS.bomber.weapon); }
   /** Something goes off at `at`: zombies, defences and anybody standing near take it, less the farther off they are. A bomber's own, and whatever else may be called down on them later. `by` gets the kills.
    * @param breach what a defence right beside it loses; a blast from your own side leaves them alone @param breed what carried it, for whoever shows it */
@@ -304,7 +313,7 @@ export class Horde implements Cast {
     for (const z of this.bots) { if (!z.alive) continue; const tough = !!BREEDS[this.kindOf(z)].spots, c = this.mid(z, new THREE.Vector3()), d = Math.min(c.distanceTo(at), z.pos.distanceTo(at)), hit = damage * (1 - d / radius); if (hit < 1 || !this.world.clear(at, c, -1, 0)) continue; const dir = c.clone().sub(at).normalize(); dir.y += 0.5;
       // a blast gets under a thick hide better than a round does, though nothing like a hit where it's soft
       if (z.hurt({ zone: tough ? "head" : "torso", point: c, dir, damage: tough ? hit * BLUNT : hit, from: by, weapon, distance: d, tags: { ...noTags(), by: "blast" } })) this.hooks.fell(z, at, dir, by, weapon); }
-    if (breach) this.wards.blast(at, radius, breach);
+    this.climbs.blast(at, radius); if (breach) this.wards.blast(at, radius, breach);
     if (by.team === 1) for (const p of this.people()) { if (!p.alive || p.down) continue; const c = p.chest(new THREE.Vector3()), d = Math.min(c.distanceTo(at), p.pos.distanceTo(at)), hit = damage * (1 - d / radius); if (hit < 1 || !(this.world.clear(at, c, -1, 0) || this.world.clear(at, p.head(new THREE.Vector3()), -1, 0))) continue; const h: Hit = { zone: "torso", point: c, dir: c.clone().sub(at).normalize(), damage: hit, from: by, weapon: breed.weapon, distance: d, tags: { ...noTags(), by: "blast" } }; this.hooks.mauled(by as Bot, p, h, p.hurt(h)); }
   }
   /** The middle of one, whether or not anybody has posed it. */

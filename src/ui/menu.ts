@@ -5,8 +5,6 @@ import { buildLabel } from "../engine/build";
 import { CONTROLS, GROUPS, PRESETS, presetOf, type Graphics, type Pins } from "../engine/graphics";
 import { costliest, measuredOn, presetSaves } from "../engine/cost";
 import { SLOTS, slotFor } from "../engine/own";
-import { moodOf, type Mood } from "../engine/vibe";
-import type { Song } from "../engine/mymusic";
 import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
 import { DIFFICULTY, LEVELS, levelOf, online, SENS, TURN, saveSettings, weaponOf, type Difficulty, type Settings } from "../game/config";
@@ -49,8 +47,6 @@ import { depot } from "../engine/depot";
 import { connected, heard, kept } from "../engine/offline";
 import { Downloads } from "./downloads";
 import { gallery, paused as held } from "./tutorial";
-
-const MOOD_NAMES: Record<Mood, string> = { calm: "Calm", mixed: "Mixed", intense: "Intense" };
 
 type Opt<T> = { v: T; label: string; note?: string };
 /** What each kind of legs can do, under its button. */
@@ -367,20 +363,8 @@ export class Menu {
     d.querySelector("h3")!.append(info("Load songs from your computer, such as NCS downloads. They stay in this browser and are never uploaded.", "your music"));
     const attempt = async (f: () => Promise<unknown>) => { try { await f(); a.remix(); this.render(); } catch (e) { say.textContent = (e as Error).message; } };
     pick.onchange = () => { const files = [...(pick.files ?? [])]; void attempt(async () => { if (!(await m.add(files))) throw new Error("Those aren't songs this browser can play."); }); };
-    d.append(this.toggle("Play my music instead", m.on, (v) => { m.on = v; a.remix(); this.render(); }, "While it's on, your songs play on a shuffle in place of the game's music, leaning toward the ones that fit the map. Nothing plays if you haven't added any."), say);
-    // matching only matters while your songs are what plays
-    const matching = m.active, hum = h("p"), autos = new Map<number, HTMLOptionElement>(), auto = (s: Song) => `Auto${s.intensity === undefined ? "" : ` · ${MOOD_NAMES[moodOf(s.intensity)]}`}`;
-    hum.textContent = m.status; m.onStatus = (t) => { hum.textContent = t; }; m.onMeasured = (s) => { const o = autos.get(s.id); if (o) o.text = auto(s); };
-    if (matching) d.append(this.toggle("Smarter matching", m.smart, (v) => { m.smart = v; }, "Also matches songs by how they sound, like desert music on desert maps. Turning it on downloads a sound-recognition model once (about 40 MB). Your songs never leave this browser."), hum);
-    for (const s of m.songs) {
-      const row = h("div"), name = h("small"); name.textContent = s.name; row.append(name);
-      if (matching) {
-        const mood = document.createElement("select"), first = new Option(auto(s), ""); autos.set(s.id, first); mood.className = "mood"; mood.title = "How this song feels. Auto goes by how it sounds.";
-        mood.append(first, ...(Object.keys(MOOD_NAMES) as Mood[]).map((k) => new Option(MOOD_NAMES[k], k)));
-        mood.value = s.mood ?? ""; mood.onchange = () => void m.tag(s.id, (mood.value || null) as Mood | null); row.append(mood);
-      }
-      row.append(button("link", "Remove", () => void attempt(() => m.remove(s.id)))); d.append(row);
-    }
+    d.append(this.toggle("Play my music instead", m.on, (v) => { m.on = v; a.remix(); }, "While it's on, your songs play on a shuffle in place of the game's music. Nothing plays if you haven't added any."), say);
+    for (const s of m.songs) { const row = h("div"), name = h("small"); name.textContent = s.name; row.append(name, button("link", "Remove", () => void attempt(() => m.remove(s.id)))); d.append(row); }
     d.append(button("link", m.songs.length ? "Add more songs" : "Add songs", () => pick.click()), pick); if (m.songs.length) d.append(button("link", "Remove all", () => void attempt(() => m.clear())));
     return d;
   }
