@@ -389,13 +389,13 @@ const XP_GROWN: Partial<Record<Difficulty, number>> = { normal: 1.15, sharp: 1.5
 /** What kills on these bots pay against somebody at `level`, rising with the bots. */
 export const xpRateAt = (d: Difficulty, level: number) => { const g = XP_GROWN[d], r = XP_RATE[d]; return g === undefined ? r : r + (g - r) * grownBy(level); };
 /** In the order the menu shows them. */
-export const MODES = ["skirmish", "endless", "sandbox", "watch", "live", "private", "ranked"] as const;
+export const MODES = ["skirmish", "endless", "sandbox", "live", "private", "ranked"] as const;
 /** Those, or the tutorial, which is only ever played as a run of lessons picked from its gallery and so is never the one you've picked. */
 export type Mode = (typeof MODES)[number] | "tutorial";
 /** No clock and nobody wins. You stop when you've had enough. */
-export const untimed = (m: Mode) => m === "endless" || m === "sandbox" || m === "tutorial" || m === "watch";
-/** Nothing counts and nothing can go wrong: your own sandbox, the tutorial, which is a sandbox with lessons in it, or a match you only watch. */
-export const practice = (m: Mode) => m === "sandbox" || m === "tutorial" || m === "watch";
+export const untimed = (m: Mode) => m === "endless" || m === "sandbox" || m === "tutorial";
+/** Nothing counts and nothing can go wrong: your own sandbox, or the tutorial, which is a sandbox with lessons in it. */
+export const practice = (m: Mode) => m === "sandbox" || m === "tutorial";
 /** Played on the server, with other people. */
 export const online = (m: Mode): m is "live" | "private" | "ranked" => m === "live" || m === "private" || m === "ranked";
 /** How far a lined-up shot may miss by and still count, in metres at about 30 m. Never any against other people, whatever level their bots are. */
@@ -406,7 +406,7 @@ export const FIELD = 9;
 /** How a sandbox is set up. It has its own bots, so a lazy afternoon in here leaves your matches as hard as they were. */
 export interface SandboxSetup { bots: number; level: Difficulty; /** you can't die */ safe: boolean; ammo: boolean; stamina: boolean; /** no wait for your power or grenades */ power: boolean; /** your speed on screen */ speed: boolean }
 /** How good the bots are in the mode you've picked. */
-export const levelOf = (s: Pick<Settings, "mode" | "difficulty" | "sandbox" | "watch">) => (s.mode === "sandbox" ? s.sandbox.level : s.mode === "watch" ? s.watch : s.mode === "tutorial" ? "ducks" : s.difficulty);
+export const levelOf = (s: Pick<Settings, "mode" | "difficulty" | "sandbox">) => (s.mode === "sandbox" ? s.sandbox.level : s.mode === "tutorial" ? "ducks" : s.difficulty);
 
 /** A gun and everything you carry with it. There is exactly one for each gun. */
 export interface Loadout { rifle: string; parts: Fitted; knife: string; nade: NadeSlot }
@@ -422,7 +422,7 @@ export interface Answers { /** played a shooter on PC */ shooter: Shooter; /** p
 const answersFrom = (v: unknown): Answers | null => { const a = v as Partial<Answers> | null; return a && typeof a === "object" && SHOOTER.includes(a.shooter!) && MOVES.includes(a.moves!) ? { shooter: a.shooter!, moves: a.moves! } : null; };
 export interface Settings {
   /** one for each of `RIFLES`, in the same order */ loadouts: Loadout[]; /** index of the one in slot 1 */ pick: number; /** id of the sidearm in slot 2, whichever rifle is in slot 1 */ second: string; tunes: Record<string, Tune>; paints: Record<string, number>; /** ids of the tutorial lessons you've done */ lessons: string[]; /** you've opened the Tutorial page, so its tab stops flashing */ toured: boolean; /** you've been told, in your first public match, what comes after it */ loopTold: boolean; /** what you said to the questions before The basics, null till you answer them */ basics: Answers | null;
-  tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; /** the map the sandbox was last played on, where the next one starts */ sandboxMap: string; /** how good the bots are in a match you watch, apart from the ones you play */ watch: Difficulty; map: string; /** what other people call you */ name: string; /** the code of the private game you play in */ code: string;
+  tool: Tool; legs: Legs; difficulty: Difficulty; mode: Mode; sandbox: SandboxSetup; /** the map the sandbox was last played on, where the next one starts */ sandboxMap: string; map: string; /** what other people call you */ name: string; /** the code of the private game you play in */ code: string;
   sens: number; scopeSens: number; /** vertical degrees, the way Roblox counts them */ view: number; /** use the OS pointer speed and acceleration instead of raw mouse counts; off by default since Chrome adds false jumps to adjusted input */ systemMouse: boolean; /** whether a roll of the wheel or each click of it is one swap or zoom step */ wheel: Wheel; volume: number; music: number; /** how much of the picture is drawn, a level for each control */ graphics: Graphics; /** the game picks the levels itself, by how smoothly it runs. Off once you pick a preset */ auto: boolean; /** the levels you picked with that on, which it leaves alone */ pins: Pins; /** what it found out, by graphics card and screen */ tuned: Record<string, Tuned>;
   /** only the actions this player changed */ keys: Partial<Keys>;
   toggleAds: boolean; invertY: boolean; markers: boolean; dot: boolean; /** a frame-rate readout in the corner */ fps: boolean; shake: number; /** stronger colour fringe, a wider view and action lines when you're fast */ speedFx: boolean; /** how strong each of those is */ speedMix: SpeedMix; /** play your best moments back after a match */ showClips: boolean; /** put them away in Highlights, so they outlast it */ clips: boolean; /** how Highlights lists them */ order: Order;
@@ -430,7 +430,7 @@ export interface Settings {
 /** The view everybody starts with, in vertical degrees. Bots see as much as this shows */
 export const VIEW = 80;
 const DEFAULTS: Settings = {
-  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, lessons: [], toured: false, loopTold: false, basics: null, tool: "grapple", legs: "flow", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, sandboxMap: "showhome", watch: "sweaty", map: "souk", name: "", code: "",
+  loadouts: [], pick: 0, second: PISTOL.id, tunes: {}, paints: {}, lessons: [], toured: false, loopTold: false, basics: null, tool: "grapple", legs: "flow", difficulty: "normal", mode: "skirmish", sandbox: { bots: 0, level: "ducks", safe: true, ammo: true, stamina: true, power: true, speed: true }, sandboxMap: "showhome", map: "souk", name: "", code: "",
   sens: 1, scopeSens: 1, view: VIEW, systemMouse: false, wheel: "kinetic", volume: 0.8, music: 0.45, graphics: PRESETS.high, auto: true, pins: {}, tuned: {}, keys: {}, toggleAds: false, invertY: false, markers: true, dot: true, fps: false, shake: 1, speedFx: false, speedMix: { ...AS_MADE }, showClips: true, clips: true, order: "best",
 };
 /** Radians turned per mouse count at sensitivity 1. */
@@ -445,7 +445,7 @@ const fuss = (l: Loadout) => Object.keys(l.parts).length + +(l.knife !== "kabar"
 function tidy(raw: Partial<Settings> & { rifle?: string; known?: unknown; physics?: unknown; stamina?: unknown }): Settings {
   // before loadouts there was one saved rifle; it becomes the pick. There was once a choice of movement rules too, and a switch to turn the stamina bar off; both are gone now
   const { rifle, known: _, physics: __, stamina: ___, ...saved } = raw, s: Settings = { ...structuredClone(DEFAULTS), ...saved }, now = (id: string) => RENAMED[id] ?? id;
-  s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!LEVELS.includes(s.watch)) s.watch = DEFAULTS.watch; if (!(MODES as readonly string[]).includes(s.mode)) s.mode = DEFAULTS.mode; s.lessons = Array.isArray(s.lessons) ? [...new Set(s.lessons.filter((l) => typeof l === "string"))] : []; s.basics = answersFrom(s.basics); if (!ORDERS.includes(s.order)) s.order = DEFAULTS.order; if (!WHEELS.includes(s.wheel)) s.wheel = DEFAULTS.wheel; s.graphics = graphicsFrom(saved.graphics); s.pins = pinsFrom(saved.pins); s.speedMix = mixFrom(saved.speedMix);
+  s.tool = toolOf(s.tool) ?? DEFAULTS.tool; if (!LEVELS.includes(s.difficulty)) s.difficulty = DEFAULTS.difficulty; if (!(MODES as readonly string[]).includes(s.mode)) s.mode = DEFAULTS.mode; s.lessons = Array.isArray(s.lessons) ? [...new Set(s.lessons.filter((l) => typeof l === "string"))] : []; s.basics = answersFrom(s.basics); if (!ORDERS.includes(s.order)) s.order = DEFAULTS.order; if (!WHEELS.includes(s.wheel)) s.wheel = DEFAULTS.wheel; s.graphics = graphicsFrom(saved.graphics); s.pins = pinsFrom(saved.pins); s.speedMix = mixFrom(saved.speedMix);
   const box: SandboxSetup = { ...DEFAULTS.sandbox, ...saved.sandbox }; s.sandbox = { ...box, bots: Math.min(FIELD, Math.max(0, Math.floor(box.bots) || 0)), level: LEVELS.includes(box.level) ? box.level : DEFAULTS.sandbox.level };
   // a loadout's gun could once be swapped, leaving two of one gun and none of another; the one in use wins, then the one with the most done to it
   const held = s.loadouts[s.pick], rank = (l: Loadout) => (l === held ? 99 : fuss(l));
@@ -488,8 +488,6 @@ export function tuned(r: Rifle, tune: Partial<Tune> = {}): Rifle {
   return { ...r, ...(r.auto?.pause ? { auto: { ...r.auto, pause: r.auto.pause / t.cycle } } : {}), cycle: r.cycle / t.cycle, ...(r.action === "single" ? { reload: r.reload / t.cycle } : {}), ...raise(r, 1 / t.ads), move: r.move * t.move, kick: r.kick * t.kick, drop: r.drop * t.drop, zoom: [r.zoom[0] * t.zoom, r.zoom[1] * t.zoom] };
 }
 
-/** Half-height of the view through a 1x scope. */
-export const GLASS = 0.5625;
 /** Most guns are zeroed here: closer than this, just aim at them. */
 export const ZERO = 25;
 export type Flight = Pick<Rifle, "drop" | "velocity" | "zero">;
