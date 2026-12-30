@@ -42,6 +42,8 @@ export class Flow {
   }
   /** Metres to go from a cell, with a standing defence in the way counting for more than it measures. */
   left(cell: number) { return cell < 0 ? Infinity : this.far[cell]!; }
+  /** The very next cell on the way, for one that can't find its feet going straight. */
+  step(cell: number, out: THREE.Vector3) { const j = this.next[cell]!; if (j === undefined || j < 0) return false; out.set(this.nav.x[j]!, this.nav.y[j]!, this.nav.z[j]!); return true; }
   /** Somewhere ahead on the way that can be walked straight to from `cell`, `side` metres to one side of it where there's room. False when there's nowhere farther to go. */
   ahead(cell: number, side: number, out: THREE.Vector3): boolean {
     const { nav, next } = this; let i = cell, n = 0, first = -1; const seen = SEEN; seen.fill(-1);

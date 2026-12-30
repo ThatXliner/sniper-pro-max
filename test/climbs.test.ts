@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
+import type { Block } from "../src/engine/world";
 import type { Hit, Person } from "../src/game/actor";
 import { noTags } from "../src/game/actor";
 import type { Bot } from "../src/game/bots";
@@ -27,5 +28,17 @@ describe("nowhere is out of reach", () => {
     const ways = run(stander(V(0, 0, 21)), 1).climbs.ways, at = (await perches("drawbridge", 3)).find((p) => p.by === "climb" && ways.up(p.at).every((w) => w.over - w.foot.y > 5))!.at, p = stander(at), h = run(p, 1), z = h.raise("walker", ways.up(at)[0]!.foot)!; let from = 0;
     expect(play(h, 200, () => { if (!h.climbs.busy(z)) from = z.pos.y; return z.pos.y > from + 3; })).toBeLessThan(200);
     const high = z.pos.y; expect(shoot(z, p, 30)).toBe(false); play(h, 1.5); expect(z.alive).toBe(true); expect(z.pos.y).toBeLessThan(high - 2.5);
+  });
+  test("one knocked onto a ledge gets up and comes on", () => {
+    const p = stander(V(16, 9.48, 20)), h = run(p, 3), z = h.raise("bomber", V(15.58, 0, 23.8))!; let came = false; expect(play(h, 60, () => h.climbs.busy(z) && z.pos.y > 4)).toBeLessThan(60);
+    z.pos.set(15.58, 5.4, 26.33); h.climbs.drop(z, V(0, 0, 0)); play(h, 120, () => (came = !z.alive)); expect(came).toBe(true);
+  });
+  test("a titan finds its way up the stairs to the perch, wherever it comes at them from", () => {
+    for (const [x, y] of [[10.5, 4.3], [9.2, 3.4], [10.1, 5], [12, 4]] as const) { const p = stander(V(23.25, 7, 0.25)), h = run(p, 12); for (let i = 0; i < h.wards.list.length; i++) h.wards.set(i, 0); h.raise("titan", h.nav.footing(V(x, 0, y), 3)); expect(play(h, 90, () => p.took > 0)).toBeLessThan(90); }
+  });
+  test("a wall put up or taken down is climbed as it stands", () => {
+    const at = V(0, 3, -60), p = stander(at), h = run(p, 1), world = (h as unknown as { world: Field["world"] }).world, low = h.nav.footing(V(0, 0, -60), 8), wall: Block = { x: 0, y: low.y, z: -60, ux: 1, uz: 0, wide: 1.5, deep: 1.5, tall: 5, surface: "castle", team: 0 }; p.pos.copy(low);
+    world.blocks.push(wall); world.stir(); p.pos.set(0, low.y + 5, -60); h.raise("walker", h.nav.footing(V(6, 0, -60), 8)); expect(play(h, 60, () => p.took > 0)).toBeLessThan(60);
+    world.blocks.splice(world.blocks.indexOf(wall), 1); world.stir(); p.pos.copy(low); p.took = 0; for (const z of h.bots) if (z.alive) z.pos.copy(h.nav.footing(V(6, 0, -60), 8)), h.climbs.forget(z); expect(play(h, 60, () => p.took > 0)).toBeLessThan(60); expect(h.climbs.goals.length).toBe(1);
   });
 });

@@ -9,7 +9,7 @@ import type { Defenses, ZombieKind } from "./zombies";
 /** How far along a run, 0 to 1, they start piling onto each other. Before that they only go up a wall by hand, and only after somebody they can't walk to. */
 export const PILING = Infinity;
 /** Metres a second: up a wall by hand, up over a pile, and along the top. A body that lets go lies there for `daze` seconds. */
-export const CLIMB: { hand: Partial<Record<ZombieKind, number>>; pile: number; along: number; daze: number } = { hand: { walker: 1.1, runner: 1.6, bomber: 0.95 }, pile: 2, along: 1.7, daze: 1.6 };
+export const CLIMB: { hand: Partial<Record<ZombieKind, number>>; pile: number; along: number; daze: number } = { hand: { walker: 1.1, runner: 1.6, bomber: 0.95, titan: 0.9 }, pile: 2, along: 1.7, daze: 1.6 };
 /** The shape of a pile: how much each layer adds, the most bodies side by side, metres between them, and how far each layer down reaches out from the wall. `tallest` is as high as they'll go, and a pile nobody joins for `wait` seconds is given up. */
 const HEAP = { layer: 1, across: 3, side: 0.6, out: 0.34, tallest: 10.5, wait: 7, near: 5 };
 /** Damage in one go that makes one lose its grip. */
@@ -21,7 +21,7 @@ interface Place { at: THREE.Vector3; under: number[]; who: Bot | null; /** they'
 export interface Pile { way: Way; /** the defence it's against, or -1 for a wall */ ward: number; out: THREE.Vector3; places: Place[]; idle: number; told: boolean }
 type State = { at: "climb"; way: Way; leg: 0 | 1 | 2; rate: number } | { at: "pile"; pile: Pile; place: Place; /** it's under where it goes up from */ under: boolean } | { at: "up"; wait: number } | { at: "fall"; v: THREE.Vector3; from: number };
 /** What a climber needs of the mind of whoever is climbing. */
-export interface Climber { kind: ZombieKind; speed: number; dazed: number; /** the floor under it, and seconds until it looks for its way */ floor: number; look: number }
+export interface Climber { kind: ZombieKind; breed: { scale: number }; speed: number; dazed: number; /** the floor under it, and seconds until it looks for its way */ floor: number; look: number }
 
 const A = new THREE.Vector3(), B = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
 /** Moves `p` towards `to` by at most `most`. True once it's there. */
@@ -61,7 +61,6 @@ export class Climbs {
   private outside() { if (!this.open || this.opened !== this.wards.version) { this.opened = this.wards.version; this.ways.clear(); this.open = this.nav.flood(this.from, (x, z) => this.wards.toll(x, z) > 1); } return this.open; }
   /** The ways up to somebody nobody can walk to, or up the wall under somebody they could, once they pile. */
   private to(p: Person) {
-    if (this.built !== this.world.stirred) { this.built = this.world.stirred; this.ways.clear(); }
     const s = this.spots.get(p), at = this.ways.under(p.pos, A); if (s && !s.want && (this.now - s.t < 0.3 || (this.now - s.t < 4 && s.p.distanceToSquared(at) < 0.3))) return s;
     const spot = s?.want ?? at.clone(), wall = this.ways.walkable(spot), piling = this.stage() >= PILING, to = !wall ? this.ways.ask(spot) : piling ? this.ways.ask(spot, 3, p.eye(new THREE.Vector3()), this.outside())?.filter((w) => w.over - w.foot.y < HEAP.tallest && !this.dudded(w.foot)).slice(0, 1) ?? null : [];
     // until it's known they go by the last answer, or for the ground below
@@ -72,8 +71,14 @@ export class Climbs {
   private dudded(p: THREE.Vector3) { return this.now - (this.dud.get(this.key(p)) ?? -99) < 20; }
   /** every place on the floor worth walking to for the sake of getting at somebody, and the foot of every wall worth piling against */ readonly goals: THREE.Vector3[] = []; readonly walls: THREE.Vector3[] = []; private leads: { way: Way; wall: boolean }[] = [];
   /** Whether this kind piles up yet. */
-  piler(kind: ZombieKind) { return this.stage() >= PILING && kind !== "bomber" && !!CLIMB.hand[kind]; }
+  piler(kind: ZombieKind) { return this.stage() >= PILING && kind !== "bomber" && kind !== "titan"; }
+  /** Something was built or came down, so what they knew of the walls no longer holds, and nor does a pile against one that's gone. */
+  private rebuilt() {
+    this.built = this.world.stirred; this.ways.clear(); this.spots = new WeakMap(); this.opened = -1;
+    for (let i = this.piles.length - 1; i >= 0; i--) { const { way: { foot, top }, ward } = this.piles[i]!; if (ward < 0 && this.world.clear(A.copy(foot).setY(foot.y + 1), B.copy(top).setY(foot.y + 1))) this.scrap(i); }
+  }
   private look(up: readonly Person[]) {
+    if (this.built !== this.world.stirred) this.rebuilt();
     this.goals.length = this.walls.length = this.leads.length = 0;
     for (const p of up) { const s = this.to(p); if (s.wall) this.goals.push(p.pos); else if (!s.to.length) this.goals.push(s.p); for (const way of s.to) { (s.wall ? this.walls : this.goals).push(way.foot); this.leads.push({ way, wall: s.wall }); } }
   }
@@ -106,7 +111,7 @@ export class Climbs {
 
   /** Whether one has let go, and its fall if so. A hit, a flash or a blast is enough. True while it's busy falling. */
   slips(z: Bot, m: Climber, dt: number): boolean {
-    const s = this.at.get(z), was = this.had.get(z) ?? z.hp; this.had.set(z, z.hp); if (!s) return false;
+    const s = this.at.get(z), was = this.had.get(z) ?? z.hp; this.had.set(z, z.hp); if (!s || s.at === "up") return false;
     if (s.at !== "fall") { if (m.dazed > 0 || was - z.hp > GRIP) { const w = s.at === "climb" ? s.way : s.at === "pile" ? s.pile.way : null; this.drop(z, w ? A.set(w.foot.x - w.top.x, 0, w.foot.z - w.top.z).normalize().multiplyScalar(1.4) : A.set(0, 0, 0)); return this.slips(z, m, 0); } return false; }
     z.aim = 0; z.crouch = 1; s.v.y -= 15 * dt; const flat = Math.hypot(s.v.x, s.v.z) * dt;
     if (flat > 1e-4 && this.world.cast(A.copy(z.pos).setY(z.pos.y + 0.7), B.set(s.v.x, 0, s.v.z).normalize(), flat + 0.3)) s.v.x = s.v.z = 0;
@@ -151,16 +156,16 @@ export class Climbs {
     z.vel.set(0, CLIMB.pile, 0); z.crouch = 0.3; if (go(z.pos, p.at, CLIMB.pile * dt)) p.set = true;
   }
   /** How far in from the foot of a way a body at height `y` can keep, as a share of the way across: right up against whatever is in front of it. */
-  private hug(w: Way, y: number) {
+  private hug(w: Way, y: number, off: number) {
     B.set(w.top.x - w.foot.x, 0, w.top.z - w.foot.z); const L = B.length(); if (L < 0.4 || w.tight) return 0; B.divideScalar(L); let free = L;
-    for (const up of [0.3, 1.1, 2.1]) { if (y + up > w.over + 0.4) break; const h = this.world.cast(A.set(w.foot.x, y + up, w.foot.z), B, L); if (h) free = Math.min(free, h.point.distanceTo(A) - 0.4); }
+    for (const up of [0.3, 1.1, 2.1]) { if (y + up > w.over + 0.4) break; const h = this.world.cast(A.set(w.foot.x, y + up, w.foot.z), B, L); if (h) free = Math.min(free, h.point.distanceTo(A) - off); }
     return Math.max(0, free) / L;
   }
   /** Goes on with a climb that's nearly over while it has somebody in reach, so it stands on the edge and doesn't hang in the air. */
   settle(z: Bot, m: Climber, dt: number) { const s = this.at.get(z); if (s?.at === "climb" && s.leg) this.climb(z, m, s, dt, true); }
   private climb(z: Bot, m: Climber, s: Extract<State, { at: "climb" }>, dt: number, near = false) {
     const { way: w } = s, dx = w.top.x - z.pos.x, dz = w.top.z - z.pos.z, L = Math.hypot(dx, dz); if (L > 0.1) this.face(z, dx, dz, dt);
-    if (s.leg === 0) { z.aim = 1; z.crouch = 0.25; z.vel.set(0, s.rate, 0); const inn = this.hug(w, z.pos.y), fx = w.foot.x + (w.top.x - w.foot.x) * inn, fz = w.foot.z + (w.top.z - w.foot.z) * inn, k = Math.min(1, 7 * dt); z.pos.x += (fx - z.pos.x) * k; z.pos.z += (fz - z.pos.z) * k; if ((z.pos.y += s.rate * dt) >= w.over) { z.pos.y = w.over; s.leg = 1; } return; }
+    if (s.leg === 0) { z.aim = 1; z.crouch = 0.25; z.vel.set(0, s.rate, 0); const inn = this.hug(w, z.pos.y, 0.4 * m.breed.scale), fx = w.foot.x + (w.top.x - w.foot.x) * inn, fz = w.foot.z + (w.top.z - w.foot.z) * inn, k = Math.min(1, 7 * dt); z.pos.x += (fx - z.pos.x) * k; z.pos.z += (fz - z.pos.z) * k; if ((z.pos.y += s.rate * dt) >= w.over) { z.pos.y = w.over; s.leg = 1; } return; }
     if (s.leg === 1) {
       z.aim = 0; z.crouch = 0.2; const most = near ? 0 : CLIMB.along * dt; z.vel.set((dx / (L || 1)) * CLIMB.along, 0, (dz / (L || 1)) * CLIMB.along); if (near) z.vel.set(0, 0, 0); else if (L > most) { z.pos.x += (dx / L) * most; z.pos.z += (dz / L) * most; } else { z.pos.x = w.top.x; z.pos.z = w.top.z; s.leg = 2; s.rate = 0; }
       const f = this.world.cast(A.copy(z.pos).setY(w.over + 0.5), DOWN, 0.5 + Math.max(0.6, w.over - w.top.y + 0.2)), y = f && f.point.y >= w.top.y - 0.3 ? f.point.y : w.over; z.pos.y += THREE.MathUtils.clamp(y - z.pos.y, -5 * dt, 5 * dt); return;
