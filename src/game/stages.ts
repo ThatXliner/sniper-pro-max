@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BRASS, CLOTH, DARK, IRON, LIE, OLIVE, RED, STEEL, WOOD, bags, bar, bit, box, rod, type V3 } from "./pieces";
+import { BRASS, CLOTH, DARK, IRON, OLIVE, RED, STEEL, WOOD, bags, bar, bit, box, rod, type V3 } from "./pieces";
 
 /** What a castle gains at each step of its flag, as shapes to be merged: things the light falls on, and things that burn or shine by themselves. */
 export interface Dressing { solid: THREE.BufferGeometry[]; lit: THREE.BufferGeometry[] }
@@ -58,13 +58,13 @@ const fortified = () => {
 };
 /** Stronghold: steel over the stone, lamps over the field, colours you can see from the camp. */
 const stronghold = () => {
-  const solid: G[] = [], plate = (x: number, y: number, w: number, h: number, z: number, i: number) => solid.push(box(w * 0.97, h * 0.97, 0.08, i % 2 ? 0x6f8291 : 0x8496a3, [x, y, z - 0.05]), ...[-0.42, 0.42].flatMap((a) => [-0.42, 0.42].map((b) => rod(0.05, 0.05, DARK, [x + a * w, y + b * h, z - 0.1], LIE, 6))));
+  const solid: G[] = [], plate = (x: number, y: number, w: number, h: number, z: number, i: number) => solid.push(box(w * 0.97, h * 0.97, 0.08, i % 2 ? 0x6f8291 : 0x8496a3, [x, y, z - 0.05]), ...[-0.42, 0.42].flatMap((a) => [-0.42, 0.42].map((b) => box(0.09, 0.09, 0.05, DARK, [x + a * w, y + b * h, z - 0.1]))));
   for (const s of SIDES) { for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) plate(s * (2.95 + i * 1.3), 1 + k * 1.9, 1.3, 1.9, FRONT, i + k); for (let i = 0; i < 5; i++) for (let k = 0; k < 2; k++) plate(s * CORNER.x + (i - 2) * 1.5, 1 + k * 1.9, 1.5, 1.9, CORNER.front, i + k); solid.push(...banner(s * 4.5, 9.3, FRONT - 0.06, 1.8, 4.6, MAROON, BRASS), ...banner(s * CORNER.x, 10.6, CORNER.front - 0.06, 3, 6.2, MAROON, BRASS), ...banner(s * 5, 11.6, KEEP.front - 0.06, 2.5, 6, MAROON, BRASS)); }
   for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) plate(21.35 + i * 1.3, 3.2 + k * 1.9, 1.3, 1.9, -0.02, i + k);
   // coils of wire along the field, and a flag on the keep that shows over everything
-  for (const [a, b, z] of [[-13, -4.4, -16.8], [4.4, 14, -16.8], [16, 32, -20]] as const) for (let x = a; x < b; x += 0.42) solid.push(bit(new THREE.TorusGeometry(0.46, 0.016, 4, 12).rotateY(Math.PI / 2 + 0.35), PALE, [x, 0.44, z]));
+  for (const [a, b, z] of [[-13, -4.4, -16.8], [4.4, 14, -16.8], [16, 32, -20]] as const) for (let x = a; x < b; x += 0.42) solid.push(bit(new THREE.TorusGeometry(0.46, 0.018, 3, 10).rotateY(Math.PI / 2 + 0.35), PALE, [x, 0.44, z]));
   solid.push(rod(0.13, 12, STEEL, [0, KEEP.top + 4, 47], undefined, 10, 0.06), rod(0.2, 0.3, BRASS, [0, KEEP.top + 10.1, 47])); for (let i = 0; i < 12; i++) solid.push(box(0.46, 3, 0.03, i % 6 === 5 ? BRASS : MAROON, [0.3 + i * 0.44, KEEP.top + 8.2 + Math.sin(i * 0.8) * 0.08, 47 + Math.sin(i * 0.75) * 0.25], [0, Math.cos(i * 0.75) * -0.4, 0]));
-  solid.push(...move(bags(1.3, 3, 14), 8.6, 0, 17), ...move(bags(1.3, 3, 14), -5.2, 0, 34.5), rod(0.05, 0.4, RED, [0, KEEP.top + 10.4, 47]));
+  solid.push(...move(bags(1.3, 2, 14), 8.6, 0, 17), ...move(bags(1.3, 2, 14), -5.2, 0, 34.5), rod(0.05, 0.4, RED, [0, KEEP.top + 10.4, 47]));
   return join({ solid }, flood(-6.3, 10.5, 1.6, 0.25, 4.2), flood(6.3, 10.5, 1.6, -0.25, 4.2), flood(-31.6, 10.5, -2.2, -0.2, 3.4), flood(31.6, 10.5, -2.2, 0.2, 3.4), brazier(-9.3, 12.2, -2.9, 1.3), brazier(9.3, 12.2, -2.9, 1.3));
 };
 /** What each step of the flag adds, on top of the ones before. */
