@@ -141,7 +141,7 @@ const mood = lit("highNoon", 1.0, { exposure: 0.56, fogTint: [0.94, 1, 1.08], sa
 const coldhalt: MapPlan = {
   id: "coldhalt", ...mood, sound: { music: "quarry", bed: "dunes" },
   bounds: { min: [-SIDE - 0.5, -1.6, -END - 0.5], max: [SIDE + 0.5, 19, END + 0.5] },
-  wide: { cell: 0.6, roof: 14, reach: 1.25 }, uniform: { enemy: 0xc04428, friend: 0x2a6a98 },
+  wide: { cell: 0.6, roof: 14, reach: 1.25 },
   lanes: plan.lanes(
     mirror([[-16, 0, 47], [-9.4, 0, 44.4], [-9.4, DOCK, 36], [-9.4, DOCK, 27], [-9.2, DOCK, 16], [-9.2, DOCK, 6]]),
     mirror([[-14, 0, 47], [-9.4, 0, 44.4], [-9.4, DOCK, 36], [-8, DOCK, 26], [-4.9, 1.46, 25.9], [-4.9, 1.46, 15], [-4.9, 1.46, 5]]),

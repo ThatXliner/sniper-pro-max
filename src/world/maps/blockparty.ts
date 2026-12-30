@@ -39,7 +39,7 @@ const blockparty: MapPlan = {
   id: "blockparty", sound: { music: "rooftops", bed: "souk" },
   bounds: { min: [-92, -1.6, -129], max: [92, 37, 129] },
   ...evening, sky: { ...evening.sky, sunColor: [12.6, 9.2, 5.8] },
-  wide: { cell: 1, roof: 14, reach: 2 }, uniform: { enemy: 0xd0402c, friend: 0x2f7f9c },
+  wide: { cell: 1, roof: 14, reach: 2 },
   lanes: plan.lanes(
     across([[-20, 0, 118], [0, 0, 108], [1, 0, 84], [-1, 0, 56], [1, 0, 34], [0, 0, 12]]),
     across([[70, 0, 120], [86, 0, 112], [85, 0, 84], [86, 0, 46], [84, 0, 20], [85, 0, 2]]),

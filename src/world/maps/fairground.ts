@@ -137,7 +137,7 @@ function fights(hall: Built) {
 const over = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const fairground: MapPlan = {
   id: "fairground", sound: { music: "rooftops", bed: "rooftops" }, bounds: { min: [-W - 0.6, -1.4, -END - 0.6], max: [W + 0.6, 15.5, END + 0.6] },
-  ...MOODS.dusk, look: { ...MOODS.dusk.look, exposure: 1.42 }, wide: { cell: 0.5, roof: 9.5, reach: 1 }, uniform: { enemy: 0xd8663a, friend: 0x3f9fb4 },
+  ...MOODS.dusk, look: { ...MOODS.dusk.look, exposure: 1.42 }, wide: { cell: 0.5, roof: 9.5, reach: 1 },
   lanes: plan.lanes(
     over([[5, 0, 31.6], [6.4, 0, 26.4], [7, 0, 20], [6.6, 0, 12], [6, 0, 3]]),
     over([[14, 0, 31.4], [13.4, 0, 26.6], [16, 0, 22], [15.6, 0, 12], [18.6, 0, 5], [19.6, 0, 1.2]]),

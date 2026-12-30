@@ -262,7 +262,6 @@ const souk: MapPlan = {
   bounds: { min: [-22, -0.5, -56], max: [20, 9.5, 56] },
   sky: { hdr: "kloofendal_38d_partly_cloudy_puresky", sunAzimuth: -0.62, sunColor: [11.5, 9.7, 7.2], skyScale: 1.25 },
   look: { exposure: 0.8, fogDensity: 0.0075, fogHeight: 9, fogTint: [1.0, 0.92, 0.8], shafts: 1, lift: [0.0, 0.006, 0.016], gain: [1.03, 1.0, 0.96], saturation: 1.06, bloom: 0.07 },
-  uniform: { enemy: 0x23252b, friend: 0x8a8163 },
   lanes: [
     [[0, 0, 44], [1.8, 0, 30], [-1.5, 0, 14], [3.6, 0, 2], [-3.2, 0, -8], [1.6, 0, -20], [-1.6, 0, -34], [0, 0, -46]],
     [[-16.5, 0, 45], [-16.5, 0, 28], [-16.5, 0, 10], [-16.5, 0, -8], [-16.5, 0, -28], [-16.5, 0, -45]],

@@ -263,7 +263,7 @@ function half(k: Kit) {
 const g = (...pts: V2[]): V3[] => pts.map(([x, z]) => [x, land.y(x, z), z]), over = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const boneyard: MapPlan = {
   ...lit("desertHaze", 1.35, { fogDensity: 0.002, haze: 0.0011, gusts: 0.45 }), id: "boneyard", sound: { music: "dunes", bed: "dunes" },
-  bounds: { min: [-X - 1, -4.4, -Z - 1], max: [X + 1, 18.4, Z + 1] }, wide: { cell: 1, roof: 17, reach: 2.2 }, uniform: { enemy: 0x33261f, friend: 0x7f927a },
+  bounds: { min: [-X - 1, -4.4, -Z - 1], max: [X + 1, 18.4, Z + 1] }, wide: { cell: 1, roof: 17, reach: 2.2 },
   lanes: [
     over(g([0, 131], [-1, 122], [3, 108], [6, 94], [-2, 76], [13, 58], [11, 44], [3, 32], [9, 14], [10, 4])),
     over([...g([-26, 135], [-31, 122], [-37, 108]), [-37, TUBE, 102], [-37, TUBE, 88], [-38, TUBE, 84], [-39, TUBE, 80], [-39, TUBE, 66], [-38, TUBE, 63], [-37, TUBE, 58], [-37, TUBE, 46], [-38, TUBE, 42], [-39, TUBE, 38], [-39, TUBE, 24], [-38, TUBE, 21], [-37, TUBE, 16], [-37, TUBE, 4]] as V3[]),

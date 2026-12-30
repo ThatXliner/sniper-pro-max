@@ -141,7 +141,7 @@ function posts() {
 const morning = lit("morning", -0.6, { exposure: 0.8 });
 const yard: MapPlan = {
   id: "yard", sound: { music: "quarry", bed: "quarry" }, ...morning,
-  bounds: { min: [-W, -1, S], max: [W, 16, N] }, uniform: { enemy: 0xd8642c, friend: 0x2f7f9c },
+  bounds: { min: [-W, -1, S], max: [W, 16, N] },
   lanes: [[[-31, 0, 22], [-31, 0, -26], [-31, 0, -43.5], [-30, 0, -60], [12, 0, -60], [28, 0, -58], [28, 0, -16], [28, 0, 22]]],
   spawns: [[[-31, 0, 22], [-24, 0, 22], [-38, 0, 22], [-31, 0, 16], [-20, 0, 18], [-36, 0, 14]], [[28, 0, 22], [22, 0, -16], [34, 0, -16], [28, 0, -20], [39, 0, -40.6], [20, 0, -42]]],
   posts: plan.posts, menu: { pos: [-41, 9, 29], look: [-10, 1, -20] },

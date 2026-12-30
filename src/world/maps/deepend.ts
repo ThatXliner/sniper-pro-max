@@ -295,7 +295,7 @@ const deepend: MapPlan = {
   bounds: { min: [LANE - 0.5, -5.8, -END - 0.5], max: [HX + 0.6, 15, END + 0.5] },
   sky: { hdr: "kloofendal_38d_partly_cloudy_puresky", sunAzimuth: -1.5, sunColor: [12, 10.4, 8], skyScale: 1.3 },
   look: { exposure: 0.95, fogDensity: 0.006, fogHeight: 10, fogTint: [1, 0.99, 0.94], shafts: 1.4, lift: [0, 0.004, 0.01], gain: [1.02, 1, 0.98], saturation: 1.08, bloom: 0.09 },
-  wide: { cell: 0.5, roof: 13, reach: 0.85 }, uniform: { enemy: 0xc4552f, friend: 0x3f7f9c },
+  wide: { cell: 0.5, roof: 13, reach: 0.85 },
   lanes: plan.lanes(
     across([...MID, [-5, 0, 9], [-12, 0, 7.6], [-19.4, 0, 6], [-19.4, 0, 1]]), across([...MID, [9.6, 0, 9.2], [15.4, 0, 8.4], [21.6, 0, 6], [21.6, 0, 1]]),
     across([...MID, [-7.4, 0, 9], [-7.4, bed(-7.4), 2.6]]), across([...MID, [2, 0, 11], [9.6, DEEP, 11], [13, DEEP, 9], [13, DEEP, 5], [15.4, DEEP, 1]]),

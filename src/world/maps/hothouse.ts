@@ -264,7 +264,7 @@ const OVER: V3[] = [[-8, UP, 28], [-9.4, UP, 24], [-15, UP, 22], [-15, 0, 17], [
 const hothouse: MapPlan = {
   sky: { ...MOODS.morning.sky, sunAzimuth: 1.25, sunColor: [10, 9.3, 8.4], skyScale: 1.35 }, look: { ...MOODS.morning.look, exposure: 1, fogDensity: 0.005, shafts: 1.3, fogTint: [0.96, 1, 1.05], gain: [0.96, 1, 1.05] }, id: "hothouse", sound: { music: "annex", bed: "quarry" },
   bounds: { min: [-SIDE - 1, -2.3, -END - 1], max: [SIDE + 1, 16, END + 1] },
-  wide: { cell: 0.5, roof: 8, reach: 1 }, uniform: { enemy: 0xd0523c, friend: 0x3f7fa8 },
+  wide: { cell: 0.5, roof: 8, reach: 1 },
   lanes: plan.lanes(join(MAIN, MAIN), join(WET, DRY), join(ROUND, BACK), join(OVER, DOWN)),
   spawns: plan.spawns([[-9, UP, 29], [-5.6, UP, 30.6], [-2, UP, 29.4], [2.4, UP, 30.8], [5.6, UP, 29], [11, UP, 28.4], [18.4, UP, 28.4], [-6, UP, 28]]),
   posts: plan.posts, menu: { pos: [12, 4.2, 25], look: [-2, 5, 0] },

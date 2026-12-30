@@ -304,7 +304,7 @@ function half(k: Kit) {
 const over = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const finalcall: MapPlan = {
   ...lit("morning", 1.35, { fogDensity: 0.003 }), id: "finalcall", sound: { music: "annex", bed: "annex" },
-  bounds: { min: [-EDGE - 2, -1.4, -END - 1], max: [EDGE + 2, 21.5, END + 1] }, wide: { cell: 0.5, roof: 18, reach: 1.5 }, uniform: { enemy: 0x3f4a5a, friend: 0xc8a06a },
+  bounds: { min: [-EDGE - 2, -1.4, -END - 1], max: [EDGE + 2, 21.5, END + 1] }, wide: { cell: 0.5, roof: 18, reach: 1.5 },
   lanes: [
     over([[-20, 0, 70], [-20.5, 0, 61.3], [-14, 4.2, 61.3], [-11.25, F, 61], [-11.25, F, 57], [-15.5, F, 50], [-15.5, F, 44], [-11, F, 41], [-11, F, 32], [-7, F, 24], [-8, F, 14], [-2, F, 8], [-2, F, 1]]),
     over([[-16, 0, 70], [-16.25, 0, 60], [-12, 0, 57], [-10, 0, 49], [-10, 0, 43], [-11.75, 0, 36], [-5.6, 0, 30], [-5.6, 0, 18], [-12, 0, 10], [-12, 0, 4]]),

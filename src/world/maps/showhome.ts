@@ -224,7 +224,7 @@ function fold(k: Kit) {
 const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const map: MapPlan = {
   id: "showhome", sound: { music: "rooftops", bed: "rooftops" }, ...lit("highNoon", 1.75, { saturation: 1.14 }),
-  bounds: { min: [-SIDE, LOW - 1.4, -END], max: [SIDE, 15, END] }, uniform: { enemy: 0xd8533a, friend: 0x2f8f98 },
+  bounds: { min: [-SIDE, LOW - 1.4, -END], max: [SIDE, 15, END] },
   lanes: plan.lanes(
     across([[-7, 0, 34], [-7, 0, 25], [-5.6, 0, 23], [-5.6, 0, 20], [-2.7, 0, 14], [-2.7, 0, 10], [-8, 0, 8], [-8.6, 0, 2]]),
     across([[8, 0, 31], [10, 0, 24], [9.4, 0, 20], [8.4, 0, 15], [7, 0, 11.6], [6.6, 0, 5], [7.6, 0, 2]]),

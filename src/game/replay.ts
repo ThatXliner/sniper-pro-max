@@ -21,7 +21,7 @@ import { Rope } from "./gadgets";
 import { Ice, burstUp, shatter, type Body as Shape } from "./ice";
 import { GONE as LEFT, Manner, THROW, grip } from "./manner";
 import { Mess } from "./mess";
-import { dressActor, heldModel, loadGear, loadSoldier, type Kit } from "./models";
+import { SIDES, dressActor, heldModel, loadGear, loadSoldier, type Kit } from "./models";
 import { AFTER } from "./moments";
 import type { Move, Player } from "./player";
 import { Punch, type Blow } from "./punch";
@@ -175,7 +175,7 @@ export class Replay {
     for (const [i, r] of this.rigs.entries()) { const p = under(this.theirs.filter((q) => q.rig === i), t), at = p && r.root.visible ? tripOf(p, t) : null; /* through your own eyes you couldn't see where they were headed */ if (at && at.s < FADE && this.view === "eyes") at.to.y = -500; this.shades.show(r, at, story.bodies.get(i)?.[Math.max(0, last(story.bodies.get(i)!, t))]?.y); }
   }
   /** Dresses a body as whoever it was at this moment, in its side's colours. */
-  private suit(i: number, r: Rig) { const all = this.story?.suits.get(i), kit = all ? all[Math.max(0, last(all, this.t))]!.w : "plain"; if (this.clad[i] === kit) return; this.clad[i] = kit; const foe = i < 9, u = this.world.def.uniform; dressActor(r.root, foe ? u.enemy : u.friend, foe ? 0xff1f52 : 0x2fd0ff, "actor", undefined, kit); }
+  private suit(i: number, r: Rig) { const all = this.story?.suits.get(i), kit = all ? all[Math.max(0, last(all, this.t))]!.w : "plain"; if (this.clad[i] === kit) return; this.clad[i] = kit; const { cloth, glow } = SIDES[i < 9 ? 1 : 0]; dressActor(r.root, cloth, glow, "actor", undefined, kit); }
   private give(i: number, r: Rig) { this.suit(i, r); const all = this.story.arms.get(i); if (!all) return; const w = all[Math.max(0, last(all, this.t))]!.w; if (this.inHand[i] === w) return; const m = this.guns.get(`${i} ${w}`); if (!m) return; this.inHand[i] = w; r.take(m); }
   private grasp() { const { holds } = this.story, h = holds[Math.max(0, last(holds, this.t))]!.w || holds.find((q) => q.w)?.w; if (!h) return null; if (this.held?.key !== h) this.held = { key: h, grip: JSON.parse(h) as Grip }; return this.held; } private held: { key: string; grip: Grip } | null = null;
 

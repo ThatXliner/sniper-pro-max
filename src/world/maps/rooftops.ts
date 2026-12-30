@@ -870,7 +870,6 @@ const rooftops: MapPlan = {
   bounds: { min: [-25, -7.2, -51], max: [25, 10, 51] },
   sky: { hdr: "blue_hour", sunAzimuth: -1.57, sunColor: [3.2, 1.3, 1.1], skyScale: 1 },
   look: { exposure: 1.1, fogDensity: 0.0035, fogHeight: 9, fogTint: [0.95, 0.95, 1.12], shafts: 0.8, lift: [0.004, 0.006, 0.016], gain: [0.95, 1.06, 1.01], saturation: 1.02, bloom: 0.1 },
-  uniform: { enemy: 0xf8efd8, friend: 0x3f6f8a },
   lanes: [LANES[0]!, LANES[1]!, turned(LANES[0]!), LANES[2]!, turned(LANES[2]!)],
   spawns: [SPAWN, SPAWN.map((p): V3 => [-p[0], p[1], -p[2]])],
   posts,

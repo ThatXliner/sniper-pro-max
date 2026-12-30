@@ -210,7 +210,7 @@ const mood = lit("morning", 1.35);
 const offseason: MapPlan = {
   id: "offseason", sound: { music: "rooftops", bed: "rooftops" },
   bounds: { min: [-W, -2, -L], max: [W, 32, L] }, ...mood,
-  wide: { cell: 0.5, roof: 12, reach: 1.5 }, uniform: { enemy: 0xa83c30, friend: 0x2f7f8c },
+  wide: { cell: 0.5, roof: 12, reach: 1.5 },
   lanes: plan.lanes(across(MID), [...BACKW, ...BACKE.map((p) => plan.twinOf(p)).reverse()], [...BACKE, [34.2, 0, 6], [34.2, 0, -6], ...BACKW.map((p) => plan.twinOf(p)).reverse()]),
   spawns: plan.spawns([[-7, 0, 69], [-2, 0, 71], [3, 0, 69], [8, 0, 71], [13, 0, 69.6], [-23, 0, 68.6], [32, 0, 68], [-1, 0, 67]]),
   posts: plan.posts, menu: { pos: [-7.6, 2.4, 44], look: [2, 8, 0] },

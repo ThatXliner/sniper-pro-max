@@ -494,7 +494,6 @@ const dunes: MapPlan = {
   sky: { hdr: "syferfontein_18d_clear_puresky", sunAzimuth: 1.3, sunColor: [13.5, 10.2, 6.6], skyScale: 1.05 },
   look: { exposure: 0.64, fogDensity: 0.002, fogHeight: 5, fogTint: [1.1, 0.98, 0.84], shafts: 0.7, lift: [0, 0.002, 0.008], gain: [1.02, 1, 0.98], saturation: 1.08, bloom: 0.06, haze: 0.0011, gusts: 0.7 },
   wide: { cell: 1, roof: 14, reach: 2.2 },
-  uniform: { enemy: 0x33261f, friend: 0x8f8a6a },
   lanes,
   spawns,
   posts,

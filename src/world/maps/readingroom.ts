@@ -202,7 +202,7 @@ const library: MapPlan = {
   bounds: { min: [-21, -2, -34], max: [21, 12.6, 34] },
   sky: { ...MOODS.morning.sky, sunAzimuth: 1.35, sunColor: [15, 12, 8], skyScale: 1.5 },
   look: { ...MOODS.indoorWarm.look, exposure: 1.02, fogTint: [1, 0.97, 0.92], gain: [0.99, 1, 1.05], saturation: 1.04 },
-  wide: { cell: 0.5, roof: 9, reach: 1 }, uniform: { enemy: 0xc85a40, friend: 0x3f8a9c },
+  wide: { cell: 0.5, roof: 9, reach: 1 },
   lanes: plan.lanes(
     through([-3.6, 0, 32], [-3, 0, 29.6], [0, 0, 29.3], [1.4, 0, 27], [1.7, 0, 20], [1.4, 0, 13], [6.4, 0, 1.6]),
     [[-9, 0, 31], [-AISLE, 0, 28.6], [-AISLE, 0, 26.6], [-15.4, 0, 20], [-15.6, 0, 10], [-15, 0, 0], [-15, 0, -8], [-13.9, 0, -18], [-14.3, 0, -26.8], [-AISLE, 0, -27.2], [-AISLE, 0, -29.4], [-9, 0, -31]],

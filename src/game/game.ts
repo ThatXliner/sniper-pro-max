@@ -33,7 +33,7 @@ import { CHARACTERS, characterOf } from "./characters";
 import { Gadgets, SIP } from "./gadgets";
 import { learn, learned } from "./learned";
 import { fly } from "./lob";
-import { dressActor, heldModel, loadGear, loadSoldier, type Kit } from "./models";
+import { SIDES, dressActor, heldModel, loadGear, loadSoldier, type Kit } from "./models";
 import { Mess } from "./mess";
 import { AFTER } from "./moments";
 import type { Nav } from "./nav";
@@ -292,7 +292,7 @@ export class Game {
   /** Every gun as somebody else carries it. */
   private async stock() { return (await Promise.all(GUNS.map((r) => heldModel({ id: r.id, parts: {}, paint: r.paint })))).map((m) => m.root); }
   /** Dresses one of the bodies on the field: in its side's colours, and in the shape of whoever it is. */
-  private suit(r: Rig, kit: Kit) { const foe = this.rigs.indexOf(r) < 9, u = this.world!.def.uniform; dressActor(r.root, foe ? u.enemy : u.friend, foe ? 0xff1f52 : 0x2fd0ff, "actor", undefined, kit); this.reel.tape.suit(r, kit); }
+  private suit(r: Rig, kit: Kit) { const { cloth, glow } = SIDES[this.rigs.indexOf(r) < 9 ? 1 : 0]; dressActor(r.root, cloth, glow, "actor", undefined, kit); this.reel.tape.suit(r, kit); }
   /** Puts what a body carries into its hands, once the model is here. */
   private async arm(b: Bot) { const h = b.held, m = await heldModel(h); if (b.held === h && this.squad.bots.includes(b)) { b.rig.take(m); this.reel.tape.arm(b.rig, h); } }
   private bells!: Bells; private panes!: Panes; private stirs = new Stirs((p) => onCloth(this.world!.collision, p)); private fixtures!: Fixtures; private loose!: LooseThings; private cracks!: Cracks; /** when the ice last creaked under you */ private creaked = -9;
@@ -710,13 +710,13 @@ export class Game {
   }
 
   /** Blood where somebody was hit, `dir` flat along the blow, and a spray off the head for a kill there. */
-  private bleed(b: Bot, p: THREE.Vector3, dir: THREE.Vector3, head: boolean, killed: boolean) { if (head && killed) this.fx.headshot(p, dir, b.team === 1 ? 0xff1f52 : 0x2fd0ff); else this.fx.body(p, dir); }
+  private bleed(b: Bot, p: THREE.Vector3, dir: THREE.Vector3, head: boolean, killed: boolean) { if (head && killed) this.fx.headshot(p, dir, SIDES[b.team].glow); else this.fx.body(p, dir); }
   /** A body hitting the ground, a moment after it was killed. */
   private fell(b: Bot) { this.audio.play("bodyfall", { at: b.pos, gain: 1, delay: 0.45, vary: 0.1 }); }
   /** What a hit of yours looks and feels like. Nothing in here changes how the match goes. */
   private feel(b: Bot, { by }: ShotTags, zone: Hit["zone"], p: THREE.Vector3, way: THREE.Vector3, killed: boolean, dist: number, weapon: string) {
     const close = by === "knife" || by === "backstab" || by === "bayonet" || by === "blunt", blast = blew(by), gun = GUNS.find((g) => g.name === weapon), silly = !!gun?.throws || !!gun?.bead, blow = blowOf(zone === "head", killed, close), feel = FEEL[blow];
-    this.punch.land(b, p, way, blow, b.team === 1 ? 0xff1f52 : 0x2fd0ff, dist, !silly && !blast); if (blast) return;
+    this.punch.land(b, p, way, blow, SIDES[b.team].glow, dist, !silly && !blast); if (blast) return;
     this.thump.hit(feel.thump); this.vm.bump(feel.thump); if (close) this.bite.land(feel.thump * 0.08); else if (feel.whack && !silly) this.audio.play(feel.whack[0], { bus: "ui", gain: feel.whack[1], vary: 0.05, over: "whack" });
   }
   /** What your hands are seen doing: a swing hangs a moment where it bites, though it's really over no later. */

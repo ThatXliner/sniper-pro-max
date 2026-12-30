@@ -164,7 +164,7 @@ const bigear: MapPlan = {
   id: "bigear", sound: { music: "quarry", bed: "quarry" },
   bounds: { min: [-HALF[0], -22, -HALF[1]], max: [HALF[0], 48, HALF[1]] },
   ...lit("tropical", 1.4, { shafts: 1.1, haze: 0.0012, fogDensity: 0.0034 }),
-  wide: { cell: 1, roof: 27, reach: 2 }, uniform: { enemy: 0xd8502c, friend: 0x3f78b0 },
+  wide: { cell: 1, roof: 27, reach: 2 },
   lanes: plan.lanes(
     both([...OUT, ...arc(69, 88, 76, 3, land.y), ...arc(RING, 76, 62, 3, ring), ...[57, 44, 32, 20, 9].map((r): V3 => on(r, 0.99)), on(8, 0.3)]),
     both([...OUT, ...l([[4, 68], [2, 60], [4, 48], [3, 34], [2, 20], [0, 8]])]),

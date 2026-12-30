@@ -179,7 +179,7 @@ const climb = (): V3[] => { const { wind } = TOWER, up = Array.from({ length: 10
 const lamproom: MapPlan = {
   id: "lamproom", sound: { music: "quarry", bed: "freighter" }, bounds: { min: [-WEST - 0.6, -5.6, -END - 0.8], max: [EAST + 0.6, 21, END + 0.8] },
   sky: { ...MOODS.highNoon.sky, sunAzimuth: 1.35 }, look: { ...MOODS.highNoon.look, exposure: 0.74, haze: 0.0012 },
-  wide: { cell: 0.5, roof: 13, reach: 1 }, uniform: { enemy: 0xd8562f, friend: 0x2f7fa8 },
+  wide: { cell: 0.5, roof: 13, reach: 1 },
   lanes: plan.lanes(
     over([[-4, 0, 33.6], [-4.6, 0, 28.6], [-4.6, 0, 24.8], [-1.5, 0, 20], [-1.5, 0, 16], [-1.5, 0, 11], g(-5.4, 5), g(-6.6, 1)]),
     over([[4, 0, 33.6], [12.6, 0, 28.6], [13, 0, 21.4], [13, WALL, 16.6], [13, WALL, 8], [12.8, WALL, 3]]),

@@ -298,7 +298,7 @@ const Y = (x: number, z: number): V3 => land.at(x, z), H = (x: number, z: number
 const harvest: MapPlan = {
   id: "harvest", ...lit("golden", 1.35, { exposure: 1.02, saturation: 1.03, fogDensity: 0.003 }), sound: { music: "souk", bed: "dunes" },
   bounds: { min: [-SIDE, -2.4, -END], max: [SIDE, 22, END] },
-  wide: { cell: 0.5, roof: 17, reach: 1.5 }, uniform: { enemy: 0x8c4468, friend: 0x3f8a9c },
+  wide: { cell: 0.5, roof: 17, reach: 1.5 },
   lanes: plan.lanes(
     [H(-2, 70), H(-5, 62), H(-5, 57.6), H(0, 54), H(0, 45), Y(0, 34), Y(-1, 18), Y(0, 4), [0, 0.6, -4.6], Y(0, -13), Y(0, -30), F(0, -42), F(0, -50), F(0, -58), F(0, -63), F(-4, -72)],
     [H(-22, 70), H(-33, 63), H(-34, 57), H(-40.8, 55), [-41, CELLAR, 45], [TUNNEL, CELLAR, 45.6], [TUNNEL, CELLAR, 34], [TUNNEL + 0.4, CELLAR, 27], [TUNNEL, CELLAR, 16], Y(-37.4, 2), Y(-40.5, -12), Y(-41.6, -24), Y(-37.4, -38), F(-36.4, -48), F(-35, -60), F(-16, -73)],

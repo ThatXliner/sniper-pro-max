@@ -11,7 +11,6 @@ type Tab = "match" | "weapons" | "world";
 type Choice = { label: string; on: boolean; set: () => void };
 /** What a row of choices ends with: a box for any number of your own. `value` is what's shown, in `unit`s. */
 interface Own { on: boolean; value: number; unit: string; min: number; max: number; step?: number; set: (v: number) => void }
-const TEAMS = ["Orange", "Blue"];
 const GOALS = [7, 25, 50, 100, 0], TIMES = [180, 300, 600, 0], RESPAWNS = [0, 2, 4, 8];
 const GRAVITIES: [string, number][] = [["Moon", 17], ["Low", 50], ["Normal", 100], ["Heavy", 200]], SPEEDS: [string, number][] = [["Slow", 50], ["Normal", 100], ["Hitscan", HITSCAN]], HEALTHS: [string, number][] = [["One shot", 1], ["100", 100], ["200", 200]];
 
@@ -23,6 +22,9 @@ export class Lounge {
   private get r(): Rules { return this.live.rules!; }
   private ask(p: Partial<Rules> | Record<string, unknown>) { this.hooks.click(); this.live.ask({ t: "rules", p }); }
   private get owns() { return this.live.owns && this.live.lobby; }
+  /** Blue is always your own side in a match and red the other, so the lobby says which is which the same way. */
+  private ours(t: Team) { return t === (this.live.roster.find((s) => s.id === this.live.id)?.team ?? this.live.side); }
+  private named(t: Team) { return this.ours(t) ? "Your team" : "Other team"; }
   private people(team: Team): Seat[] { return this.live.roster.filter((s) => s.real && s.team === team); }
 
   /** Draws it again, unless somebody is typing a number in. */
@@ -43,15 +45,15 @@ export class Lounge {
     const teams = h("div", "teams"); for (const t of [0, 1] as const) teams.append(this.team(t)); d.append(teams); return d;
   }
   private team(t: Team) {
-    const r = this.r, side = r.sides[t], people = this.people(t), box = h("div", `team t${t}`), you = (s: Seat) => s.id === this.live.id;
-    const head = h("h3", "", `<span>${TEAMS[t]}</span>`), step = h("span", "step"), seats = (v: number) => this.ask({ sides: t ? [null, { seats: v }] : [{ seats: v }, null] });
-    const less = button("", "−", () => seats(side.seats - 1)), more = button("", "+", () => seats(side.seats + 1)); less.disabled = !this.owns || side.seats <= Math.max(1, people.length); more.disabled = !this.owns || side.seats >= 8; less.ariaLabel = `Fewer ${TEAMS[t]} seats`; more.ariaLabel = `More ${TEAMS[t]} seats`;
+    const r = this.r, side = r.sides[t], people = this.people(t), box = h("div", `team ${this.ours(t) ? "ours" : "theirs"}`), you = (s: Seat) => s.id === this.live.id;
+    const head = h("h3", "", `<span>${this.named(t)}</span>`), step = h("span", "step"), seats = (v: number) => this.ask({ sides: t ? [null, { seats: v }] : [{ seats: v }, null] });
+    const less = button("", "−", () => seats(side.seats - 1)), more = button("", "+", () => seats(side.seats + 1)); less.disabled = !this.owns || side.seats <= Math.max(1, people.length); more.disabled = !this.owns || side.seats >= 8; less.ariaLabel = `Fewer ${this.named(t)} seats`; more.ariaLabel = `More ${this.named(t)} seats`;
     step.append(less, h("b", "", `${side.seats} ${side.seats === 1 ? "seat" : "seats"}`), more); head.append(step);
     const fill = h("label", "fill", "<span>Bots fill empty seats</span>"), tog = h("input") as HTMLInputElement; tog.type = "checkbox"; tog.checked = side.bots; tog.disabled = !this.owns; tog.onchange = () => this.ask({ sides: t ? [null, { bots: tog.checked }] : [{ bots: tog.checked }, null] }); fill.append(tog, h("i", "tog"));
     box.append(head, fill);
     for (const s of people) {
       const row = h("div", "p", `<span>${s.name.replace(/[<&]/g, "")}${you(s) ? " (you)" : ""}</span>`); if (s.id === this.live.owner) row.append(h("em", "", "owner"));
-      if (this.owns) { const to = button("mv", "⇄", () => { this.hooks.click(); this.live.ask({ t: "move", id: s.id, team: t ? 0 : 1 }); }); to.title = `Move to ${TEAMS[t ? 0 : 1]}`; to.ariaLabel = `Move ${s.name} to ${TEAMS[t ? 0 : 1]}`; to.disabled = r.sides[t ? 0 : 1].seats <= this.people(t ? 0 : 1).length; row.append(to); row.draggable = true; row.ondragstart = (e) => { e.dataTransfer?.setData("text/plain", String(s.id)); row.classList.add("drag"); }; row.ondragend = () => row.classList.remove("drag"); }
+      if (this.owns) { const to = button("mv", "⇄", () => { this.hooks.click(); this.live.ask({ t: "move", id: s.id, team: t ? 0 : 1 }); }); to.title = `Move to ${this.named(t ? 0 : 1).toLowerCase()}`; to.ariaLabel = `Move ${s.name} to ${this.named(t ? 0 : 1).toLowerCase()}`; to.disabled = r.sides[t ? 0 : 1].seats <= this.people(t ? 0 : 1).length; row.append(to); row.draggable = true; row.ondragstart = (e) => { e.dataTransfer?.setData("text/plain", String(s.id)); row.classList.add("drag"); }; row.ondragend = () => row.classList.remove("drag"); }
       box.append(row);
     }
     const empty = Math.max(0, side.seats - people.length); for (let i = 0; i < empty; i++) box.append(h("div", `p ${side.bots ? "bot" : "none"}`, side.bots ? "Bot" : "Empty seat"));

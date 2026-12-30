@@ -178,7 +178,6 @@ export interface MapPlan {
   sky: SkySpec;
   look: Look;
   wide?: Wide;
-  uniform: { enemy: number; friend: number };
   /** lane waypoints from the player's side to the enemy side */
   lanes: V3[][];
   spawns: [V3[], V3[]];

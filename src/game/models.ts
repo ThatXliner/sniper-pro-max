@@ -365,6 +365,8 @@ function lighter(kind: LitKind): THREE.Group {
   part("lighter", new THREE.BoxGeometry(0.025, 0.08, 0.013).translate(0, 0.02, 0)); part("steel", new THREE.BoxGeometry(0.025, 0.014, 0.013).translate(0, 0.066, 0));
   const flame = part("flame", new THREE.ConeGeometry(0.007, 0.03, 8).translate(0, FLAME + 0.006, 0)); flame.name = "flow"; flame.visible = false; dress(g, kind); g.name = "lighter"; g.visible = false; return g;
 }
+/** What each side wears, yours first: blue for you and red for them, on every map. `glow` is their visors, and the sparks a hit on one throws. */
+export const SIDES = [{ cloth: 0x1f5fe0, glow: 0x3f9bff }, { cloth: 0xe0241c, glow: 0xff2a2a }] as const;
 /** Puts a kit on a body in these colours. In a match the colours are the side's, and the kit says who it is. */
 export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number, kit: Kit = "plain") => {
   wear(o, kit); const mats = dress(o, kind, uniform, visor, vest);

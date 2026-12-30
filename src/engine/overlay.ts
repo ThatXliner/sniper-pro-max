@@ -10,7 +10,7 @@ export interface Look {
 }
 type Ink = CanvasRenderingContext2D;
 /** Everything is measured as if the picture were 720 lines tall. */
-const H = 720; let W = 1280; const BONE = "#f6eee0", INK = "#17130f", FOE = "#ff3b66", GOLD = "#ffcf5c", TAU = Math.PI * 2;
+const H = 720; let W = 1280; const BONE = "#f6eee0", INK = "#17130f", FOE = "#ff4038", GOLD = "#ffcf5c", TAU = Math.PI * 2;
 const clamp = (v: number) => Math.min(1, Math.max(0, v)), font = (c: Ink, weight: number, px: number, wide = false) => { c.font = `${weight} ${px}px Archivo, system-ui, sans-serif`; if ("fontStretch" in c) c.fontStretch = wide ? "expanded" : "normal"; };
 
 /** The same lines the HUD draws, read out of its SVG once for each scope. */

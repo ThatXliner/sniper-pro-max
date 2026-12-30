@@ -383,7 +383,6 @@ const freighter: MapPlan = {
   wide: { cell: 0.5, roof: 15, reach: 1 },
   sky: { hdr: "kloofendal_overcast_puresky", sunAzimuth: -2.3, sunColor: [0.5, 0.62, 0.72], skyScale: 0.3 },
   look: { exposure: 1.4, fogDensity: 0.0065, fogHeight: 12, fogTint: [0.8, 0.95, 1.02], shafts: 0.5, lift: [0.0, 0.006, 0.01], gain: [1.02, 1.0, 0.98], saturation: 1.1, bloom: 0.1, drift: 1, wind: [2.2, 3] },
-  uniform: { enemy: 0xe0a800, friend: 0x5f7f96 },
   water: "rough",
   weather: { rain: 1, wind: [2.2, 3] },
   hanging: [

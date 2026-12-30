@@ -244,7 +244,7 @@ const stockfish: MapPlan = {
   ...lit("morning", 1.25, { saturation: 1.14 }),
   id: "stockfish", sound: { music: "dunes", bed: "freighter" },
   bounds: { min: [-X, -4, -Z], max: [X, 27, Z] },
-  wide: { cell: 1, roof: 20, reach: 2.2 }, uniform: { enemy: 0xe8782a, friend: 0x2f7fb8 },
+  wide: { cell: 1, roof: 20, reach: 2.2 },
   lanes: [
     across([on(-16, 104), on(-20, 84), on(-34, 80), on(-50, 74), on(-58, 58), on(-58, 38), [BX, ROAD, 28], [BX + 0.6, ROAD, 12], [BX + 1.4, ROAD, 2]]),
     across([on(15, 103), on(18, 80), on(15, 62), on(10, 48), on(9, 28), [6, QUAY, 21], [2, QUAY, 18.6], [2, BOAT.deck + MUD, 1.8]]),

@@ -583,7 +583,6 @@ const quarry: MapPlan = {
   bounds: { min: [-33.5, -7.6, -56], max: [27.5, 9.2, 56] },
   sky: { hdr: "kloofendal_48d_partly_cloudy_puresky", sunAzimuth: 1.25, sunColor: [12, 11, 9.4], skyScale: 1.2 },
   look: { exposure: 0.6, fogDensity: 0.0035, fogHeight: 7, fogTint: [0.9, 0.97, 1.08], shafts: 0.8, lift: [0, 0.004, 0.012], gain: [1.0, 1.0, 1.0], saturation: 1.1, bloom: 0.06 },
-  uniform: { enemy: 0x1d2129, friend: 0x6f8894 },
   lanes: [
     [[3, 0, 43.6], [3, -2.2, 36], [0, PIT, 20], [-4.6, PIT, 14.5], [-9.9, PIT, 0], [-0.9, PIT, -14.5], [-5.5, PIT, -20], [-8.5, -2.2, -36], [-8.5, 0, -43.6]],
     [[-22.5, 0, 44], [-22.5, BENCH, 32], [-29.6, BENCH, 14], [-29.6, BENCH, -14], [-22.5, BENCH, -32], [-22.5, 0, -44]],

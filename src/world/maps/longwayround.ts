@@ -131,7 +131,7 @@ function fights(r: Row, b: Blocks) {
 const longwayround: MapPlan = {
   ...lit("highNoon", 1.25, { fogTint: [1.08, 1, 0.9], haze: 0.0014, gusts: 0.35, exposure: 0.66, saturation: 1.04 }), id: "longwayround", sound: { music: "souk", bed: "souk" },
   bounds: { min: [-46.5, -3.8, -78.5], max: [46, 34, 78.5] },
-  wide: { cell: 0.75, roof: 7.6, reach: 1.4 }, uniform: { enemy: 0x2e4a6c, friend: 0xf4e8d0 },
+  wide: { cell: 0.75, roof: 7.6, reach: 1.4 },
   lanes: [
     [[8, 0, 66], [20, 0, 55], [31, 0, 53], [35, 0, 49], [34.6, 0, 42], [34.6, 0, 30], [37, 0, 16], [36.4, 0, 4], [37, 0, -7], [37, HIGH, -16], [37, HIGH, -26], [26, HIGH, -40], [21.8, HIGH, -50], [20, HIGH, -55], [12, 0, -55], [-4, 0, -64]],
     [[4, 0, 64], [11, 0, 60], [11, 0, 51], [2, 0, 48], [0, 0, 36], [3.6, 0, 20], [1.6, 0, 8], [0.6, 0, 0], [0, 0, -10], [3.6, 0, -17], [-4.6, 0, -34], [0, 0, -48], [-11, 0, -52], [-12, 0, -61], [-4, 0, -64]],

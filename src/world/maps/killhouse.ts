@@ -214,7 +214,7 @@ const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse
 const map: MapPlan = {
   id: "killhouse", sound: { music: "annex", bed: "annex" }, sky: { ...MOODS.highNoon.sky, sunAzimuth: 1.2 },
   look: { ...MOODS.highNoon.look, exposure: 1.12, shafts: 1.3, fogDensity: 0.006, haze: 0, saturation: 1.1, drift: 0.15, mist: 0, beyond: 0 },
-  bounds: { min: [-SIDE, -1.4, -END], max: [SIDE, 9.4, END] }, uniform: { enemy: 0xd84a2c, friend: 0x2c74b8 },
+  bounds: { min: [-SIDE, -1.4, -END], max: [SIDE, 9.4, END] },
   lanes: plan.lanes(
     across([[-8, 0, 26], [-14, 0, 24], [-14.4, 0, 20], [-14.4, 0, 17], [-13.6, 0, 11], [-13.8, 0, 6], [-13.8, 0, 0.5]]),
     across([[-1, 0, 26], [-3, 0, 23.5], [-7.5, 0, 20.4], [-7.5, 0, 18], [-9, 0, 12.8], [-9, 0, 10.6], [-7, 0, 9.6], [-4.6, 0, 9.6], [-4.4, 0, 3], [-4.3, 0, 0.5]]),

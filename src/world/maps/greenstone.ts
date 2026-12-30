@@ -104,7 +104,7 @@ const there = (...l: (V2 | V3)[]): V3[] => { const w = (p: V2 | V3, s: number): 
 const rim = (a: number, r = 9.6): V3 => [POOL[0] + Math.cos(a) * r, shelf(a), POOL[2] + Math.sin(a) * r], HOLE = 37, own = lit("tropical", 1.75, { exposure: 0.76 });
 const greenstone: MapPlan = {
   ...own, sky: { ...own.sky, skyScale: 1.7 }, id: "greenstone", sound: { music: "dunes", bed: "souk" }, water: "calm",
-  bounds: { min: [-EDGE, -10, -END], max: [EDGE, 22, END] }, wide: { cell: 0.5, roof: 12.6, reach: 1.5 }, uniform: { enemy: 0xb8442f, friend: 0x3566a8 },
+  bounds: { min: [-EDGE, -10, -END], max: [EDGE, 22, END] }, wide: { cell: 0.5, roof: 12.6, reach: 1.5 },
   lanes: [
     there([0, 73], [0, 0, 66], [0, 2, 59.2], [0, TOP, 44.9], [0, TOP, 41.6], [0, 6, 33], [0, 0.06, 23], [2, 0.06, 15.4], [0, 0.05, 6]),
     there([12, 71], [19.4, 63], [19, 40], [16.4, 0, 33], [15.9, 0, 16], [16.4, 1.3, 9], [10.8, 4.4, 9], [9, 4.4, 5]),
