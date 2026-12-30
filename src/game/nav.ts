@@ -71,7 +71,7 @@ export class Nav {
     const CELL = this.cell, cx = Math.floor((p.x - this.min.x) / CELL), cz = Math.floor((p.z - this.min.z) / CELL); let best = -1, bd = Infinity;
     for (let r = 0; r <= reach; r++) {
       for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r || cx + dx < 0 || cx + dx >= this.nx) continue;
-        for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) { if (this.region[i] !== this.main && also !== true && !also?.has(this.region[i]!)) continue; const d = (this.x[i]! - p.x) ** 2 + (this.z[i]! - p.z) ** 2 + ((this.y[i]! - p.y) * tilt) ** 2; if (d < bd && (!fits || fits(i))) { bd = d; best = i; } } }
+        for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? NONE) { if (this.region[i] !== this.main && also !== true && !also?.has(this.region[i]!)) continue; const d = (this.x[i]! - p.x) ** 2 + (this.z[i]! - p.z) ** 2 + ((this.y[i]! - p.y) * tilt) ** 2; if (d < bd && (!fits || fits(i))) { bd = d; best = i; } } }
       if (best >= 0 && bd < 1.5) break;
     }
     return best;
@@ -114,7 +114,7 @@ export class Nav {
   /** Whether there's floor in a straight line from one cell to another. */
   straight(a: number, b: number) {
     const CELL = this.cell, slack = 0.4 * Math.max(1, CELL / 0.8), dx = this.x[b]! - this.x[a]!, dz = this.z[b]! - this.z[a]!, n = Math.ceil(Math.hypot(dx, dz) / 0.22); let y = this.y[a]!;
-    for (let s = 1; s <= n; s++) { const px = this.x[a]! + (dx * s) / n, pz = this.z[a]! + (dz * s) / n; const c = this.col.get(Math.floor((pz - this.min.z) / CELL) * this.nx + Math.floor((px - this.min.x) / CELL)); const hit = c?.find((i) => Math.abs(this.y[i]! - y) < slack); if (hit === undefined) return false; y = this.y[hit]!; }
+    for (let s = 1; s <= n; s++) { const px = this.x[a]! + (dx * s) / n, pz = this.z[a]! + (dz * s) / n; const c = this.col.get(Math.floor((pz - this.min.z) / CELL) * this.nx + Math.floor((px - this.min.x) / CELL)); let hit = -1; if (c) for (const i of c) if (Math.abs(this.y[i]! - y) < slack) { hit = i; break; } if (hit < 0) return false; y = this.y[hit]!; }
     return Math.abs(y - this.y[b]!) < slack;
   }
   /** The nearest place to `p` that somebody can stand on and walk away from, or `p` itself with none in reach. Furniture gets put on spots that were picked by hand, and whoever came back in it would be stuck there. */
@@ -122,13 +122,13 @@ export class Nav {
   /** Every cell of the floor everybody walks on within `far` metres of `p`, flat, whatever height it's at. */
   around(p: THREE.Vector3, far: number, out: number[] = []): number[] {
     const { cell } = this, n = Math.ceil(far / cell), cx = Math.floor((p.x - this.min.x) / cell), cz = Math.floor((p.z - this.min.z) / cell); out.length = 0;
-    for (let dz = -n; dz <= n; dz++) for (let dx = -n; dx <= n; dx++) { if (cx + dx < 0 || cx + dx >= this.nx || dx * dx + dz * dz > n * n) continue; for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? []) if (this.region[i] === this.main) out.push(i); }
+    for (let dz = -n; dz <= n; dz++) for (let dx = -n; dx <= n; dx++) { if (cx + dx < 0 || cx + dx >= this.nx || dx * dx + dz * dz > n * n) continue; for (const i of this.col.get((cz + dz) * this.nx + cx + dx) ?? NONE) if (this.region[i] === this.main) out.push(i); }
     return out;
   }
-  /** The cells that can be walked to from any of `from` without stepping on one `shut` says no to, as a 1 for each. */
-  flood(from: readonly THREE.Vector3[], shut: (x: number, z: number) => boolean): Uint8Array {
+  /** The cells that can be walked to from any of `from` without stepping on one `shut` says no to, as a 1 for each. It stops for breath every `gulp` cells, since the whole map at once would hold a frame up. */
+  *flood(from: readonly THREE.Vector3[], shut: (x: number, z: number) => boolean, gulp: number): Generator<void, Uint8Array> {
     const seen = new Uint8Array(this.x.length), q: number[] = []; for (const p of from) { const i = this.nearest(p, 10); if (i >= 0 && !seen[i]) { seen[i] = 1; q.push(i); } }
-    while (q.length) { const i = q.pop()!; for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || seen[j] || shut(this.x[j]!, this.z[j]!)) continue; seen[j] = 1; q.push(j); } } return seen;
+    for (let n = 1; q.length; n++) { if (n % gulp === 0) yield; const i = q.pop()!; for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || seen[j] || shut(this.x[j]!, this.z[j]!)) continue; seen[j] = 1; q.push(j); } } return seen;
   }
   /** Height of the ground under p. A ray can slip through a crack between two pieces of the map, so a walkable cell there counts too. */
   floor(p: THREE.Vector3): number | null {

@@ -12,6 +12,8 @@ export const PILING = 0.7;
 export const CLIMB: { hand: Partial<Record<ZombieKind, number>>; pile: number; along: number; daze: number } = { hand: { walker: 1.1, runner: 1.6, bomber: 0.95, titan: 0.9 }, pile: 2, along: 1.7, daze: 1.6 };
 /** The shape of a pile: how much each layer adds, the most bodies side by side, metres between them, and how far each layer down reaches out from the wall. `tallest` is as high as they'll go, and a pile nobody joins for `wait` seconds is given up. */
 const HEAP = { layer: 1, across: 3, side: 0.6, out: 0.34, tallest: 10.5, wait: 7, near: 5 };
+/** Cells of the floor looked over in one step. */
+const FLOOD = 6000;
 /** Damage in one go that makes one lose its grip. */
 const GRIP = 12;
 
@@ -57,12 +59,16 @@ export class Climbs {
     const s = this.at.get(z); if (!s || s.at === "fall" || s.at === "up") return s ? 2 : null; if (s.at === "pile") return speed * 6;
     const { way: w, leg } = s, up = leg === 0 ? Math.max(0, w.over - z.pos.y) / s.rate : 0, along = leg < 2 ? Math.hypot(w.top.x - z.pos.x, w.top.z - z.pos.z) / CLIMB.along : 0; return (up + along) * speed;
   }
-  /** the floor they can get to with the defences as they stand, and which stood when that was worked out */ private open: Uint8Array | null = null; private opened = -1;
-  private outside() { if (!this.open || this.opened !== this.wards.version) { this.opened = this.wards.version; this.ways.clear(); this.open = this.nav.flood(this.from, (x, z) => this.wards.toll(x, z) > 1); } return this.open; }
+  /** the floor they can get to with the defences as they stand, and which stood when that was worked out */ private open: Uint8Array | null = null; private opened = -1; private opening: Generator<void, Uint8Array> | null = null;
+  /** Some of the work of finding that floor again. Until it's done they go by how it was. */
+  private outside() {
+    if (!this.opening) { if (this.opened === this.wards.version) return; this.opened = this.wards.version; this.opening = this.nav.flood(this.from, (x, z) => this.wards.toll(x, z) > 1, FLOOD); }
+    const r = this.opening.next(); if (r.done) { this.opening = null; this.open = r.value; this.ways.clear(); }
+  }
   /** The ways up to somebody nobody can walk to, or up the wall under somebody they could, once they pile. */
   private to(p: Person) {
     const s = this.spots.get(p), at = this.ways.under(p.pos, A); if (s && !s.want && (this.now - s.t < 0.3 || (this.now - s.t < 4 && s.p.distanceToSquared(at) < 0.3))) return s;
-    const spot = s?.want ?? at.clone(), wall = this.ways.walkable(spot), piling = this.stage() >= PILING, to = !wall ? this.ways.ask(spot) : piling ? this.ways.ask(spot, 3, p.eye(new THREE.Vector3()), this.outside())?.filter((w) => w.over - w.foot.y < HEAP.tallest && !this.dudded(w.foot)).slice(0, 1) ?? null : [];
+    const spot = s?.want ?? at.clone(), wall = this.ways.walkable(spot), piling = this.stage() >= PILING, to = !wall ? this.ways.ask(spot) : piling ? (this.open && this.ways.ask(spot, 3, p.eye(new THREE.Vector3()), this.open))?.filter((w) => w.over - w.foot.y < HEAP.tallest && !this.dudded(w.foot)).slice(0, 1) ?? null : [];
     // until it's known they go by the last answer, or for the ground below
     if (!to) { const old = s ?? { p: spot, t: -Infinity, to: [], wall: true }; old.want = spot; this.spots.set(p, old); return old; }
     const next = { p: spot, t: this.now, to, wall }; this.spots.set(p, next); return next;
@@ -85,7 +91,7 @@ export class Climbs {
 
   /** One step for every pile: who is holding whom, and the ones nobody is adding to any more. */
   update(dt: number, up: readonly Person[]) {
-    this.now += dt; this.ways.work(); this.look(up);
+    this.now += dt; if (this.stage() >= PILING) this.outside(); this.ways.work(); this.look(up);
     for (let i = this.piles.length - 1; i >= 0; i--) {
       const h = this.piles[i]!, { places } = h; h.idle += dt; let n = 0;
       for (const p of places) {

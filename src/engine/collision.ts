@@ -5,7 +5,6 @@ import { SURFACE_IDS, type SurfaceId } from "../world/surfaces";
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; distance: number; surface: SurfaceId; /** the thing it met, when that isn't the map */ block?: Block }
 /** An upright box that isn't part of the map but is every bit as solid while it's in `Collision.blocks`. `x,y,z` is the middle of its foot, `ux,uz` the way its width runs, and the rest are half its width, half its depth and its height, which may change while it stands. */
 export interface Block { x: number; y: number; z: number; ux: number; uz: number; wide: number; deep: number; tall: number; surface: SurfaceId; /** the side that sees and shoots through it as if it weren't there. Bodies and grenades still meet it */ team?: number }
-const AXES = [0, 1, 2] as const;
 /** The leaves of the map's tree that touch `box`, in the order the tree walks them: each leaf's bounds, where its triangles start in `tris`, and each triangle with its index. */
 interface Patch { box: THREE.Box3; leaves: number[]; starts: number[]; tris: ExtendedTriangle[]; ids: number[]; /** per triangle: its bounds, its plane, then an upright plane out through each edge, each plane as normal and offset. NaN for a triangle with no area */ shape: number[] }
 /** Metres a patch reaches past the body it was made for, so it lasts that body a few frames. How many are kept: a couple for each body on the map. */
@@ -247,12 +246,14 @@ export class Collision {
     ps.unshift(p); if (ps.length > PATCHES) ps.pop(); return p;
   }
 }
+const INTO = { p: new Float64Array(3), v: new Float64Array(3), lo: new Float64Array(3), hi: new Float64Array(3), m: new Float64Array(3) };
 /** How far along a ray it meets block `b`, as the map's own triangles would answer: the near face, or the far one from inside. Sets `n` to the way that face looks. NaN when it misses, or meets it only before `near`. */
 function into(b: Block, o: THREE.Vector3, d: THREE.Vector3, near: number, n: THREE.Vector3): number {
-  const p = [(o.x - b.x) * b.ux + (o.z - b.z) * b.uz, o.y - b.y, (o.z - b.z) * b.ux - (o.x - b.x) * b.uz], v = [d.x * b.ux + d.z * b.uz, d.y, d.z * b.ux - d.x * b.uz], lo = [-b.wide, 0, -b.deep], hi = [b.wide, b.tall, b.deep]; let t0 = -Infinity, t1 = Infinity, a0 = 0, a1 = 0;
-  for (const a of AXES) { if (Math.abs(v[a]!) < 1e-9) { if (p[a]! < lo[a]! || p[a]! > hi[a]!) return NaN; continue; } const x = (lo[a]! - p[a]!) / v[a]!, y = (hi[a]! - p[a]!) / v[a]!, i = Math.min(x, y), j = Math.max(x, y); if (i > t0) { t0 = i; a0 = a; } if (j < t1) { t1 = j; a1 = a; } }
+  // every ray asks this of every block, so it makes nothing new
+  const { p, v, lo, hi, m } = INTO; p[0] = (o.x - b.x) * b.ux + (o.z - b.z) * b.uz; p[1] = o.y - b.y; p[2] = (o.z - b.z) * b.ux - (o.x - b.x) * b.uz; v[0] = d.x * b.ux + d.z * b.uz; v[1] = d.y; v[2] = d.z * b.ux - d.x * b.uz; lo[0] = -b.wide; lo[2] = -b.deep; hi[0] = b.wide; hi[1] = b.tall; hi[2] = b.deep; let t0 = -Infinity, t1 = Infinity, a0 = 0, a1 = 0;
+  for (let a = 0; a < 3; a++) { if (Math.abs(v[a]!) < 1e-9) { if (p[a]! < lo[a]! || p[a]! > hi[a]!) return NaN; continue; } const x = (lo[a]! - p[a]!) / v[a]!, y = (hi[a]! - p[a]!) / v[a]!, i = Math.min(x, y), j = Math.max(x, y); if (i > t0) { t0 = i; a0 = a; } if (j < t1) { t1 = j; a1 = a; } }
   if (t0 > t1) return NaN; const out = t0 < near, t = out ? t1 : t0, a = out ? a1 : a0; if (t < near) return NaN;
-  const m = [0, 0, 0]; m[a] = v[a]! > 0 ? -1 : 1; n.set(m[0]! * b.ux - m[2]! * b.uz, m[1]!, m[0]! * b.uz + m[2]! * b.ux); return t;
+  m[0] = m[1] = m[2] = 0; m[a] = v[a]! > 0 ? -1 : 1; n.set(m[0]! * b.ux - m[2]! * b.uz, m[1]!, m[0]! * b.uz + m[2]! * b.ux); return t;
 }
 /** Rays asked of one small part of the map. See `Collision.nearby`. */
 export interface Nearby {

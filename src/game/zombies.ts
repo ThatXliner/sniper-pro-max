@@ -87,11 +87,15 @@ export class Defenses {
   /** The standing one nearest to `p`, which is what a bomber goes for, or null with nothing up. */
   nearest(p: THREE.Vector3): { at: THREE.Vector3; gap: number } | null { let best: { at: THREE.Vector3; gap: number } | null = null; this.list.forEach((w, i) => { if (w.hp <= 0 || w.safe) return; const gap = this.gap(i, p); if (!best || gap < best.gap) best = { at: w.at, gap }; }); return best; }
   /** How much worse than open ground a step at x,z is: standing defences are in the way, so the way round through a gap is taken when there is one. */
-  toll = (x: number, z: number) => { for (const w of this.list) if (w.hp > 0 && (x - w.at.x) ** 2 + (z - w.at.z) ** 2 < (w.plan.wide + 0.6) ** 2) return TOLL * (1 - 0.6 * this.keen() * (1 - w.hp / w.full)); return 1; };
+  toll = (x: number, z: number) => { if (this.marked !== this.list.length) this.mark(); if (!this.by[patch(x, z)]) return 1; for (const w of this.list) if (w.hp > 0 && (x - w.at.x) ** 2 + (z - w.at.z) ** 2 < (w.plan.wide + 0.6) ** 2) return TOLL * (1 - 0.6 * this.keen() * (1 - w.hp / w.full)); return 1; };
+  /** which patches of the ground have anything on them, up or not. Nearly none do, and a way asks about every cell of the map */ private by = new Uint8Array(PATCHES * PATCHES); private marked = -1;
+  private mark() { this.marked = this.list.length; for (const { at, plan } of this.list) { const r = plan.wide + 0.6; for (let x = at.x - r; ; x = Math.min(x + 1, at.x + r)) { for (let z = at.z - r; ; z = Math.min(z + 1, at.z + r)) { this.by[patch(x, z)] = 1; if (z >= at.z + r) break; } if (x >= at.x + r) break; } } }
   /** 0 to 1: how much they go for a defence that's nearly down over one that isn't */ keen = () => 0;
   /** Takes them out of the world they stood in. */
   clear() { if (!this.world) return; for (const w of this.list) { const i = this.world.blocks.indexOf(w.block); if (i >= 0) this.world.blocks.splice(i, 1); } this.world.stir(); }
 }
+/** Patches of the ground along a side, two metres each. */
+const PATCHES = 256, patch = (x: number, z: number) => Math.min(PATCHES - 1, Math.max(0, Math.floor(x / 2) + PATCHES / 2)) * PATCHES + Math.min(PATCHES - 1, Math.max(0, Math.floor(z / 2) + PATCHES / 2));
 /** How many times longer a step through a standing defence counts than one on open ground. */
 const TOLL = 30;
 
@@ -202,6 +206,8 @@ const STRIDE = 1.5, DITHER = 3;
 const CLUMSY = 0.55;
 /** Seconds between one's looks at the way ahead. */
 const LOOK = 0.25;
+/** How many of a crowd come up in one step. */
+const AT_ONCE = 5;
 
 /** How one of them gets from where it is to where it's going. Walking the floor is the only way they know so far; another goes in here by name, and `Horde.gait` picks one for each zombie as it comes. */
 export const MOVES = {
@@ -240,18 +246,22 @@ export class Horde implements Cast {
     this.now += dt; const up = this.standing();
     // with nobody on their feet, before the first of you is in or while the only one has paused, they all wait
     if (!up.length) { for (const z of this.bots) z.vel.set(0, 0, 0); if (this.draws) this.show(dt); return; }
-    this.clock += dt; this.frame++; this.wits.update(dt); this.climbs.update(dt, up); const key = this.wards.version + this.wits.version; this.flow.aim(this.climbs.goals, this.core, key); if (this.climbs.walls.length) this.walls.aim(this.climbs.walls, this.core, key, 1500); this.direct(dt);
+    this.clock += dt; this.frame++; this.wits.update(dt); this.climbs.update(dt, up); const key = this.wards.version + this.wits.version; this.route(key); this.direct(dt);
     let alive = 0; for (const z of this.bots) { const m = this.minds.get(z); if (!m) continue; if (z.alive) { alive++; this.think(z, m, up, dt); } else if (!m.done) this.died(z, m); }
     this.most = Math.max(this.most, alive); this.apart();
-    for (let i = this.blasts.length - 1; i >= 0; i--) { const b = this.blasts[i]!; if ((b.t -= dt) <= 0) { this.blasts.splice(i, 1); this.blast(b.at, b.breed.blast!.radius, b.breed.blast!.damage, b.by, b.breed.blast!.breach, b.breed); } }
+    // one a step, the one that's waited longest: a lot of them caught together go off one after another
+    for (const b of this.blasts) b.t -= dt; const b = this.blasts[0]; if (b && b.t <= 0) { this.blasts.shift(); this.blast(b.at, b.breed.blast!.radius, b.breed.blast!.damage, b.by, b.breed.blast!.breach, b.breed); }
     if (this.draws) this.show(dt);
   }
+  /** Works on one of the two ways a step: the walls' every fifth, and whenever the other has nothing left to do. */
+  private route(key: number) { const main = () => this.flow.aim(this.climbs.goals, this.core, key), walls = () => this.climbs.walls.length > 0 && this.walls.aim(this.climbs.walls, this.core, key, true); if (this.frame % 5) main() || walls(); else walls() || main(); }
   private show(dt: number) { for (const z of this.bots) { if (z.alive) animate(z, dt, this.hooks.step); else if (z.rig.root.visible) collapse(z, dt, this.world); } }
   /** Brings the waves on. */
   /** the wave that's on, for as many of you as there were when it began */ private on = waveOf(1);
   private next() { this.on = waveOf(++this.wave, Math.max(1, this.people().length)); this.phase = { at: "wave", queue: lineup(this.on, this.roll), next: 0, age: 0 }; this.hooks.wave(this.wave); }
   private direct(dt: number) {
-    const p = this.phase, alive = this.bots.reduce((n, z) => n + +z.alive, 0);
+    for (const up of this.coming.splice(0, AT_ONCE)) up();
+    const p = this.phase, alive = this.bots.reduce((n, z) => n + +z.alive, this.coming.length);
     if (p.at === "rest") { if ((p.left -= dt) > 0) return; this.next(); return; }
     p.age += dt; p.next -= dt;
     // a lot at a time, all out of the same ground, and none until there's room for most of one
@@ -260,10 +270,11 @@ export class Horde implements Cast {
     if (!alive) { const rest = this.on.rest; this.phase = { at: "rest", left: rest }; this.wards.mend(); this.hooks.lull(rest); }
     else if (p.age > DIRECTOR.cap) { this.next(); }
   }
+  /** the rest of a crowd that's on its way up, a few a step */ private coming: (() => void)[] = [];
   /** Brings up a lot of them together, in a crowd at one of the places they come from. */
   private surge(kinds: readonly ZombieKind[]) {
     const gates = this.base.gates, [x, y, z] = gates[Math.floor(this.roll() * gates.length)]!, wide = 1 + Math.sqrt(kinds.length) * 0.75, slow = Math.min(...kinds.map((k) => BREEDS[k]).filter((b) => !b.spots).map((b) => mix(...b.speed, this.on.pace)));
-    kinds.forEach((kind) => { const a = this.roll() * Math.PI * 2, d = wide * Math.sqrt(this.roll()), b = this.raise(kind, this.nav.footing(P.set(x + Math.cos(a) * d * 1.5, y, z + Math.sin(a) * d), 8)); if (!b) return; const m = this.minds.get(b)!; m.rise = RISE * (1 + this.roll()); if (Number.isFinite(slow)) m.march = Math.min(m.speed, slow * (0.96 + 0.14 * this.roll())); });
+    for (const kind of kinds) this.coming.push(() => { const a = this.roll() * Math.PI * 2, d = wide * Math.sqrt(this.roll()), b = this.raise(kind, this.nav.footing(P.set(x + Math.cos(a) * d * 1.5, y, z + Math.sin(a) * d), 8)); if (!b) return; const m = this.minds.get(b)!; m.rise = RISE * (1 + this.roll()); if (Number.isFinite(slow)) m.march = Math.min(m.speed, slow * (0.96 + 0.14 * this.roll())); });
   }
   /** Stands one of a kind up, out at one of the places they come from or at `where`. Null when every body is in use. */
   raise(kind: ZombieKind, where?: THREE.Vector3) {
@@ -278,7 +289,9 @@ export class Horde implements Cast {
   private way(z: Bot, m: Mind) { return z.id % 3 === 0 && this.climbs.piler(m.kind) && this.climbs.walls.length && this.walls.set ? this.walls : this.flow; }
   /** Finds the next place on the way for one to walk straight at. */
   private aim(z: Bot, m: Mind) {
-    if ((m.look > 0 && m.made === this.wards.version)) return; m.look = LOOK; m.made = this.wards.version; let c = this.nav.at(z.pos.x, m.floor, z.pos.z); if (c < 0) c = this.nav.nearest(z.pos); if (c < 0) return;
+    // something fell or was put up: they all look again soon, but not all in the same step. The same goes for a crowd that came up together
+    const first = m.made < 0, turn = (z.id * 0.618) % 1; if (m.made !== this.wards.version) { m.made = this.wards.version; if (!first) m.look = Math.min(m.look, LOOK * turn); }
+    if (m.look > 0) return; m.look = first ? LOOK * (0.5 + turn) : LOOK; let c = this.nav.at(z.pos.x, m.floor, z.pos.z); if (c < 0) c = this.nav.nearest(z.pos); if (c < 0) return;
     const flow = this.way(z, m); m.far = flow.left(c); m.steps = flow.steep(c); if (m.steps) m.careful = Math.max(m.careful, LOOK * 1.5); if (!(m.careful > 0 ? flow.step(c, m.to) : flow.ahead(c, m.lane, m.to)) && m.prey && this.nav.straight(c, this.nav.nearest(m.prey.pos))) m.to.copy(m.prey.pos);
     // what a bomber carries is for whatever has been built, so it turns aside for anything near its way
     if (m.breed.blast) { const w = this.wards.nearest(z.pos), k = w && w.gap < SWERVE ? this.nav.nearest(w.at) : -1; if (k >= 0 && this.nav.straight(c, k)) m.to.copy(w!.at); }

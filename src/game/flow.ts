@@ -23,13 +23,15 @@ export class Flow {
   constructor(private nav: Nav, private toll: (x: number, z: number) => number) { const N = nav.size; this.far = new Float32Array(N).fill(Infinity); this.next = new Int32Array(N).fill(-1); this.far2 = new Float32Array(N); this.next2 = new Int32Array(N); this.done = new Uint8Array(N); }
 
   /** Where everybody is going now, and a number that changes when the ways there do, as when a gate falls. */
-  /** @param last where anybody goes who can't get to any of those: it counts as `FAR` metres behind them */
-  aim(goals: readonly THREE.Vector3[], last: THREE.Vector3, key: number, most = GULP) {
-    const to = [this.nav.nearest(last), ...goals.map((g) => this.nav.nearest(g))]; if (to[0]! < 0) return;
+  /** @param last where anybody goes who can't get to any of those: it counts as `FAR` metres behind them
+   * @param wait the very first time is spread out too, for whoever has another way to go by until then
+   * @returns whether there was anything to work out */
+  aim(goals: readonly THREE.Vector3[], last: THREE.Vector3, key: number, wait = false): boolean {
+    const to = [this.nav.nearest(last), ...goals.map((g) => this.nav.nearest(g))]; if (to[0]! < 0) return false;
     const same = (a: readonly number[] | null) => !!a && a.length === to.length && a.every((i, k) => i === to[k]);
     // one that's half worked out is finished first, or somebody who never stops running would never be found
     if (!this.due && !(same(this.to) && key === this.key)) this.begin(to, key);
-    if (this.due) this.grow(this.ready ? most : Infinity);
+    if (!this.due) return false; this.grow(this.ready || wait ? GULP : Infinity); return true;
   }
   private begin(to: number[], key: number) { this.due = to; this.dueKey = key; this.far2.fill(Infinity); this.next2.fill(-1); this.done.fill(0); this.n = 0; to.forEach((i, k) => { if (i < 0) return; const f = k ? 0 : FAR; if (f >= this.far2[i]!) return; this.far2[i] = f; this.push(f, i); }); }
   private push(f: number, i: number) { if (this.n === this.hf.length) { const F = new Float32Array(this.n * 2), I = new Int32Array(this.n * 2); F.set(this.hf); I.set(this.hi); this.hf = F; this.hi = I; } const { hf, hi } = this; let c = this.n++; while (c > 0) { const p = (c - 1) >> 1; if (hf[p]! <= f) break; hf[c] = hf[p]!; hi[c] = hi[p]!; c = p; } hf[c] = f; hi[c] = i; }
