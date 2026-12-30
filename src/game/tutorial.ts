@@ -385,7 +385,7 @@ export const LESSONS: Lesson[] = [
     say: (k) => `Sprint and jump, hold only ${k("left")} or ${k("right")} and turn that way to keep the gauge green. If it says ease off, turn slower. Press ${k("jump")} just before you land to keep going past the mark.`, goal: PAST_SPRINT,
     beats: [CARVE_JUMP, TURN, LAND_HOP], loop: 1, watch: strafed,
   },
-  { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher.", at: "field", demo: "super", say: (k) => `Sprint, jump, and press ${k("dive")} at the very top, while the marker by the crosshair is in the gold. It throws you up again from there. You land flat, and ${k("sprint")} gets you up.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)] },
+  { id: "super", group: "Movement", name: "Super jump", blurb: "Dive at the top of a jump to go higher and further.", at: "field", demo: "super", say: (k) => `Sprint, jump, and press ${k("dive")} at the very top, while the marker by the crosshair is in the gold. It throws you up and forward again from there. You land flat, and ${k("sprint")} gets you up.`, watch: (fail) => lofted(false, fail), beats: [BEAT.start, BEAT.dive(false)] },
   {
     id: "slidesuper", group: "Movement", name: "Slide super jump", blurb: "The big one: slide, get up, jump, dive, fly.", at: "field", demo: "slidesuper", fresh: "Sprint to start again.",
     drills: [

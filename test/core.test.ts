@@ -127,10 +127,10 @@ describe("movement", () => {
     expect(p.airborne).toBe(false); expect(p.prone).toBe(true); expect(p.speed).toBeLessThanOrEqual(was); expect(p.stamina).toBe(stamina);
     step(30); expect(p.speed).toBe(0); expect(p.eye).toBeLessThan(0.8);
   });
-  test("a dive in the air still lifts you, and you land flat with none of a slide's landing boost", () => {
+  test("a dive in the air still lifts you and throws you on, and you land flat with none of a slide's landing boost", () => {
     const { p, down, tap, step } = rig(); down.add("forward").add("sprint"); step(60); tap("jump"); step(); while (p.vel.y > 0.5) step(); tap("dive"); step();
     expect(p.vel.y).toBeGreaterThan(10); const before = p.speed; while (p.airborne) step();
-    expect(p.prone).toBe(true); expect(p.move.at).toBe("ground"); expect(p.speed).toBeLessThanOrEqual(before); step(30); expect(p.speed).toBe(0);
+    expect(p.prone).toBe(true); expect(p.move.at).toBe("ground"); expect(p.speed).toBeLessThanOrEqual(before); step(40); expect(p.speed).toBe(0);
   });
   test("a slide pressed on a wall run drops you off it in a tuck, along the wall, and you land sliding at slide speed", () => {
     const off = wallOff("slide")!, held = wallOff("let go")!;
@@ -139,6 +139,9 @@ describe("movement", () => {
   test("with no stamina a slide on a wall run still drops you off it into a slide, with no speed added", () => {
     const off = wallOff("slide", { stamina: "empty" })!;
     expect(off.left).toBe(true); expect(off.slid).toBe(true); expect(off.landed).toBeLessThanOrEqual(off.press + 0.01);
+  });
+  test("a super jump carries you well past where a plain sprint jump lands", () => {
+    expect(superJump(null).landed).toBeGreaterThan(airSlide(null).landed * 1.8);
   });
   test("a dive on a wall run is an air dive: it leaves the wall no faster, and you land flat", () => {
     const off = wallOff("dive")!;

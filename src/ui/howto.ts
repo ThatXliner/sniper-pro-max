@@ -63,7 +63,7 @@ const MOVEMENT: Group[] = [
   ] },
   { title: "Diving", entries: [
     { title: "Dive", clip: "dive", text: () => "Tap {dive} while you run or slide to drop flat. You stop almost at once. {jump} or {sprint} gets you up." },
-    { title: "Super jump", clip: "super", text: () => "Sprint, jump, and tap {dive} at the very top. It throws you up again from there, and you land flat." },
+    { title: "Super jump", clip: "super", text: () => "Sprint, jump, and tap {dive} at the very top. It throws you up and forward again from there, and you land flat." },
     { title: "Slide super jump", clip: "slidesuper", text: () => "The big one. Slide, jump out of it, and tap {dive} at the top." },
   ] },
   { title: "Stamina", figures: [stamina], entries: [
