@@ -1,7 +1,7 @@
 /** The break between two matches in a public room: the results, then a vote on the map just played and on where to go next, then a countdown on the winner. */
 export type Step = "results" | "vote" | "next";
 /** Seconds each step lasts. The countdown waits longer if the next map isn't built yet. */
-export const STEPS: Record<Step, number> = { results: 8, vote: 15, next: 6 };
+export const STEPS: Record<Step, number> = { results: 3, vote: 15, next: 6 };
 /** Seconds from the end of one match to the start of the next. */
 export const BETWEEN = STEPS.results + STEPS.vote + STEPS.next;
 /** Which step it is, with `rest` seconds to go until the next match. */
