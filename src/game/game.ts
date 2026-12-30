@@ -51,7 +51,7 @@ import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
 import { canShoot, chambered, EARLY, loads, pour, POUR, SEAT, type Start } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { Player, type MoveEvent } from "./player";
-import { eased, rushFor, speedOf, widen } from "./rush";
+import { AS_MADE, eased, rushFor, speedOf, widen } from "./rush";
 import { DIPS, DRILL, lend, Tutorial, type Cue as Told, type Lesson, type Seen } from "./tutorial";
 import { FACING_LINE } from "../world/maps/yard/layout";
 import { Rig } from "./rig";
@@ -132,7 +132,21 @@ export class Game {
   you = 0; them = 0; clock = 0; now = 0;
   private fx!: Fx; private vent!: Vent; private tethers!: Tethers; private punch!: Punch; private thump = new Thump(); private bite = new Bite(); /** when you last fired */ private shotAt = -9; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private tracker = new Tracker(); private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
-  /** how much Extra speed effects are on just now, eased */ private haste = 0;
+  /** how much Extra speed effects are on just now, eased */ private haste = 0; /** until when they're shown off, while you set them */ private showing = 0;
+  /** Shows the Speed effects at their fullest for a moment, wherever you are in the menus. */
+  showSpeed() { this.showing = performance.now() + 1200; }
+  private get shown() { return this.settings.speedFx && performance.now() < this.showing; }
+  /** the picture a paused game had before they were shown off on it */ private unshown: { fov: number; speed: number; rush: number } | null = null;
+  /** Speed effects at their fullest, over a camera that sees `fov` without them. */
+  private flaunt(dt: number, fov: number) {
+    this.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(fov / 2)) * (1 + widen(1, STILL_PLEASE.matches ? 0 : 1, 0, this.mix.view)))); this.cam.updateProjectionMatrix(); this.lines(dt, 1); screen.speed = this.mix.blur;
+  }
+  /** A paused game keeps its last picture, so it's put back once they've been shown. */
+  private pausedFrame(dt: number) {
+    if (this.shown) { this.unshown ??= { fov: this.cam.fov, speed: screen.speed, rush: screen.rush }; this.flaunt(dt, this.unshown.fov); }
+    else if (this.unshown) { const { fov, speed, rush } = this.unshown; this.cam.fov = fov; this.cam.updateProjectionMatrix(); Object.assign(screen, { speed, rush }); this.unshown = null; }
+  }
+  private get mix() { return this.settings.speedFx ? this.settings.speedMix : AS_MADE; }
   private ads = 0; private adsHeld = false; private fullAt = -9; /** by slot: which end of its zoom each gun was left on */ private zooms = [0, 0, 0]; /** by slot: the side sight is the one you want */ private sides = [false, false, false]; /** by slot: both barrels at once, on the guns that have two */ private volleys = [false, false, false]; /** 0 with the main sight in line, 1 with the side one */ private cant = 0; private recoil = new Recoil(); /** 1 at the top of the drop into a match, 0 once you're down */ private drop = 0; private shake = 0; private fovKick = 0; private trigger = 0; /** shots left in the burst under way */ private burst = 0;
   /** When the last kill's ding or kill sound plays, on `performance.now()`'s clock. A level-up waits for it. */ felt = 0; private steps = 0; private guided = false; /** a glide hint is up, until you use it or land */ private gliderTip = false; private thawed = ""; private wait = new Respawn(); private killer: Actor | null = null; private nemesis: Actor | null = null; private look = { x: 0, y: 0 }; private menuT = 0; private marks = new Map<Bot, number>(); private markTick = 0; /** plays your death again as whoever killed you saw it */ private killcam!: Killcam; /** when on the tape you went down, until the killcam has been asked for */ private diedAt: number | null = null; private fallRoll = 0; /** how far the camera has gone from your fall to whoever killed you, 0 to 1 */ private onKiller = 0; /** how far it has zoomed in on them, which it only does while nothing is in the way */ private closeIn = 0; private hookLoop = 0; private frames: number[] = [];
 
@@ -979,7 +993,7 @@ export class Game {
     if (raw > 0 && raw < 0.5) { this.frames.push(raw); if (this.frames.length > 240) this.frames.shift(); }
     this.cam.aspect = innerWidth / innerHeight;
     if (this.bench) this.wrap(); if (this.show) { if (this.live && this.phase === "paused") this.squad.update(real); this.show(real); this.input.endFrame(); return; }
-    if (this.phase === "over" && this.coda > 0) this.codaFrame(real); else if (this.phase === "menu" || this.phase === "over" || (this.bench && this.phase === "paused")) this.menuFrame(real); else if (this.dismiss(), this.phase === "playing") { if (this.watch) this.watchFrame(real); else this.playFrame(real); } else if (this.live) this.squad.update(real);
+    if (this.phase === "over" && this.coda > 0) this.codaFrame(real); else if (this.phase === "menu" || this.phase === "over" || (this.bench && this.phase === "paused")) this.menuFrame(real); else if (this.dismiss(), this.phase === "playing") { this.unshown = null; if (this.watch) this.watchFrame(real); else this.playFrame(real); } else { if (this.live) this.squad.update(real); this.pausedFrame(real); }
     if ((this.phase === "playing" || this.coda > 0) && !this.watch) this.jot(); this.world!.belfry.show(this.bells); this.world!.glazing.show(this.panes); this.stirs.show(this.cam.position); this.world!.fittings.show(this.fixtures, this.loose); this.world!.looseDrawn.show(this.loose); this.world!.cracksDrawn.show(this.cracks); this.pipe.setFlash(this.fx.flash.position, this.fx.flash.intensity); if (this.watching) this.killcam.draw(this.cam.aspect, this.actors); else this.pipe.render(this.scene, this.cam, this.cam.position); this.hud.root.toggleAttribute("data-killcam", this.watching); this.input.endFrame();
   }
   private overKill(markers: Marker[]) { const you = this.watching && this.killcam.you; return you ? { markers: [{ pos: you.pos, alpha: 1, self: true }], markCam: you.cam } : { markers: this.watching ? [] : markers }; }
@@ -1011,7 +1025,7 @@ export class Game {
     this.cam.fov = 46; this.cam.updateProjectionMatrix(); this.cam.position.set(c.pos[0] + k * 0.5, c.pos[1] + Math.sin(this.menuT * 0.17) * 0.06, c.pos[2]); this.cam.lookAt(c.look[0] + k * 0.8, c.look[1], c.look[2]); this.cam.updateMatrixWorld();
     if (this.bench) { this.cam.position.set(...c.pos); this.cam.lookAt(c.look[0], this.bench === "who" ? c.pos[1] : c.look[1], c.look[2]); this.cam.updateMatrixWorld(); this.wall!.quaternion.copy(this.cam.quaternion); this.wall!.position.set(0, 0, -5).applyMatrix4(this.cam.matrixWorld); const u = (this.wall!.material as THREE.ShaderMaterial).uniforms, at = this.vm.frame, high = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * 5; if (this.bench === "who") u.uLamp!.value.set(0.15, 0.55); else u.uLamp!.value.set(at.x * high * this.cam.aspect, at.y * high); }
     if (!this.bench) { this.stand(this.settings.tool, "actor"); this.cast?.rig.setVisible(!this.touring); } else if (this.bench === "who") this.stand(this.meeting, "studio");
-    this.vm.showcase(this.cam, this.menuT, dt, this.bench); if (this.bench) this.onBench(); else if (this.fly.busy) { if (this.input.take("fly")) this.endTour(); this.flyFrame(dt); } this.fx.update(dt); Object.assign(screen, { scope: 0, hurt: 0, dead: 0, speed: 0, rush: 0, blink: 0, flash: 0, veil: null }); this.audio.listen(this.cam.position, this.touring ? this.aimDir() : new THREE.Vector3(0, 0, -1));
+    this.vm.showcase(this.cam, this.menuT, dt, this.bench); if (this.bench) this.onBench(); else if (this.fly.busy) { if (this.input.take("fly")) this.endTour(); this.flyFrame(dt); } this.fx.update(dt); Object.assign(screen, { scope: 0, hurt: 0, dead: 0, speed: 0, rush: 0, blink: 0, flash: 0, veil: null }); if (this.shown && !this.bench && !this.touring) this.flaunt(dt, 46); this.audio.listen(this.cam.position, this.touring ? this.aimDir() : new THREE.Vector3(0, 0, -1));
   }
 
   private sprinting = false; private range: ShootingRange | null = null; private kept: (() => void) | null = null;
@@ -1052,8 +1066,8 @@ export class Game {
     // Scopes magnify from a fixed view, so a wide hip view doesn't shrink what you see through the glass.
     const hip = Math.tan(rad(s.view) / 2) * this.gadgets.wide, zoom = (q: Rifle) => q.zoom[this.zooms[this.slot] ? 1 : 0], across = THREE.MathUtils.smoothstep(this.cant, 0, 1), glass = GLASS / (zoom(gun) ** (1 - across) * zoom(sighted(gun, true)) ** across), speed = p.vel.length(), speedK = speedOf(speed);
     // Extra speed effects: more of the same, and less of the view pushing out for anyone who asked the camera to keep still
-    this.haste = eased(this.haste, s.speedFx && live ? rushFor(Math.hypot(p.vel.x, p.vel.z), p.sliding) : 0, dt); const calm = STILL_PLEASE.matches ? 0 : Math.min(1, s.shake);
-    const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + widen(speedK, this.haste * calm, e) + this.fovKick * 0.008 + this.thump.wide(s.shake));
+    this.haste = eased(this.haste, s.speedFx && live ? rushFor(Math.hypot(p.vel.x, p.vel.z), p.sliding) : 0, dt); const calm = STILL_PLEASE.matches ? 0 : 1;
+    const tan = Math.pow(hip, 1 - e) * Math.pow(glass, e) * (1 + widen(speedK, this.haste * calm, e, this.mix.view) + this.fovKick * 0.008 + this.thump.wide(s.shake));
     this.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(tan)); this.fovKick *= Math.exp(-9 * dt);
     // Aiming scales with zoom, so every scope feels alike, then slows by STEADY for finer control. In the tutorial's slow motion it slows with time, so your hand turns you as fast in game time as it would at full speed.
     const sens = TURN * s.sens * Math.pow((glass / Math.tan(rad(80) / 2)) * STEADY * s.scopeSens, e) * (this.tutorial?.look ?? 1); this.look.x = i.dx; this.look.y = i.dy;
@@ -1106,7 +1120,7 @@ export class Game {
     this.vm.braced = live && this.braced();
     this.vm.loaded = this.chambered; this.vm.lock = this.locks[this.slot]!.seen(this.ammo[this.slot]! > 0); { const t = this.gadgets.trip; this.vm.trip = t && t.cut === null ? t.s : -1; } this.vm.legs(this.slot !== 2 && this.braced(), dt); this.sprinting = live && i.down.has("sprint") && p.speed > 5.6 && !p.sliding && this.trigger <= 0 && this.cool <= 0; this.vm.update(dt, this.cam, p, r, this.ads, this.drawn, this.look, this.sprinting, !live || this.drop > 0.12 || (picture(r) && screen.scope > 0.55), this.cant);
     if (live && r.laser && this.ads < 0.9) { const h = this.world!.collision.cast(p.eyePos(), this.aimDir(), 90); if (h) this.fx.laser(h.point.clone().addScaledVector(h.normal, 0.02), 0.02 + h.distance * 0.0028); }
-    const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : flying ? 0 : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((alive || flying ? 0 : 1 - 0.5 * this.onKiller) - screen.dead) * (1 - k(6)); screen.speed = flying ? 0 : speedK * (1 - e); /* eased with time itself, so it comes and goes with the dip */ screen.slow = this.tutorial ? THREE.MathUtils.clamp((1 - this.tutorial.time) / (1 - DIPS[1]), 0, 1) : 0; this.lines(dt, flying ? 0 : this.haste * (1 - e));
+    const k = (a: number) => Math.exp(-a * dt); screen.hurt = Math.max(screen.hurt * k(1.7), live ? Math.max(0, 0.45 - this.self.hp / 110) : flying ? 0 : 0.16); screen.heal *= k(3); screen.flash *= k(26); screen.blink *= k(7.5); screen.dead += ((alive || flying ? 0 : 1 - 0.5 * this.onKiller) - screen.dead) * (1 - k(6)); screen.speed = flying ? 0 : speedK * (1 - e) * this.mix.blur; /* eased with time itself, so it comes and goes with the dip */ screen.slow = this.tutorial ? THREE.MathUtils.clamp((1 - this.tutorial.time) / (1 - DIPS[1]), 0, 1) : 0; this.lines(dt, flying ? 0 : this.haste * (1 - e));
     this.dim(); this.deaf = Math.max(0, this.deaf - dt * 0.4); if (live) this.audio.clarity(hushed(screen.veil) * (0.45 + 0.55 * Math.min(1, this.self.hp / 45)) * (1 - 0.75 * Math.min(1, this.deaf * 1.4))); else this.audio.clarity(flying ? 1 : 0.25); this.audio.listen(this.cam.position, this.aimDir());
     this.vent.update(dt, p.pos);
     if (p.move.at === "hook") { this.hookLoop -= dt; if (this.hookLoop <= 0) { this.hookLoop = 0.09; this.audio.play("zoom", { gain: 0.5, rate: 0.8 + p.vel.length() / 30 }); } }
@@ -1146,7 +1160,7 @@ export class Game {
   /** Points the action lines at the spot on the screen you're heading for, eased so a turn swings them round rather than jerking them. Going sideways or back, they close in on the middle. */
   private lines(dt: number, k: number) {
     const v = AHEAD.copy(this.player.vel).applyQuaternion(TURNED.copy(this.cam.quaternion).invert()), s = v.length(), front = s > 0.5 ? THREE.MathUtils.smoothstep(-v.z / s, 0.2, 0.75) : 0, tan = 2 * Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)) * Math.max(-v.z, 1e-3), x = v.x / tan, y = v.y / tan, far = Math.max(1, Math.hypot(x, y) / 0.3), ease = 1 - Math.exp(-7 * dt);
-    screen.rush = k; screen.rushX += ((x / far) * front - screen.rushX) * ease; screen.rushY += ((y / far) * front - screen.rushY) * ease; screen.rushSeed = STILL_PLEASE.matches ? 0 : Math.floor(shared.uTime.value * 12) % 997;
+    screen.rush = k; screen.rushFringe = this.mix.fringe; screen.rushBlur = this.mix.blur; screen.rushLines = this.mix.lines; screen.rushX += ((x / far) * front - screen.rushX) * ease; screen.rushY += ((y / far) * front - screen.rushY) * ease; screen.rushSeed = STILL_PLEASE.matches ? 0 : Math.floor(shared.uTime.value * 12) % 997;
   }
 
   private camera(dt: number, e: number, r: Rifle) {

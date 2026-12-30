@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { eased, rushFor, speedOf, widen } from "../src/game/rush";
+import { AS_MADE, MOST, eased, mixFrom, rushFor, speedOf, widen } from "../src/game/rush";
 
 
 test("with Extra speed effects off, the view widens and blurs exactly as it always did", () => {
@@ -24,3 +24,11 @@ test("it never pops: a frame moves it only part of the way, and it lets go slowe
 });
 
 test("nothing through a scope", () => expect(widen(1, 1, 1)).toBe(0));
+
+test("the view widens by as much as you ask for, down to none at all", () => {
+  expect(widen(1, 1, 0, 0)).toBe(0); expect(widen(1, 1, 0, 0.5)).toBeCloseTo(widen(1, 1, 0) / 2, 12);
+});
+
+test("a saved mix keeps what makes sense and puts the rest back as made", () => {
+  expect(mixFrom(undefined)).toEqual(AS_MADE); expect(mixFrom({ lines: 0, view: 99, blur: "lots", fringe: NaN, odd: 1 })).toEqual({ lines: 0, view: MOST, blur: 1, fringe: 1 });
+});

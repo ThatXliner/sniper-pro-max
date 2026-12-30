@@ -1,3 +1,4 @@
+import { MOST } from "../game/rush";
 import { at as file } from "../engine/files";
 import { report } from "../engine/autotune";
 import { buildLabel } from "../engine/build";
@@ -251,6 +252,15 @@ export class Menu {
     f.append(row); if (!tip) f.append(h("p", "", opts.find((o) => o.v === cur)?.note ?? "")); return f;
   }
   private slider(label: string, v: number, min: number, max: number, step: number, set: (v: number) => void, fmt: (v: number) => string) { return slider(label, v, min, max, step, set, fmt, () => this.save()); }
+  private clear: ReturnType<typeof setTimeout> | undefined;
+  /** Shows them off for a moment, with the picture behind a paused game sharp enough to see them on. */
+  private showSpeed() { this.game.showSpeed(); this.root.classList.toggle("sharp", this.s.speedFx); clearTimeout(this.clear); this.clear = setTimeout(() => this.root.classList.remove("sharp"), 1200); }
+  /** How strong each of the Speed effects is, under their switch. Moving one shows them off behind the menu. */
+  private speeds() {
+    const m = this.s.speedMix, d = h("div", "speeds");
+    for (const [k, label] of [["lines", "Action lines"], ["view", "Wider view"], ["blur", "Blur"], ["fringe", "Colour fringe"]] as const) d.append(this.slider(label, m[k], 0, MOST, 0.05, (v) => { m[k] = v; this.showSpeed(); }, (v) => (v ? `${Math.round(v * 100)}%` : "Off")));
+    return d;
+  }
   private toggle(label: string, v: boolean, set: (v: boolean) => void, tip?: string) { const l = h("label", "toggle", `<input type="checkbox" ${v ? "checked" : ""}/><span>${label}</span>`); l.querySelector("input")!.onchange = (e) => { set((e.target as HTMLInputElement).checked); this.save(); }; if (tip) l.append(info(tip, label)); return l; }
 
   /** Who you are and what you're holding, beside them. */
@@ -288,7 +298,7 @@ export class Menu {
       game: () => [
         this.choice("Legs", [{ v: "flow", label: "Flow", note: LEGS.flow }, { v: "classic", label: "Classic", note: LEGS.classic }], s.legs, (v) => { s.legs = v; }), this.named(),
         this.slider("Field of view", s.view, 60, 110, 1, (v) => (s.view = v), (v) => `${v}°`), this.slider("Camera shake", s.shake, 0, 1.5, 0.05, (v) => (s.shake = v), pct),
-        this.toggle("Enemy markers", s.markers, (v) => (s.markers = v), "A mark over enemies you can see, offline only."), this.toggle("Centre dot", s.dot, (v) => (s.dot = v), "A dot in the middle of the screen when you aren't scoped."), this.toggle("Speed effects", s.speedFx, (v) => (s.speedFx = v), "Colour fringe, a wider view and action lines in slides and big jumps."), this.toggle("Keep highlights", s.clips, (v) => (s.clips = v), "Keeps your best moments after a match.")],
+        this.toggle("Enemy markers", s.markers, (v) => (s.markers = v), "A mark over enemies you can see, offline only."), this.toggle("Centre dot", s.dot, (v) => (s.dot = v), "A dot in the middle of the screen when you aren't scoped."), this.toggle("Speed effects", s.speedFx, (v) => { s.speedFx = v; this.showSpeed(); }, "What you see in slides and big jumps. Set how strong each part is."), this.speeds(), this.toggle("Keep highlights", s.clips, (v) => (s.clips = v), "Keeps your best moments after a match.")],
       controls: () => [
         this.slider("Mouse sensitivity", Math.log(s.sens), Math.log(SENS.min), Math.log(SENS.max), 0.005, (v) => (s.sens = +Math.exp(v).toPrecision(3)), (v) => `${Math.exp(v).toFixed(2)}, ${((TURN * Math.exp(v) * 180) / Math.PI).toFixed(3)}° per count`), this.matchTurn(), this.slider("Speed while aiming", s.scopeSens, 0.1, 2, 0.02, (v) => (s.scopeSens = v), pct),
         this.choice("Mouse wheel", [{ v: "kinetic", label: "Kinetic" }, { v: "discrete", label: "Discrete" }], s.wheel, (v) => { s.wheel = v; g.input.wheelMode = v; }, "Kinetic: one roll of the wheel swaps guns once, however many clicks it has. Let it rest a moment to swap back.\nDiscrete: every click of the wheel is a swap."),
