@@ -2,7 +2,7 @@ import { at as file } from "../engine/files";
 import type { Game } from "../game/game";
 import { progress } from "../game/level";
 import type { Live } from "../net/live";
-import { STEPS, leftOf, net, stepAt, type Count, type Poll, type Thumb } from "../net/poll";
+import { STEPS, leftOf, net, stepAt, type Count, type Thumb } from "../net/poll";
 import { cardOf } from "../world/catalogue";
 import { button, h } from "./dom";
 
@@ -26,7 +26,7 @@ export class Between {
   private main = h("div", "bw-main");
   /** the room whose break this is, if one is on */ private held: Live | null = null;
   /** what was last built, so the screen is only built again when it changes */ private built = "";
-  /** you asked to drop in, so the next match starts for you as soon as it can */ private going = false; /** how the vote ended, kept once the match it picked has begun */ private last: Poll | null = null;
+  /** you asked to drop in, so the next match starts for you as soon as it can */ private going = false;
   /** the map being loaded for the next match, and whether it's all in */ private loading = ""; private loaded = false; private failed = "";
 
   constructor(private game: Game) {
@@ -42,7 +42,7 @@ export class Between {
     const l = this.game.live, phase = this.game.phase;
     if (!l?.room || phase === "playing") { this.close(); return; }
     // the break is on, or it was and the next match has begun without you
-    if (l.poll) { this.held = l; this.last = l.poll; } if (this.held !== l) { this.close(); return; }
+    if (l.poll) this.held = l; if (this.held !== l) { this.close(); return; }
     if (!this.root.classList.contains("on")) this.open(l);
     // the loadout page takes the screen while it's open, and the card shows what it changed after
     const aside = this.editing(); if (aside !== this.aside) { this.aside = aside; this.root.classList.toggle("away", aside); if (!aside) this.card(this.loadout); } if (!aside && !this.loadout.childElementCount) this.card(this.loadout); /* the home took the card back */
@@ -100,7 +100,7 @@ export class Between {
       const c = cardOf(map), row = h("div", "vc", `<img class="thumb" alt="" src="${file(`/ui/map-${map}.webp`)}"><div class="body"><h3>${esc(nameOf(map))}</h3><p class="blurb">${esc(c?.blurb ?? "")}</p><div class="meter"><i class="u"></i><i class="d"></i></div></div>`), th = this.thumbs(l.thumbs.picks[map] ?? 0, (v) => l.pick(map, v));
       row.dataset.map = map; th.append(h("span", "net")); row.querySelector(".body")!.append(th); list.append(row);
     }
-    return [head, list, this.foot(h("p", "bw-foot", "Three maps at random each time, and one you just played sits out a few. 👍 counts for, 👎 against. Most net 👍 wins."))];
+    return [head, list, this.foot(h("p", "bw-foot", "Most 👍 wins."))];
   }
 
   private next(l: Live) {
@@ -132,8 +132,7 @@ export class Between {
       }
     }
     if (s === "next" || s === "on") {
-      const v = p ?? this.last, won = v?.picks.find((c) => c.map === v.next), tied = !!v && !!won && v.picks.filter((c) => net(c) === net(won)).length > 1, why = q(".bw-why");
-      if (why) why.textContent = !v?.next ? "Next map" : !won ? "Staying here" : tied ? `A tie at net ${signed(net(won))}, so the one that's waited longest` : `Most 👍, net ${signed(net(won))}`;
+      const why = q(".bw-why"); if (why) why.textContent = "Next map";
       const here = this.here, load = q(".bw-load")!, count = q(".bw-count")!, go = q<HTMLButtonElement>(".play")!;
       count.textContent = s === "on" ? "Match on" : left > 0 ? String(left) : "Starting"; count.classList.toggle("on", s === "on");
       load.textContent = this.failed ? `Couldn't load it: ${this.failed}` : here ? "" : "Loading the map";
