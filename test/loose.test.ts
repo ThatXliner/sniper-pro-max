@@ -9,7 +9,7 @@ import { GUNS, type Settings } from "../src/game/config";
 import type { Fx } from "../src/game/fx";
 import { LeavesDrawn } from "../src/engine/leaves";
 import { LooseDrawn } from "../src/engine/loose";
-import { LooseThings } from "../src/game/loose";
+import { LooseThings, type Chunk } from "../src/game/loose";
 import { Reel } from "../src/game/reel";
 import { FLAG, pack, read, unpack, type Me } from "../src/game/tape";
 import { buildKit, loadMap } from "../src/world/build";
@@ -54,6 +54,15 @@ test("every common sort comes to rest, does something to see, and has its sounds
 test("snow goes down the roof and over its edge into a heap in front, and may take some of the rest with it but not all of it", () => {
   const l = open(roof()), mid = l.list[2]!; l.strike(2, V(...mid.at), V(0, 0, -0.3)); l.update(0.2); const early = spot(l, 2).p; expect(early.z).toBeGreaterThan(mid.at[2]); expect((early.z - mid.at[2]) / (mid.at[1] - early.y)).toBeCloseTo(1, 1);
   run(l, 6); const end = spot(l, 2); expect(end.heap).toBe(1); expect(end.p.y).toBeCloseTo(0, 1); expect(end.p.z).toBeGreaterThan(3); expect(l.whole(5)).toBe(true); expect(off(l).every((i) => Math.abs(i - 2) <= 2)).toBe(true);
+});
+test("snow cracks into uneven chunks that fill the lump they came from, fall apart on the way and end as one heap", () => {
+  const k = roof(), g = new THREE.Group(), l = open(k), mid = l.list[2]!, [w, , d] = mid.half, p = V(0, 0, 0), q = new THREE.Quaternion(), where = () => l.chunks(2)!.map((c) => { l.chunk(2, c, p, q); return p.clone(); });
+  const drawn = new LooseDrawn(k.looseThings, g, (_, b) => { const m = new THREE.BufferGeometry(); for (const [n, v, s] of [["position", b.pos, 3], ["normal", b.nor, 3], ["uv", b.uv, 2]] as const) m.setAttribute(n, new THREE.Float32BufferAttribute(v, s)); m.setIndex(b.idx); return new THREE.Mesh(m); }, () => {}), rubble = g.children[0] as THREE.Mesh;
+  drawn.show(l); expect(rubble.visible).toBe(false); l.strike(2, V(...mid.at), V(0, 0, -0.3)); l.update(0.001); const all = l.chunks(2)!, area = (c: Chunk) => Math.abs(c.corners.reduce((s, [x, z], i) => { const [u, v] = c.corners[(i + 1) % 4]!; return s + x * v - u * z; }, 0)) / 2, sizes = all.map(area);
+  expect(sizes.reduce((a, b) => a + b)).toBeCloseTo(4 * w * d, 5); expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(1.3);
+  const spread = (all: THREE.Vector3[]) => Math.max(...all.map((v) => v.y)) - Math.min(...all.map((v) => v.y)), was = spread(where()); drawn.show(l); expect(rubble.visible).toBe(true); expect([...rubble.geometry.getAttribute("position").array].every(Number.isFinite)).toBe(true);
+  while (l.falls.get(2)!.age < l.falls.get(2)!.way!.lands - 0.05) l.update(1 / 60); expect(spread(where())).toBeGreaterThan(was); expect(where().every((v) => v.y > -0.1)).toBe(true);
+  run(l, 8); drawn.show(l); expect(l.chunks(2)).toBeNull(); expect(rubble.visible).toBe(false); expect(spot(l, 2).heap).toBe(1); l.clear(); drawn.show(l); expect(l.chunks(2)).toBeNull();
 });
 test("snow along the top of a wall goes off whichever side it's pushed", () => {
   for (const way of [1, -1]) { const k = new Kit(); k.slab("concrete", -9, 9, -0.2, 0, -9, 9); k.slab("concrete", -2, 2, 0, 2, -0.2, 0.2); crest(k, luck([0, 2, 0], 1), (t) => [t * 4 - 2, 2, 0], 10, [0, 0, 1], 0.36); const l = open(k); l.strike(1, V(...l.list[1]!.at), V(0, 0, way * 0.3)); run(l, 6); const { p } = spot(l, 1); expect(p.z * way).toBeGreaterThan(0.2); expect(p.y).toBeLessThan(0.1); }

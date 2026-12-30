@@ -11,7 +11,9 @@ export interface Touch { i: number; point: THREE.Vector3; distance: number }
 /** A stretch of a fall with nothing in the way: from `p` at `t` seconds, setting off at `v`. */
 interface Leg { t: number; p: THREE.Vector3; v: THREE.Vector3 }
 /** How one thing comes down, from start to finish. It's worked out once, when it lets go, so where it is depends only on how long ago that was. */
-interface Way { /** which way it slides, and seconds until it's over the edge */ down: THREE.Vector3; slide: number; legs: Leg[]; /** when it first lands, and when it lies still */ lands: number; ends: number; /** where it ends up, or null if that's nowhere anybody can see */ rest: THREE.Vector3 | null; lie: THREE.Quaternion; axis: THREE.Vector3; spin: number; /** how much of a heap there's room for */ room: number; /** for what spills: the edge it runs over */ edge: THREE.Vector3 | null; /** for one that rolls: how far it would go and in how many seconds, how far it gets, half its depth that way, and whether it falls over there */ roll?: { would: number; secs: number; far: number; deep: number; tips: boolean }; /** for one that topples: the bit of rim it goes over, how far round it gets, in radians, and in how many seconds */ tip?: { rim: THREE.Vector3; to: number; secs: number }; /** for cloth: how it hangs by now */ torn?: Torn; /** for a book: the pages that come out of it */ sheets: Sheet[]; /** when the last of those is down too */ still: number }
+interface Way { /** which way it slides, and seconds until it's over the edge */ down: THREE.Vector3; slide: number; legs: Leg[]; /** when it first lands, and when it lies still */ lands: number; ends: number; /** where it ends up, or null if that's nowhere anybody can see */ rest: THREE.Vector3 | null; lie: THREE.Quaternion; axis: THREE.Vector3; spin: number; /** how much of a heap there's room for */ room: number; /** for what spills: the edge it runs over */ edge: THREE.Vector3 | null; /** for one that rolls: how far it would go and in how many seconds, how far it gets, half its depth that way, and whether it falls over there */ roll?: { would: number; secs: number; far: number; deep: number; tips: boolean }; /** for one that topples: the bit of rim it goes over, how far round it gets, in radians, and in how many seconds */ tip?: { rim: THREE.Vector3; to: number; secs: number }; /** for cloth: how it hangs by now */ torn?: Torn; /** for a book: the pages that come out of it */ sheets: Sheet[]; /** when the last of those is down too */ still: number; /** for snow: what it breaks up into */ chunks?: Chunk[] }
+/** One of the uneven chunks a lump of snow breaks up into. Everything is in metres from the middle of it, `x` along the edge and `z` down the slope. */
+export interface Chunk { x: number; z: number; /** its four corners, from its own middle */ corners: readonly (readonly [x: number, z: number])[]; /** seconds it holds on for, and seconds from then until it's over the edge */ wait: number; over: number; axis: THREE.Vector3; spin: number; seed: number; /** how much of it is left by the time it lands, from 0 to 1. The rest has gone to powder */ keeps: number }
 /** What has happened to one thing since it was hit. */
 export interface Fall { /** seconds since, and how many of those it held on for */ age: number; wait: number; point: THREE.Vector3; push: THREE.Vector3; way: Way | null; /** nothing about it changes any more */ done: boolean }
 
@@ -38,6 +40,10 @@ const TIPS = 0.5;
 const OVER = 0.78, KNOCKS = 0.75;
 /** Which ways round from the hit something that topples may go, the first with room for it. */
 const ASIDE = [0, 0.4, -0.4, 0.85, -0.85, 1.4, -1.4, 2.2, -2.2, Math.PI] as const;
+/** The most chunks a lump of snow breaks up into. */
+export const CHUNKS = 6;
+/** Seconds a chunk of snow takes to sink into the heap, and the heap to grow. */
+const SINKS = 0.18, GROWS = 0.45;
 /** Seconds after which anything has come to rest. */
 const SETTLED = 16;
 /** Lumps no further apart than this, in metres, lie up against each other. */
@@ -159,7 +165,7 @@ export class LooseThings {
     if (kind.does === "spills") { if (!quiet && w.edge && Math.floor(t * 40) > Math.floor(before * 40)) this.run(i, w, t); } else if (kind.does === "trickles") { if (!quiet && kind.dust && Math.floor(t * 40) > Math.floor(before * 40)) this.pour(i, f, t); } else if (kind.does === "slides" && t < w.slide && !quiet && kind.dust && Math.floor(t * puffs) > Math.floor(before * puffs)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.5, 0.5);
     if (kind.does === "sheds" && !quiet && t < w.lands && Math.floor(t * 30) > Math.floor(before * 30)) this.cascade(i, t);
     // what will be a heap comes apart as it goes over the edge, and trails after itself
-    if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 1.5 * puffs) > Math.floor(before * 1.5 * puffs)) this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.6, 0.6); }
+    if (kind.leaves === "heap" && t >= w.slide && t < w.lands && !quiet) { if (before <= w.slide) this.crumbs(i, this.spot(i, t), 0.9); if (kind.dust && Math.floor(t * 1.5 * puffs) > Math.floor(before * 1.5 * puffs)) { this.dust(this.spot(i, t, S5), 1, kind.dust.hex, 0.6, 0.6); /* and some off one of its chunks, wherever that is */ if (w.chunks) { this.chunk(i, w.chunks[Math.floor(Math.random() * w.chunks.length)]!, S6, Q1); this.dust(S6, 2, kind.dust.hex, 0.4, 0.8); } } }
     if (kind.glints && t < w.lands && !quiet && Math.floor(t * 40) > Math.floor(before * 40)) this.glint(this.spot(i, t, S5), t, kind.glints[(i + Math.floor(t * 40)) % kind.glints.length]!);
     if (w.torn) { w.torn.to(t); if (!quiet && before < FLAPS && t >= FLAPS) this.say(kind.land, f.point); }
     if (kind.does !== "tears" && kind.does !== "bursts" && kind.does !== "trickles" && kind.does !== "spills" && (!w.roll || w.legs.length || w.roll.tips) && before < w.lands && t >= w.lands && w.rest && !quiet) this.arrive(i, w);
@@ -179,13 +185,14 @@ export class LooseThings {
     const slope = way.down, v = new THREE.Vector3(); if (t.either && slope.dot(f.push) < 0) slope.negate(); const flies = kind.flies ?? 0, a = kind.does !== "slides" || t.far <= 0 ? 0 : flies ? (flies * roll(0.6, 1.3)) ** 2 / (2 * t.far) : G * Math.max(0.2, -slope.y * 0.6);
     if (a) { way.slide = Math.sqrt((2 * t.far) / a); v.copy(slope).multiplyScalar(a * way.slide); if (kind.runs) v.multiplyScalar(roll(0.65, 1.15)); at.addScaledVector(slope, t.far); way.spin = flies ? roll(1, 4.5) : roll(0.5, 1.6); if (flies) v.addScaledVector(way.axis, roll(-0.5, 0.5)); } else { const pops = kind.pops ?? 0, most = 1.6 + pops * 0.4; v.copy(f.push).multiplyScalar(2.2 + pops); v.y *= 0.4; if (v.length() > most) v.setLength(most); if (pops) v.y += pops * roll(0.85, 1.1); if (kind.flies) { v.copy(f.push).setY(0).normalize().multiplyScalar(kind.flies * Math.min(1, 0.6 + f.push.length())); v.y = kind.flies * 0.8; /* off a shelf there's only one way to go */ const back = this.world?.cast(at, S4.copy(v).setY(0).normalize(), t.half[0] + t.half[2] + 0.2); if (back && Math.abs(back.normal.y) < 0.5) { const into = v.x * back.normal.x + v.z * back.normal.z; if (into) v.addScaledVector(S4.copy(back.normal).setY(0).normalize(), Math.abs(into) * 2); } } way.axis.set(roll(-1, 1), 0.15, roll(-1, 1)).normalize(); way.spin = roll(0.6, 2.4) * (roll() < 0.5 ? -1 : 1); }
     if (way.roll) { const { would, secs, far } = way.roll; at.addScaledVector(way.down, far); v.copy(way.down).multiplyScalar(((2 * would) / secs) * (1 - way.slide / secs)); }
+    if (kind.does === "slides" && kind.leaves === "heap" && a) way.chunks = this.shatter(i, f, way);
     let now = way.slide, hops = 0; const p = at.clone(), go = () => { way.legs.push({ t: now, p: p.clone(), v: v.clone() }); };
     for (go(); way.legs.length < 7; go()) {
       const hit = this.fly(p, v); if (!hit) { way.ends = way.lands || now + 4; if (!way.lands) way.lands = way.ends; return way; }
       now += hit.t; v.y -= G * hit.t; p.copy(hit.point).addScaledVector(hit.normal, 0.02); const into = -v.dot(hit.normal);
       if (hit.normal.y < 0.45) { v.addScaledVector(hit.normal, into * 1.15); continue; }
       way.lands ||= now; if (kind.leaves === "whole" && hops++ < 2 && into > 1.2) { v.addScaledVector(hit.normal, into * 1.3); v.x = v.x * 0.55 + roll(-0.4, 0.4); v.z = v.z * 0.55 + roll(-0.4, 0.4); continue; }
-      way.ends = now + (kind.leaves === "heap" ? 0.25 : 0.01); way.rest = hit.point.clone();
+      way.ends = now + (way.chunks ? GROWS + way.chunks.reduce((s, c) => Math.max(s, c.wait + c.over - way.slide), 0) : kind.leaves === "heap" ? 0.25 : 0.01); way.rest = hit.point.clone();
       // it lies on its flattest side
       const turn = new THREE.Quaternion().setFromAxisAngle(way.axis, way.spin * (now - way.slide)), rests = kind.stands ? 1 : thin, flat = V(t.axes[rests]!).applyQuaternion(turn); if (flat.y < 0 && kind.leaves !== "heap" && !kind.stands) flat.negate(); way.lie.setFromUnitVectors(flat, hit.normal).multiply(turn);
       if (kind.leaves === "whole") way.rest.addScaledVector(hit.normal, t.half[rests]! - 0.03);
@@ -194,6 +201,29 @@ export class LooseThings {
     }
     way.legs.pop(); way.lands ||= now; way.ends = now; return way;
   }
+  /** Cracks a lump of snow into chunks, no two the same. The ones nearest the edge let go first. */
+  private shatter(i: number, f: Fall, way: Way): Chunk[] {
+    const t = this.list[i]!, roll = dice(i, 17, f.point), [w, , d] = t.half, [n, m] = w > d * 1.8 ? [CHUNKS - 1, 1] : d > w * 1.8 ? [1, CHUNKS - 1] : w > d ? [3, CHUNKS / 3] : [CHUNKS / 3, 3], down = way.down.dot(V(t.axes[2])) < 0 ? -1 : 1, all: Chunk[] = [];
+    const knots = Array.from({ length: (n + 1) * (m + 1) }, (_, k) => { const p = k % (n + 1), q = Math.floor(k / (n + 1)), x = p && p < n ? roll(-0.42, 0.42) : 0, z = q && q < m ? roll(-0.42, 0.42) : 0; return [w * ((2 * (p + x)) / n - 1), d * ((2 * (q + z)) / m - 1)] as const; });
+    for (let q = 0; q < m; q++) for (let p = 0; p < n; p++) {
+      const k = q * (n + 1) + p, four = [knots[k]!, knots[k + 1]!, knots[k + n + 2]!, knots[k + n + 1]!], x = four.reduce((s, c) => s + c[0], 0) / 4, z = four.reduce((s, c) => s + c[1], 0) / 4, a = roll(0, 6.28);
+      all.push({ x, z, corners: four.map((c) => [c[0] - x, c[1] - z] as const), wait: roll(0, 0.12) + ((d - z * down) / (2 * d)) * 0.16, over: way.slide * Math.sqrt(Math.max(0.05, 1 - (z * down) / t.far)), axis: new THREE.Vector3(Math.cos(a), roll(-0.3, 0.3), Math.sin(a)).normalize(), spin: roll(1.5, 5) * (roll() < 0.5 ? -1 : 1), seed: roll(0, 50), keeps: roll(0.4, 0.95) });
+    }
+    return all;
+  }
+  /** What a lump of snow has broken up into since it let go, if it does that and hasn't come to rest yet. */
+  chunks(i: number) { const f = this.falls.get(i), w = f?.way; return f && w?.chunks && f.age >= f.wait && f.age - f.wait < w.ends ? w.chunks : null; }
+  /** Puts `p` and `q` where one of those is by now. Says how far it has rounded off and how much of it there is still to see, both from 0 to 1. */
+  chunk(i: number, c: Chunk, p: THREE.Vector3, q: THREE.Quaternion): { round: number; size: number } {
+    const t = this.list[i]!, f = this.falls.get(i)!, w = f.way!, [a, , d] = t.axes, age = f.age - f.wait, on = age - c.wait; q.identity();
+    if (on < c.over) { const s = Math.max(0, on); p.fromArray(t.at).addScaledVector(S4.fromArray(a), c.x).addScaledVector(S4.fromArray(d), c.z).addScaledVector(w.down, t.far * (s / w.slide) ** 2); return { round: Math.min(0.18, age * 1.6) + 0.34 * (s / c.over), size: 1 }; }
+    // over the edge it goes the way the lump would have, tumbling, and spreads out to its own place in the heap
+    const late = on - c.over, now = w.slide + late, down = Math.min(1, late / Math.max(0.01, w.lands - w.slide)); this.spot(i, Math.min(now, w.lands), p); q.setFromAxisAngle(c.axis, c.spin * Math.min(late, w.lands - w.slide));
+    p.addScaledVector(S4.fromArray(a), c.x * (1 - down)); S4.set(0, 0, 0).addScaledVector(S5.fromArray(a), c.x).addScaledVector(S5.fromArray(d), c.z).multiplyScalar(0.75 * w.room); if (w.rest) S4.applyQuaternion(w.lie); p.addScaledVector(S4, down);
+    return { round: Math.min(0.9, 0.52 + late * 1.4), size: (1 - (1 - c.keeps) * Math.min(1, late * 2.5)) * (now < w.lands ? 1 : w.rest ? Math.max(0, 1 - (now - w.lands) / SINKS) : 0) };
+  }
+  /** How much of the heap those leave has built up, from 0 to 1. */
+  heaped(i: number) { const f = this.falls.get(i)!, w = f.way!; return w.rest ? 1 - (1 - Math.min(1, Math.max(0, f.age - f.wait - w.lands) / (w.ends - w.lands || 1))) ** 2 : 0; }
   /** The loose pages of a book. The one that's hit bursts, and they come out where the round went in. */
   private pages(i: number, f: Fall): Sheet[] {
     const t = this.thing(i)!, out = V(t.axes[2]), along = V(t.axes[0]), roll = dice(i, 13, f.point), hit = !f.wait, from = (hit ? f.point.clone() : V(this.shelf!.middle(i - this.list.length))).addScaledVector(out, 0.16), all: Sheet[] = []; if (!this.world) return all;
@@ -324,4 +354,4 @@ export class LooseThings {
 function clothed(sheet: Cloth, p: THREE.Vector3) { const a = hangs(sheet, 0, 0, S1), u = hangs(sheet, 1, 0, S2).sub(a), v = hangs(sheet, 0, 1, S3).sub(a), n = S4.crossVectors(u, v).normalize(), d = S5.subVectors(p, a), s = d.dot(u) / u.lengthSq(), t = d.dot(v) / v.lengthSq(); return Math.abs(d.dot(n)) < 0.06 && s > 0 && s < 1 && t > 0 && t < 1; }
 /** When the last of what came out of it is down. */
 const done = ({ sheets, ends }: Way) => sheets.reduce((t, s) => Math.max(t, s.wait + s.lands), ends);
-const UP = new THREE.Vector3(0, 1, 0), Q1 = new THREE.Quaternion(), BACK = new THREE.Matrix4(), P1 = new THREE.Vector3(), D1 = new THREE.Vector3(), S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3(), S5 = new THREE.Vector3(), ASIS = { size: 1, lump: 0, heap: 0 }, GONE = { size: 0, lump: 0, heap: 0 };
+const UP = new THREE.Vector3(0, 1, 0), Q1 = new THREE.Quaternion(), BACK = new THREE.Matrix4(), P1 = new THREE.Vector3(), D1 = new THREE.Vector3(), S1 = new THREE.Vector3(), S2 = new THREE.Vector3(), S3 = new THREE.Vector3(), S4 = new THREE.Vector3(), S6 = new THREE.Vector3(), S5 = new THREE.Vector3(), ASIS = { size: 1, lump: 0, heap: 0 }, GONE = { size: 0, lump: 0, heap: 0 };

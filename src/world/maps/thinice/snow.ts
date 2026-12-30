@@ -121,6 +121,8 @@ export function clod(k: Kit, at: Bed, deep: Deep, far: number, fine: V2 = [3, 3]
 const lying = (thick: number) => (p: V3, v: number) => thick * mix(1, (0.72 + 0.5 * noise(p[0] * 1.7 + 3, p[2] * 1.7)) * (v > 0.99 ? 0.75 : 1), smooth(0, 0.35, v));
 /** From `a` to `b` in lumps about as wide as each other. */
 const lumps = (l: Luck, a: number, b: number, wide = WIDE) => { const n = Math.max(1, Math.round((b - a) / wide)); return Array.from({ length: n }, (_, i) => i).reduce<number[]>((q, i) => [...q, i === n - 1 ? b : a + ((b - a) * (i + 1 + l(-0.18, 0.18))) / n], [a]); };
+/** How far the line snow breaks along strays at a spot, in metres each way: it never breaks straight. Two lumps that meet there agree on it. */
+const stray = (a: number, b: number): V2 => [0.62 * (noise(a * 2.3 + 11, b * 2.3 + 5) - 0.5), 0.62 * (noise(a * 2.3 + 41, b * 2.3 + 23) - 0.5)];
 /** Snow lying on two slopes, short of the eaves so the tiles show. The numbers are the roof's own. Its lower edge comes off in lumps when it's shot, and so does all of it at the gable ends, which is what you see of it from the street. `shown` is the stretch anybody can shoot at. */
 export function snowGable(k: Kit, r: { x0: number; x1: number; z0: number; z1: number; y: number; pitch: number; over: number; ridge: "x" | "z" }, thick = 0.13, shown: V2 = [-Infinity, Infinity]) {
   const X = r.ridge === "x", half = (X ? r.z1 - r.z0 : r.x1 - r.x0) / 2, mid = X ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2, [a, b] = X ? [r.x0, r.x1] : [r.z0, r.z1], reach = half + r.over - 0.32, top = r.y + half * r.pitch + 0.15, n = Math.max(2, Math.round((b - a) / 1.9)), at = (c: number, u: number, h: number): V3 => (X ? [c, h, mid + u] : [mid + u, h, c]);
@@ -132,11 +134,12 @@ export function snowGable(k: Kit, r: { x0: number; x1: number; z0: number; z1: n
       const l = luck(q(a, e * reach, 0), 66), edge = (c: number) => { const t = clamp((c - a + 0.4) / (b - a + 0.8)) * n, i = Math.min(n - 1, Math.floor(t)); return mix(lip[i]!, lip[i + 1]!, t - i) - 0.12 * noise(c * 2.3, e * 5 + mid); }, cuts = lumps(l, A, B), deep = lying(thick), out = half + r.over + 0.12;
       // it breaks off the rest along a ragged line, and from the ones beside it too
       const N = cuts.length - 1, torn = cuts.map((c) => (rest ? Math.min(edge(c) - 0.5, rest + l(-0.2, 0.2)) : 0)), tear = (i: number, v: number) => cuts[i]! + (i && i < N ? 0.5 * (noise(cuts[i]! * 3.1 + e, v * 2.3 + 5) - 0.5) * smooth(0, 0.4, v) : 0);
-      const lump = (i: number, f0: number, f1: number) => { const f = (u: number, v: number) => { const last = f0 === 1, c = last ? mix(tear(i, v), tear(i + 1, v), u) : mix(cuts[i]!, cuts[i + 1]!, u), to = mix(torn[i]!, torn[i + 1]!, u); return q(c, e * (last ? mix(to, edge(c), v) : to * mix(f0, f1, v)), 0); }, w = f(0.5, 0.5), on = Math.abs((X ? w[2] : w[0]) - mid); clod(g, f, f0 === 1 ? deep : () => thick, (out - on) * steep); };
+      const lie = (c: number, u: number, held = 1) => { const [x, z] = stray(c, e * u + mid), side = smooth(0, 0.5, Math.min(c - A, B - c)) * smooth(0, 0.6, u); return q(c + x * side, e * (u + z * side * held), 0); };
+      const lump = (i: number, f0: number, f1: number) => { const f = (u: number, v: number) => { const last = f0 === 1, c = last ? mix(tear(i, v), tear(i + 1, v), u) : mix(cuts[i]!, cuts[i + 1]!, u), to = mix(torn[i]!, torn[i + 1]!, u); return lie(c, last ? mix(to, edge(c), v) : to * mix(f0, f1, v), last ? 1 - smooth(0, 1, v) : 1); }, w = f(0.5, 0.5), on = Math.abs((X ? w[2] : w[0]) - mid); clod(g, f, f0 === 1 ? deep : () => thick, (out - on) * steep); };
       for (let i = 0; i < N; i++) {
         const c0 = cuts[i]!, c1 = cuts[i + 1]!; if (c1 < shown[0] || c0 > shown[1]) { seen(g, (o) => slab(o, c0, c1, e * edge(c0), e * edge(c1))); continue; }
-        lump(i, 1, 1); if (!rest) continue; if (!((!i && shown[0] < a) || (i === N - 1 && shown[1] > b))) { lay(g, (u, v) => q(mix(c0, c1, u), e * v * mix(torn[i]!, torn[i + 1]!, u), 0), () => thick); continue; }
-        const m = Math.max(1, Math.round((rest * steep) / LUMP)); for (let j = 0; j < m; j++) lump(i, j / m, (j + 1) / m);
+        const m = Math.max(1, Math.round((rest * steep) / LUMP)); lump(i, 1, 1); if (!rest) continue; if (!((!i && shown[0] < a) || (i === N - 1 && shown[1] > b))) { lay(g, (u, v) => lie(mix(c0, c1, u), v * mix(torn[i]!, torn[i + 1]!, u)), () => thick, [3, 3 * m]); continue; }
+        for (let j = 0; j < m; j++) lump(i, j / m, (j + 1) / m);
       }
     });
   }

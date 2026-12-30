@@ -28,9 +28,9 @@ export function overhang(k: Kit, r: { x0: number; x1: number; z0: number; z1: nu
   const X = ridge === "x", [a0, a1, c0, c1] = X ? [r.x0, r.x1, r.z0, r.z1] : [r.z0, r.z1, r.x0, r.x1], half = (c1 - c0) / 2, mid = (c0 + c1) / 2, L = Math.hypot(1, pitch), edge = half + over + 0.05, n = Math.round((a1 - a0 + 0.6) / 1.35), wide = (a1 - a0 + 0.6) / n;
   const P = (a: number, c: number): V3 => { const h = y + 0.16 + (half - Math.abs(c)) * pitch; return X ? [a, h, mid + c] : [mid + c, h, a]; };
   for (const e of [-1, 1] as const) for (let i = 0; i < n; i++) {
-    const a = a0 - 0.3 + i * wide; if (skip(a + wide / 2, e)) continue; const long = (q: number) => 1.15 + 0.5 * noise(q * 0.9 + mid, e * 3 + 8), at = (u: number, v: number) => { const q = a + u * wide; return P(q, e * (edge - (1 - v) * long(q))); };
+    const a = a0 - 0.3 + i * wide; if (skip(a + wide / 2, e)) continue; const long = (q: number) => 1.15 + 0.5 * noise(q * 0.9 + mid, e * 3 + 8), at = (u: number, v: number) => { const q = a + u * wide, /* it breaks along a crooked line, the same one as its neighbour */ x = 0.5 * (noise(q * 2.3 + 7, v * 3 + e * 9 + mid) - 0.5) * smooth(0, 0.5, Math.min(q - a0 + 0.3, a1 + 0.3 - q)), z = 0.5 * (noise(q * 2.6 + 31, e * 5 + mid) - 0.5); return P(q + x, e * (edge - (1 - v) * (long(q) + z))); };
     clod(k, at, (p, v) => 0.025 + (0.1 + 0.07 * noise(p[0] * 1.3, p[2] * 1.3 + 5)) * smooth(0, 0.55, v) * (v > 0.99 ? 0.8 : 1), (long(a + wide / 2) / 2 + 0.15) * L, [2, 3]);
-    seen(k, (g) => { const q = (u: number, v: number): V3 => { const p = at(u, clamp(v, 0.04, 0.95)); return [p[0], p[1] + 0.012, p[2]]; }; face(g, "siding", [q(0.02, 0), q(0.98, 0), q(0.98, 1), q(0.02, 1)], X ? [0, 1 / L, (e * pitch) / L] : [(e * pitch) / L, 1 / L, 0], 0x8a7460); });
+    seen(k, (g) => { const q = (u: number, v: number): V3 => { const p = at(clamp(u, 0.02, 0.98), clamp(v, 0.04, 0.95)); return [p[0], p[1] + 0.012, p[2]]; }; for (let j = 0; j < 3; j++) for (let i = 0; i < 2; i++) face(g, "siding", [q(i / 2, j / 3), q((i + 1) / 2, j / 3), q((i + 1) / 2, (j + 1) / 3), q(i / 2, (j + 1) / 3)], X ? [0, 1 / L, (e * pitch) / L] : [(e * pitch) / L, 1 / L, 0], 0x8a7460); });
   }
 }
 /** The run board: every run with its colour, and whether it's open. `n` is the way it faces. */

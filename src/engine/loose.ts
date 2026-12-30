@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Batch, LooseThing, PropPlacement, Sheet } from "../world/kit";
 import { surfaceOf, type SurfaceId } from "../world/surfaces";
-import type { Fall, LooseThings } from "../game/loose";
+import { CHUNKS, type Fall, type LooseThings } from "../game/loose";
 import type { BooksDrawn } from "./shelves";
 import type { LeavesDrawn } from "./leaves";
 import { hangs, SQUARES, type Torn } from "../game/torn";
@@ -24,10 +24,60 @@ function spares(t: LooseThing, b: Batch, all: Batch) {
   for (let c = 0; c < SPARE; c++) { const from = all.pos.length / 3; for (let i = 0; i < b.pos.length; i += 3) all.pos.push(...t.at); for (const k of ["nor", "uv", "col"] as const) for (const v of b[k]) all[k].push(v); for (let i = 0; i < b.idx.length; i += 3) if (b.nor[b.idx[i]! * 3 + 1]! > -0.5) for (let j = 0; j < 3; j++) all.idx.push(b.idx[i + j]! + from); }
 }
 
+/** As many lumps of snow as can be coming down in chunks at one time. Any more come down whole. */
+const LUMPS = 48;
+/** Squares along each side of a chunk, and how big the snow's pattern is on it, in metres. */
+const SIDE = 4, PATTERN = 3.6;
+/** One chunk of snow, before it's pulled into shape: where each corner of it is, from -1 to 1 both ways, and whether it's on the top, the bottom or, between them, the side. */
+const CLOD = (() => {
+  const at: { s: number; t: number; up: 1 | -1; side: boolean; /** round the outside, from 0 to 1 */ way: number }[] = [], idx: number[] = [], n = SIDE + 1, to = (i: number) => (i / SIDE) * 2 - 1;
+  for (const up of [1, -1] as const) { const from = at.length; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) at.push({ s: to(i), t: to(j), up, side: false, way: 0 }); for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) { const a = from + j * n + i, b = a + 1, c = a + n, d = c + 1; idx.push(...(up > 0 ? [a, c, b, b, c, d] : [a, b, c, b, d, c])); } }
+  const from = at.length, ring = Array.from({ length: SIDE * 4 + 1 }, (_, k) => { const e = Math.floor(k / SIDE) % 4, q = to(k % SIDE); return e === 0 ? [q, -1] : e === 1 ? [1, q] : e === 2 ? [-q, 1] : [-1, -q]; });
+  ring.forEach(([s, t], k) => { for (const up of [1, -1] as const) at.push({ s: s!, t: t!, up, side: true, way: k / (SIDE * 4) }); if (k < SIDE * 4) { const a = from + k * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }); return { at, idx };
+})();
+/** The snow that's on its way down. Nothing is drawn or worked out while there isn't any. */
+class Crumbling {
+  private pos: THREE.BufferAttribute; private nor: THREE.BufferAttribute; private uv: THREE.BufferAttribute; private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private n = new THREE.Vector3(); private a = new THREE.Vector3(); private u = new THREE.Vector3(); private d = new THREE.Vector3(); private lumps = 0;
+  private constructor(private mesh: THREE.Mesh) { const get = (n: string) => { const a = mesh.geometry.getAttribute(n) as THREE.BufferAttribute; a.setUsage(THREE.DynamicDrawUsage); return a; }; this.pos = get("position"); this.nor = get("normal"); this.uv = get("uv"); mesh.visible = false; }
+  /** For a map with snow that comes off it. */
+  static of(list: readonly LooseThing[], mesh: (id: SurfaceId, b: Batch) => THREE.Mesh) {
+    const n = Math.min(LUMPS, list.filter(crumbly).length) * CHUNKS, each = CLOD.at.length; if (!n) return null; const zero = (k: number) => new Array<number>(n * each * k).fill(0), idx: number[] = []; for (let c = 0; c < n; c++) for (const v of CLOD.idx) idx.push(v + c * each);
+    return new Crumbling(mesh("snow", { pos: zero(3), nor: zero(3), uv: zero(2), col: new Array<number>(n * each * 3).fill(1), idx }));
+  }
+  get object() { return this.mesh; }
+  clear() { this.lumps = 0; this.o = 0; }
+  private o = 0;
+  /** Draws one lump as the chunks it's in by now, if there's room. */
+  add(t: LooseThing, i: number, who: LooseThings) {
+    const chunks = who.chunks(i); if (!chunks || this.lumps >= LUMPS) return false; this.lumps++; const { p, q, v, n, a, u, d } = this, P = this.pos.array as Float32Array, N = this.nor.array as Float32Array, U = this.uv.array as Float32Array, high = t.half[1] * 0.62;
+    for (const c of chunks) {
+      const { round, size } = who.chunk(i, c, p, q), [A, B, C, D] = c.corners as [readonly [number, number], readonly [number, number], readonly [number, number], readonly [number, number]], wide = (Math.abs(A[0]) + Math.abs(B[0]) + Math.abs(C[0]) + Math.abs(D[0])) / 4, long = (Math.abs(A[1]) + Math.abs(B[1]) + Math.abs(C[1]) + Math.abs(D[1])) / 4, fat = Math.max(high, Math.min(wide, long) * 0.72), { seed } = c; if (!size) continue;
+      // as it rounds off it gets thicker, and that has to go up, or it would come through the roof
+      const by = Math.min(0.52, round); p.addScaledVector(u.fromArray(t.axes[1]), Math.max(0, high * (1 - by) + fat * 1.26 * by - t.half[1] + 0.04));
+      a.fromArray(t.axes[0]).applyQuaternion(q); u.fromArray(t.axes[1]).applyQuaternion(q); d.fromArray(t.axes[2]).applyQuaternion(q);
+      for (const { s, t: w, up, side, way } of CLOD.at) {
+        const r = Math.max(Math.abs(s), Math.abs(w)), far = Math.hypot(s, w), disc = far ? r / far : 1, turn = Math.atan2(w, s), rag = r * (0.14 * Math.sin(turn * 3 + seed) + 0.11 * Math.sin(turn * 5 + seed * 2.7) - 0.07), lump = 0.26 * Math.sin(s * 3.6 + seed) * Math.cos(w * 3.3 + seed * 1.7);
+        const e = (1 - s) * (1 - w) / 4, f = (1 + s) * (1 - w) / 4, g = (1 + s) * (1 + w) / 4, h = (1 - s) * (1 + w) / 4, k = (1 + rag) * size;
+        const x = (A[0] * e + B[0] * f + C[0] * g + D[0] * h) * (1 - round) + s * disc * wide * 1.02 * round, z = (A[1] * e + B[1] * f + C[1] * g + D[1] * h) * (1 - round) + w * disc * long * 1.02 * round, dome = Math.sqrt(Math.max(0, 1 - r * r * 0.86)), y = up * (high * (1 - round) * (1 - 0.35 * r * r) + fat * (dome + lump) * round) * size;
+        v.copy(p).addScaledVector(a, x * k).addScaledVector(u, y).addScaledVector(d, z * k).toArray(P, this.o * 3);
+        const nx = (side ? s * disc : 0) * (1 - round) + ((s * disc) / wide) * fat * round, nz = (side ? w * disc : 0) * (1 - round) + ((w * disc) / long) * fat * round, ny = (side ? 0.2 * up : up) * (1 - round) + up * dome * round;
+        n.set(0, 0, 0).addScaledVector(a, nx).addScaledVector(u, ny).addScaledVector(d, nz).normalize().toArray(N, this.o * 3);
+        U[this.o * 2] = (side ? way * (wide + long) * 4 : x + c.x) / PATTERN + seed; U[this.o * 2 + 1] = (side ? y : z + c.z) / PATTERN; this.o++;
+      }
+    }
+    return true;
+  }
+  /** Sends off what was added. */
+  done() { const n = this.o; this.mesh.visible = n > 0; if (!n) return; this.mesh.geometry.setDrawRange(0, (n / CLOD.at.length) * CLOD.idx.length); for (const c of [this.pos, this.nor, this.uv]) { c.clearUpdateRanges(); c.addUpdateRange(0, n * c.itemSize); c.needsUpdate = true; } }
+}
+/** Whether it's snow that breaks up on its way down. */
+const crumbly = (t: LooseThing) => t.kind.does === "slides" && t.kind.leaves === "heap" && t.drawn.has("snow");
+
 /** Every loose thing on a map: one mesh for each surface they're made of, however many there are. While they stay put it's a wall like any other, and nothing is worked out or sent. */
 export class LooseDrawn {
-  private skins: Skin[] = []; private held = new Map<number, { all: THREE.InstancedMesh; j: number; rest: THREE.Matrix4 }[]>(); private who: LooseThings | null = null; private turn = -1; /** the sun shadows still have something in them that has moved */ private stale = false; /** what isn't where it was built, and the fall it was last drawn for once that was over */ private moved = new Map<number, Fall | null>(); /** what swings along with each thing that hangs */ private riders = new Map<number, number[]>(); private rocked = new Set<number>();
+  private crumbling: Crumbling | null; private skins: Skin[] = []; private held = new Map<number, { all: THREE.InstancedMesh; j: number; rest: THREE.Matrix4 }[]>(); private who: LooseThings | null = null; private turn = -1; /** the sun shadows still have something in them that has moved */ private stale = false; /** what isn't where it was built, and the fall it was last drawn for once that was over */ private moved = new Map<number, Fall | null>(); /** what swings along with each thing that hangs */ private riders = new Map<number, number[]>(); private rocked = new Set<number>();
   constructor(readonly list: readonly LooseThing[], group: THREE.Group, /** `casts` says whether it's in everybody's sun shadow */ mesh: (id: SurfaceId, b: Batch, casts: boolean) => THREE.Mesh, /** draws the sun shadows of whatever stands still again */ private recast: () => void, /** what the things some of them hang on are drawn by */ private movers: Pick<Movers, "at"> = { at: () => null }, /** what the map's own leaves and its own cloth are drawn with */ private own: (id: "leaves" | "cloth") => THREE.BufferGeometry | null = () => null, /** the books, which are drawn on their own */ readonly books: BooksDrawn | null = null, /** and the leaves that come out of its trees */ private fallen: LeavesDrawn | null = null) {
+    this.crumbling = Crumbling.of(list, (id, b) => mesh(id, b, false)); if (this.crumbling) group.add(this.crumbling.object);
     list.forEach(({ hangs }, i) => { if (hangs === undefined) return; const all = this.riders.get(hangs); if (all) all.push(i); else this.riders.set(hangs, [i]); });
     for (const id of new Set(list.flatMap((t) => [...t.drawn.keys()]))) {
       const lit = list.some((t) => t.drawn.get(id)?.fade), all: Batch = { pos: [], nor: [], uv: [], col: [], idx: [], ...(lit && { fade: [] }) }, at: Skin["at"] = [];
@@ -53,7 +103,9 @@ export class LooseDrawn {
   private fall(who: LooseThings) {
     if (who === this.who && who.turn === this.turn) return; if (who !== this.who) for (const i of this.moved.keys()) this.moved.set(i, null); this.who = who; this.turn = who.turn;
     for (const i of this.moved.keys()) if (who.whole(i)) { this.put(i, null); this.moved.delete(i); }
+    this.crumbling?.clear();
     for (const [i, f] of who.falls) { if (i >= this.list.length || f.age < f.wait || this.list[i]!.kind.does === "trickles" || this.list[i]!.kind.does === "scatters" || (f.done && this.moved.get(i) === f)) continue; this.put(i, who); this.moved.set(i, f.done ? f : null); }
+    this.crumbling?.done();
     // once for the lot, when they've all come to rest
     if (this.stale && !who.moving) { this.stale = false; this.recast(); }
   }
@@ -92,7 +144,7 @@ export class LooseDrawn {
     for (const c of [pos, nor, free]) { c.addUpdateRange(from * c.itemSize, (to - from) * c.itemSize); c.needsUpdate = true; }
   }
   private put(i: number, who: LooseThings | null) {
-    const t = this.list[i]!; if (t.leaves) return this.strip(i, who); this.stale ||= casts(t) && !t.on; if (t.sheet) return this.tear(i, t.sheet, who?.falls.get(i)?.way?.torn ?? null); const spill = who?.spill(i); if (spill) return this.pour(i, spill); const { p, q, v, n } = this, { size, lump, heap } = who?.pose(i, p, q) ?? { size: 1, lump: 0, heap: 0 }, [ax, ay, az] = t.at, thin = t.half.indexOf(Math.min(...t.half)), up = t.axes[thin]!, [one, two] = [(thin + 1) % 3, (thin + 2) % 3], a = t.axes[one]!, b = t.axes[two]!, ha = t.half[one]!, hb = t.half[two]!, high = t.half[thin]!, /** what comes down all along a roof lies as one low bank, not a row of heaps */ [wide, low] = t.kind.runs ? [1.7, 0.55] : [1, 1], [wa, wb] = one === 0 ? [wide, 1] : [1, wide];
+    const t = this.list[i]!; if (t.leaves) return this.strip(i, who); this.stale ||= casts(t) && !t.on; if (t.sheet) return this.tear(i, t.sheet, who?.falls.get(i)?.way?.torn ?? null); const spill = who?.spill(i); if (spill) return this.pour(i, spill); const { p, q, v, n } = this, whole = who?.pose(i, p, q) ?? { size: 1, lump: 0, heap: 0 }, /** while its chunks come down, all there is of it is the heap they make */ { size, lump, heap } = who && crumbly(t) && this.crumbling?.add(t, i, who) ? { size: whole.heap ? whole.size * who.heaped(i) : 0, lump: 1, heap: 1 } : whole, [ax, ay, az] = t.at, thin = t.half.indexOf(Math.min(...t.half)), up = t.axes[thin]!, [one, two] = [(thin + 1) % 3, (thin + 2) % 3], a = t.axes[one]!, b = t.axes[two]!, ha = t.half[one]!, hb = t.half[two]!, high = t.half[thin]!, /** what comes down all along a roof lies as one low bank, not a row of heaps */ [wide, low] = t.kind.runs ? [1.7, 0.55] : [1, 1], [wa, wb] = one === 0 ? [wide, 1] : [1, wide];
     const f = who?.falls.get(i), left = f ? 1 - (f.age - f.wait) / LEAVES : 0, m = left > 0 && t.hangs !== undefined ? this.movers.at(t.hangs) : null; if (m) p.addScaledVector(v.fromArray(t.at).applyMatrix4(m).sub(n.fromArray(t.at)), left);
     for (const { pos, nor, rest, at, own } of this.skins) {
       const [from, to] = at[i]!; if (from === to) continue; const P = pos.array as Float32Array, N = nor.array as Float32Array;
