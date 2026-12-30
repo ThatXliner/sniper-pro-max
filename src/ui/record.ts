@@ -33,8 +33,8 @@ export function record(all: Totals, match: Score | null, /** what to say under i
   d.append(foot); return d;
 }
 /** The few numbers worth a look at home, lined up under the ways to play, with the rest a press away. */
-export function glimpse(all: Totals, open: () => void) {
-  const d = h("section", "glimpse"), lv = progress(all.xp), top = h("header", "", `<b>Your stats</b><span class="next"><span>Level ${lv.level}</span><i><u style="width:${lv.frac * 100}%"></u></i></span>`); top.append(button("link", "All stats", open)); d.append(top);
+export function glimpse(all: Totals, /** your ranked tier, once you have one */ tier: string, open: () => void) {
+  const d = h("section", "glimpse"), lv = progress(all.xp), top = h("header", "", `<b>Your stats</b>${tier ? `<span class="tier">${tier}</span>` : ""}<span class="next"><span>Level ${lv.level}</span><i><u style="width:${lv.frac * 100}%"></u></i></span>`); top.append(button("link", "All stats", open)); d.append(top);
   if (!all.kills && !all.shots && !all.deaths) { d.append(h("p", "", "Play a match and your numbers show up here.")); return d; }
   const best = Object.entries(all.guns).filter(([, g]) => g.kills).sort((a, b) => b[1].kills - a[1].kills)[0], gun = best && GUNS.find((g) => g.name === best[0]), tile = (v: string, label: string) => `<li><b>${v}</b><span>${label}</span></li>`;
   d.append(h("ul", "", tile(n(all.kills), all.kills === 1 ? "Kill" : "Kills") + tile(all.deaths ? (all.kills / all.deaths).toFixed(1) : "–", "Kills per death") + tile(share(all.heads, all.kills), "Headshots") + tile(share(all.hits, all.shots), "Shots that hit")

@@ -59,7 +59,7 @@ const AGAINST = { skirmish: `First to ${RULES.live.goal}`, endless: "Endless", w
 /** The run of lessons a newcomer plays before the home screen offers live matches. */
 const BASICS = RUNS.find((p) => p.id === "basics")!;
 /** Line drawings for the small cards under the rooms. */
-const ICONS = { bots: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 16.5h5"/><circle cx="12" cy="3.5" r="1"/>', friends: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.3.2 4 1.7 4.5 4.5"/>', sandbox: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>' };
+const ICONS = { ranked: '<path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0zM7.5 5.5H4.2c0 3 1.2 4.8 3.7 5.2M16.5 5.5h3.3c0 3-1.2 4.8-3.7 5.2M12 14v3.5M8.5 20h7M10 20c0-1.6.7-2.5 2-2.5s2 .9 2 2.5"/>', bots: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 16.5h5"/><circle cx="12" cy="3.5" r="1"/>', friends: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.3.2 4 1.7 4.5 4.5"/>', sandbox: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>' };
 /** Seconds the card that says who you got stays up before the match loads. */
 const FOUND = 3;
 
@@ -98,7 +98,7 @@ export class Menu {
   /** Puts the latest rooms on the page without drawing the rest again, so nothing you're doing is lost. */
   private recount() { for (const e of this.root.querySelectorAll<HTMLElement>("[data-live]")) { const now = this.rooms(e.dataset.live === "all"); if (now.outerHTML !== e.outerHTML) e.replaceWith(now); } for (const e of this.root.querySelectorAll(".searching")) e.textContent = this.searching(); }
   /** What the Ranked button says under its name. */
-  private searching() { const n = this.status.ranked; return n ? `1v1 · ${n} searching` : `1v1 · first to ${RULES.ranked.goal}`; }
+  private searching() { const n = this.status.ranked; return n ? `${n} searching` : `First to ${RULES.ranked.goal}`; }
   /** The open rooms: one on its own large, more as rows, the fullest three or all of them. With none, the home says nothing. */
   private rooms(all: boolean) {
     const d = h("div", "live-now"), n = everyone(this.status), list = this.status.rooms; d.dataset.live = all ? "all" : "top";
@@ -408,14 +408,14 @@ export class Menu {
   }
   /** The home screen: one big way into a live match, a card for each other mode, and the open rooms when there are any. Until The basics are done the big button plays them instead. */
   private home() {
-    const left = this.basicsLeft(), fresh = left.length > 0 && !this.ready, d = h("section", "home"), ranked = button("way ranked-in", `${hex(this.account)}<b>Ranked</b><span class="searching">${this.searching()}</span>`, () => { this.click(); this.go("ranked"); });
+    const left = this.basicsLeft(), fresh = left.length > 0 && !this.ready, d = h("section", "home");
     const go = button("play cta", `${this.ready ? "Enter the match" : fresh ? "Play tutorial" : "Play online"}<small>Enter</small>`, () => this.primary());
     d.append(h("h1", "", fresh ? "Welcome to Sniper Pro Max" : "Drop into a live match"), go);
     if (fresh) { const done = BASICS.lessons.length - left.length, chips = h("div", "basics", `<span class="chips">${BASICS.lessons.map((id) => `<i${this.s.lessons.includes(id) ? ' class="done"' : ""}>${LESSONS.find((l) => l.id === id)?.name ?? id}</i>`).join("")}</span><span>${done} of ${BASICS.lessons.length} basics done</span>`); d.append(chips); }
     if (this.trouble) d.append(h("p", "trouble", this.trouble));
     const card = (icon: keyof typeof ICONS, name: string, line: string, go: () => void) => button("way", `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><b>${name}</b><span>${line}</span>`, go), ways = h("div", "ways");
-    ways.append(ranked, card("bots", "Against bots", "Any map, any level", () => { this.click(); this.go("bots"); }), card("friends", "With friends", "Private room", () => { this.click(); this.go("friends"); }), card("sandbox", "Sandbox", "No rules, no score", () => this.sandbox()));
-    d.append(ways); if (!fresh) d.append(this.rooms(false), glimpse(this.account.totals, () => { this.click(); this.go("stats"); })); return d;
+    ways.append(card("ranked", "Ranked 1v1", `<i class="searching">${this.searching()}</i>`, () => { this.click(); this.go("ranked"); }), card("bots", "Against bots", "Any map, any level", () => { this.click(); this.go("bots"); }), card("friends", "With friends", "Private room", () => { this.click(); this.go("friends"); }), card("sandbox", "Sandbox", "No rules, no score", () => this.sandbox()));
+    d.append(ways); if (!fresh) d.append(this.rooms(false), glimpse(this.account.totals, placed(this.account) ? tierName(this.account) : "", () => { this.click(); this.go("stats"); })); return d;
   }
   private drawer(p: Drawer) {
     const d = h("section", p === "bots" ? "drawer picking" : "drawer"), back = button("drawer-back", "← Back", () => { this.click(); this.go("none"); }), [title, body, foot] = p === "bots" ? this.bots() : p === "ranked" ? this.ranked() : p === "friends" ? this.friends() : (["All rooms", [h("p", "lede", "Pick one to join it mid-match."), this.rooms(true)], null] as const);
