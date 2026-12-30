@@ -236,8 +236,19 @@ export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind,
 }
 
 const bands = new WeakMap<THREE.Material, { kind: LitKind; o: LitOpts; uBand: { value: THREE.Vector4 }; uBandTint: { value: THREE.Color }; /** how white, and how many metres fatter */ uFlare: { value: THREE.Vector2 } }>(), mine = new WeakMap<THREE.Mesh, THREE.Material>();
+/** Makes a material for bodies draw a whole crowd of them in one go: `seat` says whose bones each copy hangs on, in a texture that has everybody's, and its colours and its flash come with it too. */
+export function crowded<T extends THREE.Material>(m: T, bones: number, paint: { cloth: boolean; glow: boolean }): T {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey(), body = bands.has(m);
+  m.onBeforeCompile = (s, r) => {
+    base.call(m, s, r); if (!s.vertexShader.includes("#include <skinning_pars_vertex>")) throw new Error("no bones to draw a crowd with");
+    s.vertexShader = `attribute float seat; ${body ? "attribute vec2 crowdFlare; varying vec2 vFlare;" : ""} ${paint.cloth ? "attribute vec3 crowdCloth; varying vec3 vCloth;" : ""} ${paint.glow ? "attribute vec3 crowdGlow; varying vec3 vGlow;" : ""}\n${s.vertexShader}`.replace("uniform vec2 uFlare;", "#define uFlare crowdFlare").replace("#include <skinning_pars_vertex>", THREE.ShaderChunk.skinning_pars_vertex.replace("int( i ) * 4", `int( i + seat * ${bones}.0 ) * 4`))
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n ${body ? "vFlare = crowdFlare;" : ""} ${paint.cloth ? "vCloth = crowdCloth;" : ""} ${paint.glow ? "vGlow = crowdGlow;" : ""}`);
+    if (body) s.fragmentShader = s.fragmentShader.replace("uniform vec2 uFlare;", "varying vec2 vFlare;\n#define uFlare vFlare"); if (paint.cloth) s.fragmentShader = s.fragmentShader.replace("uniform vec3 diffuse;", "varying vec3 vCloth;\n#define diffuse vCloth"); if (paint.glow) s.fragmentShader = s.fragmentShader.replace("uniform vec3 emissive;", "varying vec3 vGlow;\n#define emissive vGlow");
+  };
+  m.customProgramCacheKey = () => `crowd${bones}${+paint.cloth}${+paint.glow}${key}`; return m;
+}
 /** Turns a whole body white for a hit, and a little fatter, so it reads from a long way off. What's in its hands is painted like everybody else's and stays as it is. */
-export function flare(root: THREE.Object3D, white: number, swell: number) { for (const o of root.children) { const b = bands.get((o as THREE.Mesh).material as THREE.Material); if (b) b.uFlare.value.set(white, swell); } }
+export function flare(root: THREE.Object3D, white: number, swell: number) { const f = root.userData.flare as THREE.Vector2 | undefined; if (f) f.set(white, swell); for (const o of root.children) { const b = bands.get((o as THREE.Mesh).material as THREE.Material); if (b) b.uFlare.value.set(white, swell); } }
 /** Turns part of a body into shadow, from `lo` to `hi`, or gives all of it back. Two people can carry the same gun in the same paint, so whoever is fading gets a material of their own first. */
 export function band(root: THREE.Object3D, at: { lo: number; hi: number; feet: number; tint: THREE.Color } | null) {
   root.traverse((o) => {

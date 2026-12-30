@@ -124,6 +124,11 @@ export function spotsOf(b: Bot, breed: Breed, out: THREE.Vector3[] = []): THREE.
   const s = breed.scale, { j, fwd } = b.rig; (breed.spots ?? []).forEach((p, i) => { (out[i] ??= new THREE.Vector3()).copy(j[p.joint]).addScaledVector(fwd, p.out * s).setY(j[p.joint].y + p.up * s); }); out.length = breed.spots?.length ?? 0; return out;
 }
 const Q3 = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), AXIS = new THREE.Vector3(), spots: THREE.Vector3[] = [];
+/** where whoever is looking stands, what they can see, and how many dots tall something a metre high is a metre away. Nothing with nobody looking */ const view = { at: new THREE.Vector3(), of: new THREE.Frustum(), per: 0 }, BALL = new THREE.Sphere(new THREE.Vector3(), 1.5), VP = new THREE.Matrix4();
+export function watchFrom(cam: THREE.PerspectiveCamera, high: number) { view.at.copy(cam.position); view.of.setFromProjectionMatrix(VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); view.per = high / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))); }
+/** How many dots tall a body of ordinary size is with its hips at `p`, however it's being looked at, or 0 out of view. */
+export function sizeAt(p: THREE.Vector3) { BALL.center.copy(p); return view.of.intersectsSphere(BALL) ? (1.8 * view.per) / Math.max(0.5, view.at.distanceTo(p)) : 0; }
+const lazy = new WeakMap<Bot, { t: number; n: number; at: THREE.Vector3 }>();
 /** seconds each body has been down */ const down = new WeakMap<Bot, number>();
 /** Seconds a body lies there before it's cleared away. */
 const LIE = 7;
@@ -132,6 +137,8 @@ function guiseOf(kind: ZombieKind): Guise {
   return {
     // a big one is posed as a body of ordinary size in a world that much smaller, then drawn and measured that much bigger, so its feet stay where they tread
     pose(b, dt) {
+      // one of a crowd that's small on screen only moves its limbs every second or third frame, one that's out of view fewer still, and both are carried along in between
+      if (!breed.spots && dt < 1) { const l = lazy.get(b) ?? { t: 0, n: b.id, at: b.pos.clone() }; lazy.set(b, l); l.t += dt; const tall = sizeAt(P.copy(b.pos).setY(b.pos.y + 0.9)), every = tall > 190 ? 1 : tall > 75 ? 2 : tall ? 3 : 6; if (++l.n % every && l.at.distanceToSquared(b.pos) < 1) { b.rig.carry(b.pos.x - l.at.x, b.pos.y - l.at.y, b.pos.z - l.at.z); l.at.copy(b.pos); return; } l.at.copy(b.pos); dt = l.t; l.t = 0; }
       const r = b.rig, own = (k: number) => { const x = Math.sin(b.id * 12.99 + k * 78.23) * 43758.55; return x - Math.floor(x); }, lurch = Math.sin(b.phase * Math.PI * 2 + b.id) * 0.1 + (own(1) - 0.5) * 0.16; r.root.position.set(0, 0, 0); r.root.quaternion.identity(); r.root.scale.setScalar(s);
       r.pose({ dt, pos: P.copy(b.pos).divideScalar(s), yaw: b.yaw, pitch: -0.14 - 0.36 * own(2) + 0.7 * b.aim, vel: V.copy(b.vel).divideScalar(s), crouch: Math.min(1, (kind === "runner" ? 0.22 : 0.02) + 0.2 * own(3) + b.crouch * 0.8), aim: 0, recoil: 0, air: 0, flinch: b.flinch, tilt: lurch }); r.grope(b.yaw, kind === "bomber" ? 0.55 : 0.68 + 0.27 * own(4), lurch * 1.6 + (own(5) - 0.5) * (kind === "bomber" ? 0 : 0.9), /* a titan's arms hang wide of what it has to hide */ (breed.spots ? b.recoil * 1.7 - 1.15 * (1 - b.aim) : b.recoil) + /* hands over its head on the way up, one then the other */ b.aim * (0.75 + 0.3 * Math.sin(b.pos.y * 5 + b.id)), breed.spots ? 0.85 - 0.5 * b.aim : undefined);
       b.phase = r.gait.phase; r.gun.visible = r.palm.visible = false; if (s !== 1) for (const n of JOINTS) r.j[n].multiplyScalar(s);

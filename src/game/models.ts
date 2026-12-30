@@ -424,3 +424,9 @@ export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, ki
   }
   return mats;
 };
+/** What a build wears, for something that draws many bodies at once: a material of its own for each piece, unpainted, and the pieces. */
+export const piecesOf = (build: Build): Cut[] => suit(build).map(([mat, g]) => [gearMaterial(mat.name, "actor", 0xffffff, 0xffffff), g]);
+/** The bones clothes hang on, in the order the clothes count them, and what undoes each one's place on the body as it was modelled. */
+export const bonesOf = (root: THREE.Object3D) => wardrobe!.bones.map((n) => root.getObjectByName(n)!), undo = () => wardrobe!.inverses;
+/** Takes everything off a body. */
+export function strip(root: THREE.Object3D) { const on = worn.get(root); if (!on) return; for (const m of on.meshes) m.removeFromParent(); on.meshes = []; on.kit = undefined; }
