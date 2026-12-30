@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Rifle } from "./config";
+import type { Rifle, Style } from "./config";
 import type { Act } from "./manner";
 import { SWIG } from "./melee";
 import { BREAK, POD, POUR, ROCKET, SHUT, SPUD } from "./reload";
@@ -10,18 +10,18 @@ const bump = (a: number, b: number, c: number, d: number, x: number) => S(a, b, 
 /** Where a hand is when it's off its usual place: on the gun, on the body, or on its way between the two. */
 export interface Hand { /** how far it has left */ off: number; /** a spot on the gun, in its own space */ gun: THREE.Vector3; /** 0 at that spot, 1 at `body` */ away: number; /** from its own shoulder, as the chest sees it */ body: THREE.Vector3 }
 /** What a job does to the pose. The gun's place is from the right shoulder, as the chest sees it. */
-export interface Job { /** how much of the gun's usual place it gives up */ move: number; at: THREE.Vector3; dir: THREE.Vector3; /** which way a blade's length runs, upright to the body, for as much as `move` */ up: THREE.Vector3; /** radians the gun leans over, clockwise as its owner sees it */ roll: number; /** radians the chest turns, to the left */ twist: number; /** radians the head tips back, to drink */ tip: number; /** radians whatever the left hand holds is tipped back to the mouth */ sup: number; /** what a bottle is held by: 0 its neck, 1 its body */ body: number; left: Hand; right: Hand; load: Load }
+export interface Job { /** how much of the gun's usual place it gives up */ move: number; at: THREE.Vector3; dir: THREE.Vector3; /** which way a blade's length runs, upright to the body, for as much as `move` */ up: THREE.Vector3; /** radians the gun leans over, clockwise as its owner sees it */ roll: number; /** radians the chest turns, to the left */ twist: number; /** the hips, which start a blow and have the chest follow */ hips: number; /** -1 to 1: weight back on the heel for a blow, or thrown forward into it */ drive: number; /** radians the head tips back, to drink */ tip: number; /** radians whatever the left hand holds is tipped back to the mouth */ sup: number; /** what a bottle is held by: 0 its neck, 1 its body */ body: number; left: Hand; right: Hand; load: Load }
 /** Something a silly gun's reload puts in the left fist. */
 export type Prop = "potato" | "spray" | "pod" | "rocket" | "lighter" | "tube";
 /** A silly gun's reload, besides the hands: what the left fist has (and while it has something, `left` says where the middle of the fist goes, not the wrist), radians that's tipped over about the gun's length,
  * whether it's pouring, spraying or alight, radians a hopper's lid is open, and whether what the gun fires is in it. */
 export interface Load { prop: Prop | null; lean: number; flow: boolean; lid: number; fed: boolean }
 const hand = (): Hand => ({ off: 0, gun: V(), away: 0, body: V() });
-export const job = (): Job => ({ move: 0, at: V(), dir: V(0, 0, -1), up: V(0, 1, 0), roll: 0, twist: 0, tip: 0, sup: 0, body: 0, left: hand(), right: hand(), load: { prop: null, lean: 0, flow: false, lid: 0, fed: true } });
+export const job = (): Job => ({ move: 0, at: V(), dir: V(0, 0, -1), up: V(0, 1, 0), roll: 0, twist: 0, hips: 0, drive: 0, tip: 0, sup: 0, body: 0, left: hand(), right: hand(), load: { prop: null, lean: 0, flow: false, lid: 0, fed: true } });
 
 /** Works out where hands and gun are, `t` of the way through something. `long` is false for a pistol, `feed` is where what a gun fires goes in, in its own space, and `out` is written over. */
 export function work(out: Job, act: Act, t: number, n: number, long: boolean, muzzle: THREE.Vector3, butt: number, g?: Rifle, feed = muzzle): Job {
-  const { left: L, right: R, at, dir, load } = out; out.move = out.roll = out.twist = out.tip = out.sup = out.body = L.off = L.away = R.off = R.away = load.lean = load.lid = 0; out.up.set(0, 1, 0); load.prop = null; load.flow = false; load.fed = true;
+  const { left: L, right: R, at, dir, load } = out; out.move = out.roll = out.twist = out.hips = out.drive = out.tip = out.sup = out.body = L.off = L.away = R.off = R.away = load.lean = load.lid = 0; out.up.set(0, 1, 0); load.prop = null; load.flow = false; load.fed = true;
   switch (act) {
     case "bolt": {
       if (g?.action === "pump") { L.off = bump(0, 0.12, 0.8, 1, t); L.gun.set(-0.035, -0.02, -0.3 + 0.13 * bump(0.12, 0.38, 0.48, 0.78, t)); out.roll = 0.12 * bump(0, 0.2, 0.7, 1, t); break; }
@@ -64,7 +64,14 @@ export function work(out: Job, act: Act, t: number, n: number, long: boolean, mu
     }
     case "lunge": { const back = bump(0, 0.2, 0.22, 0.4, t), jab = bump(0.2, 0.42, 0.55, 1, t); out.move = bump(0, 0.15, 0.7, 1, t); at.set(-0.12, -0.16, -0.25 + 0.12 * back - 0.3 * jab); dir.set(-0.1, 0.04, -1).normalize(); out.twist = 0.4 * jab - 0.2 * back; break; }
   }
-  return out;
+  if (act === "swing" || act === "lunge" || act === "throw") lead(out, act, t, n, g?.blade?.style); return out;
+}
+/** How far ahead of the chest the hips are in a blow, as a share of it. The blade keeps its own time: what hurts, and when, isn't up to the body. */
+const LEAD = 0.09;
+/** Winds the hips up and throws them into a blow ahead of the chest and arm, with the weight going from the back foot to the front. */
+function lead(out: Job, act: "swing" | "lunge" | "throw", t: number, n: number, style?: Style) {
+  const u = t + LEAD * (1 - S(0.6, 1, t)), way = act !== "swing" || style === "bat" || style === "stick" || style === "bottle" || n % 2 === 0 ? 1 : -1, wind = act === "throw" ? S(0, 0.18, t) * (1 - S(0.2, 0.46, u)) : bump(0, 0.16, 0.22, 0.4, u) * S(0, 0.06, t), go = act === "throw" ? S(0.2, 0.46, u) * (1 - S(0.7, 1, t)) : S(0.2, 0.44, u) * (1 - S(0.6, 1, t)), most = act === "throw" ? -0.45 : style === "hammer" ? 0.12 : style === "bat" ? 0.6 : 0.42;
+  out.hips = most * way * (go - 0.7 * wind); out.drive = go - 0.6 * wind;
 }
 /** A bottle that went to pieces, by the beats of the one you see in your own hand (`SWIG`): the neck cocked back by the ear and flung out to the right, the hand down to the hip for a fresh one,
  * up in front by its body, tipped up to the mouth with the head back for the swallows, down again and flipped end over end to be caught by the neck. `up` is turned `a` radians forward from upright. */

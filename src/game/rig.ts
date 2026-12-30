@@ -136,9 +136,9 @@ export class Rig {
 
     // ---- hips, back and head: the recorded motion, leaning into whatever the speed is doing
     const give = on * (1 - 0.6 * aim), lean = clamp(gait.drag.y, -4, 4) * 0.055 * give - 0.24 * crouch * (1 - slide), bank = -clamp(gait.drag.x, -4, 4) * 0.05 * give, busy = work(this.busy, p.act ?? "idle", p.at ?? 0, p.n ?? 0, this.held.grip === "long", this.held.muzzle, this.held.butt, this.held.gun, this.held.feed), calm = 1 - 0.7 * aim, over = p.climb ?? 0, breath = sin(gait.breath * 1.7) * 0.014 * (1 - gait.moving) * on;
-    spin(r[PEL]! + lean * 0.45 - 0.3 * over, r[PEL + 1]!, r[PEL + 2]! * (1 - 0.4 * aim) + bank * 0.5 + tilt * 0.7, hipQ);
+    const still = 1 - gait.moving, strike = busy.drive * on; spin(r[PEL]! + lean * 0.45 - 0.3 * over, r[PEL + 1]! + busy.hips * on * (1 - 0.5 * gait.moving), r[PEL + 2]! * (1 - 0.4 * aim) + bank * 0.5 + tilt * 0.7, hipQ);
     spin(r[CHEST]! * (1 - 0.35 * aim * on) + lean - 0.45 * over + breath + (flinch * 0.16 + p.recoil * 0.05) * on + knock.z * TIP, r[CHEST + 1]! * calm + busy.twist - 0.42 * aim * (1 - dive) + flinch * 0.12, r[CHEST + 2]! * calm + bank + tilt * 0.9 - knock.x * TIP, chestQ); backQ.slerpQuaternions(hipQ, chestQ, 0.5);
-    j.pelvis.set(r[HIP]! * (1 - 0.5 * aim), rest.pelvis.y + r[HIP + 1]! + gait.dip - 0.4 * crouch * (1 - slide), r[HIP + 2]! + 0.1 * crouch * (1 - slide));
+    j.pelvis.set(r[HIP]! * (1 - 0.5 * aim), rest.pelvis.y + r[HIP + 1]! + gait.dip - 0.4 * crouch * (1 - slide) - 0.06 * Math.abs(strike), r[HIP + 2]! + 0.1 * crouch * (1 - slide) - 0.13 * strike * still);
     j.chest.set(0, rest.chest.y - rest.pelvis.y, 0).applyQuaternion(backQ).add(j.pelvis); j.neck.set(0, 0.25, 0).applyQuaternion(chestQ).add(j.chest);
     // a head stays where eyes can use it, and the hips move about under it
     const nod = lean * 1.3, run = min(1, sp / 5.5), steady = 1 - free, sx = (0.3 + 0.55 * aim) * steady, sy = (0.35 + 0.55 * aim) * steady, hx = -j.neck.x * sx, hy = (rest.pelvis.y - 0.4 * crouch - 0.055 * run + gait.dip * 0.6 + 0.56 * cos(nod) - j.neck.y) * sy, hz = (0.1 * crouch + 0.56 * sin(nod) - 0.09 * run * (1 - 0.4 * aim) * Math.sign(-gait.go.y || 1) - j.neck.z) * sx * 0.7;
@@ -149,7 +149,7 @@ export class Rig {
     // ---- legs, from the hips to wherever the feet are. If one can't get there the hips come down to it
     const LL = this.len.thighL! + this.len.shinL!; let need = 0; gait.feet.forEach((f, i) => {
       const s = i ? "R" : "L", h = at.copy(j[`hip${s}`]).applyQuaternion(Y).add(p.pos), a = j[`an${s}`], short = () => { this.sole(f, a, j[`to${s}`]); return h.y - a.y - Math.sqrt(max(0.05, (LL * 0.978) ** 2 - (h.x - a.x) ** 2 - (h.z - a.z) ** 2)); };
-      const own = f.pitch, late = f.down && gait.moving > 0.5 && (f.at.x - h.x) * p.vel.x + (f.at.z - h.z) * p.vel.z < 0 ? Math.asin(clamp(short() / BALL, 0, 0.95)) : 0; f.peel += (late - f.peel) * k(late > f.peel ? 40 : 14); f.pitch = own + f.peel; const n = short(); if (f.down) need = max(need, n);
+      const own = f.pitch + /* the back heel comes up as the weight goes off it */ (i ? 0.75 * max(0, strike) * still : 0), late = f.down && gait.moving > 0.5 && (f.at.x - h.x) * p.vel.x + (f.at.z - h.z) * p.vel.z < 0 ? Math.asin(clamp(short() / BALL, 0, 0.95)) : 0; f.peel += (late - f.peel) * k(late > f.peel ? 40 : 14); f.pitch = own + f.peel; const n = short(); if (f.down) need = max(need, n);
     });
     this.sag += (need - this.sag) * k(need > this.sag ? 30 : 12); base.copy(p.pos); base.y -= DROP * (1 - Math.exp(-max(0, this.sag) / DROP)); const world = (o: THREE.Vector3) => o.applyQuaternion(Y).add(base);
 
@@ -193,7 +193,7 @@ export class Rig {
   /** The ankle and the toes of a foot, from where it belongs on the ground and how it's tipped. It rolls over the ball going up and over the heel coming down. */
   private sole(f: Foot, ankle: THREE.Vector3, toe: THREE.Vector3) {
     const s = sin(f.pitch), c = cos(f.pitch), x = -sin(f.yaw), z = -cos(f.yaw); ahead.set(x * c, -s, z * c); footUp.set(x * s, c, z * s); const pivot = (BALL + HEEL) * smooth(-0.12, 0.12, f.pitch) - HEEL;
-    ankle.set(f.at.x + x * pivot, f.at.y, f.at.z + z * pivot).addScaledVector(ahead, -pivot).addScaledVector(footUp, HIGH); toe.copy(ankle).addScaledVector(ahead, 0.17).addScaledVector(footUp, -0.07);
+    if (f.bank) footUp.applyAxisAngle(ahead, f.bank); ankle.set(f.at.x + x * pivot, f.at.y, f.at.z + z * pivot).addScaledVector(ahead, -pivot).addScaledVector(footUp, HIGH); toe.copy(ankle).addScaledVector(ahead, 0.17).addScaledVector(footUp, -0.07);
   }
 
   /** Where the gun is, and the hands on it: at the shoulder to aim, low when there's nobody about, across the chest at a run. A pistol or a knife leaves the arms free to swing. */
@@ -282,50 +282,62 @@ const PISTOL = new THREE.Vector3(0.015, -0.045, 0.08), BLADE = new THREE.Euler(-
 const FIST = 0.05;
 const BONE_ORDER = ["hips", "spine", "chest", "head", "upperArmL", "foreArmL", "handL", "upperArmR", "foreArmR", "handR", "thighL", "shinL", "footL", "thighR", "shinR", "footR"];
 
-/** Point-mass ragdoll. The points are the rig's own joints, so there is nothing to translate between living and dead. */
+/** Pulls two joints from how far apart they were toward how far they end up. */
+interface Muscle { a: number; b: number; from: number; to: number }
+/** Seconds a dying body still holds itself, by where it was hit. Shot in the head there's nobody left to. */
+const TONE: Record<Zone, number> = { head: 0.06, torso: 0.55, limb: 0.5 };
+/** Seconds it takes to double up, how hard muscles pull (a second), and the longest step the body is worked out in. */
+const FOLD = 0.22, PULL = 16, STEP = 1 / 60;
+/** Point-mass ragdoll. The points are the rig's own joints, so there is nothing to translate between living and dead. For its first moments it isn't limp: it doubles up round a hit in the body, and a leg that's hit gives way under it. */
 class Ragdoll {
   private prev: THREE.Vector3[]; private p: THREE.Vector3[];
-  private links: [number, number, number, number][] = [];
-  private asleep = 0;
+  private links: [number, number, number, number][] = []; private muscles: Muscle[] = [];
+  private asleep = 0; private t = 0; private tone: number; /** how long the step before was, since where a point was only says how fast it goes along with that */ private last = STEP;
   get still() { return this.asleep > 0.6; }
   constructor(j: Skeleton, vel: THREE.Vector3, hit: THREE.Vector3, impulse: THREE.Vector3) {
     this.p = JOINTS.map((n) => j[n]);
     this.prev = this.p.map((q) => {
       const w = Math.exp(-((q.distanceTo(hit) / 0.42) ** 2));
-      return q.clone().addScaledVector(vel, -1 / 60).addScaledVector(impulse, (-w - 0.12) / 60);
+      return q.clone().addScaledVector(vel, -STEP).addScaledVector(impulse, (-w - 0.12) * STEP);
     });
     const I = (n: Joint) => JOINTS.indexOf(n), link = (a: Joint, b: Joint, lo = 1, hi = 1) => { const d = j[a].distanceTo(j[b]); this.links.push([I(a), I(b), d * lo, d * hi]); };
     const rigid: [Joint, Joint][] = [["pelvis", "chest"], ["chest", "neck"], ["neck", "head"], ["neck", "shL"], ["neck", "shR"], ["shL", "shR"], ["chest", "shL"], ["chest", "shR"], ["shL", "elL"], ["elL", "wrL"], ["shR", "elR"], ["elR", "wrR"], ["pelvis", "hipL"], ["pelvis", "hipR"], ["hipL", "hipR"], ["chest", "hipL"], ["chest", "hipR"], ["hipL", "knL"], ["knL", "anL"], ["hipR", "knR"], ["knR", "anR"], ["anL", "toL"], ["anR", "toR"]];
     for (const [a, b] of rigid) link(a, b);
     link("pelvis", "neck", 0.86, 1.03); link("chest", "head", 0.85, 1.05); link("shL", "head", 0.8, 1.25); link("shR", "head", 0.8, 1.25);
     this.links.push([I("hipL"), I("anL"), 0.42, 0.86], [I("hipR"), I("anR"), 0.42, 0.86], [I("shL"), I("wrL"), 0.2, 0.52], [I("shR"), I("wrR"), 0.2, 0.52], [I("knL"), I("knR"), 0.13, 1.1], [I("toL"), I("knL"), 0.42, 0.56], [I("toR"), I("knR"), 0.42, 0.56], [I("wrL"), I("pelvis"), 0.18, 1.2], [I("wrR"), I("pelvis"), 0.18, 1.2]);
+    const [a, b, , zone] = HITBOX.reduce((best, h) => (off(j, h, hit) < off(j, best, hit) ? h : best)), pull = (x: Joint, y: Joint, share: number) => { const from = j[x].distanceTo(j[y]); this.muscles.push({ a: I(x), b: I(y), from, to: from * share }); }; this.tone = TONE[zone];
+    if (zone === "torso") { for (const s of ["L", "R"] as const) { pull(`kn${s}`, "chest", 0.62); pull(`hip${s}`, `an${s}`, 0.8); pull(`wr${s}`, "chest", 0.7); } pull("head", "pelvis", 0.86); }
+    else if (zone === "limb") for (const s of ["L", "R"] as const) { const its = a.endsWith(s) || b.endsWith(s); pull(`hip${s}`, `an${s}`, its && a !== `sh${s}` && a !== `el${s}` ? 0.55 : 0.97); pull(`wr${s}`, "chest", its && (a === `sh${s}` || a === `el${s}`) ? 0.55 : 1); }
   }
-  step(dt: number, world: Collision) {
-    if (this.still) return;
-    const h = Math.min(dt, 1 / 40), d = V(), n = V();
+  /** However many frames go by, it falls the same. */
+  step(dt: number, world: Collision) { const n = Math.ceil(Math.min(dt, 0.1) / STEP - 1e-6); for (let i = 0; i < n && !this.still; i++) this.move(Math.min(dt, 0.1) / n, world); }
+  private move(h: number, world: Collision) {
+    const d = V(), n = V(), keep = (h / this.last) * 0.988 ** (h / STEP); this.last = h; this.t += h;
     let motion = 0;
     this.p.forEach((q, i) => {
       const o = this.prev[i]!;
-      d.subVectors(q, o).multiplyScalar(0.988); d.y -= 16 * h * h;
-      motion += d.lengthSq();
-      if (d.length() > 0.6) d.setLength(0.6);
+      d.subVectors(q, o).multiplyScalar(keep); motion += d.lengthSq() / (h * h); d.y -= 16 * h * h;
+      if (d.length() > 36 * h) d.setLength(36 * h);
       o.copy(q);
       const L = d.length();
       if (L > 1e-5) {
         const r = 0.07, hit = world.cast(q, n.copy(d).divideScalar(L), L + r);
         if (hit) {
-          q.copy(hit.point).addScaledVector(hit.normal, r);
-          const slide = d.addScaledVector(hit.normal, -d.dot(hit.normal)).multiplyScalar(0.55);
+          // straight out of the surface and no further along it, or a body at rest would drag itself about
+          q.add(d); q.addScaledVector(hit.normal, Math.max(0, r - n.subVectors(q, hit.point).dot(hit.normal)));
+          const slide = d.addScaledVector(hit.normal, -d.dot(hit.normal)).multiplyScalar(0.55 ** (h / STEP));
           o.copy(q).sub(slide);
         } else q.add(d);
       }
     });
-    for (let it = 0; it < 7; it++) for (const [a, b, lo, hi] of this.links) {
-      const A = this.p[a]!, B = this.p[b]!, e = d.subVectors(B, A), L = e.length() || 1e-4, want = Math.min(hi, Math.max(lo, L));
-      if (want === L) continue;
-      e.multiplyScalar(((L - want) / L) * 0.5); A.add(e); B.sub(e);
-    }
-    this.p.forEach((q) => { const hit = world.cast(n.set(q.x, q.y + 0.4, q.z), d.set(0, -1, 0), 0.4 + 0.055); if (hit && hit.normal.y > 0.5) q.y = hit.point.y + 0.055; });
-    this.asleep = motion < 0.00022 ? this.asleep + dt : 0;
+    const left = 1 - this.t / this.tone; if (left > 0) { const k = 1 - Math.exp(-PULL * Math.min(1, left * 2) * h), u = smooth(0, FOLD, this.t); for (const { a, b, from, to } of this.muscles) this.draw(a, b, from + (to - from) * u, k, d); }
+    for (let it = 0; it < 7; it++) for (const [a, b, lo, hi] of this.links) { const L = this.p[a]!.distanceTo(this.p[b]!), want = Math.min(hi, Math.max(lo, L)); if (want !== L) this.draw(a, b, want, 1, d); }
+    // what lies on the ground rubs along it, or a body would creep about for ever
+    const rub = 1 - 0.8 ** (h / STEP); this.p.forEach((q, i) => { const hit = world.cast(n.set(q.x, q.y + 0.4, q.z), d.set(0, -1, 0), 0.4 + 0.055); if (hit && hit.normal.y > 0.5) { q.y = hit.point.y + 0.055; const o = this.prev[i]!; /* being lifted out of the floor is no push off it */ o.y = Math.max(o.y, q.y); o.x += (q.x - o.x) * rub; o.z += (q.z - o.z) * rub; } });
+    this.asleep = motion < 0.8 ? this.asleep + h : 0;
   }
+  /** Moves two points `k` of the way to `want` metres apart, each as much as the other. */
+  private draw(a: number, b: number, want: number, k: number, d: THREE.Vector3) { const A = this.p[a]!, B = this.p[b]!, L = d.subVectors(B, A).length() || 1e-4; d.multiplyScalar(((L - want) / L) * 0.5 * k); A.add(d); B.sub(d); }
 }
+/** How far outside one part of a body a point is. */
+const off = (j: Skeleton, [a, b, r]: (typeof HITBOX)[number], at: THREE.Vector3) => new THREE.Line3(j[a], j[b]).closestPointToPoint(at, true, V()).distanceTo(at) - r;

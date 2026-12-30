@@ -6,7 +6,7 @@ import { KNIVES, inHand } from "../src/game/config";
 import { Manner } from "../src/game/manner";
 import { SWIG } from "../src/game/melee";
 import { HITBOX, JOINTS, Rig, type Joint } from "../src/game/rig";
-import { Actor, SCENES, soles } from "../tools/scenes";
+import { Actor, SCENES, fell, soles, world } from "../tools/scenes";
 
 const soldier = (await new GLTFLoader().parseAsync(await Bun.file(`${import.meta.dir}/../public/models/soldier.glb`).arrayBuffer(), "")).scene, HZ = 120;
 type Frame = { t: number; pos: THREE.Vector3; j: Record<Joint, THREE.Vector3>; phase: number };
@@ -73,3 +73,17 @@ test("hands do what the gun needs after a shot", () => {
   go(0.5, 0); expect([...seen]).toEqual(["idle"]); go(1.5, 1); expect(seen.has("bolt")).toBe(true); expect(m.act).toBe("idle"); go(1, 1); expect(m.act).toBe("reload"); go(1.5, 0); expect(m.act).toBe("idle"); m.throws(); m.step(1 / 60, { vel, crouch: 0, air: 0, recoil: 0 }, bolt); expect(m.act).toBe("throw");
   vel.set(0, 0, -6.4); for (let i = 0; i < 40; i++) m.step(1 / 60, { vel, crouch: 1, air: 0, recoil: 0 }, bolt); expect(m.slide).toBeGreaterThan(0.95); vel.set(0, 0, -1.8); for (let i = 0; i < 40; i++) m.step(1 / 60, { vel, crouch: 1, air: 0, recoil: 0 }, bolt); expect(m.slide).toBeLessThan(0.05);
 });
+test("somebody running along a wall runs on it", () => {
+  // the wall in that scene is at x = 5, on their right. Planted feet are on it, soles to it, and stay where they're put
+  const a = new Actor(SCENES.wall!), r = new Rig(soldier), slip: number[] = [], was = [new THREE.Vector3(), new THREE.Vector3()], stood = [false, false]; let steps = 0; r.pose(a.step(0));
+  while (!a.done) { const p = a.step(1 / HZ); r.pose(p); const on = Math.abs(r.gait.in.tilt) > 0.36; r.gait.feet.forEach((f, i) => { const down = on && f.down; if (down) { const s = i ? "R" : "L"; steps++; expect(Math.abs(5 - f.at.x), `${a.now}`).toBeLessThan(0.08); expect(r.j[`an${s}`].x, `${a.now}`).toBeLessThan(f.at.x - 0.03); if (stood[i]) slip.push(f.at.distanceTo(was[i]!) * HZ * 100); } stood[i] = down; was[i]!.copy(f.at); }); }
+  expect(steps).toBeGreaterThan(30); expect(mean(slip)).toBeLessThan(6);
+});
+test("a blow starts at the hips and ends at the hand", () => {
+  // when each of them is turning fastest on the way through the first cut
+  const f = film("swing", 0.05).filter((x) => x.t > 0.3 && x.t < 0.6), peak = (g: (x: Frame) => number) => { let best = 0, at = 0; f.forEach((x, i) => { if (!i) return; const v = g(x) - g(f[i - 1]!); if (v > best) { best = v; at = x.t; } }); return at; }, turn = (a: Joint, b: Joint) => (x: Frame) => Math.atan2(x.j[a].z - x.j[b].z, x.j[a].x - x.j[b].x) * -1;
+  const hips = turn("hipR", "hipL"), chest = turn("shR", "shL"); expect(spread(f.map(hips))).toBeGreaterThan(0.3); expect(peak(hips)).toBeLessThan(peak(chest)); expect(peak(chest)).toBeLessThanOrEqual(peak((x) => x.pos.x - x.j.wrR.x) + 0.02);
+});
+const dies = (name: string, hz: number, secs = 3) => { const s = SCENES[name]!, a = new Actor(s), r = new Rig(soldier); let p = a.step(0); r.pose(p); while (a.now < s.dies!.at) r.pose((p = a.step(1 / HZ))); const from = r.j.pelvis.clone(); let least = 9; fell(r, s.dies!, p.vel); for (let t = 0; t < secs; t += 1 / hz) { r.stepRagdoll(1 / hz, world); least = Math.min(least, r.j.knL.distanceTo(r.j.chest)); } return { r, least, far: Math.hypot(r.j.pelvis.x - from.x, r.j.pelvis.z - from.z) }; };
+test("a body falls the same at any frame rate, and then lies still", () => { for (const n of ["diehead", "diechest", "dieleg", "dierun"]) { const far = [30, 60, 144, 240].map((hz) => { const d = dies(n, hz); expect(d.r.falling, `${n} at ${hz}`).toBe(false); return d.far; }); expect(spread(far) / mean(far), n).toBeLessThan(0.2); } });
+test("a body doubles up round a hit in the chest, and drops limp from one in the head", () => { const chest = dies("diechest", 60, 0.45).least, head = dies("diehead", 60, 0.45).least; expect(chest).toBeLessThan(head - 0.08); });

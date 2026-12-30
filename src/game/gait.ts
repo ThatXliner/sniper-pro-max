@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { BODY_RADIUS } from "./player";
 import { ARM, CHEST, CLIPS, HIP, LEG, PEL, WIDE, blend, type Clip } from "./motion";
 
 const { sin, cos, min, max, exp, hypot, abs, PI } = Math, clamp = (x: number, a: number, b: number) => min(b, max(a, x)), wrap = (a: number) => Math.atan2(sin(a), cos(a)), soft = (a: number, b: number, x: number) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
@@ -32,8 +33,10 @@ const SLIDE = both({ hip: [0.03, -0.75, 0.14], pel: [0.5, -0.35, 0.16], chest: [
 /** Going backwards there's nothing to slide on but a knee and a boot. */
 const SKID = both({ hip: [0, -0.52, 0.14], pel: [-0.25, 0, 0], chest: [-0.42, 0, 0], lead: [0.14, 0, -0.3, 0.05, 0.15], trail: [0.16, 0.02, 0.5, 1.15, 0.1, [0.1, -1, -0.5]] });
 
-export interface Foot { /** where it belongs on the ground, in the world, and which way its toes go */ at: THREE.Vector3; yaw: number; pitch: number; /** it stands there and stays there */ down: boolean; /** how far that is from where the stride would have it, wearing off */ off: THREE.Vector3; turn: number; /** and how fast */ going: THREE.Vector3; turning: number; /** 0 to 1 through a step taken standing still */ step: number; /** heel up further than the stride has it, to let the leg reach back to it */ peel: number; /** it had to lift before its time and waits for its next turn */ early: boolean }
-const foot = (): Foot => ({ at: new THREE.Vector3(), yaw: 0, pitch: 0, down: false, off: new THREE.Vector3(), turn: 0, going: new THREE.Vector3(), turning: 0, step: 1, peel: 0, early: false });
+/** Running along a wall: how far up it from the body's own feet they go, how far out from it a sole ends up, how much of a lifted foot goes away from it, and radians a sole turns to meet it. */
+const WALL = { up: 0.27, gap: 0.02, off: 0.55, bank: 1 };
+export interface Foot { /** radians it's rolled over to stand on a wall */ bank: number; /** where it belongs on the ground, in the world, and which way its toes go */ at: THREE.Vector3; yaw: number; pitch: number; /** it stands there and stays there */ down: boolean; /** how far that is from where the stride would have it, wearing off */ off: THREE.Vector3; turn: number; /** and how fast */ going: THREE.Vector3; turning: number; /** 0 to 1 through a step taken standing still */ step: number; /** heel up further than the stride has it, to let the leg reach back to it */ peel: number; /** it had to lift before its time and waits for its next turn */ early: boolean }
+const foot = (): Foot => ({ bank: 0, at: new THREE.Vector3(), yaw: 0, pitch: 0, down: false, off: new THREE.Vector3(), turn: 0, going: new THREE.Vector3(), turning: 0, step: 1, peel: 0, early: false });
 export interface Going { pos: THREE.Vector3; yaw: number; vel: THREE.Vector3; crouch: number; aim: number; air: number; slide?: number; dive?: number; prone?: number; tilt?: number; /** where it was in its stride, when that was written down: 0 to 1 */ phase?: number }
 
 const STRIDES: readonly Clip[] = [CLIPS.walk, CLIPS.run, CLIPS.sprint, CLIPS.back, CLIPS.left, CLIPS.right];
@@ -81,14 +84,14 @@ export class Gait {
   }
   /** Puts feet down where the stride does, keeps them there while the body goes over them, and takes a step when it has turned or drifted too far on the spot. */
   private plant(p: Going, dt: number, fresh: boolean, up: boolean, end: number, secs: number) {
-    const s = sin(p.yaw), c = cos(p.yaw), idle = this.moving < 0.5 && !up, changed = idle !== this.idling; this.idling = idle;
+    const s = sin(p.yaw), c = cos(p.yaw), idle = this.moving < 0.5 && !up, changed = idle !== this.idling, /* the wall is their floor: how much so, and which side it is */ on = up ? 0 : min(1, abs(this.in.tilt) / 0.25), side = Math.sign(this.in.tilt), foot = on * WALL.up; this.idling = idle;
     this.feet.forEach((f, i) => {
-      const o = LEG[i]!, x = this.row[o]!, y = this.row[o + 1]!, z = this.row[o + 2]!, w = this.want.set(p.pos.x + x * c + z * s, p.pos.y + y, p.pos.z + z * c - x * s), yaw = p.yaw + this.row[o + 7]!, mate = this.feet[1 - i]!; f.pitch = this.row[o + 6]!; const since = (this.phase + i * 0.5) % 1;
+      const o = LEG[i]!, y = this.row[o + 1]!, x = this.row[o]! + (side * (BODY_RADIUS - WALL.gap - WALL.off * min(y, 0.4)) - this.row[o]!) * on, z = this.row[o + 2]!, w = this.want.set(p.pos.x + x * c + z * s, p.pos.y + y * (1 - 0.7 * on) + foot, p.pos.z + z * c - x * s), yaw = p.yaw + this.row[o + 7]!, mate = this.feet[1 - i]!; f.pitch = this.row[o + 6]!; f.bank = -side * on * WALL.bank; const since = (this.phase + i * 0.5) % 1;
       f.early &&= since < end; if (fresh) { f.peel = 0; f.early = false; f.at.copy(w); f.yaw = yaw; f.off.set(0, 0, 0); f.turn = 0; f.step = 1; f.down = !up && (idle || y < 0.03); return; }
       const behind = (f.at.x - p.pos.x) * p.vel.x + (f.at.z - p.pos.z) * p.vel.z < 0, due = !up && (idle || (since < end && !f.early)), slip = hypot(f.at.x - w.x, f.at.z - w.z), twist = wrap(f.yaw - yaw), loose = () => { f.down = false; f.off.subVectors(f.at, w); f.turn = twist; f.step = 0; f.going.set(0, 0, 0); f.turning = 0; };
       if (f.down) {
-        if (!due || abs(p.pos.y - f.at.y) > 0.45) loose(); else if (!idle && hypot(f.at.x - p.pos.x, f.at.z - p.pos.z) > (behind ? 0.62 : 0.66)) { f.early = true; loose(); } else if (idle && mate.down && mate.step >= 1 && (slip > 0.13 || abs(twist) > 0.5)) loose();
-        if (f.down) { f.at.y += (p.pos.y - f.at.y) * (1 - exp(-55 * dt)); return; }
+        if (!due || abs(p.pos.y + foot - f.at.y) > 0.45) loose(); else if (!idle && hypot(f.at.x - p.pos.x, f.at.z - p.pos.z) > (behind ? 0.62 : 0.66)) { f.early = true; loose(); } else if (idle && mate.down && mate.step >= 1 && (slip > 0.13 || abs(twist) > 0.5)) loose();
+        if (f.down) { f.at.y += (p.pos.y + foot - f.at.y) * (1 - exp(-55 * dt)) * /* on a wall it stays put up and down as well */ (1 - on); return; }
       } else if (changed) { f.off.subVectors(f.at, w); f.turn = twist; f.step = 0.25; f.going.set(0, 0, 0); f.turning = 0; }
       if (idle) { f.step = min(1, f.step + dt / 0.27); const u = 1 - soft(0, 1, f.step), high = sin(f.step * PI) * min(0.09, 0.03 + hypot(f.off.x, f.off.z) * 0.25 + abs(f.turn) * 0.03); f.at.copy(w).addScaledVector(f.off, u); f.at.y += high; f.yaw = yaw + f.turn * u; f.pitch = high * 4; if (f.step >= 1) f.down = true; return; }
       // whatever it was out by when it lifted is made up for on the way

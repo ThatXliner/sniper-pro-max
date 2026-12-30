@@ -4,12 +4,13 @@ import type { Action, Input } from "../src/engine/input";
 import { Collision } from "../src/engine/world";
 import { Player } from "../src/game/player";
 import { ACTS, FLAG, MOVES, type Me } from "../src/game/tape";
+import type { Joint, Rig } from "../src/game/rig";
 import { stances, standing, type Stance } from "../src/game/stance";
 import { Kit } from "../src/world/kit";
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const kit = new Kit(); kit.slab("cobble", -80, 80, -1, 0, -140, 80); kit.slab("cobble", 5, 6, 0, 6, -60, 20); kit.slab("cobble", -24, -16, 0, 1.25, -14, -8); kit.stairs("blocks", -40, 0, 0, "z-", 3, 6, 4);
-const world = new Collision(kit.soup);
+export const world = new Collision(kit.soup);
 type Row = Partial<Me> & { t: number };
 const blank = (o: Row): Me => ({ tall: 1.78, flags: FLAG.alive, move: 0, ads: 0, act: 0, at: 0, n: 0, ...Object.fromEntries(["x", "y", "z", "vx", "vy", "vz", "turn", "tilt", "roll", "hx", "hy", "hz"].map((k) => [k, 0])), ...o }) as unknown as Me;
 
@@ -27,8 +28,12 @@ export function keys(secs: number, at: [number, number, number, number], press: 
 }
 const ease = (a: number, b: number, t: number) => THREE.MathUtils.smoothstep(t, a, b), act = (kind: (typeof ACTS)[number], from: number, secs: number) => (t: number) => (t >= from && t <= from + secs ? { act: ACTS.indexOf(kind), at: (t - from) / secs } : {});
 const run: Action[] = ["forward", "sprint"];
+/** Shot dead `at` a moment, `on` some joint, by a round going `way`. */
+export interface Death { at: number; on: Joint; way: [number, number, number] }
+/** Drops a body the way a round of yours does in a match (`Bot.hurt`). */
+export function fell(r: Rig, { on, way }: Death, vel: THREE.Vector3) { const d = v(...way).normalize(), head = on === "head"; r.startRagdoll(vel.clone().addScaledVector(d, head ? 3.2 : 2.2).add(v(0, head ? 1.6 : 0.8, 0)), r.j[on].clone(), d.multiplyScalar(head ? 13 : 9).add(v(0, head ? 2.6 : 1.4, 0))); }
 /** name -> what they do, and what they hold */
-export const SCENES: Record<string, { me: () => Me[]; gun?: string; /** seconds to skip */ from?: number; /** moments a shot goes off */ shots?: number[] }> = {
+export const SCENES: Record<string, { me: () => Me[]; gun?: string; /** seconds to skip */ from?: number; /** moments a shot goes off */ shots?: number[]; dies?: Death }> = {
   walk: { me: () => go(3, () => ({ f: 1.6 })), from: 0.6 }, jog: { me: () => go(2.5, () => ({ f: 3.4 })), from: 0.6 }, run: { me: () => go(2.5, () => ({ f: 5.2 })), from: 0.6 }, sprint: { me: () => go(2.4, () => ({ f: 7.2 })), from: 0.6 }, fast: { me: () => go(2.4, () => ({ f: 9.2 })), from: 0.6 },
   ramp: { me: () => go(7, (t) => ({ f: 7.4 * ease(0.4, 3.4, t) * (1 - ease(4.6, 6, t)) })) }, startstop: { me: () => keys(3.4, [0, 0, 60, 0], [[0.4, run], [1.7, [], run]]) },
   strafe: { me: () => go(5, (t) => ({ s: Math.floor(t / 1.25) % 2 ? -3.9 : 3.9, aim: 1 })) }, side: { me: () => go(3, () => ({ s: 5 })) , from: 0.6 }, back: { me: () => go(3, () => ({ f: -4.6 })), from: 0.6 }, diagonal: { me: () => go(3, () => ({ f: 3.6, s: 3.6 })), from: 0.6 }, backdiagonal: { me: () => go(3, () => ({ f: -3, s: -3 })), from: 0.6 }, wheel: { me: () => go(8, (t) => ({ f: Math.cos((t * Math.PI) / 4) * 4, s: Math.sin((t * Math.PI) / 4) * 4, aim: 0.6 })) },
@@ -40,6 +45,7 @@ export const SCENES: Record<string, { me: () => Me[]; gun?: string; /** seconds 
   wall: { me: () => keys(3, [4.3, 0, 18, 0], [[0, run], [0.6, ["jump"]], [0.7, [], ["jump"]], [1.9, ["jump"]], [2, [], ["jump"]]], (t) => (t < 0.9 ? -0.12 : 0)), from: 0.4 }, vault: { me: () => keys(2.4, [-20, 0, -1.6, 0], [[0, run], [0.5, ["jump"]], [1.1, [], ["jump"]]]), from: 0.2 },
   reload: { me: () => go(3, (t) => ({ ...act("reload", 0.4, 2)(t), aim: 0.2 })), gun: "ak47" }, runreload: { me: () => go(3, (t) => ({ f: 5.2, ...act("reload", 0.4, 2)(t) })), gun: "ak47" }, bolt: { me: () => go(2.4, (t) => ({ ...act("bolt", 0.6, 0.95)(t), aim: 1 })), gun: "awp", shots: [0.6] }, knife: { me: () => go(2.4, (t) => ({ f: 5.2, ...act("swing", 0.6, 0.5)(t) })), gun: "karambit" },
   swing: { me: () => go(2.2, (t) => ({ ...act("swing", 0.3, 0.45)(t), ...(t > 1.1 && t < 1.55 ? { act: ACTS.indexOf("swing"), at: (t - 1.1) / 0.45, n: 1 } : {}) })), gun: "karambit" }, lunge: { me: () => go(1.4, (t) => act("lunge", 0.4, 0.5)(t)), gun: "musket" }, pump: { me: () => go(2.4, (t) => ({ ...act("bolt", 0.6, 0.8)(t), aim: 1 })), gun: "r870", shots: [0.5] }, ram: { me: () => go(7, act("reload", 0.4, 6)), gun: "musket" }, spud: { me: () => go(4, act("reload", 0.4, 3.2)), gun: "potato" }, pistolload: { me: () => go(2.2, act("reload", 0.4, 1.3)), gun: "deagle" }, draw: { me: () => go(1.4, act("draw", 0.2, 0.5)) },
+  diehead: { me: () => go(3, () => ({ aim: 1 })), from: 0.4, dies: { at: 0.5, on: "head", way: [0.1, 0, 1] } }, diechest: { me: () => go(3, () => ({ aim: 1 })), from: 0.4, dies: { at: 0.5, on: "chest", way: [0.2, 0, 1] } }, dieleg: { me: () => go(3, () => ({ aim: 1 })), from: 0.4, dies: { at: 0.5, on: "knL", way: [0.6, 0, 1] } }, dierun: { me: () => go(3, () => ({ f: 7.2 })), from: 0.6, dies: { at: 0.8, on: "chest", way: [1, 0, 0.2] } },
   pistol: { me: () => go(4, (t) => ({ f: 5.2 * ease(0.4, 0.8, t), aim: ease(2.4, 2.6, t) })), gun: "deagle" },
 };
 
