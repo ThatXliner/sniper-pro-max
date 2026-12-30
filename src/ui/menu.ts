@@ -7,7 +7,7 @@ import { costliest, measuredOn, presetSaves } from "../engine/cost";
 import { SLOTS, slotFor } from "../engine/own";
 import { ACTIONS, bind, gunOn, keyName, keysFrom, SLOTS_PER_ACTION, type Action } from "../engine/keys";
 import { characterOf } from "../game/characters";
-import { DIFFICULTY, LEVELS, levelOf, online, SENS, TURN, saveSettings, weaponOf, type Settings } from "../game/config";
+import { DIFFICULTY, LEVELS, levelOf, online, SENS, TURN, saveSettings, weaponOf, type Difficulty, type Settings } from "../game/config";
 import type { Account } from "../net/account";
 import type { Game, Phase, Result } from "../game/game";
 import { levelFor } from "../game/level";
@@ -27,7 +27,7 @@ import { rank } from "./badge";
 import { boot } from "./boot";
 import { button, h, slider } from "./dom";
 import { hideTip, info } from "./info";
-import { lineupMark } from "./lineup";
+import { levelPicker } from "./lineup";
 import { gear, glance } from "./glance";
 import { SearchCard, hex, ladder, placed, tierName, tiers } from "./ladder";
 import { levelForRating } from "../game/botrank";
@@ -58,7 +58,7 @@ type Page = "none" | "settings" | "credits" | "howto" | "stats" | "account" | "h
 const DRAWERS = ["bots", "ranked", "friends", "rooms"] as const; type Drawer = (typeof DRAWERS)[number];
 const drawn = (p: Page): p is Drawer => (DRAWERS as readonly string[]).includes(p);
 /** The matches against bots the home screen offers, each with a line on what it is. */
-const AGAINST = { skirmish: `First to ${RULES.live.goal}`, endless: "Endless", zombies: "Zombies", watch: "Watch" } as const; type Against = keyof typeof AGAINST;
+const AGAINST = { skirmish: `First to ${RULES.live.goal}`, endless: "Endless", zombies: "Zombies" } as const; type Against = keyof typeof AGAINST;
 /** The run of lessons a newcomer plays before the home screen offers live matches. */
 const BASICS = RUNS.find((p) => p.id === "basics")!;
 /** Line drawings for the small cards under the rooms. */
@@ -146,6 +146,8 @@ export class Menu {
   private where() { const u = this.account.user, p = h("p", "", u ? "Kept on your account, wherever you play." : "Kept in this browser only. "); if (!u) p.append(button("link", "Sign in to keep them", () => { this.click(); this.go("account"); })); return p; }
   private save() { saveSettings(this.s); }
   private click() { this.game.audio.play("ui_click", { bus: "ui" }); }
+  /** The click of the difficulty slider, higher the harder it gets. */
+  private notch(d: Difficulty) { this.game.audio.play("ui_click", { bus: "ui", rate: 0.8 + LEVELS.indexOf(d) * 0.12, vary: 0 }); }
 
   private key(e: KeyboardEvent) {
     // Ctrl or Cmd with - or 0 is the browser's own zoom
@@ -314,7 +316,7 @@ export class Menu {
     if (tutor) { k.append(h("h1", "", "Paused"), held(tutor, s.lessons, () => { this.click(); void this.play(); }, () => { this.click(); this.go("tutorial"); })); return k; }
     if (paused) k.append(this.halt()); else if (this.result) k.append(this.report(this.result));
     if (this.phase === "over" && this.result?.rated) return k;
-    if (!online(s.mode) && s.mode !== "zombies") { const bots = this.choice(sandbox ? "How good they are" : "Bots", LEVELS.map((d) => ({ v: d, label: DIFFICULTY[d].name, note: DIFFICULTY[d].blurb })), levelOf(s), (v) => { if (box) box.train(v); else if (sandbox) s.sandbox.level = v; else { if (s.mode === "watch") s.watch = v; else s.difficulty = v; if (paused) this.game.train(); } }); bots.querySelector("legend")!.append(lineupMark()); opts.append(bots); }
+    if (!online(s.mode) && s.mode !== "zombies") opts.append(levelPicker(sandbox ? "How good they are" : "Bots", levelOf(s), null, (v) => { if (box) box.train(v); else if (sandbox) s.sandbox.level = v; else { s.difficulty = v; if (paused) this.game.train(); } this.save(); this.click(); }));
     if (sandbox) { const legs = this.choice("Legs", [{ v: "classic", label: "Classic", note: LEGS.classic }, { v: "flow", label: "Flow", note: LEGS.flow }], s.legs, (v) => { s.legs = v; });
       const redo = () => { this.save(); this.click(); this.render(); }; opts.prepend(crowd(box?.count ?? s.sandbox.bots, (n) => { if (box) box.crowd(n); else s.sandbox.bots = n; redo(); }, box ? cap(this.game, "clear") : ""), legs); if (box) opts.prepend(tools(this.game, () => void this.play())); opts.append(switches(this.game, s.sandbox, box, redo));
       if (box) { const g = this.grounds ??= new MapPicker((id) => this.resettle(id)); g.show(s.sandboxMap); k.append(opts, g.root); return k; } }
@@ -336,7 +338,7 @@ export class Menu {
         this.choice("Mouse wheel", [{ v: "kinetic", label: "Kinetic" }, { v: "discrete", label: "Discrete" }], s.wheel, (v) => { s.wheel = v; g.input.wheelMode = v; }, "Kinetic: one roll of the wheel swaps guns once, however many clicks it has. Let it rest a moment to swap back.\nDiscrete: every click of the wheel is a swap."),
         this.toggle("Toggle scope", s.toggleAds, (v) => (s.toggleAds = v), "Right click scopes in and out, so you don't have to hold it."), this.toggle("System pointer speed", s.systemMouse, (v) => { s.systemMouse = v; g.input.raw = !v; }, "Uses the pointer speed and acceleration set in your computer's settings. Off, the game reads your mouse directly."), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)), this.keys()],
       graphics: () => [this.graphics(), this.toggle("FPS counter", s.fps, (v) => (s.fps = v))],
-      sound: () => [this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.sounds()],
+      sound: () => [this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.songs(), this.sounds()],
     };
     d.append(...parts[this.part]()); return d;
   }
@@ -353,6 +355,17 @@ export class Menu {
     const first = h("p", "measured", "Costliest first"); first.append(info(measuredOn(), "the costs"));
     const costs = costliest(); d.append(first, ...GROUPS.flatMap((name) => [h("h3", "", name), ...costs.filter(({ id }) => CONTROLS[id].group === name).map(({ id, size, says }) => { const { label, note, levels } = CONTROLS[id], f = this.choice(`${label} <small${size === "Big cost" ? ' class="big"' : ""}>${size}</small>`, levels.map(([name], i) => ({ v: String(i), label: name })), String(s.graphics[id]), (v) => (s.auto ? pin({ ...s.pins, [id]: +v }) : set({ ...s.graphics, [id]: +v })), `${note}\n${says}`); f.classList.add("dial");
       if (s.auto && id in s.pins) f.append(button("link", "Let Auto pick", () => { const { [id]: _, ...rest } = s.pins; pin(rest); this.save(); this.click(); this.render(); })); return f; })]));
+    return d;
+  }
+  /** The player's own songs, which play in place of the built-in score. */
+  private songs() {
+    const m = this.game.audio.mine, a = this.game.audio, d = h("div", "own songs", "<h3>Your music</h3>"), say = h("p"), pick = document.createElement("input"); pick.type = "file"; pick.accept = "audio/*,.mp3,.ogg,.webm,.m4a,.wav"; pick.multiple = true; pick.hidden = true;
+    d.querySelector("h3")!.append(info("Load songs from your computer, such as NCS downloads. They stay in this browser and are never uploaded.", "your music"));
+    const attempt = async (f: () => Promise<unknown>) => { try { await f(); a.remix(); this.render(); } catch (e) { say.textContent = (e as Error).message; } };
+    pick.onchange = () => { const files = [...(pick.files ?? [])]; void attempt(async () => { if (!(await m.add(files))) throw new Error("Those aren't songs this browser can play."); }); };
+    d.append(this.toggle("Play my music instead", m.on, (v) => { m.on = v; a.remix(); }, "While it's on, your songs play on a shuffle in place of the game's music. Nothing plays if you haven't added any."), say);
+    for (const s of m.songs) { const row = h("div"), name = h("small"); name.textContent = s.name; row.append(name, button("link", "Remove", () => void attempt(() => m.remove(s.id)))); d.append(row); }
+    d.append(button("link", m.songs.length ? "Add more songs" : "Add songs", () => pick.click()), pick); if (m.songs.length) d.append(button("link", "Remove all", () => void attempt(() => m.clear())));
     return d;
   }
   private sounds() {
@@ -454,15 +467,15 @@ export class Menu {
     d.append(back, h("h2", "", title), ...body); if (this.trouble) d.append(h("p", "trouble", this.trouble)); if (foot) { foot.classList.add("sticky"); d.append(foot); } return d;
   }
   /** What a match against bots will be, in a line. */
-  private summary() { const s = this.s; if (this.against === "zombies") return `Zombies · ${cardOf(HOME)?.name ?? ""}`; return `${AGAINST[this.against]} · ${DIFFICULTY[levelOf({ ...s, mode: this.against })].name} · ${cardOf(s.map)?.name ?? ""}`; }
+  private summary() { const s = this.s; if (this.against === "zombies") return `Zombies · ${cardOf(HOME)?.name ?? ""}`; return `${AGAINST[this.against]} · ${DIFFICULTY[s.difficulty].name} · ${cardOf(s.map)?.name ?? ""}`; }
   private bots(): [string, HTMLElement[], HTMLElement] {
-    const s = this.s, rated = this.account.user && this.account.rating && this.account.rating.rd <= PLACED ? this.account.rating : null, mine = rated ? levelForRating(rated.r) : null;
-    const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", zombies: `Hold the castle on ${cardOf(HOME)?.name ?? "the map"} against the dead. They come in waves, faster every time, and the run ends when they get you. See how long you last.`, watch: "Two full squads of bots go at it and you just watch, through one's eyes or over their shoulder, like a stream. Nobody can see you and nothing counts." };
+    const s = this.s, rated = this.account.user && this.account.rating && this.account.rating.rd <= PLACED ? this.account.rating : null, mine = rated ? levelForRating(rated.r) : null, sum = h("span", "sum", this.summary());
+    const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", zombies: `Hold the castle on ${cardOf(HOME)?.name ?? "the map"} against the dead. They come in waves, faster every time, and the run ends when they get you. See how long you last.` };
     const mode = this.choice("Match", (Object.keys(AGAINST) as Against[]).map((v) => ({ v, label: AGAINST[v], note: notes[v] })), this.against, (v) => { const was = this.against; this.against = v; if ((v === "zombies") !== (was === "zombies")) this.render(); }); mode.classList.add("kinds");
     if (this.against === "zombies") { const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), h("span", "sum", this.summary())); return ["Against bots", [mode], foot]; }
-    const bots = this.choice("How good they are", LEVELS.map((d) => ({ v: d, label: `${DIFFICULTY[d].name}${d === mine ? '<em class="yours">your rank</em>' : ""}`, note: DIFFICULTY[d].blurb })), levelOf({ ...s, mode: this.against }), (v) => { if (this.against === "watch") s.watch = v; else s.difficulty = v; }); bots.classList.add("levels"); bots.querySelector("legend")!.append(lineupMark());
+    const bots = levelPicker("How good they are", s.difficulty, mine, (v) => { s.difficulty = v; this.save(); this.notch(v); sum.textContent = this.summary(); });
     this.maps.show(s.map); if (connected()) this.maps.away(null); else void kept(CATALOGUE.map((m) => m.id)).then((r) => { if (this.game.world) r.add(this.game.world.def.id); this.maps.away(r); });
-    const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), h("span", "sum", this.summary()), button("link", "Look around", () => void this.look())); return ["Against bots", [mode, bots, this.maps.root], foot];
+    const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), sum, button("link", "Look around", () => void this.look())); return ["Against bots", [mode, bots, this.maps.root], foot];
   }
   private ranked(): [string, HTMLElement[], HTMLElement] {
     const a = this.account, card = h("div", "standing", hex(a, "big")), warm = h("p", "warm", "Warm up first? "); card.append(ladder(a, () => { this.click(); this.go("account"); }));

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import cues from "./cues.json";
 import { NEAR, OCCLUDE_FROM, bend, ringBeside, shade, travel } from "./acoustics";
 import { Places, type Emitter } from "./ambience";
+import { MyMusic } from "./mymusic";
 import { forget, keep, kept, level, measureBuffer, SLOTS, type Own, type Slot } from "./own";
 import type { Leg } from "../game/bells";
 import { CLIP_SHUT, dress, IR_NAMES, Probe, rig, rooms, SOME_WALLS, spaceOfBed, SPACES, type Cast, type IrName, type Space, type Walls } from "./space";
@@ -58,6 +59,10 @@ export class Audio {
   private space: Space = SPACES.souk; private shut = 0; private walls: Walls = SOME_WALLS; private irs = new Map<IrName, AudioBuffer>(); private asked: Promise<Map<IrName, AudioBuffer>> | null = null; private cast: Cast | null = null; private probe = new Probe();
 
   constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
+
+  /** the player's own songs, which take the place of the built-in score while they're on */ readonly mine = new MyMusic();
+  /** Applies a change to the player's music at once, whatever the score was playing. */
+  remix() { if (this.wanted.music) this.playMusic(this.wanted.music); }
 
   private loaded: Promise<void> | null = null;
   start() { void this.ctx?.resume(); return (this.loaded ??= this.open()); }
@@ -132,7 +137,7 @@ export class Audio {
   }
   private stream(name: string, bus: GainNode, fade: number, level = 1) { const c = this.ctx!, el = new window.Audio(file(`/audio/${name}.webm`)); el.loop = true; const g = gain(c, 0); g.gain.setTargetAtTime(level, c.currentTime, fade); c.createMediaElementSource(el).connect(g).connect(bus); void el.play().catch(() => {}); return { el, gain: g, name }; }
   private drop(t: { el: HTMLAudioElement; gain: GainNode } | null, fade: number) { if (!t || !this.ctx) return; t.gain.gain.cancelScheduledValues(this.ctx.currentTime); t.gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade); setTimeout(() => { t.el.pause(); t.el.removeAttribute("src"); t.gain.disconnect(); }, fade * 5000); }
-  playMusic(name: string) { this.wanted.music = name; if (!this.ctx || this.track?.name === name) return; this.drop(this.track, 0.6); this.track = this.stream(name, this.musicBus, 1.2); }
+  playMusic(name: string) { this.wanted.music = name; if (!this.ctx) return; if (this.mine.active) { this.drop(this.track, 0.6); this.track = null; this.mine.play(this.ctx, this.musicBus); return; } this.mine.stop(); if (this.track?.name === name) return; this.drop(this.track, 0.6); this.track = this.stream(name, this.musicBus, 1.2); }
   playBed(name: string | null) { this.wanted.bed = name; if (this.away) name = null; if (!this.ctx || (this.bed?.name ?? null) === name) return; this.drop(this.bed, 0.6); this.bed = name === null ? null : this.stream(name, this.desk.bed, 0.8, BED); }
   /** The places in this map that sound from where they are; an empty list, or none, is the flat bed alone. */
   ambience(list: readonly Emitter[]) { this.wanted.places = list; if (this.ctx) (this.places ??= new Places(this.ctx, this.desk.world)).set(this.away ? [] : list); }
