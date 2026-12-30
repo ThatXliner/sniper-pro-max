@@ -3,7 +3,7 @@ import type { Block } from "../engine/world";
 import { LAYER, NOISE_GLSL, lit } from "../engine/lighting";
 import { seen } from "../engine/water";
 import type { Fx } from "./fx";
-import { WALL, grown, lift, middle, since, stand, type Part, type Plan } from "./wall";
+import { WALL, grown, middle, since, stand, type Part, type Plan } from "./wall";
 
 const MOST = 48, WHOLE = new THREE.Color(0xa8d8f6), PALE = new THREE.Color(0xdcefff), WORN = new THREE.Color(0xf4fbff);
 /** One block of ice, a metre each way and standing on the origin: rough sides and a broken top, so a row of them doesn't look poured. */
@@ -135,11 +135,34 @@ export type Body = { pos: THREE.Vector3; alive: boolean; head(out: THREE.Vector3
 /** Whose eyes the walls are seen through: their side, which sees through its own walls, where they look from and who else is about. */
 export interface Viewer { team: number; eye: THREE.Vector3; bodies: Iterable<Body> }
 
-/** What Shift's walls look like. It keeps nothing: each frame it's handed the parts that stand and the plan being chosen, and draws those. */
+/** One crystal, a metre tall and one across: six sides that taper, and a point off to one side. */
+function crystal() {
+  const g = new THREE.CylinderGeometry(0.36, 0.5, 0.72, 6, 1, true).translate(0, 0.36, 0), tip = new THREE.CylinderGeometry(0, 0.36, 0.28, 6, 1, true).translate(0, 0.86, 0), p = tip.attributes.position!; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0.99) p.setX(i, 0.16);
+  const both = [g, tip].map((o) => o.toNonIndexed()), flat = new THREE.BufferGeometry(); for (const n of ["position", "normal"] as const) flat.setAttribute(n, new THREE.Float32BufferAttribute(both.flatMap((o) => [...o.attributes[n]!.array]), 3)); flat.computeVertexNormals(); return flat;
+}
+const chance = (a: number, b: number, c: number) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5; return s - Math.floor(s); };
+/** The crystals a part is drawn up on come in three waves, each taller than the last: how many, seconds until they start and the share of its height they reach. The ice fills in behind them. */
+const WAVES = [[4, 0, 0.5], [4, 0.1, 0.86], [3, 0.24, 1.12]] as const, CROWD = 11, /** seconds a crystal takes to come up */ STAB = 0.17, /** seconds until the last of them has sunk into the wall */ SUNK = WALL.rise + 0.25;
+/** Frost on the ground: seconds it stays, how deep a strip it's drawn on, and how far past the ends of the wall it goes, in metres. */
+const RIME = { life: 2.6, deep: 3, past: 1 };
+/** Frost running out over the ground from under the middle of the wall. `vColor` carries how far along the wall the strip's middle is, seconds since the wall was called up, and how wide the strip is. */
+const CREEP = /* glsl */ `{ float along = vColor.r + vSpmObj.x * vColor.b, across = vSpmObj.z * ${RIME.deep.toFixed(1)}, t = vColor.g, out1 = 1.0 - pow( 1.0 - clamp( t / 0.45, 0.0, 1.0 ), 2.0 );
+  float d = length( vec2( max( abs( along ) - 3.7 * out1, 0.0 ), across ) ), reach = 0.35 + 0.75 * out1 + 0.12 * clamp( t, 0.0, 1.0 );
+  /* it grows in feathers: a net of ridges, finer ones off the coarse ones */
+  float big = 1.0 - 2.0 * abs( spmNoise( vSpmPos * 2.6 ) - 0.5 ), fine = 1.0 - 2.0 * abs( spmNoise( vSpmPos * 9.0 + 4.0 ) - 0.5 ), grain = spmNoise( vSpmPos * 40.0 );
+  float lies = reach - d + ( big - 0.75 ) * 0.7 + ( fine - 0.7 ) * 0.28, rim = smoothstep( 0.22, 0.02, lies );
+  diffuseColor.rgb = mix( vec3( 0.72, 0.87, 0.98 ), vec3( 0.95, 0.985, 1.0 ), max( rim, fine * grain ) );
+  diffuseColor.a = smoothstep( 0.0, 0.07, lies ) * ( 0.3 + 0.35 * fine * fine + 0.2 * grain + 0.3 * rim ) * ( 1.0 - smoothstep( 1.2, ${RIME.life.toFixed(1)}, t ) ); if ( diffuseColor.a < 0.004 ) discard; }`;
+function rimeMaterial() {
+  const m = lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), "prop"), base = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => { base.call(m, s, r); s.fragmentShader = s.fragmentShader.replace("#include <color_fragment>", CREEP); }; m.customProgramCacheKey = () => `rime${key}`; return m;
+}
+
+/** What Wall's ice looks like. It keeps nothing: each frame it's handed the parts that stand and the plan being chosen, and draws those. */
 export class Ice {
-  readonly group = new THREE.Group(); private solid: THREE.InstancedMesh; private clear: THREE.InstancedMesh; private shapes: THREE.InstancedMesh; private ghost: THREE.InstancedMesh; private glow = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+  readonly group = new THREE.Group(); private solid: THREE.InstancedMesh; private clear: THREE.InstancedMesh; private shapes: THREE.InstancedMesh; private ghost: THREE.InstancedMesh; private spires: THREE.InstancedMesh; private rime: THREE.InstancedMesh; private glow = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
   private body = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); private soft = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4); private join = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 4), 4);
-  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private c = new THREE.Color(); private a = new THREE.Vector3(); private b = new THREE.Vector3(); private x = new THREE.Vector3(); private z = new THREE.Vector3();
+  private m = new THREE.Matrix4(); private q = new THREE.Quaternion(); private c = new THREE.Color(); private a = new THREE.Vector3(); private b = new THREE.Vector3(); private x = new THREE.Vector3(); private z = new THREE.Vector3(); private e = new THREE.Euler(); private turn = new THREE.Quaternion();
   constructor() {
     const geo = slab(), ice = lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.16, metalness: 0, emissive: 0x2c6f9e, emissiveIntensity: 0.5 }), "prop", { extraFragment: VEINS });
     const glass = sheet(lit(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.03, metalness: 0, emissive: 0x2c6f9e, emissiveIntensity: 0.25, transparent: true, premultipliedAlpha: true, depthWrite: false, ...MARKS }), "prop", { extraFragment: CLEAR }));
@@ -148,10 +171,22 @@ export class Ice {
     // tinted first, then drawn over: two passes of the same box, in that order
     pane.clearGroups(); pane.addGroup(0, Infinity, 0); pane.addGroup(0, Infinity, 1);
     this.solid = new THREE.InstancedMesh(geo, ice, MOST); this.clear = new THREE.InstancedMesh(pane, [tintMaterial(), glass], MOST); this.shapes = new THREE.InstancedMesh(quad, shapeMaterial(), MOST); this.ghost = new THREE.InstancedMesh(geo, this.glow, WALL.parts); this.solid.layers.enable(LAYER.dynShadow); this.ghost.renderOrder = 4;
-    for (const m of [this.solid, this.clear, this.shapes, this.ghost]) { m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } for (const m of [this.solid, this.clear]) m.setColorAt(0, WHOLE); this.group.add(this.solid, this.clear, this.shapes, this.ghost);
+    this.spires = new THREE.InstancedMesh(crystal(), ice, MOST * CROWD); this.rime = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), rimeMaterial(), MOST); this.spires.layers.enable(LAYER.dynShadow); this.rime.renderOrder = -1;
+    for (const m of [this.solid, this.clear, this.shapes, this.ghost, this.spires, this.rime]) { m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); } for (const m of [this.solid, this.clear, this.spires, this.rime]) m.setColorAt(0, WHOLE); this.group.add(this.rime, this.solid, this.clear, this.spires, this.shapes, this.ghost);
   }
-  /** @param over how much taller than its block it's drawn @param thin how much narrower */
-  private put(mesh: THREE.InstancedMesh, i: number, b: Block, over = 1, thin = 1) { mesh.setMatrixAt(i, this.m.compose(new THREE.Vector3(b.x, b.y, b.z), this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-b.uz, b.ux)), new THREE.Vector3(b.wide * 2 * thin, b.tall * over, b.deep * 2 * thin))); }
+  private put(mesh: THREE.InstancedMesh, i: number, b: Block) { mesh.setMatrixAt(i, this.m.compose(new THREE.Vector3(b.x, b.y, b.z), this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-b.uz, b.ux)), new THREE.Vector3(b.wide * 2, b.tall, b.deep * 2))); }
+  /** The crystals part `i` comes up on, `s` seconds after it started. Each stabs up past the top of the ice, which then closes over it. Returns how many there are now. */
+  private grow(b: Block, i: number, s: number, full: number, roof: number, n: number) {
+    const yaw = Math.atan2(-b.uz, b.ux), size = b.wide / WALL.wide; let k = 0;
+    for (const [count, start, reach] of WAVES) for (let c = 0; c < count; c++, k++) {
+      const r = (q: number) => chance(k + 1, i + 1, q), at = s - start - r(1) * 0.07; if (at <= 0) continue; const top = Math.min(roof, full * reach * (0.86 + 0.2 * r(2))), u = Math.min(1, at / STAB) - 1, up = top * (1 + 1.9 * u ** 3 + 0.9 * u ** 2);
+      // once the ice is up to its point it's part of the wall
+      const gone = Math.max(THREE.MathUtils.smoothstep(b.tall, top * 0.88, top * 1.06), THREE.MathUtils.smoothstep(s, WALL.rise - 0.16, SUNK)); if (gone >= 1) continue;
+      const x = (((c + 0.2 + 0.6 * r(3)) / count) * 2 - 1) * b.wide, z = (r(4) - 0.5) * b.deep * 0.9, wide = (0.34 + 0.24 * r(5)) * size * (1 - gone) * Math.min(1, 0.4 + at / STAB);
+      this.q.setFromEuler(this.e.set((r(6) - 0.5) * 0.3 + z * 0.35, yaw, (0.5 - r(7)) * 0.34, "YXZ")).multiply(this.turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, r(8) * 6.28));
+      this.spires.setMatrixAt(n, this.m.compose(this.a.set(b.x + b.ux * x - b.uz * z, b.y - 0.04, b.z + b.uz * x + b.ux * z), this.q, this.b.set(wide, up * (1 - 0.25 * gone), wide))); this.spires.setColorAt(n++, this.c.copy(WHOLE).lerp(PALE, r(9) * 0.6).multiplyScalar(0.9 + 1.3 * Math.exp(-at * 7)));
+    } return n;
+  }
   /** Puts the shapes of whoever stands behind part `b` on the face of it `eye` sees. Returns how many shapes there are now. */
   private behind(b: Block, eye: THREE.Vector3, bodies: Iterable<Body>, n: number) {
     const z = this.z.set(-b.uz, 0, b.ux), out = (eye.x - b.x) * z.x + (eye.z - b.z) * z.z; if (Math.abs(out) <= FACE) return n; if (out < 0) z.negate(); const x = this.x.set(z.z, 0, -z.x), away = Math.abs(out);
@@ -166,29 +201,42 @@ export class Ice {
     }
     return n;
   }
-  /** @param walls each with how many seconds it has been up, and whose side it is @param tint the colour of whoever is choosing @param seen whose eyes it's all seen through. Without, every wall is frosted to them */
-  draw(walls: Iterable<{ t: number; parts: (Part | null)[]; team?: number }>, choosing: Plan | null, tint: THREE.Color, seen?: Viewer) {
-    let n = 0, m = 0, k = 0;
+  /** @param ground whether there's any under it for frost to run over @param walls each with how many seconds it has been up, and whose side it is @param tint the colour of whoever is choosing @param seen whose eyes it's all seen through. Without, every wall is frosted to them */
+  draw(walls: Iterable<{ t: number; parts: (Part | null)[]; team?: number }>, choosing: Plan | null, tint: THREE.Color, seen?: Viewer, ground = true) {
+    let n = 0, m = 0, k = 0, stabs = 0, strips = 0;
     for (const { t, parts, team } of walls) {
       const own = !!seen && team !== undefined && team === seen.team;
       parts.forEach((p, i) => {
-        const mesh = own ? this.clear : this.solid, j = own ? m : n; if (!p || j >= MOST) return; const up = grown(t, i), fresh = Math.exp(-Math.max(0, since(t, i)) * 4);
-        // lean and bright while it's shooting up, then it fills out, overshoots and dulls to plain ice
-        this.put(mesh, j, p.block, up > 0 ? lift(t, i) / up : 1, 1 - 0.3 * (1 - up)); mesh.setColorAt(j, this.c.copy(WORN).lerp(own ? PALE : WHOLE, Math.max(0, p.hp / WALL.hp)).multiplyScalar(1 + 1.6 * fresh));
+        const mesh = own ? this.clear : this.solid, j = own ? m : n; if (!p || j >= MOST) return; const s = since(t, i, parts.length), up = grown(t, i, parts.length), fresh = Math.exp(-Math.max(0, s) * 4), full = p.block.tall / Math.max(up, 0.01);
+        if (s <= 0) return; // its turn hasn't come
+        if (s < SUNK) stabs = this.grow(p.block, i, s, full, full < WALL.tall * (p.block.wide / WALL.wide) - 0.01 ? full : Infinity, stabs);
+        if (ground && t < RIME.life && strips < MOST) {
+          const b = p.block, end = i === 0 ? -1 : i === parts.length - 1 ? 1 : 0, wide = b.wide * 2 + (end ? RIME.past : 0), off = (end * RIME.past) / 2; this.rime.setColorAt(strips, this.c.setRGB((i - (parts.length - 1) / 2) * b.wide * 2 + off, t, wide));
+          this.rime.setMatrixAt(strips++, this.m.compose(this.a.set(b.x + b.ux * off, b.y + 0.012, b.z + b.uz * off), this.q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-b.uz, b.ux)), this.b.set(wide, 1, RIME.deep)));
+        }
+        // bright while it's coming up, then it dulls to plain ice
+        this.put(mesh, j, p.block); mesh.setColorAt(j, this.c.copy(WORN).lerp(own ? PALE : WHOLE, Math.max(0, p.hp / WALL.hp)).multiplyScalar(1 + 1.6 * fresh));
         if (own) { const b = p.block, by = (q: Part | null | undefined) => (q ? [q.block.y - b.y, q.block.y + q.block.tall - b.y] as const : [9, -9] as const); this.join.setXYZW(m++, ...by(parts[i - 1]), ...by(parts[i + 1])); } else n++;
         if (!own && seen && up >= 1) k = this.behind(p.block, seen.eye, seen.bodies, k);
       });
     }
-    for (const [mesh, count] of [[this.solid, n], [this.clear, m]] as const) { mesh.count = count; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; } this.join.needsUpdate = true;
+    for (const [mesh, count] of [[this.solid, n], [this.clear, m], [this.spires, stabs], [this.rime, strips]] as const) { mesh.count = count; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; } this.join.needsUpdate = true;
     this.shapes.count = k; this.shapes.instanceMatrix.needsUpdate = this.body.needsUpdate = this.soft.needsUpdate = true;
     n = 0; if (choosing) { this.glow.color.copy(tint); for (const p of stand(choosing, WALL.rise)) if (p) this.put(this.ghost, n++, p.block); } this.ghost.count = n; this.ghost.instanceMatrix.needsUpdate = true;
   }
 }
-/** A part of a wall bursting up out of the ground: the ground cracks open in a ring of frost and chips of it are thrown up with the ice. */
-export function burstUp(fx: Fx, b: Block) {
-  const foot = new THREE.Vector3(b.x, b.y + 0.1, b.z), r = () => Math.random() - 0.5; fx.puff(foot, 0xdff1ff, 14, 3.2, 0.5);
-  for (let i = 0; i < 18; i++) { const a = Math.random() * 6.28, s = 3 + Math.random() * 3; fx.emit({ pos: foot.clone().add(new THREE.Vector3(r() * b.wide * 2, 0, r() * b.deep * 2)), vel: new THREE.Vector3(Math.cos(a) * s, 0.4 + Math.random(), Math.sin(a) * s), color: 0xeef8ff, life: 0.6 + Math.random() * 0.6, size: 0.25, grow: 1.8, alpha: 0.35, drag: 4 }); }
-  for (let i = 0; i < 26; i++) fx.emit({ pos: foot.clone().add(new THREE.Vector3(r() * b.wide * 2, Math.random() * 0.4, r() * b.deep * 2)), vel: new THREE.Vector3(r() * 4, 6 + Math.random() * 7, r() * 4), color: i % 3 ? 0xd4ecff : 0xffffff, life: 0.6 + Math.random() * 0.6, size: 0.025 + Math.random() * 0.035, glow: 2.4, drag: 0.6, grav: 16, stretch: 0.02 });
+/** What comes off a wall between `was` and `now` seconds into going up: cold rolling out along the ground, glints drawn up out of it to where the ice is going, and chips thrown off the top as each wave of crystals breaks through. */
+export function growing(fx: Fx, parts: readonly (Part | null)[], was: number, now: number) {
+  if (was >= WALL.rise + 0.1) return; const r = () => Math.random() - 0.5;
+  parts.forEach((p, i) => {
+    if (!p) return; const b = p.block, a = since(was, i, parts.length), s = since(now, i, parts.length); if (s <= 0) return; const up = grown(now, i, parts.length), size = b.wide / WALL.wide, some = (each: number) => Math.floor((s - Math.max(a, 0)) * each + Math.random());
+    const at = (y: number, out = 1) => { const x = r() * 2 * b.wide, z = r() * 2 * b.deep * out; return new THREE.Vector3(b.x + b.ux * x - b.uz * z, b.y + y, b.z + b.uz * x + b.ux * z); }, side = (v: number) => { const k = (Math.random() < 0.5 ? -1 : 1) * v; return new THREE.Vector3(-b.uz * k, 0, b.ux * k); };
+    if (s < 0.45) for (let n = some(26); n > 0; n--) fx.emit({ pos: at(0.12), vel: side((1.6 + Math.random() * 2.2) * size).setY(0.25), color: 0xeaf5ff, life: 0.7 + Math.random() * 0.6, size: 0.24 * size, grow: 1.3 * size, alpha: 0.26, drag: 3.2 });
+    for (let n = up < 0.95 ? some(60) : 0; n > 0; n--) fx.emit({ pos: at(Math.random() * 0.2, 1.9), vel: new THREE.Vector3(r() * 0.5, (3 + Math.random() * 3.5) * size, r() * 0.5), color: n % 2 ? 0xbfe6ff : 0xffffff, life: 0.35 + Math.random() * 0.35, size: 0.014 + Math.random() * 0.016, glow: 2.6, drag: 1.4, stretch: 0.035 });
+    for (const [, start] of WAVES) if (a <= start && s > start) for (let n = 0; n < 9; n++) fx.emit({ pos: at(b.tall + 0.1), vel: side(Math.random() * 2).add(new THREE.Vector3(r() * 2.4, 2 + Math.random() * 3.2, r() * 2.4)), color: n % 3 ? 0xd4ecff : 0xffffff, life: 0.5 + Math.random() * 0.5, size: 0.022 + Math.random() * 0.03, glow: 2.2, drag: 0.6, grav: 14, stretch: 0.02 });
+    // the last of it: cold falling off the finished top
+    if (a < WALL.rise - 0.15 && s >= WALL.rise - 0.15) for (let n = 0; n < 7; n++) fx.emit({ pos: at(b.tall), vel: side(0.5 + Math.random() * 0.5).setY(-0.4), color: 0xeef8ff, life: 0.8 + Math.random() * 0.6, size: 0.22 * size, grow: 0.7 * size, alpha: 0.24, drag: 1.5, grav: 1.2 });
+  });
 }
 /** A part going to pieces where it stood: shards when it was shot down, and only a cold mist when its time was up. */
 export function shatter(fx: Fx, b: Block, shot: boolean) {

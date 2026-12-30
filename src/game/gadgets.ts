@@ -11,7 +11,7 @@ import { loadGear } from "./models";
 import { FADE, PULL, over, type Trip } from "./passage";
 import type { Shade } from "./shade";
 import { Smoke } from "./smoke";
-import { Ice, burstUp, shatter, type Body } from "./ice";
+import { Ice, growing, shatter, type Body } from "./ice";
 import { WALL, Walls, plan, spot, type Plan, type Wall } from "./wall";
 
 interface Can { kind: NadeId; mesh: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; /** seconds since the pin came out */ t: number; cooked: number; landed: boolean; n: number; /** set on a grenade somebody else threw */ key: string | null }
@@ -53,7 +53,7 @@ export class Gadgets {
   /** in the air or lying about */ cans: Can[] = []; /** where your rope ends, while it's out */ end: THREE.Vector3 | null = null; private smoke: Smoke; private thrown = 0; /** seconds since the last one left your hand */ private since = Infinity;
   private dots: THREE.InstancedMesh; private rope = new Rope();
   /** where you'd step out */ private spot = new THREE.Vector3(); private glow = new THREE.Color(); /** there's somewhere to step out */ private shown = false;
-  readonly walls: Walls; private ice = new Ice(); private raised = 0; /** who you are in a live game, so everyone calls your walls the same thing */ id = 0;
+  readonly walls: Walls; private ice = new Ice(); private raised = 0; /** seconds since you last called one up */ hauled = 9; /** who you are in a live game, so everyone calls your walls the same thing */ id = 0;
   /** the side of whoever raised the wall called `key`, yours being 0: theirs see and shoot through it. Alone, every wall is yours */ side: (key: string) => number | undefined = () => 0; /** who else is about, to show through frosted ice */ bodies: () => Iterable<Body> = () => [];
   private flying: { t: number; from: THREE.Vector3; to: THREE.Vector3 } | null = null;
   /** you stepped through the dark, from here */ onStep: (from: THREE.Vector3) => void = () => {};
@@ -110,13 +110,13 @@ export class Gadgets {
   /** Go to the marked spot, or put the wall up where it's marked. */
   go(p: Player) {
     const m = this.mark; if (!m || this.going) return;
-    if (m.to === "wall") { this.mark = null; if (!m.plan || !this.tool.use()) { this.onEvent("miss", p.pos); return; } this.running = WALL.life; const n = ++this.raised; this.wall(m.plan.at, m.plan.yaw, `${this.id}:${n}`); this.onWall(n, m.plan.at, m.plan.yaw); return; }
+    if (m.to === "wall") { this.mark = null; if (!m.plan || !this.tool.use()) { this.onEvent("miss", p.pos); return; } this.running = WALL.life; this.hauled = 0; const n = ++this.raised; this.wall(m.plan.at, m.plan.yaw, `${this.id}:${n}`); this.onWall(n, m.plan.at, m.plan.yaw); return; }
     if (!m.way || !this.tool.use()) { this.onEvent("miss", p.pos); return; }
     m.going = true; m.t = 0; this.trip = { s: 0, from: p.pos.clone(), to: m.way.to.clone(), cut: null }; for (const i of [0, 1] as const) this.stand(i, p); this.onEvent("fade", p.pos);
   }
   private stand(i: 0 | 1, p: Player) { this.shade?.stand(i, { dt: Infinity, pos: i ? this.trip!.to : this.trip!.from, yaw: p.yaw, pitch: THREE.MathUtils.clamp(p.pitch, -0.6, 0.6), vel: new THREE.Vector3(), crouch: THREE.MathUtils.clamp((1.78 - p.bodyHeight) / 0.78, 0, 1), aim: 0.35, recoil: 0, air: 0, flinch: 0 }); }
   /** Anybody's wall goes up, yours included. `age` and `gone` are for one that was standing before you got here. */
-  wall(at: THREE.Vector3, yaw: number, key: string, age = 0, gone = 0): Wall | null { const w = this.walls.raise(key, at, yaw, age, gone); if (!w || age) return w; for (const q of w.parts) if (q) burstUp(this.fx, q.block); this.onEvent("wall", at); return w; }
+  wall(at: THREE.Vector3, yaw: number, key: string, age = 0, gone = 0): Wall | null { const w = this.walls.raise(key, at, yaw, age, gone); if (!w || age) return w; this.onEvent("wall", at); return w; }
   private stepping(dt: number, p: Player) {
     const m = this.mark?.to === "step" ? this.mark : null, shown = this.shown; this.shown = !!m?.way; if (this.mark?.to === "wall") { const at = spot(this.world, p.eyePos(), p.dir()); this.mark.plan = at && plan(this.world.bare, at, Math.round(p.yaw * 1000) / 1000); }
     if (m) {
@@ -155,7 +155,7 @@ export class Gadgets {
   foreignBurst(key: string, kind: NadeId, at: THREE.Vector3) { this.cans = this.cans.filter((c) => { if (c.key !== key) return true; this.group.remove(c.mesh); return false; }); if (kind === "smoke") this.cloud(at); }
   cloud(at: THREE.Vector3, age = 0) { const c = this.smoke.add(at, age); if (!age) { this.fx.puff(c, 0xe8e8ea, 24, 5, 1); this.onEvent("pop", c); } }
   update(dt: number, p: Player, hand: THREE.Vector3) {
-    for (const k of Object.values(this.pockets)) k.tick(dt * this.quick); this.since += dt; this.running = Math.max(0, this.running - dt); // Reel gets a burst of swings, not a life in the air, so hooks wait for the ground
+    for (const k of Object.values(this.pockets)) k.tick(dt * this.quick); this.since += dt; this.hauled += dt; this.running = Math.max(0, this.running - dt); // Reel gets a burst of swings, not a life in the air, so hooks wait for the ground
     for (const c of this.charges.values()) if (c !== this.tool || (!this.running && (this.kind !== "grapple" || p.grounded))) c.tick(dt * this.quick);
     if (this.sipping !== null) { const was = this.sipping / DRINK.sip; this.sipping += dt; const now = this.sipping / DRINK.sip; for (const [at, e] of SIP) if (was < at && now >= at) this.onEvent(e, p.pos); if (now >= 1) { this.sipping = null; this.buzz = DRINK.lasts; } }
     this.buzz = Math.max(0, this.buzz - dt); p.haste = 1 + (DRINK.speed - 1) * this.rush; p.agile = 1 + (DRINK.agile - 1) * this.rush;
@@ -172,7 +172,7 @@ export class Gadgets {
       c.mesh.rotation.x += dt * c.spin.x; c.mesh.rotation.z += dt * c.spin.z;
       if (!done && c.t < 12) return true; this.group.remove(c.mesh); if (!c.key) this.burst(c.kind, c.mesh.position, c.cooked, c.n); return false;
     });
-    this.smoke.update(dt); this.walls.update(dt); this.ice.draw(this.walls.list, this.mark?.to === "wall" ? this.mark.plan : null, this.glow, { team: 0, eye: p.eyePos(), bodies: this.bodies() });
+    this.smoke.update(dt); this.walls.update(dt); for (const w of this.walls.list) growing(this.fx, w.parts, w.t - dt, w.t); this.ice.draw(this.walls.list, this.mark?.to === "wall" ? this.mark.plan : null, this.glow, { team: 0, eye: p.eyePos(), bodies: this.bodies() });
     let end: THREE.Vector3 | null = null;
     if (this.flying) { const f = this.flying, D = f.from.distanceTo(f.to); f.t += (dt * 130) / D; if (f.t >= 1) { this.flying = null; end = f.to; p.hook(f.to); this.onEvent("bite", f.to); this.fx.puff(f.to, 0xd9c4a5, 6, 1.4); } else end = f.from.clone().lerp(f.to, f.t); } else if (p.move.at === "hook") end = p.move.to;
     this.end = end; this.rope.put(hand, end);

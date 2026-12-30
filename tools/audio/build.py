@@ -345,11 +345,12 @@ park, sparks = head(pk(flt(Q(328864, 3.1, 1.6), 45))), pk(flt(Q(238955, 2.95, .9
 out("firework_burst", wet(mix(2, (park, 0, 1), (short(sub(140, 48, .5, .1), .12), 0, .55), (sparks * lvl(.95, [0, .15, .6, .95], [0, 1, .8, 0]), .3, .4)), STREET, .2), -8, 128, o=.3)
 glass = pk(flt(Q(448334, .06, .12), 500)); out("rocket_in", wet(mix(.45, (T(.2, .2) * lvl(.2, [0, .12, .2], [0, .5, 0]), 0, .35), (short(pitch(glass, .55), .05), .19, .9), (pitch(knock, 1.1), .19, .3)), room, .14), -18.5, 80)
 out("lighter", mix(.7, (pk(flt(Q(423777, .09, .14), 500)), 0, 1), (flare * lvl(len(flare) / SR, [0, .05, .3, .5, .6], [0, .7, .5, 0, 0]), .12, .5)), -19, 80)
-# Shift's wall is ice, all of it recordings at the speed they were made: cracked by hand as it comes up, struck with a stone and with more ice, and icicles knocked off a rock face when it goes
+# Wall's ice, all of it recordings at the speed they were made: cracked by hand as it comes up, struck with a stone and with more ice, and icicles knocked off a rock face when it goes
 ICE = lambda n, user: freesound(n, n // 1000, user, "ice")
 cracked, creak, stone, puddle, chunk, broke, icicles = (ICE(*q) for q in ((342546, 3562222), (169897, 27124), (591152, 11076342), (557110, 3921235), (668786, 2397507), (719973, 14083205), (677718, 1934171)))
-# it slams up, so it lands like a blow: ice struck with a stone and a real thud under it, then the cracking as it settles
-out("wall_rise", mix(1.45, (pk(stone), 0, .85), (pk(S(thud, .535, .5)), 0, .7), (pk(chunk), .03, .45), (pk(S(cracked, 3.95, 1.35)), .04, .75), (env(flt(pk(S(creak, 1.7, 1.2)), 120), (0, 0), (.1, 1), (.6, .6), (1.1, 0)), .02, .4)), -14, o=.25)
+# it's drawn up out of the ground over .8 s (WALL.rise), so it's heard growing: a crack as the ground gives, which is the warning, the ice straining and cracking louder as it climbs, and the weight of it landing as it stops
+crack = lambda a, d=.3: pk(S(cracked, a, d)); climb = pk(flt(S(creak, 8.35, .95), 110)); climb = climb * lvl(len(climb) / SR, [0, .1, .7, .95], [.6, .6, 1, 0])
+out("wall_rise", mix(1.6, (pk(chunk), 0, .75), (crack(4.02), 0, .6), (climb, .02, .7), (crack(1.33), .13, .5), (crack(2.53), .25, .6), (crack(4.53), .36, .65), (crack(1.88), .47, .7), (crack(4.02), .58, .8), (pk(stone), .72, .55), (pk(S(thud, .535, .5)), .72, .5), (crack(4.53, .55), .8, .4)), -14, o=.25)
 for i, x in enumerate((stone, S(puddle, .04, .5), chunk)): out(f"hit_ice{i + 1}", pk(flt(x, 90)), -19, 80, o=.08)
 out("wall_break", mix(1.5, (pk(broke), 0, .9), (pk(S(icicles, 2.28, 1.1)), .03, .6), (pk(S(icicles, 5.0, .9)), .35, .35)), -12, o=.4)
 out("wall_melt", mix(1.3, (pk(S(icicles, 7.42, 1.3)), 0, .8), (flt(pk(S(creak, 9.3, 1.2)), 200), .05, .3)), -21, 96, o=.5)

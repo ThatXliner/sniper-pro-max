@@ -1,16 +1,21 @@
 import * as THREE from "three";
 import type { Block, Collision } from "../engine/world";
+import { OUT, seg } from "./ease";
 
-/** Shift's wall: metres away it can go up, how many parts stand side by side, half the width and half the depth of one, how tall it gets, seconds until all of it stands and seconds it stands, and the damage one part takes before it breaks. */
-export const WALL = { reach: 10, parts: 4, wide: 1, deep: 0.5, tall: 3, rise: 0.6, life: 10, hp: 400 };
-/** Seconds the end parts come up after the middle ones. */
-const LAG = 0.08;
+/** Wall's ice: metres away it can go up, how many parts stand side by side, half the width and half the depth of one, how tall it gets, seconds until all of it stands and seconds it stands, and the damage one part takes before it breaks. */
+export const WALL = { reach: 10, parts: 4, wide: 1, deep: 0.5, tall: 3, rise: 0.8, life: 10, hp: 400 };
+/** Seconds the end parts start after the middle ones. */
+const LAG = 0.12;
 /** Seconds since part `i` started up. The middle ones go first and the ends after. */
-export const since = (t: number, i: number) => t - LAG * (Math.abs(i - (WALL.parts - 1) / 2) - 0.5);
-/** How far up part `i` looks `t` seconds after the wall went up. It slams past its full height and settles back, so it runs a little over 1. */
-export const lift = (t: number, i: number) => { const u = THREE.MathUtils.clamp(since(t, i) / (WALL.rise - LAG), 0, 1) - 1; return 1 + 2.7 * u ** 3 + 1.7 * u ** 2; };
-/** How far up part `i` stands, from 0 to 1. The ice you can see over the top of it is only for show. */
-export const grown = (t: number, i: number) => Math.min(1, lift(t, i));
+export const since = (t: number, i: number, parts: number = WALL.parts) => t - LAG * Math.max(0, Math.abs(i - (parts - 1) / 2) - 0.5);
+/** How far up part `i` stands, from 0 to 1. It's drawn up out of the ground, quick at first so it's cover soon. The crystals you can see over the top of it are only for show. */
+export const grown = (t: number, i: number, parts?: number) => 1 - (1 - THREE.MathUtils.clamp(since(t, i, parts) / (WALL.rise - LAG), 0, 1)) ** 1.6;
+/** Seconds the free hand spends drawing a wall up. */
+export const HAUL = 0.72;
+/** That hand `s` seconds after letting go of the key: how much of the arm is at it, how far the palm has rolled from down to up, and how far up it has drawn the ice. It dips first, as if to get hold of it. */
+export const haul = (s: number) => ({ w: s < HAUL + 0.25 ? seg(s, -0.01, 0.07) * (1 - seg(s, HAUL - 0.08, HAUL + 0.25)) : 0, roll: seg(s, 0.02, 0.2), up: seg(s, 0.08, HAUL - 0.14, OUT) - 0.14 * Math.sin(Math.PI * seg(s, 0, 0.16)) });
+/** Where that hand is, for somebody else watching them stand at `pos`. */
+export const beckon = (up: number, pos: THREE.Vector3, yaw: number) => new THREE.Vector3(-0.3, 0.85 + 0.95 * up, -0.5).applyAxisAngle(UP, yaw).add(pos);
 /** How far under where you're looking the ground may be. */
 export const FALL = 12;
 /** Where a wall goes: the middle of its foot, the way whoever raised it was facing, and for each part where it stands and how tall it can get there, or null where there's nothing to stand on. */

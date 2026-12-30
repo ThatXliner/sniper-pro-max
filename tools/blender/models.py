@@ -965,7 +965,7 @@ def soldier():
     for a in (-128, -64, 64, 128):
         c = torso(a, 1.05, .075); g(egg(c, (.052, .052, .052), "visor", 12), "hips"); g(rod((c[0], c[1], c[2] - .064), (c[0], c[1], c[2] - .012), .03, .06, "black", 10), "hips"); g(rod(torso(a, 1.02, .02), (c[0], c[1], c[2] - .04), .02, .02, "black", 6), "hips")
 
-    # ---- Shift: the heavy one. Plate on the shoulders, a cold plant on the back and a line from it to the fist that lays the wall
+    # ---- Wall: the heavy one. Plate on the shoulders, a cold plant on the back and a line from it to the fist that lays the wall
     kit[0] = "wall"
     shell([((0, -.012, 1.72), (0, -.01, 1.735), .13, .128), ((0, -.03, 1.63), (0, -.015, 1.7), .124, .127)], "helmet", ((0, .16, 1.655), (.19, .25, .046)), 1400)
     visor(((1.634, .104), (1.639, .112), (1.671, .112), (1.676, .104)), 62)

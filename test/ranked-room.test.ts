@@ -155,7 +155,7 @@ describe("the room checks what it's told in a ranked match", () => {
     const [p, q] = pair(20, true), t = start(); put(t.room, t.a.g, p); put(t.room, t.b.g, q); run(t.room, 0.1); const { c } = fire(t.room, t.a, p, q); expect(t.b.got.filter((m) => m.t === "shot").length).toBe(1);
     hit(t.room, t.a, t.b, c); expect(t.b.g.hp).toBe(100);
   });
-  test("a hit through Shift's own ice goes in, and one from the other side of it is dropped", () => {
+  test("a hit through Wall's own ice goes in, and one from the other side of it is dropped", () => {
     const { room, a, b, p, q } = fresh(8), mid = new THREE.Vector3(...p).lerp(new THREE.Vector3(...q), 0.5), yaw = Math.atan2(-(q[0] - p[0]), -(q[2] - p[2]));
     room.hear(a.g, { t: "wall", n: 1, p: [mid.x, mid.y, mid.z], yaw }); expect(b.last("wall")).toMatchObject({ id: a.g.id, n: 1 }); run(room, WALL.rise + 0.1);
     const back = fire(room, b, q, p); hit(room, b, a, back.c); expect(a.g.hp).toBe(100);

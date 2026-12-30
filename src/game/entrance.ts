@@ -3,14 +3,14 @@ import type { Fx } from "./fx";
 import type { Tool } from "./config";
 import { characterOf } from "./characters";
 import { Rope } from "./gadgets";
-import { Ice, burstUp, shatter } from "./ice";
+import { Ice, growing, shatter } from "./ice";
 import type { PoseInput, Rig } from "./rig";
-import { WALL, type Part } from "./wall";
+import { WALL, grown, type Part } from "./wall";
 
 /** How somebody stands `s` seconds into turning up: metres across the picture and up from their mark, radians turned from how they'll end up, and whatever else their body is doing. */
 export interface Arrival { across: number; up: number; turn: number; shown: boolean; pose: Partial<PoseInput> }
-/** Seconds: when Reel lets go of the rope, when the ice in front of Shift is up and when it breaks, and how far apart Sonar's rings are. */
-const LET_GO = 0.62, FROZEN = 0.3, BREAK = 0.48, RING = 0.2;
+/** Seconds: when Reel lets go of the rope, when the ice Wall raises in front of them breaks, and how far apart Sonar's rings are. */
+const LET_GO = 0.62, BREAK = 1.05, RING = 0.2;
 /** How long a rope Reel swings in on, in metres. */
 const LINE = 3.4;
 const out = (k: number) => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3, /** 1 at `at`, gone in about half a second */ dip = (s: number, at: number) => (s < at ? 0 : Math.exp(-6 * (s - at)));
@@ -37,8 +37,8 @@ export class Entrance {
       const hook = this.hook(mark); this.rope.put(rig.root.getObjectByName("handL")!.getWorldPosition(new THREE.Vector3()), s < LET_GO ? hook : null);
       if (at(LET_GO + 0.1)) fx.puff(mark, 0xd9c4a5, 12, 1.8, 0.2);
     } else if (tool === "wall") {
-      const parts: Part[] = s < BREAK ? [-1, 0, 1].map((i) => ({ hp: WALL.hp, block: this.piece(mark, side, to, i, Math.max(0.02, 2.2 * out(s / FROZEN))) })) : [];
-      this.ice.draw([{ t: s, parts }], null, new THREE.Color()); if (at(0)) for (const i of [-1, 0, 1]) burstUp(fx, this.piece(mark, side, to, i)); if (at(BREAK)) for (const i of [-1, 0, 1]) shatter(fx, this.piece(mark, side, to, i), true);
+      const parts: Part[] = s < BREAK ? [-1, 0, 1].map((i) => ({ hp: WALL.hp, block: this.piece(mark, side, to, i, Math.max(0.02, 2.2 * grown(s, i + 1, 3))) })) : [];
+      this.ice.draw([{ t: s, parts }], null, new THREE.Color(), undefined, false); growing(fx, parts, was, s); if (at(BREAK)) for (const i of [-1, 0, 1]) shatter(fx, this.piece(mark, side, to, i), true);
     } else if (tool === "pulse") {
       const mid = mark.clone().setY(mark.y + 1.25).addScaledVector(to, -0.45); for (let r = 0; r < 3; r++) if (at(r * RING)) for (let i = 0; i < 110; i++) { const y = (i / 110) * Math.PI * 2, d = side.clone().multiplyScalar(Math.cos(y)).setY(Math.sin(y)); fx.emit({ pos: mid.clone().addScaledVector(d, 0.2), vel: d.multiplyScalar(3.4), color: tint, life: 0.75, size: 0.05, glow: 2.4, drag: 0.5 }); }
     }

@@ -18,7 +18,7 @@ import { Film, frames } from "./director";
 import type { Lock } from "./flintlock";
 import { Fx } from "./fx";
 import { Rope } from "./gadgets";
-import { Ice, burstUp, shatter, type Body as Shape } from "./ice";
+import { Ice, growing, shatter, type Body as Shape } from "./ice";
 import { GONE as LEFT, Manner, THROW, grip } from "./manner";
 import { Mess } from "./mess";
 import { SIDES, dressActor, heldModel, loadGear, loadSoldier, type Kit } from "./models";
@@ -35,7 +35,7 @@ import { deaths, stances, standing, throwing, type Stance } from "./stance";
 import { ACTS, DOING, FLAG, FORMAT, MOVES, between, last, read, wrap, type Body, type Event, type Grip, type Me, type Roll, type Story } from "./tape";
 import { Stirs, onCloth } from "./stirs";
 import { ViewModel, type GunAct } from "./viewmodel";
-import { WALL, plan, stand, type Plan } from "./wall";
+import { HAUL, WALL, plan, stand, type Plan } from "./wall";
 
 /** Through your eyes, or from a camera that films you. */
 export type View = "eyes" | "film";
@@ -112,6 +112,7 @@ export class Replay {
   private *steps(to: number) {
     const { events } = this.story; while (this.t < to - 1e-9) {
       const dt = Math.min(STRIDE, to - this.t); this.t += dt; this.bodies(dt); this.you(dt); for (let e; (e = events[this.next]) && e.t <= this.t + 1e-6; this.next++) this.happen(e.op, e.args);
+      for (const w of this.story.walls) { const age = this.t - w.at; if (age > 0 && age - dt < WALL.rise + 0.1) growing(this.fx, this.parts(w, age), age - dt, age); }
       this.powder.update(dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.bells.update(dt); this.panes.update(dt); this.stirs.update(dt); this.fixtures.update(dt); this.loose.update(dt); this.cracks.update(dt); yield;
     }
     this.bodies(0); this.haze();
@@ -126,9 +127,8 @@ export class Replay {
   private happen(op: string, a: unknown[]) {
     const [who, what] = op.split(".") as [string, string], film = this.view === "film"; switch (op) {
       case "sound": case "run": this.onSound(this.late(heard(a), this.t)); return;
-      case "dip": this.onDip(a[0] as number, a[1] as number); return; case "can": case "shot": case "hit": case "kill": return;
+      case "dip": this.onDip(a[0] as number, a[1] as number); return; case "can": case "shot": case "hit": case "kill": case "gadgets.wall": return;
       case "gadgets.cloud": if (!a[1]) this.fx.puff(this.rise(a[0] as THREE.Vector3), 0xe8e8ea, 24, 5, 1); return;
-      case "gadgets.wall": if (!a[3]) for (const q of this.parts(this.wallOf(a[2] as string), WALL.rise)) if (q) burstUp(this.fx, q.block); return;
       case "stirs.round": this.stirs.round(...(a as [THREE.Vector3, THREE.Vector3])); return; case "stirs.blast": this.stirs.blast(...(a as [THREE.Vector3, number, number])); return;
       case "bells.strike": this.bells.strike(...(a as [number, THREE.Vector3, THREE.Vector3])); return;
       case "bells.brush": this.bells.brush(...(a as [number, THREE.Vector3])); return;
@@ -190,10 +190,12 @@ export class Replay {
     }
     const end = m.hx || m.hy || m.hz ? v(m.hx, m.hy, m.hz) : null; this.choosing = !film && m.sk === 3 ? plan(this.world.collision.bare, v(m.sx, m.sy, m.sz), m.yaw) : null; this.dark(m, h && this.guns.get(`me ${h.key}`), h?.key ?? "");
     if (h && h.key !== this.grip) { this.grip = h.key; const g = h.grip; if ("knife" in g) this.vm.wield(KNIVES.find((k) => k.id === g.knife)!); else this.busy = this.vm.equip(g.gun, g.paint, g.parts); }
-    const { w: pin, sip } = this.pin(); if (pin !== this.pinned) { this.pinned = pin; this.vm.pin((pin || null) as NadeId | "drink" | null); } this.vm.sip = sip; this.palm(pin);
+    const { w: pin, sip } = this.pin(); if (pin !== this.pinned) { this.pinned = pin; this.vm.pin((pin || null) as NadeId | "drink" | null); } this.vm.sip = sip; this.vm.calls = this.calls(m); this.palm(pin);
     if (!film && h) { this.look(m); this.vm.loaded = !!(m.flags & FLAG.loaded); this.vm.lock = { done: m.done, lit: !!(m.flags & FLAG.lit), rod: (["home", "barrel", "gone"] as Lock["rod"][])[m.rod]! }; const r = this.sight(h.grip, m); if (r) this.vm.update(dt, this.cam, this.legs(m), r, m.ads, this.act(m), { x: m.lookX, y: m.lookY }, !!(m.flags & FLAG.sprint), !!(m.flags & FLAG.hidden), m.cant); } else this.vm.root.visible = false;
     this.rope.put(film ? this.self.j.wrL : this.vm.offHand, end);
   }
+  /** What your free hand is doing about a wall: the one that went up the moment you stopped choosing was yours. */
+  private calls(m: Me): number | null { if (m.sk === 3) return 0; const w = this.story.walls.findLast((o) => o.at <= this.t && this.t - o.at < HAUL); return w && this.story.me.some((o) => o.sk === 3 && Math.abs(o.t - w.at) < 0.12) ? this.t - w.at : null; }
   /** The trip you're on at a moment, as it stood then. */
   private trip(t: number) { const p = under(this.trips, t); return p && tripOf(p, t); }
   private dark(m: Me, held: HeldModel | null | undefined, key: string) {

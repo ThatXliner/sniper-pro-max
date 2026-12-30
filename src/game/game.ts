@@ -67,7 +67,7 @@ import { Search, type Found } from "../net/search";
 import { Tethers } from "./tether";
 import { Vent } from "./vent";
 import { ViewModel, type Bench, type GunAct } from "./viewmodel";
-import { owner } from "./wall";
+import { HAUL, owner } from "./wall";
 import { FALL, found, frame } from "./deathcam";
 import { describe, tunedFor, tunerFor, type Autotune } from "../engine/autotune";
 import { Killcam } from "./killcam";
@@ -209,7 +209,7 @@ export class Game {
   /** Puts a character in front of the lens with your gun: in the map's own light on the front page, under the lamp on their own. */
   private stand(tool: Settings["tool"], lit: "actor" | "studio") {
     if (!this.soldier) return; const home = lit === "actor"; if (this.cast && (this.cast.tool !== tool || this.cast.lit !== lit)) this.dismiss();
-    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest, tool); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9, came: this.menuT }; if (!home) this.shades.group.visible = this.fx.group.visible = true; }
+    if (!this.cast) { const who = characterOf(tool), rig = new Rig(this.soldier); dressActor(rig.root, who.cloth, who.visor, lit, who.vest, tool); this.scene.add(rig.root, rig.gun); this.cast = { rig, tool, lit, armed: "", since: -9, came: this.menuT }; if (!home) this.shades.group.visible = this.fx.group.visible = this.entrance.group.visible = true; }
     const c = this.cast, held = this.primed, key = JSON.stringify(held); if (c.armed !== key) { c.since = c.armed ? this.menuT : -9; c.armed = key; void heldModel(held, lit).then((m) => { if (c.armed === key) c.rig.take(m); }); }
     const { cam, menuT: t } = this, f = this.aimDir(), up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.quaternion), side = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion), pos = cam.position.clone();
     // on the front page the frame cuts them off at the thigh, so nobody sees there's no floor
@@ -452,7 +452,7 @@ export class Game {
         const r = weaponOf(m.w); if (!r?.throws) return; const who = (id: number): Actor | null => (id === this.self.id ? this.self : this.squad.bots.find((b) => b.id === id) ?? null);
         if (by) { this.bullets.landed(by, v(m.p)); this.splat(r, by, v(m.p), v(m.n), who(m.on)); } if (r.throws.what === "firework") this.light(m.lit.flatMap((id) => who(id) ?? []), by ?? this.self, r.throws.glow);
       },
-      smoke: (at, age) => this.gadgets.cloud(at, age), wall: (key, at, yaw, age, gone) => this.gadgets.wall(at, yaw, key, age, gone), chip: (c) => { this.gadgets.walls.chip(c); }, pane: (i, p, push, old) => { if (old) this.panes.fell(i, p, push); else if (this.panes.whole(i)) this.panes.strike(i, p, push); },
+      smoke: (at, age) => this.gadgets.cloud(at, age), wall: (key, at, yaw, age, gone) => { const by = age ? null : this.squad.bots.find((b) => b.id === owner(key)); if (by) by.hauled = 0; this.gadgets.wall(at, yaw, key, age, gone); }, chip: (c) => { this.gadgets.walls.chip(c); }, pane: (i, p, push, old) => { if (old) this.panes.fell(i, p, push); else if (this.panes.whole(i)) this.panes.strike(i, p, push); },
       // heard from where they stand, which is also how a clip knows who went
       trip: (b, t, now) => { this.shades.show(b.rig, t, b.pos.y); if (now === "gone") this.audio.play("veil", { at: b.pos.clone(), gain: 1.1 }); else if (now === "here") this.audio.play("arrive", { at: b.pos.clone(), gain: 0.5 }); },
       away: () => { if (this.phase === "playing" && this.self.alive) this.spawn(); },
@@ -811,7 +811,7 @@ export class Game {
     const g = this.gadgets, i = this.input;
     for (const [key, kind] of [["nade", this.outfit.nade], ["smoke", this.outfit.smoke ? "smoke" : null]] as const) if (i.take(key) && kind && live && !g.busy && !this.cutting && (kind === "drink" ? g.drink(this.player) : g.pull(kind, this.player))) { this.did(kind); this.cookKey = key; if (this.act.kind === "reload") this.act = { kind: "idle" }; this.pendingBolt = 0; }
     if (g.cooking && live) { const t = g.cooking.t; if (!i.down.has(this.cookKey) && t > 0.17) { this.hear({ kind: "throw", cooked: t }); g.toss(this.player); } else if (NADES[g.cooking.kind].damage && Math.floor(t) !== Math.floor(this.cookedTo) && t >= 1) this.audio.play("tick", { bus: "ui", rate: 0.8 + t * 0.12, vary: 0 }); this.cookedTo = t; }
-    const held = g.cooking?.kind ?? (g.sipping === null ? null : "drink"); this.vm.pin(held); this.vm.sip = g.sipping === null ? -1 : g.sipping / DRINK.sip; this.reel.tape.pin(held);
+    const held = g.cooking?.kind ?? (g.sipping === null ? null : "drink"); this.vm.pin(held); this.vm.sip = g.sipping === null ? -1 : g.sipping / DRINK.sip; this.vm.calls = g.mark?.to === "wall" ? 0 : g.hauled < HAUL ? g.hauled : null; this.reel.tape.pin(held);
   }
   private cookedTo = 0;
   /** Puts in everybody else's left hand whatever they have hold of. */

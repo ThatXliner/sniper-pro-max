@@ -6,6 +6,7 @@ import { Credit } from "./credit";
 import type { Bullets } from "./bullets";
 import { choose, drillOf, scoped, type Drill } from "./arsenal";
 import { allows, ruled, strike, type Rules } from "../net/rules";
+import { beckon, haul } from "./wall";
 import { DIFFICULTY, FINAL, NADES, aims, earshot, blastAt, drawTime, fitted, own, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
 import { Focus, Past } from "./focus";
 import { AIMED, Recoil, aimed, bracing, kickOf, ledged, scatter, spreadOf, swayOf, swayed, zeroed, type Gait } from "./recoil";
@@ -64,6 +65,7 @@ export class Bot implements Actor {
   /** legs like yours, the same at every level. A puppet has none: somebody else's move it */ feet: Feet | null = null;
   /** nobody is playing, so it stands in for a person: another bot's rounds hit it as hard as they would you */ stands = false;
   /** what this room does to a gun, and to a hit on whoever's holding it */ ruled: (g: Rifle) => Rifle = (g) => g; strike: (h: Hit) => number = (h) => h.damage;
+  /** seconds since they last called up a wall of ice */ hauled = 9;
   constructor(readonly id: number, readonly name: string, readonly team: 0 | 1, readonly rig: Rig) { rig.setVisible(false); }
   /** What its body is doing, by the names in tape.ts. */
   get move(): MoveName { return this.feet ? this.feet.name : this.manner.slide > 0.5 ? "slide" : "ground"; }
@@ -115,8 +117,8 @@ export const tread = (speed: number, crouch: number) => (0.25 + 0.75 * Math.min(
 /** One frame of a living body: recoil, the pose and the sound of each foot as it comes down. */
 export function animate(b: Bot, dt: number, onStep: (b: Bot) => void, world?: Collision) {
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);
-  const m = b.manner; m.step(dt, b, b.gun, b.reload > 0 ? b.reload : b.puppet ? undefined : 0);
-  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, prone: b.feet ? +b.feet.body.prone : b.prone, tilt: m.tilt, climb: m.climb, reach: m.climb, rope: m.edge ? grip(m.edge, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at, n: m.n, broken: m.broken, braced: !!world && b.braced(world, dt) });
+  const m = b.manner; m.step(dt, b, b.gun, b.reload > 0 ? b.reload : b.puppet ? undefined : 0); b.hauled += dt; const h = haul(b.hauled);
+  b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, prone: b.feet ? +b.feet.body.prone : b.prone, tilt: m.tilt, climb: m.climb, reach: m.edge ? m.climb : h.w, rope: m.edge ? grip(m.edge, b.yaw) : h.w ? beckon(h.up, b.pos, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at, n: m.n, broken: m.broken, braced: !!world && b.braced(world, dt) });
   const before = b.phase; b.phase = b.rig.gait.phase; if (b.air < 0.5 && !(m.slide > 0.5 && (b.feet || b.puppet)) && Math.hypot(b.vel.x, b.vel.z) > 1.5 && (b.phase < before - 0.5 || (before < 0.5 && b.phase >= 0.5))) onStep(b);
 }
 /** One frame of a dead one: the body settles and the gun falls. */

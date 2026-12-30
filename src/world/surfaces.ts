@@ -120,7 +120,7 @@ export const SURFACES = def({
   plating: { tex: "plating", tile: 3.6, gain: 1.5, impact: "metal", soft: 0.1, weathered: 0.01 },
   stained: { tex: "stained", tile: 3.8, tint: 0xf0f4ff, gain: 1.15, impact: "metal", soft: 0.2, weathered: -0.1 },
   chequer: { tex: "tread", tile: 1.0, tint: 0xa8c4ff, gain: 1.6, impact: "metal", soft: 0.2, weathered: -0.02 },
-  // Shift's wall, which no map is built from. Nothing goes through it: it has to be shot down
+  // Wall's ice, which no map is built from. Nothing goes through it: it has to be shot down
   ice: { tex: "plaster", tile: 1, impact: "ice", soft: 0.002 },
   // the outdoors, for src/world/parts
   leaves: { tex: "leaves", tile: 1, gain: 1.05, rough: 0.72, impact: "cloth", soft: 5, doubleSide: true, leaf: true },
