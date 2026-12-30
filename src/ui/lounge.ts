@@ -42,7 +42,8 @@ export class Lounge {
   private who() {
     const r = this.r, n = this.live.roster.filter((s) => s.real).length, bots = r.sides.some((s) => s.bots), d = h("div", "lgwho");
     const top = h("div", "lgtop", `<h1>${this.owns ? "Your room" : "Private room"}</h1><output>${this.hooks.code()}</output>`); top.append(button("link", "Copy link", async () => { this.hooks.click(); try { await navigator.clipboard.writeText(`${location.origin}/?join=${this.hooks.code()}`); } catch { /* the code is on the screen */ } })); d.append(top, h("p", "sub", `${n} ${n === 1 ? "person" : "people"} in. ${bots ? "Bots fill the empty seats on the sides that want them." : "Empty seats stay empty."}${this.live.lobby ? "" : " A match is on."}`));
-    if (r.game === "zombies") { top.nextElementSibling!.textContent = `${n} ${n === 1 ? "person" : "people"} in. Everybody is on the same side.${this.live.lobby ? "" : " A run is on."}`; const box = h("div", "team ours", "<h3><span>Holding the castle</span></h3>"); for (const s of this.live.roster.filter((x) => x.real)) { const row = h("div", "p", `<span>${s.name.replace(/[<&]/g, "")}${s.id === this.live.id ? " (you)" : ""}</span>`); if (s.id === this.live.owner) row.append(h("em", "", "owner")); box.append(row); } d.append(box); return d; }
+    if (r.game === "zombies") { top.nextElementSibling!.textContent = `${n} ${n === 1 ? "person" : "people"} in. Everybody is on the same side.${this.live.lobby ? "" : " A run is on."}`; const last = this.live.ended, over = !this.live.lobby && this.live.rest > 0, t = Math.floor(last?.clock ?? 0), lasted = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; if (last && over) { top.firstElementChild!.textContent = `You lasted ${lasted}`; top.nextElementSibling!.textContent = last.wave > 1 ? `Into wave ${last.wave}, together.` : "The first wave got you."; } else if (last && this.live.lobby) top.nextElementSibling!.textContent += ` Last run: ${lasted}, into wave ${last.wave}.`;
+      const box = h("div", "team ours", "<h3><span>Holding the castle</span></h3>"); for (const s of this.live.roster.filter((x) => x.real)) { const row = h("div", "p", `<span>${s.name.replace(/[<&]/g, "")}${s.id === this.live.id ? " (you)" : ""}</span>`); if (s.id === this.live.owner) row.append(h("em", "", "owner")); box.append(row); } d.append(box); return d; }
     const teams = h("div", "teams"); for (const t of [0, 1] as const) teams.append(this.team(t)); d.append(teams); return d;
   }
   private team(t: Team) {
@@ -118,11 +119,11 @@ export class Lounge {
 
   // the bottom: what the one button does
   private foot() {
-    const f = h("div", "start"), l = this.live; let go: HTMLButtonElement;
-    if (!l.lobby && l.rest > 0) { go = button("solid", `Back in the lobby in ${Math.ceil(l.rest)}`, () => {}); go.disabled = true; f.append(go, h("p", "", "The match is over. Everyone comes back here.")); setTimeout(() => this.root.isConnected && this.update(), 500); }
-    else if (!l.lobby) { go = button("solid", "Join the match", () => this.hooks.join()); f.append(go, h("p", "", "A match is on. You take a seat on the smaller side.")); }
-    else if (l.owns) { const ok = !l.rules || playable(l.rules), map = cardOf(l.rules?.map ?? "")?.name; go = button("solid", l.ready ? "Start match" : `Getting ${map} ready`, () => { this.hooks.click(); this.hooks.start(); }); go.disabled = !ok || !l.ready; f.append(go, h("p", ok ? "" : "warn", ok ? "Rules lock when the match starts. You come back here after it ends." : "Allow at least one weapon to start.")); }
-    else { go = button("solid", "Waiting for the owner", () => {}); go.disabled = true; f.append(go, h("p", "", `The owner, ${this.live.roster.find((s) => s.id === l.owner)?.name ?? "who made the room"}, starts the match.`)); }
+    const f = h("div", "start"), l = this.live, zed = l.rules?.game === "zombies", what = zed ? "run" : "match"; let go: HTMLButtonElement;
+    if (!l.lobby && l.rest > 0) { go = button("solid", `Back in the lobby in ${Math.ceil(l.rest)}`, () => {}); go.disabled = true; f.append(go, h("p", "", `The ${what} is over. Everyone comes back here.`)); setTimeout(() => this.root.isConnected && this.update(), 500); }
+    else if (!l.lobby) { go = button("solid", `Join the ${what}`, () => this.hooks.join()); f.append(go, h("p", "", zed ? "A run is on. You come in beside everybody else." : "A match is on. You take a seat on the smaller side.")); }
+    else if (l.owns) { const ok = !l.rules || playable(l.rules), map = cardOf(l.rules?.map ?? "")?.name; go = button("solid", l.ready ? `Start ${what}` : `Getting ${map} ready`, () => { this.hooks.click(); this.hooks.start(); }); go.disabled = !ok || !l.ready; f.append(go, h("p", ok ? "" : "warn", ok ? `Rules lock when the ${what} starts. You come back here after it ends.` : "Allow at least one weapon to start.")); }
+    else { go = button("solid", "Waiting for the owner", () => {}); go.disabled = true; f.append(go, h("p", "", `The owner, ${this.live.roster.find((s) => s.id === l.owner)?.name ?? "who made the room"}, starts the ${what}.`)); }
     f.append(button("link", "Leave room", () => this.hooks.leave())); return f;
   }
 }

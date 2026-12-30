@@ -19,7 +19,7 @@ export interface Spot { joint: Joint; out: number; up: number; r: number }
 export interface Breed {
   name: string; hp: number; speed: [number, number]; /** how many times a soldier's size */ scale: number;
   /** the share of a hit that lands anywhere but a weak spot */ hide: number; /** the only places a hit lands in full, for a kind that has them */ spots?: readonly Spot[];
-  /** what its hands do to somebody in reach, and how often */ swipe?: { damage: number; every: number; reach: number };
+  /** how much wider than a soldier's its body is to hit */ bulk?: number; /** what its hands do to somebody in reach, and how often */ swipe?: { damage: number; every: number; reach: number };
   /** what it takes off a defence it's stopped at, each second */ pound: number;
   /** what it carries: it goes off at the first defence in its way, or beside one of you once nothing is, or when it dies, `fuse` seconds later. `breach` is what a defence right beside it loses */ blast?: { radius: number; damage: number; breach: number; fuse: number };
   /** what it's called when it kills you */ weapon: string; cloth: number; glow: number;
@@ -29,7 +29,7 @@ export const BREEDS: Record<ZombieKind, Breed> = {
   walker: { name: "Walker", hp: 100, speed: [1.7, 2.9], scale: 1, hide: 1, swipe: { damage: 34, every: 1.1, reach: 1.7 }, pound: 4, weapon: "Claws", cloth: 0x55604a, glow: 0x9dff6a },
   runner: { name: "Runner", hp: 60, speed: [3.6, 5.2], scale: 0.94, hide: 1, swipe: { damage: 22, every: 0.8, reach: 1.6 }, pound: 3, weapon: "Claws", cloth: 0x6a5a48, glow: 0xffe14a },
   bomber: { name: "Bomber", hp: 100, speed: [2.5, 3.7], scale: 1.05, hide: 1, pound: 0, blast: { radius: 7, damage: 170, breach: 360, fuse: 0.7 }, weapon: "Bomber", cloth: 0x5a3c34, glow: 0xff3b1f },
-  titan: { name: "Titan", hp: 1800, speed: [1.2, 1.7], scale: 1.9, hide: 0.06, spots: [{ joint: "chest", out: 0.19, up: 0.02, r: 0.15 }, { joint: "shL", out: 0, up: 0.13, r: 0.12 }, { joint: "shR", out: 0, up: 0.13, r: 0.12 }], swipe: { damage: 70, every: 1.6, reach: 2.6 }, pound: 60, weapon: "Titan", cloth: 0x2e3230, glow: 0xff7a1a },
+  titan: { name: "Titan", hp: 1800, speed: [1.2, 1.7], scale: 1.9, hide: 0.06, bulk: 1.5, spots: [{ joint: "chest", out: 0.19, up: 0.02, r: 0.15 }, { joint: "shL", out: 0, up: 0.13, r: 0.12 }, { joint: "shR", out: 0, up: 0.13, r: 0.12 }], swipe: { damage: 70, every: 1.6, reach: 2.6 }, pound: 60, weapon: "Titan", cloth: 0x2e3230, glow: 0xff7a1a },
 };
 /** Seconds a blast waits after the one that set it off, so a row of bombers goes up one after another. */
 const CHAIN = 0.14;
@@ -117,15 +117,15 @@ function guiseOf(kind: ZombieKind): Guise {
   return {
     // a big one is posed as a body of ordinary size in a world that much smaller, then drawn and measured that much bigger, so its feet stay where they tread
     pose(b, dt) {
-      const r = b.rig, lurch = Math.sin(b.phase * Math.PI * 2 + b.id) * 0.1; r.root.position.set(0, 0, 0); r.root.quaternion.identity(); r.root.scale.setScalar(s);
-      r.pose({ dt, pos: P.copy(b.pos).divideScalar(s), yaw: b.yaw, pitch: -0.32, vel: V.copy(b.vel).divideScalar(s), crouch: kind === "runner" ? 0.3 : 0.12, aim: 0, recoil: 0, air: 0, flinch: b.flinch, tilt: lurch }); r.grope(b.yaw, kind === "bomber" ? 0.55 : 0.9, lurch * 1.6, b.recoil);
+      const r = b.rig, own = (k: number) => { const x = Math.sin(b.id * 12.99 + k * 78.23) * 43758.55; return x - Math.floor(x); }, lurch = Math.sin(b.phase * Math.PI * 2 + b.id) * 0.1 + (own(1) - 0.5) * 0.16; r.root.position.set(0, 0, 0); r.root.quaternion.identity(); r.root.scale.setScalar(s);
+      r.pose({ dt, pos: P.copy(b.pos).divideScalar(s), yaw: b.yaw, pitch: -0.14 - 0.36 * own(2), vel: V.copy(b.vel).divideScalar(s), crouch: (kind === "runner" ? 0.22 : 0.02) + 0.2 * own(3), aim: 0, recoil: 0, air: 0, flinch: b.flinch, tilt: lurch }); r.grope(b.yaw, kind === "bomber" ? 0.55 : 0.68 + 0.27 * own(4), lurch * 1.6 + (own(5) - 0.5) * (kind === "bomber" ? 0 : 0.9), /* a titan's arms hang wide of what it has to hide */ breed.spots ? b.recoil * 1.7 - 1.15 : b.recoil, breed.spots ? 0.85 : undefined);
       b.phase = r.gait.phase; r.gun.visible = r.palm.visible = false; if (s !== 1) for (const n of JOINTS) r.j[n].multiplyScalar(s);
     },
     trace(b, a, c, slack) {
       const j = b.rig.j; if (segSeg(a, c, j.pelvis, j.head)[0] > 1.3 * s) return null;
       if (breed.spots) { spotsOf(b, breed, spots); let best: { zone: Zone; t: number; point: THREE.Vector3 } | null = null; breed.spots.forEach((p, i) => { const [d, t] = segSeg(a, c, spots[i]!, spots[i]!); if (d <= p.r * s + slack && (!best || t < best.t)) best = { zone: "head", t, point: a.clone().lerp(c, t) }; }); if (best) return best; }
       let hit: { zone: Zone; t: number; point: THREE.Vector3 } | null = null, rank = 9;
-      for (const [p, q, r, zone] of HITBOX) { const [d, t] = segSeg(a, c, j[p], j[q]); if (d > r * s + (zone === "head" ? slack : slack * 0.5)) continue; const k = breed.spots ? 2 : zone === "head" ? 0 : zone === "torso" ? 1 : 2; if (k < rank) { rank = k; hit = { zone: breed.spots ? "limb" : zone, t, point: a.clone().lerp(c, t) }; } }
+      for (const [p, q, r, zone] of HITBOX) { const [d, t] = segSeg(a, c, j[p], j[q]); if (d > r * s * (zone === "head" ? 1 : breed.bulk ?? 1) + (zone === "head" ? slack : slack * 0.5)) continue; const k = breed.spots ? 2 : zone === "head" ? 0 : zone === "torso" ? 1 : 2; if (k < rank) { rank = k; hit = { zone: breed.spots ? "limb" : zone, t, point: a.clone().lerp(c, t) }; } }
       return hit;
     },
     fall(b, h) { down.set(b, 0); b.vel.set(0, 0, 0); if (s === 1 || kind === "runner") b.rig.startRagdoll(new THREE.Vector3().addScaledVector(h.dir, h.zone === "head" ? 3 : 2).setY(h.zone === "head" ? 1.5 : 0.8), h.point, h.dir.clone().multiplyScalar(h.zone === "head" ? 12 : 8).setY(h.zone === "head" ? 2.4 : 1.3)); },

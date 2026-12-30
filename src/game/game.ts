@@ -51,7 +51,7 @@ import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
 import { canShoot, chambered, EARLY, loads, pour, POUR, SEAT, type Start } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { BREEDS, DIRECTOR, Defenses, Horde, REVIVE, baseOf, kindOf, turn, type HordeHooks, type ZombieKind } from "./zombies";
-import { Undead } from "./undead";
+import { Undead, lookOf } from "./undead";
 import { Player, type MoveEvent } from "./player";
 import { AS_MADE, eased, rushFor, speedOf, widen } from "./rush";
 import { DIPS, DRILL, lend, Tutorial, type Cue as Told, type Lesson, type Seen } from "./tutorial";
@@ -126,6 +126,8 @@ const blew = (by: ShotTags["by"]) => by === "blast" || by === "cooked" || by ===
 const SLOW = 4000;
 /** How much of a shot's own top end lands again on its first few milliseconds: the crack that puts a gun beside you and not down the street. */
 const CRACK = 2;
+/** Seconds between dying in a run of your own and its results. */
+const LAST_LOOK = 1.6;
 export class Game {
   readonly pipe: Pipeline; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(60, 1, 0.06, 1500);
   readonly audio = new Audio(); readonly input: Input; readonly hud = new Hud(); readonly reel: Reel; readonly vm = new ViewModel();
@@ -133,15 +135,15 @@ export class Game {
   onPhase: (p: Phase, r?: Result) => void = () => {}; /** the ranked queue you're in while you warm up, if you are */ search: Search | null = null; /** the queue found somebody, or stopped */ onSearch: () => void = () => {}; /** a match's tally is about to be thrown away */ onScore: (s: Score) => void = () => {}; /** a kill just earned XP */ onXp: () => void = () => {}; /** thrown out of a live game */ onLost: (why: string) => void = () => {};
   you = 0; them = 0; clock = 0; now = 0;
   /** the zombies of a run of your own, and what a run shows beyond the bodies. In a live run the server has the horde, and `wards` are its defences as it last said they stood */ private horde: Horde | null = null; private undead: Undead | null = null; private wards: Defenses | null = null; private zrigs: Rig[] = []; private looks = new Map<Rig, ZombieKind>();
-  /** in a live run: you're on the floor, you've bled out, and your hand is on somebody */ private down = false; private bled = false; private lifting = false;
+  /** seconds until a run you died in ends, so you see what got you */ private fallen = 0; /** in a live run: you're on the floor, you've bled out, and your hand is on somebody */ private down = false; private bled = false; /** seconds until you leave your body to watch the others */ private rise = 0; private lifting = false;
   /** Whether what's being played is zombies, on your own or in a room. */
   get zombies() { return this.mode === "zombies" || (!!this.live && this.live.rules?.game === "zombies"); }
   /** The bodies that are zombies just now. */
   private get dead() { return this.squad.bots.filter((b) => kindOf(b)); }
   /** Gives one of them its kind's colours. */
-  private attire(b: Bot, kind: ZombieKind) { if (this.looks.get(b.rig) === kind) return; this.looks.set(b.rig, kind); dressActor(b.rig.root, BREEDS[kind].cloth, BREEDS[kind].glow, "actor", undefined, "plain"); }
+  private attire(b: Bot, kind: ZombieKind) { if (this.looks.get(b.rig) === kind) return; this.looks.set(b.rig, kind); const { cloth, build } = lookOf(kind, this.zrigs.indexOf(b.rig)); dressActor(b.rig.root, cloth, BREEDS[kind].glow, "actor", undefined, build); }
   /** Puts away what a run of zombies stood up: its defences come out of the map. */
-  private endRun() { this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.hud.zombies(null); }
+  private endRun() { this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
   /** What the horde does that you see or hear. A live run is told the same things by the server. */
   private runHooks(): HordeHooks {
     return {
@@ -421,7 +423,7 @@ export class Game {
       step: (b) => { if (b.pos.distanceTo(this.ear) < 17) this.audio.play("step", { at: b.pos, gain: (this.foe(b.team) ? 1.5 : 0.6) * (b.real ? tread(Math.hypot(b.vel.x, b.vel.z), Math.max(b.crouch, b.prone)) : 1), vary: 0.09 }); },
       smoked: (a, b) => this.gadgets.blocks(a, b),
     }, spare = [this.rigs.slice(9), this.rigs.slice(0, 9)] as const;
-    if (zed && !this.zrigs.length) for (let i = 0; i < DIRECTOR.pool; i++) { const r = new Rig(this.soldier!); dressActor(r.root, BREEDS.walker.cloth, BREEDS.walker.glow, "actor", undefined, "plain"); this.looks.set(r, "walker"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); this.zrigs.push(r); }
+    if (zed && !this.zrigs.length) for (let i = 0; i < DIRECTOR.pool; i++) { const r = new Rig(this.soldier!); { const { cloth, build } = lookOf("walker", i); dressActor(r.root, cloth, BREEDS.walker.glow, "actor", undefined, build); }; this.looks.set(r, "walker"); r.setVisible(false); this.scene.add(r.root, r.gun, r.palm); this.zrigs.push(r); }
     // in a run of zombies the other side's bodies are theirs, and there are a good many more of them
     const horde = zed ? [...this.zrigs] : null, rig = (team: 0 | 1) => (horde && team === 1 ? horde : spare[team].length ? spare[team] : spare[1]).shift()!, free = (team: 0 | 1, r: Rig) => { (this.zrigs.includes(r) ? horde ?? [] : spare[team]).push(r); };
     for (const r of this.zrigs) r.setVisible(false);
@@ -484,7 +486,7 @@ export class Game {
         if (e.t === "boom") this.boomed(e.at, e.by); else if (e.t === "armed") this.fused(e.b); else if (e.t === "wave") this.waved(e.n); else if (e.t === "lull") this.hud.runText("Wave cleared");
         else if (e.t === "down") { if (e.you) { this.down = true; this.player.lay(true); this.lifting = false; this.self.hp = 0; this.gadgets.rest(); this.player.releaseHook(false); this.input.release("fire"); this.audio.play("die"); } else this.hud.runText(`${e.name} is down`); }
         else if (e.t === "up") { if (e.you) { this.down = false; this.player.lay(false); this.self.hp = REVIVE.hp; this.self.hitAt = this.now; this.audio.play("ready", { bus: "ui" }); } else this.hud.runText(`${e.name} is back up`); }
-        else if (e.you) { this.down = false; this.bled = true; this.self.alive = false; this.self.deaths++; this.hud.deadBy("<b>You bled out</b><span>Nobody reached you in time</span>"); this.audio.clarity(0.25); } else this.hud.runText(`${e.name} bled out`);
+        else if (e.you) { this.down = false; this.bled = true; this.player.lay(false); this.rise = 2.4; this.self.alive = false; this.self.deaths++; this.hud.deadBy("<b>You bled out</b><span>Nobody reached you in time</span>"); this.audio.clarity(0.25); } else this.hud.runText(`${e.name} bled out`);
       },
       hurt: (from, m) => { if (!this.self.alive) return; this.self.hp = m.hp; if (kindOf(from)) this.clawed(from); this.onHurt({ zone: m.head ? "head" : "torso", point: this.player.eyePos(), dir: new THREE.Vector3(), damage: m.damage, from, weapon: m.gun, distance: from.pos.distanceTo(this.player.pos), tags: noTags() }, true); },
       helped: (v, gun, kill, damage) => this.cheer(v, gun, kill, damage),
@@ -630,7 +632,7 @@ export class Game {
   /** What it says while you're dead: how long is left, then what to press. In the air it says how to fly. */
   private get outText() {
     const w = this.wait, k = (a: Action) => `<kbd>${this.key(a)}</kbd>`, how = this.fly.on ? `<i>${k("forward")}${k("left")}${k("back")}${k("right")}to fly, ${k("sprint")}for faster, ${k("fly")}to stop</i>` : this.mayFly ? `<i>${k("fly")}to look around</i>` : "";
-    if (!w.out || this.self.alive) return this.fly.on ? how : null; if (!w.ready) return this.atEase ? how : `Back in <b>${Math.ceil(w.left)}</b>${how}`;
+    if (!w.out || this.self.alive) return this.fly.on || this.bled ? how : null; if (!w.ready) return this.atEase ? how : `Back in <b>${Math.ceil(w.left)}</b>${how}`;
     const left = Math.max(0, Math.ceil(GRACE - w.gone)); return `${k(this.comeback)}to come back${how}${this.live && this.mode === "ranked" ? `<small>Stay out ${left} more ${left === 1 ? "second" : "seconds"} and you lose the match</small>` : ""}`;
   }
 
@@ -705,7 +707,7 @@ export class Game {
     this.gadgets.toss(this.player, true); this.gadgets.rest();
     const own = by === this.self; this.self.alive = false; this.self.deaths++; if (!own) by.kills++; this.score.died(); if (!own && !this.live) this.helped(this.self, by); this.killer = own ? null : by; this.diedAt = own ? null : this.reel.tape.now; if (!own) this.nemesis = by; this.wait.die(this.picking); this.offer(!this.fly.on); this.player.releaseHook(false); this.audio.play("die"); this.audio.clarity(0.25); this.input.release("fire");
     this.hud.deadBy(say); this.point(1, by, this.self, weapon, head, distance);
-    if (this.horde && this.phase === "playing") this.finish();
+    if (this.horde) this.fallen = LAST_LOOK;
   }
   /** Pays whoever hurt `v` before `killer` finished them: an assist, or a kill of their own when they did most of it. The feed and the match score stay the killer's. */
   private helped(v: Actor, killer: Actor) {
@@ -1170,6 +1172,7 @@ export class Game {
       if (this.diedAt !== null && this.wait.gone >= FALL) { const k = this.killer, rig = k && !k.human ? this.rigs.indexOf((k as Bot).rig) : -1, rad = THREE.MathUtils.degToRad; if (rig >= 0) void this.killcam.play(this.reel.tape, this.world!.def.id, { rig, at: this.diedAt, wide: Math.tan(rad(this.settings.view) / 2), glass: GLASS }).catch((e) => console.warn("killcam", e)); this.diedAt = null; } this.fallRoll += (0.9 * (1 - this.onKiller) - this.fallRoll) * (1 - Math.exp(-5 * dt));
       // you fall, then the camera gets up and zooms in on whoever did it, wherever they are, with them marked through anything in the way
       if (this.killer) { const widest = Math.tan(THREE.MathUtils.degToRad(this.cam.fov / 2)), eye = p.eyePos(), chest = this.killer.chest(new THREE.Vector3()), v = frame(eye, chest, widest), turn = 1 - Math.exp(-(4 + 14 * this.onKiller) * dt); p.yaw += Math.atan2(Math.sin(v.yaw - p.yaw), Math.cos(v.yaw - p.yaw)) * turn; p.pitch += (THREE.MathUtils.clamp(v.pitch, -1.54, 1.54) - p.pitch) * turn * this.onKiller; if (!this.fly.busy) { this.closeIn += ((this.world!.collision.clear(eye, chest) ? this.onKiller : 0) - this.closeIn) * (1 - Math.exp(-3 * dt)); this.cam.fov = THREE.MathUtils.radToDeg(2 * Math.atan(widest ** (1 - this.closeIn) * v.tan ** this.closeIn)); this.cam.updateProjectionMatrix(); } }
+      if (this.rise > 0 && (this.rise -= dt) <= 0 && this.mayFly) { this.hud.deadBy(null); this.cam.position.y += 2.5; if (!this.fly.on) this.takeOff(); }
       const jump = i.take("jump"), fire = i.take("fire"); if (this.picking && !this.fly.on) { this.slide(i.dx); const aimed = this.row[this.aimed]; if (fire && aimed !== undefined) this.choose(aimed); } /* a click in the air is somebody looking at something */ if (!this.bled && this.wait.step(dt, jump || (fire && !(flying && this.comeback === "jump")))) this.spawn(); else if (i.dx || i.dy || i.down.size) this.live?.here();
     }
     // whatever you just spawned with, not what you had when the frame began
@@ -1190,6 +1193,7 @@ export class Game {
   /** One frame of everything on the map that moves by itself. */
   private field(dt: number) {
     this.gadgets.update(dt, this.player, this.vm.offHand); this.powder.update(dt); this.squad.update(dt); this.palms();
+    if (this.fallen > 0 && (this.fallen -= dt) <= 0) { this.finish(); return; }
     if (this.wards && this.live?.run) this.live.run.wards.forEach((hp, n) => this.wards!.set(n, hp)); if (this.undead) { this.undead.update(dt, this.dead, kindOf); this.moan(dt); }
     for (const [key, f] of this.fizz) { f.t += dt; fly(this.world!.collision, f.pos, f.vel, dt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(this.ear) * 0.012, glow: 6 }); }
     this.bullets.update(dt); this.bells.stir(this.self, this.audio.sees!, true); for (const b of this.squad.bots) this.bells.stir(b, this.audio.sees!); this.bells.tread(this.self, this.squad.bots); this.bells.update(dt); if (this.tolled.length) this.shaken(); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); this.cracks.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
@@ -1254,7 +1258,7 @@ export class Game {
     this.hud.aim(r.tracker && this.slot !== 2 && this.ads > AIMED && this.act.kind !== "reload" && this.act.kind !== "draw" ? [aimMark(this.world!.collision, this.cam, eye, this.squad.enemies, this.self.team, r, 150 * (this.world!.def.wide?.reach ?? 1), (a, b) => this.powder.hides(a, b) || this.gadgets.blocks(a, b))].filter((m) => !!m) : [], this.cam);
     this.hud.update({ rifle: r, reach: this.world!.def.wide?.reach ?? 1, ads: this.ads, ...this.sight(), ammo: this.slot === 2 ? null : this.ammo[this.slot]!, faster: (this.slot === 2 && this.back === null ? r.move / this.outfit.guns[this.lastGun].gun.move : 1) - 1, mag: r.mag, stamina: p.stamina, cook: cook ? cook.t / NADES[cook.kind].fuse : 0, ...this.loading(r), through: sonar && sonar.power, swap: this.swap, hp: this.self.hp, most: this.live?.rules?.health ?? 100, you: this.you, them: this.them, goal: this.timeless ? Math.max(this.you, this.them, 1) : this.goal, clock, hurry: left <= FINAL.seconds, tools, buzz: g.buzz > 0 ? { left: g.buzz, share: g.buzz / DRINK.lasts } : null, /* nothing marked on the match goes over the kill playing again, only you */ ...this.overKill(markers), target: this.watching ? null : target, cam: this.cam, canHook: this.ads < 0.2 && this.gadgets.canHook(p), dot: this.settings.dot, chain: this.score.left(this.now) });
     this.hud.zombies(this.runShown()); if (this.down) screen.hurt = Math.max(screen.hurt, 0.75);
-    this.hud.out(this.bled ? null : this.outText, !this.self.alive); this.hud.guns(this.picking ? this.offerText : null, this.settings.loadouts, this.settings.pick, this.row, this.aiming ? this.aimed : -1);
+    this.hud.out(this.horde || this.rise > 0 ? null : this.outText, !this.self.alive); this.hud.guns(this.picking && !this.horde ? this.offerText : null, this.settings.loadouts, this.settings.pick, this.row, this.aiming ? this.aimed : -1);
     // every movement lesson shows your speed, and one about speed marks what to beat
     const lesson = this.tutorial?.over ? null : this.tutorial?.lesson, goal = this.tutorial?.goal;
     this.hud.pace(this.sandbox && (this.sandbox.set.speed || lesson?.group === "Movement") ? { now: p.speed, best: this.sandbox.best, last: this.sandbox.last, goal: goal ? { at: goal.at(p), say: goal.say } : null } : null);
