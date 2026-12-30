@@ -179,7 +179,7 @@ export class Room {
   private settle() {
     if (this.rest || !settled(this.rules, ...this.score, this.clock)) return;
     if (this.ranked) { this.conclude(this.match!.users[this.score[0] > this.score[1] ? 0 : 1], "score"); return; }
-    this.rest = this.loop ? BETWEEN : BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score, rest: this.rest }); for (const g of this.people) g.alive = false;
+    this.rest = this.loop ? BETWEEN : BREAK; this.bullets.clear(); this.tell({ t: "over", score: this.score, rest: this.rest }); this.tell({ t: "seats", seats: this.seats() }); for (const g of this.people) g.alive = false;
     if (this.loop) { this.ballots = new Ballots(this.ground.def.id); this.coming = null; this.vote(); }
   }
   private begin() { this.panes.clear(); this.rest = this.clock = this.quiet = 0; this.score = [0, 0]; for (const a of [...this.people, ...this.squad.bots]) a.kills = a.assists = a.deaths = 0; for (const g of this.people) { g.diedAt = -Infinity; g.paused = false; } this.tell({ t: "round" }); this.tell({ t: "seats", seats: this.seats() }); }

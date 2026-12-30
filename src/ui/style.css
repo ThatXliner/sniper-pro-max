@@ -314,7 +314,7 @@ kbd { font: 700 .82em/1 Archivo; border: 1.5px solid currentColor; border-radius
 .demo .keys { display: flex; flex-wrap: wrap; gap: 5px; } .demo kbd { margin: 0; font-size: 13px; opacity: .45; transition: background .08s, color .08s, opacity .08s; } .demo kbd.on { opacity: 1; background: var(--gold); border-color: var(--gold); color: var(--ink); }
 
 /* ---------- between public matches: results, the vote, the next map. The right-hand slot is the loadout card's */
-.between { --side: 27em; position: fixed; inset: 0; display: none; grid-template-columns: minmax(0, 1fr) var(--side); gap: clamp(20px, 3vw, 56px); padding: clamp(22px, 4.5vh, 48px) clamp(20px, 3.2vw, 56px); background: linear-gradient(90deg, #120e0af5 0, #120e0ae6 55%, #120e0ab3 100%); backdrop-filter: blur(8px) saturate(.85); z-index: 5; }
+.between { --side: 27em; position: fixed; inset: 0; display: none; grid-template-columns: minmax(0, 1fr) var(--side); gap: clamp(20px, 3vw, 56px); padding: clamp(22px, 4.5vh, 48px) clamp(20px, 3.2vw, 56px); background: linear-gradient(90deg, #120e0af7 0, #120e0aeb 55%, #120e0ad9 100%); backdrop-filter: blur(8px) saturate(.85); z-index: 5; }
 .between.on { display: grid; animation: bw-in .35s var(--out) both; } @keyframes bw-in { from { opacity: 0; } }
 .between .break-loadout { min-height: 0; }
 .bw-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: clamp(10px, 2vh, 20px); overflow: hidden auto; scrollbar-width: none; max-width: 980px; }

@@ -2,7 +2,7 @@ import { at as file } from "../engine/files";
 import type { Game } from "../game/game";
 import { progress } from "../game/level";
 import type { Live } from "../net/live";
-import { STEPS, leftOf, net, stepAt, type Count, type Thumb } from "../net/poll";
+import { STEPS, leftOf, net, stepAt, type Count, type Poll, type Thumb } from "../net/poll";
 import { cardOf } from "../world/catalogue";
 import { button, h } from "./dom";
 
@@ -23,8 +23,8 @@ export class Between {
   private main = h("div", "bw-main");
   /** the room whose break this is, if one is on */ private held: Live | null = null;
   /** what was last built, so the screen is only built again when it changes */ private built = "";
-  /** you asked to drop in, so the next match starts for you as soon as it can */ private going = false;
-  /** the map being loaded for the next match */ private loading = ""; private failed = "";
+  /** you asked to drop in, so the next match starts for you as soon as it can */ private going = false; /** how the vote ended, kept once the match it picked has begun */ private last: Poll | null = null;
+  /** the map being loaded for the next match, and whether it's all in */ private loading = ""; private loaded = false; private failed = "";
 
   constructor(private game: Game) {
     this.root.append(this.main, this.loadout);
@@ -39,23 +39,25 @@ export class Between {
     const l = this.game.live, phase = this.game.phase;
     if (!l?.room || phase === "playing") { this.close(); return; }
     // the break is on, or it was and the next match has begun without you
-    if (l.poll) this.held = l; if (this.held !== l) { this.close(); return; }
+    if (l.poll) { this.held = l; this.last = l.poll; } if (this.held !== l) { this.close(); return; }
     if (!this.root.classList.contains("on")) this.open(l);
     // the mouse is yours to vote with until you ask to drop in
     if (!this.going && document.pointerLockElement) document.exitPointerLock();
     if (l.gone) { this.close(); this.game.toMenu(); return; }
     const next = l.poll ? l.poll.next : l.map;
-    if (next && !this.game.has(next) && this.loading !== next) this.fetch(l, next);
-    if (!l.poll && this.going && this.game.has(l.map)) { this.going = false; this.close(); this.game.start(); return; }
+    if (next && this.loading !== next) this.fetch(l, next);
+    if (!l.poll && this.going && this.here) { this.going = false; this.close(); this.game.start(); return; }
     this.paint();
   }
-  private open(l: Live) { this.root.classList.add("on"); this.built = ""; this.going = false; this.failed = ""; document.exitPointerLock?.(); l.onPoll = () => this.paint(); }
+  private open(l: Live) { this.root.classList.add("on"); this.built = ""; this.going = false; this.loading = ""; this.failed = ""; document.exitPointerLock?.(); l.onPoll = () => this.paint(); }
   private close() { if (!this.held && !this.root.classList.contains("on")) return; if (this.held) this.held.onPoll = null; this.held = null; this.root.classList.remove("on"); this.main.replaceChildren(); this.built = ""; }
-  /** Loads the next map behind the screen, so it's there when the match starts. The old field goes first. */
+  /** Loads the next map behind the screen, so it's there when the match starts. The old field goes first, unless it's the same map. */
   private fetch(l: Live, map: string) {
-    this.loading = map; this.failed = ""; l.leaveStage();
-    this.game.load(map).catch((e: Error) => { if (this.loading === map) { this.loading = ""; this.failed = e.message; } }).finally(() => this.paint());
+    this.loading = map; this.failed = ""; this.loaded = this.game.has(map); if (this.loaded) return; l.leaveStage();
+    this.game.load(map).then(() => { if (this.loading === map) this.loaded = true; }, (e: Error) => { if (this.loading === map) this.failed = e.message; }).finally(() => this.paint());
   }
+  /** The next match's map is in. */
+  private get here() { const l = this.held!; return this.loading === (l.poll?.next ?? l.map) && this.loaded; }
   /** Into the next match: now if it's on and its map is here, or as soon as it is. Asks for the mouse while the click still counts. */
   private drop() { if (!this.held || this.going || this.screen === "results" || this.screen === "vote") return; this.going = true; void this.game.audio.start(); void this.game.input.lock(); this.paint(); }
   private leave() { this.game.audio.play("ui_click", { bus: "ui" }); this.close(); this.game.toMenu(); }
@@ -106,7 +108,7 @@ export class Between {
     const d = h("div", "th"), up = button("up", `👍 <span class="n"></span>`, () => { this.click(); set(d.classList.contains("is-up") ? 0 : 1); }), down = button("down", `👎 <span class="n"></span>`, () => { this.click(); set(d.classList.contains("is-down") ? 0 : -1); });
     up.ariaLabel = "Thumbs up"; down.ariaLabel = "Thumbs down"; d.classList.toggle("is-up", now > 0); d.classList.toggle("is-down", now < 0); d.append(up, down); return d;
   }
-  private foot(p: HTMLElement) { p.append(" · ", button("link", "Leave", () => this.leave())); return p; }
+  private foot(p: HTMLElement) { p.append(...(p.textContent ? [" · "] : []), button("link", "Leave", () => this.leave())); return p; }
 
   /** The numbers: countdowns, votes, and whose thumbs are down. */
   private fill(l: Live, s: Screen) {
@@ -125,9 +127,9 @@ export class Between {
       }
     }
     if (s === "next" || s === "on") {
-      const won = p?.picks.find((c) => c.map === p.next), tied = !!p && !!won && p.picks.filter((c) => net(c) === net(won)).length > 1, why = q(".bw-why");
-      if (why) why.textContent = !p ? "Next map" : !won ? "Staying here" : tied ? `A tie at net ${signed(net(won))}, so the one that's waited longest` : `Most 👍, net ${signed(net(won))}`;
-      const here = this.game.has(l.poll?.next ?? l.map), load = q(".bw-load")!, count = q(".bw-count")!, go = q<HTMLButtonElement>(".play")!;
+      const v = p ?? this.last, won = v?.picks.find((c) => c.map === v.next), tied = !!v && !!won && v.picks.filter((c) => net(c) === net(won)).length > 1, why = q(".bw-why");
+      if (why) why.textContent = !v?.next ? "Next map" : !won ? "Staying here" : tied ? `A tie at net ${signed(net(won))}, so the one that's waited longest` : `Most 👍, net ${signed(net(won))}`;
+      const here = this.here, load = q(".bw-load")!, count = q(".bw-count")!, go = q<HTMLButtonElement>(".play")!;
       count.textContent = s === "on" ? "Match on" : left > 0 ? String(left) : "Starting"; count.classList.toggle("on", s === "on");
       load.textContent = this.failed ? `Couldn't load it: ${this.failed}` : here ? "" : "Loading the map";
       go.textContent = this.going ? (here ? "Get ready" : "Dropping in once it loads") : "Drop in"; go.disabled = this.going;
