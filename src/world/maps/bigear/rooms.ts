@@ -3,6 +3,7 @@ import type { Kit } from "../../kit";
 import type { SurfaceId } from "../../surfaces";
 import type { V2, V3 } from "../../parts/forms";
 import { blend, lathe, luck, near, seen, type Luck } from "../../parts/hand";
+import { machine as vendor } from "../../parts/drinks";
 import { hung } from "../../parts/hung";
 import { comesOff } from "../../parts/loose";
 import { machine, runs } from "../../parts/machine";
@@ -119,8 +120,6 @@ function vitrine(g: Kit, l: Luck, words: string) {
 const settle = (g: Kit, l: Luck, tint: number) => { for (const z of [-0.15, 0, 0.15]) bit(g, "woodLight", 0, 0.4, z, 2, 0.045, 0.13, near(l, tint, 0.08)); for (const x of [-0.8, 0.8]) { bit(g, "enamel", x, 0, 0, 0.06, 0.4, 0.4, 0x3a4446); } };
 /** The moon, smaller than it is, with a flag in it for scale. */
 const moon = (g: Kit, l: Luck) => { bit(g, "wood", 0, 0, 0, 0.7, 0.3, 0.7, 0x6a4a38); g.cyl("zinc", 0, 0.3, 0, 0.12, 0.08, 0.14, 8, { solid: false, caps: false }); const h = l(0, 9); lathe(g, "paint", [0, 0.96, 0], Array.from({ length: 8 }, (_, i): V2 => { const a = -Math.PI / 2 + (i / 7) * Math.PI; return [i % 7 ? Math.cos(a) * 0.54 : 0, Math.sin(a) * 0.54]; }), { seg: 14, tint: (u, j) => { const v = noise(u * 9 + h, j * 0.9) > 0.55 ? 0.42 : 0.68; return [v, v * 0.96, v * 0.84]; } }); front(g, "paint", 0.355, [-0.3, 0.3], [0.09, 0.23], CREAM); say(g, "MOON", 0, 0.16, 0.36, 0.08); bit(g, "zinc", 0.1, 1.48, 0, 0.012, 0.3, 0.012); for (const e of [-1, 1]) front(g, "cloth", e * 0.002, [0.1, 0.3], [1.65, 1.78], AMBER, e); };
-/** Cold drinks, if it's plugged in. */
-const drinks = (g: Kit, l: Luck) => { slim(g, "paint", 0, 0, -0.37, 0.94, 1.84, 0.72, 0xc83a2c); front(g, "paint", 0.353, [-0.4, 0.18], [0.62, 1.6], 0x1f2a30); front(g, "paint", 0.353, [-0.4, 0.4], [1.64, 1.8], CREAM); say(g, "FIZZ", 0, 1.72, 0.357, 0.1, RED); for (let j = 0; j < 4; j++) for (let i = 0; i < 6; i++) if (!l.one(6)) front(g, "paint", 0.357, [-0.375 + i * 0.092, -0.305 + i * 0.092], [0.66 + j * 0.235, 0.8 + j * 0.235], [0xe85a34, 0x7fc05a, 0xf0c84a, 0x5fa8c8][j]!); front(g, "rubber", 0.353, [-0.34, 0.3], [0.22, 0.42], INK); for (let i = 0; i < 5; i++) front(g, "paint", 0.355, [0.25, 0.35], [1.02 + i * 0.09, 1.08 + i * 0.09], CREAM); front(g, "lampAmber", 0.356, [0.27, 0.33], [0.9, 0.93], 0xffffff); };
 
 /** A wall of radio gear, `n` bays of 0.6, 1.95 high and 0.5 deep. Flat fronts, all different. */
 function racks(g: Kit, l: Luck, n: number) {
@@ -186,7 +185,7 @@ export function visitorCentre(k: Kit, y: number, visitors: boolean) {
   put(-2.4, y, 107.2, "east", [2, 0.46, 0.46], (g, l) => settle(g, l, 0xd8b080), 0xd8b080, "woodLight"); put(0.75, y, 110.9, "north", [1.1, 1.5, 1.1], moon);
   // the shop
   put(9.42, y, 105.5, "west", [3.6, 1.9, 0.42], (g, l) => shelves(g, l, 3.6, "gifts")); put(7.5, y, 109.6, "north", [2.2, 1, 0.7], (g, l) => counter(g, l, 2.2, 1, 0.7, second, or("GIFTS", "TEA BAR"), () => { till(g, -0.6, 1, 0, 0); for (let i = 0; i < 3; i++) mug(g, [0.3 + i * 0.13, 1, 0.1 + (i % 2) * 0.1], [0xd8583a, 0xf0b84a, 0x3f7f8c][i]!); }), second);
-  put(8.7, y, 99.78, "south", [0.94, 1.84, 0.74], drinks, 0xc83a2c, "enamel"); put(2.05, y, 106.4, "east", [2.6, 0.5, 0.62], (g, l) => { slim(g, "woodLight", 0, 0, -0.31, 2.6, 0.5, 0.62, 0xd8b080); flat(g, "paint", [[-1.24, 0.505, 0.25], [1.24, 0.505, 0.25], [1.24, 0.505, -0.27], [-1.24, 0.505, -0.27]], 0x6a4a38, false); for (let i = 0; i < 8; i++) { const c = l.pick([0xd8583a, 0x3f7f8c, 0xf0b84a, 0x7fae5a, CREAM]); slim(g, "cloth", -1.08 + i * 0.31, 0.505, l(-0.26, -0.2), 0.26, l(0.05, 0.16), l(0.34, 0.44), c); } front(g, "paint", 0.315, [-0.7, 0.7], [0.14, 0.36], CREAM); say(g, or("ONE EAR 5", "LOST EARS"), 0, 0.25, 0.32, 0.11, RED, l); }, 0xd8b080, "woodLight");
+  put(8.7, y, 99.78, "south", [0.94, 1.84, 0.74], () => {}, 0xc83a2c, "enamel"); /* its front is flush with that box, so what hits one hits the other */ seen(k, (g) => vendor({ k: g, side: "z+", at: 99.36 }, 8.7, y, or(0xc83a2c, 0x3a6fa0))); put(2.05, y, 106.4, "east", [2.6, 0.5, 0.62], (g, l) => { slim(g, "woodLight", 0, 0, -0.31, 2.6, 0.5, 0.62, 0xd8b080); flat(g, "paint", [[-1.24, 0.505, 0.25], [1.24, 0.505, 0.25], [1.24, 0.505, -0.27], [-1.24, 0.505, -0.27]], 0x6a4a38, false); for (let i = 0; i < 8; i++) { const c = l.pick([0xd8583a, 0x3f7f8c, 0xf0b84a, 0x7fae5a, CREAM]); slim(g, "cloth", -1.08 + i * 0.31, 0.505, l(-0.26, -0.2), 0.26, l(0.05, 0.16), l(0.34, 0.44), c); } front(g, "paint", 0.315, [-0.7, 0.7], [0.14, 0.36], CREAM); say(g, or("ONE EAR 5", "LOST EARS"), 0, 0.25, 0.32, 0.11, RED, l); }, 0xd8b080, "woodLight");
   seen(k, (g) => {
     const l = luck([-6, y, 105], 11), low = or(0xb8643a, 0x3a6e78), band = or(0xf4d8a0, 0xf0a860);
     // painted halfway up, as such places are
