@@ -7,15 +7,16 @@ import type { Leaps, Way } from "./links";
 const CELL = 0.5, ROOF = 6, HEAD = 1.75;
 /** The most a body steps up in half a metre. */
 const RISE = 0.42;
+const NONE: readonly number[] = [];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const;
 
 /** Walkable cells sampled straight from the collision mesh, so maps need no hand-made navmesh. */
 export class Nav {
   x: number[] = []; y: number[] = []; z: number[] = [];
   private col = new Map<number, number[]>();
-  private links: Int32Array; private cost: Float32Array;
+  /** the eight cells that can be stepped to from each, or -1, and how much worse than open floor each is to walk on */ readonly links: Int32Array; readonly cost: Float32Array;
   private g: Float32Array; private from: Int32Array; private stamp: Int32Array; /** the search that last finished with a cell */ private done: Int32Array; private run = 0; private hf = new Float64Array(1024); private hi = new Int32Array(1024); private memo?: { h: Float64Array; hAt: Int32Array; toll: Float64Array; tollAt: Int32Array };
-  private nx: number; private min: THREE.Vector3; private cell: number;
+  private nx: number; private min: THREE.Vector3; /** metres between cells */ readonly cell: number;
   constructor(private world: Collision, { bounds, wide }: Pick<MapDef, "bounds" | "wide">) {
     const CELL = this.cell = wide?.cell ?? 0.5, roof = wide?.roof ?? ROOF, min = this.min = new THREE.Vector3(...bounds.min), max = new THREE.Vector3(...bounds.max);
     this.nx = Math.ceil((max.x - min.x) / CELL) + 2;
@@ -108,7 +109,10 @@ export class Nav {
   }
   /** Whether there's floor to walk on all the way from `a` to `b` in a straight line. */
   open(a: THREE.Vector3, b: THREE.Vector3) { const s = this.nearest(a, 1, true), t = this.nearest(b, 1, true); return s >= 0 && t >= 0 && Math.hypot(this.x[t]! - b.x, this.z[t]! - b.z) < this.cell && Math.abs(this.y[t]! - b.y) < 0.8 && this.straight(s, t); }
-  private straight(a: number, b: number) {
+  /** The cell somebody at x,y,z stands on, or -1. */
+  at(x: number, y: number, z: number, slack = 0.9): number { const ix = Math.floor((x - this.min.x) / this.cell); if (ix < 0 || ix >= this.nx) return -1; let best = -1, bd = slack; for (const i of this.col.get(Math.floor((z - this.min.z) / this.cell) * this.nx + ix) ?? NONE) { const d = Math.abs(this.y[i]! - y); if (d < bd) { bd = d; best = i; } } return best; }
+  /** Whether there's floor in a straight line from one cell to another. */
+  straight(a: number, b: number) {
     const CELL = this.cell, slack = 0.4 * Math.max(1, CELL / 0.8), dx = this.x[b]! - this.x[a]!, dz = this.z[b]! - this.z[a]!, n = Math.ceil(Math.hypot(dx, dz) / 0.22); let y = this.y[a]!;
     for (let s = 1; s <= n; s++) { const px = this.x[a]! + (dx * s) / n, pz = this.z[a]! + (dz * s) / n; const c = this.col.get(Math.floor((pz - this.min.z) / CELL) * this.nx + Math.floor((px - this.min.x) / CELL)); const hit = c?.find((i) => Math.abs(this.y[i]! - y) < slack); if (hit === undefined) return false; y = this.y[hit]!; }
     return Math.abs(y - this.y[b]!) < slack;

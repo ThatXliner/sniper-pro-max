@@ -131,6 +131,8 @@ export class Player {
     // under something low you come back ducked, or you'd be shoved out of the floor
     if (this.world.cast(new THREE.Vector3(at.x, at.y + LOW - 0.1, at.z), up, STAND - LOW + 0.1)) { this.height = LOW; this.eye = LOW - 0.16; }
   }
+  /** Puts you on the floor, or lets you up off it, whatever you're pressing. */
+  lay(on: boolean) { this.flat = on; if (on) { this.crouched = this.slideNext = false; } }
   private affords(n: number) { return this.tireless || this.stamina >= n / this.stout; }
   private spend(n: number) { if (!this.affords(n)) return false; if (this.tireless) return true; n /= this.stout; this.stamina -= n; this.rest = REST; return true; }
 

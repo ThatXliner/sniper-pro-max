@@ -519,6 +519,11 @@ out("clock_race", mix(6, *((LOOSE(574400, 97550, 10 + j * 7, 6 - 1.4 * j, 150), 
 FLAPS, METRO = freesound(261244, 261, 2736862, "annex"), freesound(451063, 451, 612689, "annex"); cut = lambda a, d, i, o: fade(S(FLAPS, a, d), i, o)
 out("flap_board", flt(mix(5.7, (cut(64.4, 1.9, .004, .15), 0, 1), (cut(33.72, 2.0, .15, .12), 1.75, 1), (cut(41, 1.5, .1, .2), 3.55, .22), (cut(29.12, .22, .004, .1), 5.12, .8)), 120), -21, 80, i=.002, o=.1)
 out("train_by", flt(S(METRO, 107.6, 6.4), 30, 400, 3), -29, 72, i=1.6, o=2.8)
+# the dead, all CC0, people's own voices, at the speed they were recorded: moans (zombie sounds) and a titan's roar (zombie roar) by Thanra, and grunts as one swings (Zombie Vocals - Grunts) by lolamadeus
+DEAD = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "zombies"), a, d), lo))
+for i, (a, d) in enumerate(((.05, 2.4), (11.9, 1.7), (14.26, 3.4), (32.0, 2.37)), 1): out(f"dead_moan{i}", DEAD(245466, 2534855, a, d, 80), -20, 80, i=.03, o=.3)
+for i, (a, d) in enumerate(((3.27, .34), (9.64, .38), (14.61, .58), (22.0, .55)), 1): out(f"dead_grunt{i}", DEAD(181068, 544580, a, d, 80), -16, 80, i=.004, o=.08)
+out("dead_roar", DEAD(245223, 2534855, 0, 3.95, 50), -15, 96, i=.01, o=.6)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
 # the zap by itself, for a live wire that's been hit

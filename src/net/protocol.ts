@@ -1,3 +1,4 @@
+import type { WorksNow } from "../game/works";
 import { KNIVES, LEVELS, NADES, PAINTS, RAMROD, RIFLES, SIDEARMS, fade, partsFor, weaponOf, type Difficulty, type Fitted, type Held, type NadeId, type Tool } from "../game/config";
 import { CHARACTERS } from "../game/characters";
 import { DEEDS, OWN, type Cue, type Deed, type Own } from "../game/manner";
@@ -26,7 +27,9 @@ export const GRACE = 20;
 export type Team = 0 | 1;
 export type V = [number, number, number];
 /** One body in a picture of the match. */
-export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: number, y: number, z: number, yaw: number, pitch: number, vx: number, vy: number, vz: number, crouch: number, aim: number, air: 0 | 1, target: number, prone: number];
+export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: number, y: number, z: number, yaw: number, pitch: number, vx: number, vy: number, vz: number, crouch: number, aim: number, air: 0 | 1, target: number, prone: number, /** which kind of zombie, counted through `ZOMBIES` from 1. Nothing for anybody else */ kind?: number];
+/** How a zombies run stands: the wave, seconds until the next one (0 while one is on), seconds survived, what each defence has left, and everybody on the floor with the share of their time left, the share of a hand up done and whose hand it is. */
+export interface Run { wave: number; rest: number; clock: number; wards: number[]; down: [id: number, left: number, lift: number, by: number][]; /** bled out, and out of the run */ gone: number[]; /** what's been built and what there is to spend */ works: WorksNow }
 export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; assists: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
 
 export type Down =
@@ -37,7 +40,15 @@ export type Down =
   /** the match is over for good and everyone is back in the lobby */
   | { t: "lobby" }
   | { t: "seats"; seats: Seat[] }
-  | { t: "snap"; at: number; clock: number; score: [number, number]; b: Body[] }
+  | { t: "snap"; at: number; clock: number; score: [number, number]; b: Body[]; /** a zombies run, when that's what the room is playing */ z?: Run }
+  /** what a zombie carried went off there, or is about to */
+  | { t: "boom"; id: number; p: V } | { t: "armed"; id: number }
+  /** a wave of zombies is on its way, or the last of one is dealt with and the next is `rest` seconds off */
+  | { t: "wave"; n: number } | { t: "lull"; rest: number }
+  /** something was built, mended or used at plot `i`, or a strike was called on `p`, or one shell of it has landed there */
+  | { t: "work"; e: "built" | "upgraded" | "repaired" | "bench"; i: number; by: number } | { t: "strike"; p: V; by: number } | { t: "shell"; p: V; by: number }
+  /** somebody went down, was helped up, or bled out */
+  | { t: "down"; id: number; by: number; gun: string } | { t: "up"; id: number } | { t: "bled"; id: number }
   /** `w` is the gun's id */
   | { t: "shot"; id: number; o: V; d: V; speed: number; w: string; /** rounds it has left */ left: number; drop?: number; quiet?: boolean }
   /** someone switched to something else */
@@ -75,7 +86,7 @@ export type Down =
   /** you were gone so long that your seat went to a bot */
   | { t: "idle" }
   /** `rest` is seconds until the next match */
-  | { t: "over"; score: [number, number]; rest: number }
+  | { t: "over"; score: [number, number]; rest: number; /** how a zombies run ended */ run?: { wave: number; clock: number } }
   /** how a public room's vote stands now, and seconds until the next match */
   | { t: "poll"; poll: Poll; rest: number }
   /** a ranked match is settled: whether you won, what it did to your rating and your record now. `why` is "forfeit" when somebody left */
@@ -124,7 +135,15 @@ export type Up =
   | { t: "hook"; p: V }
   | { t: "unhook"; k: number }
   /** your legs or your power just did something everybody should see or hear. The server says where */
-  | { t: "cue"; kind: Own };
+  | { t: "cue"; kind: Own }
+  /** you put a hand on somebody who is down to help them up, or took it off */
+  | { t: "lift"; on: boolean }
+  /** spend on a plot, which stood at `level` when you asked */
+  | { t: "build"; i: number; level: number; what: string }
+  /** climb onto a mounted gun, or off the one you're on */
+  | { t: "sit"; i: number; on: boolean }
+  /** use a bench, or call a strike down on a place */
+  | { t: "bench"; i: number } | { t: "call"; p: V };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
 export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.bead?.eye ?? r.damage.head * (r.pellets?.count ?? 1) * (r.both ? r.mag : 1)]), ...[...KNIVES, ...RIFLES.flatMap((r) => r.flint?.bayonet ?? [])].map((k) => [k.name, k.back]), [RAMROD.name, RAMROD.damage.head], ...Object.values(NADES).map((n) => [n.name, n.damage])]);
@@ -154,7 +173,7 @@ const UP: Record<Up["t"], Shape> = {
   rules: { p: "any" }, move: { id: "num", team: "num" }, start: {}, rate: { v: "thumb" }, pick: { map: "str", v: "thumb" },
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, respawn: {}, here: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", left: "num", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
-  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed", had: "num", from: "num" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec" }, unhook: { k: "num" }, cue: { kind: "cue" },
+  nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed", had: "num", from: "num" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec" }, unhook: { k: "num" }, cue: { kind: "cue" }, lift: { on: "bool" }, build: { i: "num", level: "num", what: "str" }, sit: { i: "num", on: "bool" }, bench: { i: "num" }, call: { p: "vec" },
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
 const fits = { any: (x: unknown) => !!x && typeof x === "object", num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x), deed: (x: unknown) => DEEDS.includes(x as Deed), thumb: isThumb, cue: (x: unknown) => OWN.includes(x as Own) };

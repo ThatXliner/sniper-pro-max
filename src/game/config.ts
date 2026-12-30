@@ -243,7 +243,9 @@ export const blastOf = (r: Rifle) => BLASTS.get(r.id);
 export function shotOf(r: Rifle, both: boolean, loaded: number): { gun: Rifle; spent: number } {
   const all = both && loaded >= r.mag ? blastOf(r) : undefined; return all ? { gun: all, spent: r.mag } : { gun: r, spent: 1 };
 }
-const HANDS = new Map([...RIFLES, ...SIDEARMS, ...BLASTS.values(), ...KNIVES.map(inHand)].map((r) => [r.id, r]));
+/** The gun on a mount, fired by whoever has climbed up to it. Nobody carries one, so no list of guns has it. Every round goes through a few of them. */
+export const MOUNTED: Rifle = { id: "mounted", name: "Mounted gun", model: "ak47", blurb: "", action: "auto", cycle: 0.065, mag: 1, reload: 1, ads: 0.2, zoom: [1.25, 1.25], move: 1, velocity: 900, drop: GRAVITY, power: 2.2, kick: 0.3, damage: { head: 130, torso: 62, limb: 40 }, hipSpread: 0, scope: "none", sound: { shot: "shot_ak", pitch: 0.8, low: 1.1 }, paint: 0x3a3d40, auto: { up: 0, side: 0, bloom: 0 }, falloff: [[60, 1], [140, 0.6]], loud: 60 };
+const HANDS = new Map([MOUNTED, ...RIFLES, ...SIDEARMS, ...BLASTS.values(), ...KNIVES.map(inHand)].map((r) => [r.id, r]));
 /** How far away enemies hear this gun fire, in metres. Nobody hears a suppressed one. */
 export const earshot = (r: Pick<Rifle, "loud"> | undefined, quiet: boolean | undefined) => (quiet ? 0 : (r?.loud ?? 40));
 export const weaponOf = (id: string) => HANDS.get(id);
@@ -389,11 +391,11 @@ const XP_GROWN: Partial<Record<Difficulty, number>> = { normal: 1.15, sharp: 1.5
 /** What kills on these bots pay against somebody at `level`, rising with the bots. */
 export const xpRateAt = (d: Difficulty, level: number) => { const g = XP_GROWN[d], r = XP_RATE[d]; return g === undefined ? r : r + (g - r) * grownBy(level); };
 /** In the order the menu shows them. */
-export const MODES = ["skirmish", "endless", "sandbox", "live", "private", "ranked"] as const;
+export const MODES = ["skirmish", "endless", "sandbox", "live", "private", "ranked", "zombies"] as const;
 /** Those, or the tutorial, which is only ever played as a run of lessons picked from its gallery and so is never the one you've picked. */
 export type Mode = (typeof MODES)[number] | "tutorial";
 /** No clock and nobody wins. You stop when you've had enough. */
-export const untimed = (m: Mode) => m === "endless" || m === "sandbox" || m === "tutorial";
+export const untimed = (m: Mode) => m === "endless" || m === "zombies" || m === "sandbox" || m === "tutorial";
 /** Nothing counts and nothing can go wrong: your own sandbox, or the tutorial, which is a sandbox with lessons in it. */
 export const practice = (m: Mode) => m === "sandbox" || m === "tutorial";
 /** Played on the server, with other people. */

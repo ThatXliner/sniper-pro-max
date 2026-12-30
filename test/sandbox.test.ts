@@ -33,9 +33,9 @@ const run = (p: Player, i: ReturnType<typeof pad>, s: number, each?: () => void)
 describe("the mode", () => {
   test("it's offline, untimed and fully yours, and the others are as they were", () => {
     const say = (m: Mode) => [online(m), untimed(m), tunable({ mode: m }), forgiven(m, "chill") > 0];
-    expect(Object.fromEntries(MODES.map((m) => [m, say(m)]))).toEqual({ skirmish: [false, false, false, true], endless: [false, true, false, true], sandbox: [false, true, true, true], live: [true, false, false, false], private: [true, false, false, false], ranked: [true, false, false, false] });
+    expect(Object.fromEntries(MODES.map((m) => [m, say(m)]))).toEqual({ skirmish: [false, false, false, true], endless: [false, true, false, true], sandbox: [false, true, true, true], live: [true, false, false, false], private: [true, false, false, false], ranked: [true, false, false, false], zombies: [false, true, false, true] });
   });
-  test("its bots are its own, so your matches stay as hard as you left them", () => { const s = { difficulty: "sharp" as const, sandbox: setup({ level: "ducks" }) }; expect(MODES.map((mode) => levelOf({ ...s, mode }))).toEqual(["sharp", "sharp", "ducks", "sharp", "sharp", "sharp"]); });
+  test("its bots are its own, so your matches stay as hard as you left them", () => { const s = { difficulty: "sharp" as const, sandbox: setup({ level: "ducks" }) }; expect(MODES.map((mode) => levelOf({ ...s, mode }))).toEqual(["sharp", "sharp", "ducks", "sharp", "sharp", "sharp", "sharp"]); });
   test("nothing you do in it is recorded, even if you've picked another mode by the time it's saved", () => {
     let kept: string | null = null; const c = new Career({ getItem: () => kept, setItem: (_: string, x: string) => { kept = x; } }), s = new Score(true); let told = 0; c.onBank = () => { told++; };
     const kill = (o: Score) => { o.shot("AWP"); o.hit(noTags(), "AWP"); o.kill({ zone: "head", distance: 90, tags: noTags(), revenge: false, saved: false, weapon: "AWP" }, 0); }, clean = JSON.stringify(c.totals);
@@ -51,7 +51,7 @@ describe("the mode", () => {
 describe("what's saved", () => {
   const load = (saved: unknown) => { (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => (typeof saved === "string" ? saved : JSON.stringify(saved)), setItem() {} }; try { return loadSettings(); } finally { delete (globalThis as { localStorage?: unknown }).localStorage; } };
   test("every mode comes back as you left it", () => { for (const mode of MODES) expect(load({ mode }).mode).toBe(mode); });
-  test("a mode nobody knows is First to 40", () => { for (const mode of ["zombies", "", null, 7]) expect(load({ mode }).mode).toBe("skirmish"); });
+  test("a mode nobody knows is First to 40", () => { for (const mode of ["racing", "", null, 7]) expect(load({ mode }).mode).toBe("skirmish"); });
   test("its switches come back, and people from before it get them all on with no bots", () => { const mine = setup({ bots: 4, level: "sweaty", ammo: false, speed: false }); expect(load({ mode: "sandbox", sandbox: mine }).sandbox).toEqual(mine); expect(load({ mode: "endless" }).sandbox).toEqual(FRESH); });
   test("nonsense is put right", () => { for (const [bots, n] of [[99, FIELD], [-3, 0], [2.7, 2], ["many", 0], [null, 0]] as const) expect(load({ sandbox: { bots, level: "impossible" } }).sandbox).toMatchObject({ bots: n, level: "ducks" }); });
   test("broken storage doesn't hand out the defaults themselves", () => { load("{oops").sandbox.bots = 5; expect(load("{oops").sandbox.bots).toBe(0); });

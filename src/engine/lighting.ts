@@ -133,7 +133,7 @@ const begin = THREE.ShaderChunk.lights_fragment_begin.replace(
 const WHITE = "3.4";
 /** Makes a standard material use the baked probes, the sun shadow maps and, for the gun, its own projection. */
 export function lit<T extends THREE.MeshStandardMaterial>(mat: T, kind: LitKind, o: LitOpts = {}): T {
-  const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4() }, uBandTint: { value: new THREE.Color() }, uFlare: { value: new THREE.Vector2() } });
+  const body = kind === "actor" || kind === "studio"; if (body) bands.set(mat, { kind, o, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uBandTint: { value: new THREE.Color() }, uFlare: { value: new THREE.Vector2() } });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared, view, sky, looks, sun, air, o.gives ? stirring : {}, o.uniforms ?? {}); if (body) { const { uBand, uBandTint, uFlare } = bands.get(mat)!; Object.assign(s.uniforms, { uBand, uBandTint, uFlare }); }
     if (o.objectDetail) { const { map, scale, gain, mix } = o.objectDetail; s.uniforms.uDetail = { value: map }; /* numbers in the text would make each paint a shader of its own */ s.uniforms.uDetailBy = { value: new THREE.Vector3(scale, gain, mix) }; }

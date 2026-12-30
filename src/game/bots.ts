@@ -48,7 +48,16 @@ export interface SquadHooks {
   smoked(a: THREE.Vector3, b: THREE.Vector3): boolean;
 }
 
+/** A body that isn't a soldier: how it stands, where a round can hit it, and how it goes down. */
+export interface Guise {
+  pose(b: Bot, dt: number): void;
+  trace(b: Bot, a: THREE.Vector3, c: THREE.Vector3, slack: number): ReturnType<Actor["trace"]>;
+  fall(b: Bot, h: Hit): void;
+  /** One frame of it lying dead. */ settle(b: Bot, dt: number, world: Collision): void;
+}
+
 export class Bot implements Actor {
+  /** what it is, when it isn't a soldier */ guise: Guise | null = null;
   readonly human = false; /** a person in a live game, drawn from what the server says */ real = false; /** counts lives, so news about an old one can be ignored */ life = 0; air = 0; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit();
   pos = new THREE.Vector3(0, -50, 0); vel = new THREE.Vector3(); yaw = 0; pitch = 0;
   brain: Brain = { do: "dead", at: -99 };
@@ -64,7 +73,7 @@ export class Bot implements Actor {
   /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99; /** where somebody stood it. It holds that spot and comes back to it */ home: { at: THREE.Vector3; yaw: number } | null = null;
   /** legs like yours, the same at every level. A puppet has none: somebody else's move it */ feet: Feet | null = null;
   /** nobody is playing, so it stands in for a person: another bot's rounds hit it as hard as they would you */ stands = false;
-  /** what this room does to a gun, and to a hit on whoever's holding it */ ruled: (g: Rifle) => Rifle = (g) => g; strike: (h: Hit) => number = (h) => h.damage;
+  /** what this room does to a gun, and to a hit on whoever's holding it */ ruled: (g: Rifle) => Rifle = (g) => g; strike: (h: Hit) => number = (h) => h.damage; /** told of every hit it takes, for a body that keeps count of its parts */ marked: ((h: Hit) => void) | null = null;
   /** seconds since they last called up a wall of ice */ hauled = 9;
   constructor(readonly id: number, readonly name: string, readonly team: 0 | 1, readonly rig: Rig) { rig.setVisible(false); }
   /** What its body is doing, by the names in tape.ts. */
@@ -94,6 +103,7 @@ export class Bot implements Actor {
   head(o: THREE.Vector3) { return o.copy(this.rig.j.head).lerp(this.rig.j.neck, 0.45); }
   chest(o: THREE.Vector3) { return o.copy(this.rig.j.chest); }
   trace(a: THREE.Vector3, b: THREE.Vector3, slack: number) {
+    if (this.guise) return this.guise.trace(this, a, b, slack);
     const j = this.rig.j;
     if (segSeg(a, b, j.pelvis, j.head)[0] > 1.3) return null;
     let best: { zone: Zone; t: number; point: THREE.Vector3 } | null = null, rank = 9;
@@ -103,9 +113,9 @@ export class Bot implements Actor {
   }
   hurt(h: Hit) {
     if (!this.alive) return false;
-    const full = h.from.human || this.stands, dealt = this.strike(h) * (full ? 1 : 0.34); this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
+    const full = h.from.human || this.stands, dealt = this.strike(h) * (full ? 1 : 0.34); this.marked?.(h); this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
     if (this.hp > 0) return false;
-    this.alive = false; this.deaths++; this.hang = 0; const blunt = h.tags?.by === "blunt";
+    this.alive = false; this.deaths++; this.hang = 0; if (this.guise) { this.guise.fall(this, h); return true; } const blunt = h.tags?.by === "blunt";
     this.rig.startRagdoll(full ? this.vel.clone().addScaledVector(h.dir, blunt ? 4.2 : h.zone === "head" ? 3.2 : 2.2).add(new THREE.Vector3(0, blunt ? 1.8 : h.zone === "head" ? 1.6 : 0.8, 0)) : this.vel, h.point, h.dir.clone().multiplyScalar(full ? (h.zone === "head" ? 13 : blunt ? 12 : 9) : 3).add(new THREE.Vector3(0, !full ? 0.8 : h.zone === "head" || blunt ? 2.6 : 1.4, 0)));
     this.gunVel.copy(this.vel).addScaledVector(h.dir, 1.5).add(new THREE.Vector3(Math.random() - 0.5, 2.4, Math.random() - 0.5));
     return true;
@@ -116,6 +126,7 @@ export class Bot implements Actor {
 export const tread = (speed: number, crouch: number) => (0.25 + 0.75 * Math.min(1, speed / SPRINT) ** 1.5) * (1 - 0.5 * THREE.MathUtils.clamp(crouch, 0, 1));
 /** One frame of a living body: recoil, the pose and the sound of each foot as it comes down. */
 export function animate(b: Bot, dt: number, onStep: (b: Bot) => void, world?: Collision) {
+  if (b.guise) { b.recoil *= Math.exp(-6 * dt); b.flinch *= Math.exp(-7 * dt); const before = b.phase; b.guise.pose(b, dt); if (b.vel.lengthSq() > 0.5 && (b.phase < before - 0.5 || (before < 0.5 && b.phase >= 0.5))) onStep(b); return; }
   b.recoil *= Math.exp(-14 * dt); b.flinch *= Math.exp(-7 * dt);
   const m = b.manner; m.step(dt, b, b.gun, b.reload > 0 ? b.reload : b.puppet ? undefined : 0); b.hauled += dt; const h = haul(b.hauled);
   b.rig.pose({ dt, pos: b.pos, yaw: b.yaw, pitch: THREE.MathUtils.clamp(b.pitch, -0.9, 0.9), vel: b.vel, crouch: b.crouch * (1 - m.slide), slide: m.slide, dive: m.dive, prone: b.feet ? +b.feet.body.prone : b.prone, tilt: m.tilt, climb: m.climb, reach: m.edge ? m.climb : h.w, rope: m.edge ? grip(m.edge, b.yaw) : h.w ? beckon(h.up, b.pos, b.yaw) : undefined, aim: b.aim, recoil: b.recoil, air: b.air, flinch: b.flinch, act: m.act, at: m.at, n: m.n, broken: m.broken, braced: !!world && b.braced(world, dt) });
@@ -123,6 +134,7 @@ export function animate(b: Bot, dt: number, onStep: (b: Bot) => void, world?: Co
 }
 /** One frame of a dead one: the body settles and the gun falls. */
 export function collapse(b: Bot, dt: number, world: Collision) {
+  if (b.guise) { b.guise.settle(b, dt, world); return; }
   if (b.hang > 0) { b.hang -= dt; return; }
   b.rig.stepRagdoll(dt, world);
   const g = b.rig.gun; b.gunVel.y -= 14 * dt; const step = b.gunVel.clone().multiplyScalar(dt), L = step.length(); if (L < 1e-5) return;

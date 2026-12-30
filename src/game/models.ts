@@ -9,6 +9,20 @@ import { FLAME, GRIP } from "./handling";
 import type { HeldModel } from "./rig";
 import { LEGS, SHAPES, hinge, shapesIn, showLegs, standLegs } from "./bipod";
 
+/** Turns the clothes everybody wears underneath into a zombie's: bare head and forearms, holes and old blood, and eyes that take the material's glow. Written over the body as it was modelled, arms out and facing -z. The colour of the clothes also deals out sleeves, trousers, hair, skin and stains, so no two colours wear alike. */
+const RAGS = `
+        { vec3 p = vSpmObj, deal = fract( diffuse * vec3( 91.7, 57.3, 73.9 ) + diffuse.gbr * 31.1 ), q = p + deal * 5.0; float n = spmNoise( q * 13.0 ) * 0.65 + spmNoise( q * 37.0 ) * 0.35, ax = abs( p.x );
+          float bare = max( smoothstep( 1.5, 1.52, p.y + n * 0.05 ) * step( ax, 0.14 ), smoothstep( 0.0, 0.02, ax + ( n - 0.5 ) * 0.16 - mix( 0.26, 0.46, deal.x ) ) );
+          bare = max( bare, smoothstep( 0.69, 0.72, spmNoise( q * 9.0 + 4.0 ) * 0.7 + n * 0.3 ) );
+          vec3 skin = mix( vec3( 0.2, 0.25, 0.13 ), vec3( 0.36, 0.31, 0.22 ), deal.y ) * ( 0.65 + 0.6 * n ), blood = vec3( 0.09, 0.008, 0.006 );
+          float legs = 1.0 - smoothstep( 0.965, 0.98, p.y + n * 0.02 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.333 ) ) ) * mix( vec3( 0.3, 0.38, 0.55 ), vec3( 0.75, 0.6, 0.42 ), step( 0.5, deal.z ) ), legs ); diffuseColor.rgb *= 1.0 - 0.7 * smoothstep( 0.012, 0.006, abs( p.y - 0.985 ) ) * step( ax, 0.25 );
+          diffuseColor.rgb = mix( diffuseColor.rgb * ( 0.55 + 0.6 * n ), skin, bare );
+          diffuseColor.rgb = mix( diffuseColor.rgb, blood, 0.85 * smoothstep( 0.6, 0.72, spmNoise( q * vec3( 7.0, 4.0, 7.0 ) + 11.0 ) * 0.75 + n * 0.25 ) );
+          float hair = step( 0.35, deal.x ) * smoothstep( 0.0, 0.012, p.y - 1.715 + max( p.z, -0.05 ) * 1.1 + ( n - 0.5 ) * 0.07 ) * step( 1.55, p.y ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( 0.02, 0.016, 0.012 ), vec3( 0.16, 0.13, 0.1 ), step( 0.75, deal.y ) ) * ( 0.5 + n ), hair );
+          float face = step( p.z, -0.02 ) * step( 1.53, p.y ); vec2 e = vec2( ax - 0.037, p.y - 1.685 );
+          float socket = face * smoothstep( 0.036, 0.018, length( e * vec2( 0.9, 1.15 ) ) ), jaw = face * smoothstep( 0.006, -0.004, length( vec2( p.x * 0.55, p.y - 1.598 ) ) - 0.02 - 0.006 * n );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.012, 0.004, 0.004 ), max( socket, jaw ) );
+          totalEmissiveRadiance *= face * smoothstep( 0.013, 0.007, length( e ) ); }`;
 type Mats = Record<string, THREE.MeshStandardMaterial>;
 
 function gearMaterial(name: string, kind: LitKind, paint: number, visor: number, vest?: number): THREE.MeshStandardMaterial {
@@ -48,6 +62,8 @@ function gearMaterial(name: string, kind: LitKind, paint: number, visor: number,
     case "tape": { const m = std(0xf0b52e, 0.16); m.transparent = true; m.opacity = 0.74; m.depthWrite = false; m.side = THREE.DoubleSide; return m; }
     case "lens": { const m = std(0x9fd8e6, 0.05); m.transparent = true; m.opacity = 0.1; m.depthWrite = false; return m; }
     case "cloth": return std(paint, 0.95, 0, weave(5, 0.7));
+    case "rags": { const m = lit(new THREE.MeshStandardMaterial({ color: paint, roughness: 0.95 }), kind, { objectDetail: weave(5, 0.7), extraFragment: RAGS }); m.emissive.set(visor); m.emissiveIntensity = 6; return m; }
+    case "flesh": return std(0x8b9270, 0.75, 0, grain(9, 0.45));
     case "sleeve": return std(0x4d5548, 0.95, 0, weave(9, 0.75));
     case "vest": return std(vest ?? new THREE.Color(paint).multiplyScalar(0.55).getHex(), 0.9, 0, weave(8, 0.6));
     case "helmet": return std(vest ?? new THREE.Color(paint).multiplyScalar(0.75).getHex(), 0.55, 0.05, grain(3, 0.5));
@@ -63,7 +79,8 @@ function dress(root: THREE.Object3D, kind: LitKind, paint = 0x4a4f45, visor = 0x
   const mats: Mats = {};
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    const n = (o.material as THREE.Material).name;
+    // a body dressed before goes by what it was made of, not by what it was last given
+    const was = o.material as THREE.Material, n: string = was.userData.gear ?? was.name;
     mats[n] ??= Object.assign(gearMaterial(n, kind, paint, visor, vest), { userData: { gear: n } });
     o.material = mats[n]!;
     o.frustumCulled = false;
@@ -253,11 +270,13 @@ export async function loadHands() {
   return { right: { root: take("rigR") } as HandRig, left: { root: take("rigL") } as HandRig, sleeveR: sleeve, sleeveL: sleeve.clone(true) };
 }
 
-/** What a body can have on: a character's own clothes and gear, or the vest and helmet of a bot. */
-export type Kit = Tool | "plain";
+/** What a body can have on: a character's own clothes and gear, the vest and helmet of a bot, or the rags of a zombie. */
+export type Kit = Tool | "plain"; /** The bodies under a zombie's rags. */
+export const BUILDS = ["dead", "gaunt", "stout", "titan"] as const; type Build = (typeof BUILDS)[number]; type Outfit = Kit | Build;
+const built = (kit: Outfit): kit is Build => (BUILDS as readonly string[]).includes(kit);
 type Cut = [THREE.Material, THREE.BufferGeometry];
 let wardrobe: { bones: string[]; inverses: THREE.Matrix4[]; radius: number; /** Without one, three goes through every corner of the clothes the first time a body is drawn in them, in the middle of a match. It's only for the order things are drawn in, so all bodies share it. */ around: THREE.Sphere; /** by kit, with what everybody wears under "body" */ parts: Map<string, Cut[]>; suits: Map<string, Cut[]> } | undefined, bare: Promise<THREE.Group> | undefined;
-const worn = new WeakMap<THREE.Object3D, { skeleton: THREE.Skeleton; inView?: THREE.SkinnedMesh["intersectsFrustum"]; kit?: Kit; meshes: THREE.SkinnedMesh[] }>(), UNMOVED = new THREE.Matrix4();
+const worn = new WeakMap<THREE.Object3D, { skeleton: THREE.Skeleton; inView?: THREE.SkinnedMesh["intersectsFrustum"]; kit?: Outfit; meshes: THREE.SkinnedMesh[] }>(), UNMOVED = new THREE.Matrix4();
 
 /** Every point of the clothes is a blend of positions pulled around by rigid bones. Each bone can move at most twice its reach from the hips, in the bind pose and in the new pose. */
 function suitRadius(meshes: readonly THREE.SkinnedMesh[], { bones, boneInverses }: THREE.Skeleton): number {
@@ -284,14 +303,35 @@ export function loadSoldier(): Promise<THREE.Group> {
     const { skeleton } = all[0]!; const radius = suitRadius(all, skeleton); wardrobe = { bones: skeleton.bones.map((b) => b.name), inverses: skeleton.boneInverses, radius, around: new THREE.Sphere(new THREE.Vector3(0, 1, 0), radius), parts, suits: new Map() }; return scene;
   }).catch((e) => { bare = undefined; throw e; }));
 }
+/** Metres a build's skin sits out from the body everybody has, at a place on it as it was modelled. */
+const GROWTH: Record<Exclude<Build, "dead">, (x: number, y: number, z: number) => number> = (() => {
+  const near = (v: number, at: number, wide: number) => Math.exp(-(((v - at) / wide) ** 2)), trunk = (x: number) => near(x, 0, 0.2);
+  return {
+    gaunt: (x, y) => (y > 1.52 ? -0.008 : -0.014 - 0.016 * trunk(x) * near(y, 1.12, 0.1)),
+    stout: (x, y, z) => (y > 1.52 ? 0.006 : 0.012 + trunk(x) * near(y, 1.12, 0.16) * (z < 0 ? 0.085 : 0.035)),
+    // shoulders and back like an ox, forearms like clubs, and a head too small for it
+    titan: (x, y, z) => { const ax = Math.abs(x); if (y > 1.56 && ax < 0.14) return -0.004; return (y < 0.3 ? 0.03 : 0.045) + 0.05 * near(y, 1.36, 0.18) * near(ax, 0.1, 0.2) + (z > 0 ? 0.11 * trunk(x) * near(y, 1.42, 0.12) : 0) + 0.035 * near(ax, 0.42, 0.12) + 0.03 * near(y, 0.75, 0.18); },
+  };
+})();
+/** The pieces of a body grown to a build. Corners that share a place move together, so no seam opens. */
+function grown(pieces: THREE.BufferGeometry[], build: Build): THREE.BufferGeometry[] {
+  if (build === "dead") return pieces; const by = GROWTH[build], ways = new Map<string, THREE.Vector3>(), v = new THREE.Vector3(), key = (p: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, i: number) => `${Math.round(p.getX(i) * 2000)},${Math.round(p.getY(i) * 2000)},${Math.round(p.getZ(i) * 2000)}`;
+  for (const g of pieces) { const p = g.getAttribute("position"), n = g.getAttribute("normal"); for (let i = 0; i < p.count; i++) { const k = key(p, i), w = ways.get(k); v.fromBufferAttribute(n, i); if (w) w.add(v); else ways.set(k, v.clone()); } }
+  for (const w of ways.values()) w.normalize();
+  return pieces.map((g) => {
+    const out = new THREE.BufferGeometry(), p = g.getAttribute("position"), at = new Float32Array(p.count * 3); for (const [name, a] of Object.entries(g.attributes)) out.setAttribute(name, a); out.setIndex(g.index);
+    for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).addScaledVector(ways.get(key(p, i))!, by(p.getX(i), p.getY(i), p.getZ(i))).toArray(at, i * 3); out.setAttribute("position", new THREE.BufferAttribute(at, 3)); return out;
+  });
+}
 /** A kit over the body: one piece for each material. A kit nobody made is the plain one. */
-function suit(kit: Kit): Cut[] {
-  const w = wardrobe!, name = w.parts.has(kit) ? kit : "plain"; let s = w.suits.get(name); if (s) return s;
+function suit(kit: Outfit): Cut[] {
+  const w = wardrobe!, name = built(kit) || w.parts.has(kit) ? kit : "plain"; let s = w.suits.get(name); if (s) return s;
+  if (built(kit)) { const body = w.parts.get("body")!, shapes = grown(body.map(([, g]) => g), kit); w.suits.set(kit, (s = body.map(([mat], i): Cut => { const as = { cloth: "rags", glove: "flesh" }[mat.name]; if (!as) return [mat, shapes[i]!]; const m = mat.clone(); m.name = as; return [m, shapes[i]!]; }))); return s; }
   const by = new Map<string, [THREE.Material, THREE.BufferGeometry[]]>(); for (const [mat, g] of [...w.parts.get("body")!, ...w.parts.get(name)!]) { const had = by.get(mat.name); if (had) had[1].push(g); else by.set(mat.name, [mat, [g]]); }
   w.suits.set(name, (s = [...by.values()].map(([mat, list]): Cut => [mat, list.length > 1 ? mergeGeometries(list) : list[0]!]))); return s;
 }
 /** Changes what a body has on. Every piece hangs on the same set of bones, so they're worked out once a frame and not once a piece. A body that didn't come from `loadSoldier` keeps what it came in. */
-export function wear(root: THREE.Object3D, kit: Kit) {
+export function wear(root: THREE.Object3D, kit: Outfit) {
   if (!wardrobe) return; let on = worn.get(root); if (!on) worn.set(root, (on = { skeleton: new THREE.Skeleton(wardrobe!.bones.map((n) => root.getObjectByName(n) as THREE.Bone), wardrobe!.inverses), meshes: [] })); if (on.kit === kit) return;
   for (const m of on.meshes) m.removeFromParent(); on.kit = kit; on.meshes = suit(kit).map(([mat, g]) => { const m = new THREE.SkinnedMesh(g, mat); m.bind(on.skeleton, UNMOVED); m.boundingSphere = wardrobe!.around; root.add(m); return m; });
 }
@@ -368,7 +408,7 @@ function lighter(kind: LitKind): THREE.Group {
 /** What each side wears, yours first: blue for you and red for them, on every map. `glow` is their visors, and the sparks a hit on one throws. */
 export const SIDES = [{ cloth: 0x1f5fe0, glow: 0x3f9bff }, { cloth: 0xe0241c, glow: 0xff2a2a }] as const;
 /** Puts a kit on a body in these colours. In a match the colours are the side's, and the kit says who it is. */
-export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number, kit: Kit = "plain") => {
+export const dressActor = (o: THREE.Object3D, uniform: number, visor: number, kind: LitKind = "actor", vest?: number, kit: Outfit = "plain") => {
   wear(o, kit); const mats = dress(o, kind, uniform, visor, vest);
   const wornKit = worn.get(o);
   if (kind === "actor" && wornKit && wardrobe) {

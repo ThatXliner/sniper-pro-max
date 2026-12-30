@@ -1,0 +1,134 @@
+import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
+import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { Room, type Ground, type Guest } from "../server/room";
+import type { Hit, Person } from "../src/game/actor";
+import { noTags } from "../src/game/actor";
+import type { Bot } from "../src/game/bots";
+import { RIFLES } from "../src/game/config";
+import { Rig } from "../src/game/rig";
+import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, spotsOf, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
+import { BREAK, TICKS, type Down } from "../src/net/protocol";
+import { fresh } from "../src/net/rules";
+import { loadMap } from "../src/world/build";
+import { PERFECT, field, survive, type Field } from "../tools/zombies";
+
+setDefaultTimeout(120_000);
+
+const base = baseOf("drawbridge")!, scout = RIFLES.find((r) => r.id === "scout")!, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), STEP = 1 / 40;
+let f: Field, soldier: THREE.Object3D;
+beforeAll(async () => { f = await field(); soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; });
+
+const nobody = { setVisible() {}, startRagdoll() {}, root: { visible: false }, falling: false } as unknown as Rig;
+/** Somebody standing there who can't be killed unless `hp` runs out. */
+const stander = (at: THREE.Vector3, hp = Infinity) => {
+  const p = { id: 1, name: "You", team: 0, human: true, alive: true, down: false, took: 0, hits: [] as Hit[], pos: at.clone(), vel: V(0, 0, 0), eye: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.62), head: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.62), chest: (o: THREE.Vector3) => o.copy(p.pos).setY(p.pos.y + 1.2), trace: () => null, hurt: (h: Hit) => { p.took += h.damage; p.hits.push(h); if (p.took < hp) return false; p.alive = false; return true; } };
+  return p as typeof p & Person;
+};
+const quiet: HordeHooks = { came() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {} };
+const horde = (who: Person[], hooks: Partial<HordeHooks> = {}) => { const h = new Horde(base, f.world.apart(), f.nav, () => who, () => nobody, { ...quiet, ...hooks }, () => 0.5, false); h.phase = { at: "rest", left: Infinity }; return h; };
+const play = (h: Horde, seconds: number, until = () => false) => { for (let t = 0; t < seconds; t += STEP) { h.update(STEP); if (until()) return t; } return Infinity; };
+const outside = (h: Horde, i: number, metres = 6) => { const w = h.wards.list[i]!; return h.nav.footing(V(w.at.x, w.at.y, w.at.z - metres), 6); };
+const hitOf = (from: Person, damage: number, zone: Hit["zone"] = "head"): Hit => ({ zone, point: V(0, 0, 0), dir: V(0, 0, 1), damage, from, weapon: "Scout", distance: 10, tags: noTags() });
+
+describe("how hard it gets", () => {
+  test("waves grow and quicken, then stop getting any harder", () => {
+    const count = (n: number) => Object.values(waveOf(n).pack).reduce((a, b) => a + b, 0);
+    for (let n = 2; n <= DIRECTOR.plateau; n++) { expect(count(n)).toBeGreaterThanOrEqual(count(n - 1)); expect(waveOf(n).gap).toBeLessThan(waveOf(n - 1).gap); }
+    expect({ ...waveOf(500), n: 0 }).toEqual({ ...waveOf(DIRECTOR.plateau), n: 0 });
+  });
+  test("more of you bring more of them", () => { expect(waveOf(8, 4).pack.walker).toBeGreaterThan(waveOf(8, 1).pack.walker); expect(waveOf(8, 4).gap).toBeLessThan(waveOf(8, 1).gap); });
+  test("a perfect Scout alone is never even touched, two hours in", () => {
+    for (const seed of [1, 2]) { const o = survive(f, scout, PERFECT, 7200, seed); expect(o).toMatchObject({ held: true, took: 0, fell: 0 }); expect(o.wave).toBeGreaterThan(DIRECTOR.plateau * 4); expect(o.wards).toBeGreaterThan(0.5); }
+  });
+  test("somebody who lands six in ten is got in the end", () => { for (const seed of [1, 2, 3]) expect(survive(f, scout, { soft: 0.6, react: 0.5, swing: 0.45 }, 7200, seed).held).toBe(false); });
+});
+
+describe("what they are", () => {
+  test("a titan shrugs off a round to the body and falls to its weak spots", () => {
+    const me = stander(V(0, 0, 20)), h = horde([me]), z = h.raise("titan")!; expect(z.strike(hitOf(me, 240, "torso"))).toBeLessThan(20); expect(z.strike(hitOf(me, 240))).toBe(240);
+    const shots = Math.ceil(BREEDS.titan.hp / scout.damage.head); for (let i = 1; i < shots; i++) expect(z.hurt(hitOf(me, 240))).toBe(false); expect(z.hurt(hitOf(me, 240))).toBe(true);
+  });
+  test("a round through a weak spot counts there, and one through its belly doesn't", () => {
+    const h = new Horde(base, f.world.apart(), f.nav, () => [], () => new Rig(soldier), quiet, () => 0.5), z = h.raise("titan", V(0, 0, 12))!, spots = spotsOf(z, BREEDS.titan);
+    expect(spots.length).toBe(3); for (const s of spots) expect(z.trace(s.clone().add(V(0, 0, 10)), s.clone().add(V(0, 0, -10)), 0)?.zone).toBe("head");
+    const belly = z.rig.j.pelvis; expect(z.trace(belly.clone().add(V(0, 0, 10)), belly.clone().add(V(0, 0, -10)), 0)?.zone).toBe("limb");
+  });
+  test("a bomber that's shot takes the ones around it along", () => {
+    const me = stander(V(0, 0, 20)), booms: THREE.Vector3[] = [], h = horde([me], { boom: (at) => booms.push(at) }), at = h.nav.footing(V(0, 0, -30), 8), b = h.raise("bomber", at)!, near = [1, -1].map((x) => h.raise("walker", at.clone().add(V(x, 0, 1)))!), far = h.raise("walker", h.nav.footing(V(20, 0, -50), 8))!;
+    b.hurt(hitOf(me, 240)); play(h, 0.5); expect(booms.length).toBe(1); expect(near.map((z) => z.alive)).toEqual([false, false]); expect(far.alive).toBe(true); expect(me.took).toBe(0);
+  });
+  test("a stun grenade stops one for a while", () => {
+    const me = stander(h0().nav.footing(V(0, 0, 20), 6)), h = horde([me]), z = h.raise("walker", h.nav.footing(V(0, 0, -30), 8))!; h.blind(z, 1); const at = z.pos.clone(); play(h, 0.9); expect(z.pos.distanceTo(at)).toBeLessThan(0.1); play(h, 1.5); expect(z.pos.distanceTo(at)).toBeGreaterThan(1);
+  });
+});
+const h0 = () => horde([]);
+
+describe("the defences", () => {
+  test("a bomber goes off at the one in its way, not at you", () => {
+    const me = stander(f.nav.footing(V(0, 0, 20), 6)), h = horde([me]), gate = h.wards.list[0]!, b = h.raise("bomber", outside(h, 0))!;
+    expect(play(h, 20, () => !b.alive)).toBeLessThan(20); play(h, 0.5); expect(gate.hp).toBeLessThan(gate.plan.hp * 0.8); expect(gate.hp).toBeGreaterThan(0); expect(me.took).toBe(0);
+  });
+  test("enough of them open a gap, and walkers come through it to you", () => {
+    const me = stander(f.nav.footing(V(0, 0, 14), 6)), fell: number[] = [], h = horde([me], { ward: (i, w, was) => { if (was > 0 && w.hp <= 0) fell.push(i); } });
+    for (let n = 0; n < 6 && !fell.length; n++) { const b = h.raise("bomber", outside(h, 0))!; play(h, 20, () => !b.alive); play(h, 0.5); }
+    expect(fell).toEqual([0]); const z = h.raise("walker", outside(h, 0))!; play(h, 30, () => me.took > 0); expect(me.took).toBe(BREEDS.walker.swipe!.damage); expect(z.pos.z).toBeGreaterThan(h.wards.list[0]!.at.z);
+  });
+  test("a standing one keeps a walker out until it's beaten down", () => {
+    const me = stander(f.nav.footing(V(0, 0, 14), 6)), h = horde([me]), z = h.raise("walker", outside(h, 0))!; play(h, 15); expect(z.pos.z).toBeLessThan(h.wards.list[0]!.at.z); expect(me.took).toBe(0); expect(h.wards.list[0]!.hp).toBeLessThan(1000);
+  });
+  test("one that's down is no longer in the way of a round, and is again once it's up", () => {
+    const world = f.world.apart(), d = new Defenses(base.wards, world), w = d.list[0]!, a = w.at.clone().add(V(0, 1.5, -3)), b = w.at.clone().add(V(0, 1.5, 3)); expect(world.clear(a, b)).toBe(false); expect(d.hurt(0, 5000)).toBe(true); expect(world.clear(a, b)).toBe(true); d.mend(); expect(world.clear(a, b)).toBe(false); d.clear(); expect(world.clear(a, b)).toBe(true);
+  });
+  test("the lull after a wave gives each a share back, and no more than it had", () => {
+    const me = stander(f.nav.footing(V(0, 0, 20), 6)), lulls: number[] = [], h = horde([me], { lull: (s) => lulls.push(s) }); h.phase = { at: "rest", left: 0 }; h.update(STEP); h.wards.hurt(0, 5000); h.wards.hurt(1, 100);
+    for (let t = 0; t < 60 && !lulls.length; t += STEP) { h.update(STEP); for (const z of h.bots) if (z.alive) z.hurt(hitOf(me, 1e4)); }
+    expect(lulls.length).toBe(1); expect(h.wards.list[0]!.hp).toBeCloseTo(h.wards.list[0]!.plan.hp * MEND); expect(h.wards.list[1]!.hp).toBe(h.wards.list[1]!.plan.hp);
+  });
+});
+
+describe("going down and getting up", () => {
+  const two = () => { const d = new Downs(), a = { id: 1, pos: V(0, 0, 0), up: true }, b = { id: 2, pos: V(1, 0, 0), up: false }, go = (s: number) => { const out = { up: [] as number[], gone: [] as number[] }; for (let t = 0; t < s - 1e-6; t += 0.1) { const o = d.step(0.1, [a, b]); out.up.push(...o.up); out.gone.push(...o.gone); } return out; }; d.fall(2); return { d, a, b, go }; };
+  test("a hand held there long enough gets them up", () => { const { d, go } = two(); d.hold(1, true); expect(go(REVIVE.lift - 0.3).up).toEqual([]); expect(go(0.6).up).toEqual([2]); expect(d.list.size).toBe(0); });
+  test("a hand that comes off, by letting go, walking away or a hit, starts from nothing", () => {
+    for (const off of [(t: ReturnType<typeof two>) => t.d.hold(1, false), (t: ReturnType<typeof two>) => { t.a.pos.x = -9; }, (t: ReturnType<typeof two>) => t.d.jolt(1)]) { const t = two(); t.d.hold(1, true); t.go(REVIVE.lift * 0.8); off(t); t.go(0.1); expect(t.d.list.get(2)!.lift).toBe(0); t.a.pos.x = 0; t.d.hold(1, true); expect(t.go(REVIVE.lift * 0.8).up).toEqual([]); expect(t.go(REVIVE.lift * 0.4).up).toEqual([2]); }
+  });
+  test("with nobody there they bleed out, and stay out", () => { const { d, go } = two(); expect(go(REVIVE.bleed - 0.5).gone).toEqual([]); expect(go(1).gone).toEqual([2]); d.fall(2); expect(d.list.size).toBe(0); });
+  test("the clock on them stops while a hand is on", () => { const { d, go } = two(); go(10); const left = d.list.get(2)!.left; d.hold(1, true); go(2); expect(d.list.get(2)!.left).toBe(left); });
+});
+
+describe("a room of zombies", () => {
+  let ground: Ground; beforeAll(async () => { ground = { def: await loadMap("drawbridge"), collision: f.world, nav: f.nav, soldier }; });
+  const open = (n: number) => {
+    const room = new Room("t", ground, "normal", "live", async () => ground), people = Array.from({ length: n }, (_, i) => { const got: Down[] = [], g = room.join(`p${i}`, (m) => got.push(m)); return { g, got, of: <T extends Down["t"]>(t: T) => got.filter((m): m is Extract<Down, { t: T }> => m.t === t) }; });
+    room.hear(people[0]!.g, { t: "rules", p: { game: "zombies", map: "drawbridge" } }); room.hear(people[0]!.g, { t: "start" }); return { room, people };
+  };
+  const at = (room: Room, g: Guest, x = 0) => room.hear(g, { t: "spawn", p: [x, 0, 21] });
+  const wait = (room: Room, s: number) => { for (let i = 0; i < s * TICKS; i++) { for (const g of room.people) g.heard = room.now; room.tick(1 / TICKS); } };
+  const floor = (room: Room, g: Guest) => room.hear(g, { t: "ouch", from: g.id, damage: 100, gun: "Frag", head: false, dead: true });
+  /** Holds the next wave off, so nobody but the test hurts anybody. */
+  const calm = (room: Room) => { room.horde!.phase = { at: "rest", left: 1e6 }; };
+
+  test("everybody is on one side against the horde", () => { const { room, people } = open(3); expect(people.map((p) => p.g.team)).toEqual([0, 0, 0]); expect(room.horde).not.toBeNull(); expect(room.squad.bots.length).toBe(0); expect(room.join("late", () => {}).team).toBe(0); });
+  test("the first wave waits for somebody to come in", () => { const { room, people } = open(1); wait(room, DIRECTOR.first + 5); expect(room.horde!.wave).toBe(0); at(room, people[0]!.g); wait(room, DIRECTOR.first + 1); expect(room.horde!.wave).toBe(1); expect(people[0]!.of("wave").length).toBe(1); });
+  test("you go down rather than die, and a friend gets you up with some of your health", () => {
+    const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); floor(room, b!.g); wait(room, 0.1);
+    expect(b!.g).toMatchObject({ alive: true, down: true, hp: 0 }); expect(a!.of("down")[0]).toMatchObject({ id: b!.g.id }); expect(a!.of("over").length).toBe(0); expect(a!.of("snap").at(-1)!.z!.down.map((d) => d[0])).toEqual([b!.g.id]);
+    room.hear(b!.g, { t: "spawn", p: [0, 0, 21] }); expect(b!.g.down).toBe(true);
+    room.hear(a!.g, { t: "lift", on: true }); wait(room, REVIVE.lift + 0.2); expect(b!.g).toMatchObject({ alive: true, down: false, hp: REVIVE.hp }); expect(b!.of("up").length).toBe(1);
+  });
+  test("firing takes your hand off them", () => { const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); floor(room, b!.g); room.hear(a!.g, { t: "lift", on: true }); wait(room, REVIVE.lift - 0.5); room.hear(a!.g, { t: "shot", o: [0, 1, 21], d: [0, 0, -1], speed: 1500, w: "scout", left: 9, drop: 0, quiet: false }); wait(room, 1); expect(b!.g.down).toBe(true); });
+  test("somebody who bleeds out is out for the rest of the run, and it goes on without them", () => { const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); floor(room, b!.g); wait(room, REVIVE.bleed + 0.5); expect(b!.g).toMatchObject({ alive: false, out: true }); at(room, b!.g); expect(b!.g.alive).toBe(false); expect(a!.of("over").length).toBe(0); });
+  test("the run ends when nobody is standing, and everybody goes back to the lobby", () => {
+    const { room, people: [a, b] } = open(2); at(room, a!.g); at(room, b!.g, 1); calm(room); wait(room, 2); floor(room, a!.g); wait(room, 0.2); expect(a!.of("over").length).toBe(0); floor(room, b!.g); wait(room, 0.2);
+    expect(a!.of("over").length).toBe(1); expect(a!.of("over")[0]!.run!.clock).toBeGreaterThan(1.9); wait(room, BREAK + 0.5); expect(room.lobby).toBe(true); expect(room.horde).toBeNull();
+    room.hear(a!.g, { t: "start" }); at(room, a!.g); expect(a!.g).toMatchObject({ alive: true, down: false, out: false, hp: 100 });
+  });
+  test("alone in a room, going down is the end", () => { const { room, people: [a] } = open(1); at(room, a!.g); calm(room); wait(room, 1); floor(room, a!.g); wait(room, 0.1); expect(a!.of("over").length).toBe(1); });
+  test("pausing holds them off when you're alone, and is no way to get well", () => {
+    const { room, people: [a] } = open(1); at(room, a!.g); calm(room); wait(room, 1); room.hear(a!.g, { t: "ouch", from: a!.g.id, damage: 60, gun: "Frag", head: false, dead: false }); expect(a!.g.hp).toBe(40);
+    room.hear(a!.g, { t: "away" }); const { clock } = room.horde!; wait(room, 5); expect(room.horde!.clock).toBe(clock); expect(a!.of("over").length).toBe(0); at(room, a!.g); expect(a!.g).toMatchObject({ alive: true, hp: 40 });
+  });
+  test("the horde itself brings people down", () => { const { room, people: [a] } = open(1); at(room, a!.g); const z: Bot = room.horde!.raise("walker" as ZombieKind, V(1, 0, 21))!; expect(z.alive).toBe(true); wait(room, 5); expect(a!.of("hurt").length).toBeGreaterThan(1); expect(a!.of("over").length).toBe(1); });
+  test("a match in the same room goes back to two sides", () => { const { room, people: [a, b] } = open(2); expect(fresh("souk").game).toBe("match"); at(room, a!.g); at(room, b!.g, 1); calm(room); wait(room, 0.5); floor(room, a!.g); floor(room, b!.g); wait(room, BREAK + 1); room.hear(a!.g, { t: "rules", p: { game: "match" } }); expect([a!.g.team, b!.g.team]).toEqual([0, 1]); });
+});
