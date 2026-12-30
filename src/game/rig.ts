@@ -172,6 +172,18 @@ export class Rig {
     for (const s of ["L", "R"] as const) { const sh = j[`sh${s}`], side = Math.sign(this.rest[`sh${s}`].x), lift = s === "L" ? skew : -skew, L = (len[`upperArm${s}`]! + len[`foreArm${s}`]!) * k; j[`wr${s}`].set(side * wide, lift - 0.1 + swing * 1.3, -1).normalize().multiplyScalar(L).applyQuaternion(Y).add(sh); ik(sh, j[`wr${s}`], len[`upperArm${s}`]!, len[`foreArm${s}`]!, a1.set(side * 0.5, -1, 0.2).applyQuaternion(Y), j[`el${s}`]); }
     this.arms(); this.put();
   }
+  /** One arm the way `out` to its own side, `up` and `ahead` say, `k` of its length. For after `pose`, with `arrange` once both are where they go. */
+  swing(i: 0 | 1, yaw: number, out: number, height: number, ahead: number, k: number) {
+    const { j, len } = this, s = i ? "R" : "L", sh = j[`sh${s}`], side = Math.sign(this.rest[`sh${s}`].x), a = len[`upperArm${s}`]!, f = len[`foreArm${s}`]!; Y.setFromAxisAngle(up, yaw);
+    j[`wr${s}`].set(side * out, height, -ahead).normalize().multiplyScalar((a + f) * k).applyQuaternion(Y).add(sh); ik(sh, j[`wr${s}`], a, f, a1.set(side, -0.4, 0.3).applyQuaternion(Y), j[`el${s}`]);
+  }
+  /** One arm on its way from `from`, or from hanging, to a place in the world, `go` of the way there or as near as it gets. */
+  reach(i: 0 | 1, yaw: number, to: THREE.Vector3, go: number, from?: THREE.Vector3) {
+    const { j, len } = this, s = i ? "R" : "L", sh = j[`sh${s}`], side = Math.sign(this.rest[`sh${s}`].x), a = len[`upperArm${s}`]!, f = len[`foreArm${s}`]!; Y.setFromAxisAngle(up, yaw);
+    a2.copy(to); if (from) a1.copy(from); else a1.set(side * 0.5, -0.1, -0.35).applyQuaternion(Y).add(sh); j[`wr${s}`].lerpVectors(a1, a2, go).sub(sh).clampLength(0.1, (a + f) * 0.995).add(sh); ik(sh, j[`wr${s}`], a, f, a3.set(side, -0.3, 0.3).applyQuaternion(Y), j[`el${s}`]);
+  }
+  /** Lays the arms and the bones along the joints as they are now. */
+  arrange() { this.arms(); this.put(); }
   /** Closes the right fist round a blade's handle, and puts `palm` in the middle of the left one, tipped back as far as the job says. */
   private hands(busy: Job) {
     const { j, worldQ } = this, R = worldQ.handR!; if (this.held.grip === "blade") R.premultiply(q1.identity().slerp(q2.setFromUnitVectors(a1.set(0, 1, 0).applyQuaternion(R), a2.copy(this.grip).applyQuaternion(Y)), 1 - busy.right.off));

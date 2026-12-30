@@ -34,7 +34,7 @@ test("you see who others play as, when they come back as someone else, and their
 });
 test("you hear a bot pull a pin, unless it's already dead", () => { const s = sit(), pin = () => s.hear({ t: "cue", id: 2, kind: "pin", p: [1, 0, 1] }); pin(); expect(s.cues).toEqual([]); s.who(2).alive = true; pin(); expect(s.cues).toEqual([[2, "pin", [1, 0, 1]]]); });
 test("you see where somebody else's rope is made fast, and when they let go, unless they're dead", () => {
-  const s = sit(); s.hear({ t: "hook", id: 2, p: [1, 5, 2] }); expect(s.ropes).toEqual([]); s.who(2).alive = true; s.hear({ t: "hook", id: 2, p: [1, 5, 2] }); s.hear({ t: "unhook", id: 2, k: 0.6 }); expect(s.ropes).toEqual([[2, "hook", [1, 5, 2]], [2, "unhook", 0.6]]);
+  const s = sit(); s.hear({ t: "hook", id: 2, p: [1, 5, 2], on: 0 }); expect(s.ropes).toEqual([]); s.who(2).alive = true; s.hear({ t: "hook", id: 2, p: [1, 5, 2], on: 0 }); s.hear({ t: "unhook", id: 2, k: 0.6 }); expect(s.ropes).toEqual([[2, "hook", [1, 5, 2]], [2, "unhook", 0.6]]);
   s.hear({ t: "seats", seats: [seat(1, 0, awp), seat(3, 0, awp)] }); expect(s.ropes.at(-1)).toEqual([2, "left"]);
 });
 for (const [k, by] of [[1, "you"], [3, "someone else"]] as const) test(`a kill by ${by} drops the body`, () => {

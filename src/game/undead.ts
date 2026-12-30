@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { lit } from "../engine/lighting";
 import type { Bot } from "./bots";
+import { bare } from "./giants";
 import { BREEDS, spotsOf, wearOf, type Defenses, type Wear, type ZombieKind } from "./zombies";
 
 /** Metres from one stake of a barricade to the next, and how thick one is: near enough solid, since nothing gets through one that's standing. */
@@ -58,7 +59,7 @@ export class Undead {
     this.wards.list.forEach((w, i) => { const wear = wearOf(w.hp, w.full); if (wear !== this.worn[i] || (w.full > 0) !== this.ever[i]) this.stand(i, wear); });
     let sores = 0, packs = 0, lamps = 0; bots.forEach((b, i) => {
       const k = b.alive && b.rig.root.visible ? kind(b) : undefined, breed = k && BREEDS[k]; if (!breed) return;
-      if (breed.spots) spotsOf(b, breed, spots).forEach((p, n) => { if (sores < SORES) this.sores.setMatrixAt(sores++, M.compose(p, Q.identity(), S.setScalar(breed.spots![n]!.r * breed.scale * (0.92 + 0.08 * pulse)))); });
+      if (breed.spots) spotsOf(b, breed, spots).forEach((p, n) => { if (sores < SORES && bare(b, breed, n)) this.sores.setMatrixAt(sores++, M.compose(p, Q.identity(), S.setScalar(breed.spots![n]!.r * breed.scale * (0.92 + 0.08 * pulse)))); });
       if (breed.blast) { const { j, fwd } = b.rig, since = this.t - (this.armed.get(b) ?? -9), fast = since < 1.2; M.compose(AT.copy(j.chest).addScaledVector(fwd, 0.16 * breed.scale).setY(j.chest.y - 0.06), Q.setFromAxisAngle(UP, b.yaw), S.setScalar(breed.scale)); this.packs[0]!.setMatrixAt(packs, M); this.packs[1]!.setMatrixAt(packs++, M); if (Math.sin(this.t * (fast ? 40 : 9) + i) > 0) this.packs[2]!.setMatrixAt(lamps++, M); }
     });
     [[this.sores, sores], [this.packs[0]!, packs], [this.packs[1]!, packs], [this.packs[2]!, lamps]].forEach((x) => { const [m, n] = x as [THREE.InstancedMesh, number]; m.count = n; if (n) m.instanceMatrix.needsUpdate = true; });
@@ -71,6 +72,6 @@ export class Undead {
 const WORN = [0x55604a, 0x6b3b34, 0x3d4f66, 0x8a8372, 0x5c4a63, 0x77643c, 0x39403f, 0x4f6b62] as const, PAINT = new THREE.Color(), KIND = new THREE.Color();
 /** What the `n`th body wears as this kind, and how it's built. A walker is anybody; the others keep more of their kind's own colour, so you know them far off. */
 export function lookOf(kind: ZombieKind, n: number): { cloth: number; build: "dead" | "gaunt" | "stout" | "titan" } {
-  if (kind === "titan") return { cloth: BREEDS.titan.cloth, build: "titan" }; const i = Math.max(0, n);
+  if (BREEDS[kind].giant) return { cloth: BREEDS[kind].cloth, build: "titan" }; const i = Math.max(0, n);
   return { cloth: PAINT.setHex(WORN[i % WORN.length]!).lerp(KIND.setHex(BREEDS[kind].cloth), kind === "walker" ? 0.1 : 0.7).offsetHSL(0, 0, ((i * 7) % 5 - 2) * 0.012).getHex(), build: kind === "runner" ? "gaunt" : (["dead", "stout", "gaunt"] as const)[(i * 5 + (i >> 3)) % 3]! };
 }
