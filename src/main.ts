@@ -1,6 +1,6 @@
 import { DefaultLoadingManager } from "three";
 import { boot } from "./ui/boot";
-import { install, remember } from "./engine/offline";
+import { connected, heard, install, kept, remember } from "./engine/offline";
 import { Career } from "./game/career";
 import { plus } from "./game/totals";
 import { keyName, keysFrom } from "./engine/keys";
@@ -21,6 +21,9 @@ import { CATALOGUE, cardOf } from "./world/catalogue";
 remember();
 const ui = document.querySelector("#ui")!, settings = loadSettings();
 if (!cardOf(settings.map)) settings.map = CATALOGUE[0]!.id;
+/** With no network, a map that's downloaded: the one asked for, or else any. Null when there are none. */
+const stored = async () => { const has = await kept(CATALOGUE.map((m) => m.id)); return has.has(settings.map) ? settings.map : [...has][0] ?? null; };
+if (!connected()) settings.map = (await stored()) ?? settings.map;
 // a small file that everything about the map waits for, and then the biggest ones. If any fails, loading the map says so
 loadMap(settings.map).then(fetchLight).catch(() => {}); begin(settings.map);
 const game = new Game(document.querySelector("#view")!, settings);
@@ -46,7 +49,12 @@ try {
   // your own gun and keys if they come quickly, without holding the game up for a slow server
   await Promise.race([signedIn, new Promise((r) => setTimeout(r, 1500))]);
   boot.stage("Setting the light", 0.08);
-  game.onStage = (t, part, share) => part ? boot.work(t, part, share) : boot.stage(t); await game.load(settings.map, unwatch, true);
+  game.onStage = (t, part, share) => part ? boot.work(t, part, share) : boot.stage(t); try { await game.load(settings.map, unwatch, true); }
+  catch (e) {
+    // the browser can think it's online when nothing gets through, so a map that didn't come is tried again from what's kept
+    const map = await stored(); if (!map || map === settings.map) throw connected() || map ? e : new Error("You're offline and no map is downloaded yet. Open the game once with a connection");
+    heard(false); settings.map = map; boot.expect(map); await game.load(map, unwatch, true);
+  }
   game.audio.playMusic("music_menu");
   menu.show("menu");
   addEventListener("pointerdown", () => void game.audio.start(), { once: true });

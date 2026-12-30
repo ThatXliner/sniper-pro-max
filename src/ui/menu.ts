@@ -42,7 +42,7 @@ import { NOBODY, online as everyone, readStatus, roomSpot, roomTable, type Statu
 import { glimpse, far, line, record, tally } from "./record";
 import type { Highlights, ReelScreen } from "./reel";
 import { cap, crowd, switches, tools } from "./sandbox";
-import { connected, kept } from "../engine/offline";
+import { connected, heard, kept } from "../engine/offline";
 import { gallery, paused as held } from "./tutorial";
 
 type Opt<T> = { v: T; label: string; note?: string };
@@ -59,7 +59,9 @@ const AGAINST = { skirmish: `First to ${RULES.live.goal}`, endless: "Endless", w
 /** The run of lessons a newcomer plays before the home screen offers live matches. */
 const BASICS = RUNS.find((p) => p.id === "basics")!;
 /** Line drawings for the small cards under the rooms. */
-const ICONS = { ranked: '<path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0zM7.5 5.5H4.2c0 3 1.2 4.8 3.7 5.2M16.5 5.5h3.3c0 3-1.2 4.8-3.7 5.2M12 14v3.5M8.5 20h7M10 20c0-1.6.7-2.5 2-2.5s2 .9 2 2.5"/>', bots: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 16.5h5"/><circle cx="12" cy="3.5" r="1"/>', friends: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.3.2 4 1.7 4.5 4.5"/>', sandbox: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>' };
+const ICONS = { tutorial: '<path d="M12 5L2.5 9.5 12 14l9.5-4.5zM6.5 11.6V16c1.6 1.6 3.4 2.3 5.5 2.3s3.9-.7 5.5-2.3v-4.4M21.5 9.5V15"/>', ranked: '<path d="M7.5 4h9v5.5a4.5 4.5 0 0 1-9 0zM7.5 5.5H4.2c0 3 1.2 4.8 3.7 5.2M16.5 5.5h3.3c0 3-1.2 4.8-3.7 5.2M12 14v3.5M8.5 20h7M10 20c0-1.6.7-2.5 2-2.5s2 .9 2 2.5"/>', bots: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 8V4M9 13h.01M15 13h.01M9.5 16.5h5"/><circle cx="12" cy="3.5" r="1"/>', friends: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14c2.3.2 4 1.7 4.5 4.5"/>', sandbox: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>' };
+/** A card for one way to play. */
+const way = (icon: keyof typeof ICONS, name: string, line: string, go: () => void) => button("way", `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><b>${name}</b><span>${line}</span>`, go);
 /** Seconds the card that says who you got stays up before the match loads. */
 const FOUND = 3;
 
@@ -79,12 +81,12 @@ const CREDITS = `
 export class Menu {
   readonly root = h("div", "menu");
   private panel: Page = "none"; /** tutorial lessons ticked to play together */ private picked = new Set<string>(); /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false; /** which page of How to play is open */ private lesson: Tab = "match";
-  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; /** a friend's room code, not used yet */ private typed = ""; /** who's in which open room */ private status: Status = NOBODY; /** the room picked from the list, for the next join */ private seat: string | undefined; private against: Against; private bench: LoadoutScreen; private cast: CharacterScreen; private card = new SearchCard(); /** the queue found somebody and the match is being set up */ private entering = false; /** a ranked match is loaded and waiting for a click to start */ private ready = false; /** made the first time there's something to show */ /** the lobby of the private room you're in, and whether it's what the Play page shows */ private lounge: Lounge | null = null; private lobbying = false; private starting = false; private reel: ReelScreen | null = null; private shelf: Highlights | null = null; private loading = false; /** whether the reel has the right-hand side */ private watching = false;
+  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; /** a friend's room code, not used yet */ private typed = ""; /** who's in which open room */ private status: Status = NOBODY; /** the home was last drawn for a connection */ private plugged = connected(); /** the maps that are downloaded, looked up while there's no connection */ private here = new Set<string>(); /** the room picked from the list, for the next join */ private seat: string | undefined; private against: Against; private bench: LoadoutScreen; private cast: CharacterScreen; private card = new SearchCard(); /** the queue found somebody and the match is being set up */ private entering = false; /** a ranked match is loaded and waiting for a click to start */ private ready = false; /** made the first time there's something to show */ /** the lobby of the private room you're in, and whether it's what the Play page shows */ private lounge: Lounge | null = null; private lobbying = false; private starting = false; private reel: ReelScreen | null = null; private shelf: Highlights | null = null; private loading = false; /** whether the reel has the right-hand side */ private watching = false;
   private maps = new MapPicker((id) => { this.s.map = id; this.save(); this.click(); this.maps.show(id); const sum = this.root.querySelector(".drawer .sum"); if (sum) sum.textContent = this.summary(); });
   /** the maps in a paused sandbox, made the first time one is paused */ private grounds: MapPicker | null = null;
   /** your loadout as a card: the home screen's right side, and anywhere else that keeps a place for it, as `menu.kit.mount(el)` */ readonly kit: LoadoutCard;
   /** how to fly, along the bottom, while you look round a map */ private flight = h("p", "flight");
-  constructor(private game: Game, private s: Settings, private account: Account) { game.onLand = () => this.landed(); account.onChange = () => this.news(); game.reel.onChange = () => this.reeled(); this.bench = new LoadoutScreen(game, s, () => () => this.go("character"), () => account.totals); this.cast = new CharacterScreen(game, s); this.against = s.mode in AGAINST ? s.mode as Against : "skirmish"; this.kit = new LoadoutCard({ game, settings: s, totals: () => account.totals, open: (at) => { this.click(); this.go("loadout", at); }, who: () => { this.click(); this.go("character"); } }); game.onLost = (why) => { this.trouble = why; this.render(); }; game.onSearch = () => this.sought(); this.invited(); void this.count(); for (const t of ["online", "offline"]) addEventListener(t, () => { if (this.phase !== "playing" && this.panel === "none" && !this.busy) this.render(); }); setInterval(() => { if (this.phase === "menu" && !document.hidden) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
+  constructor(private game: Game, private s: Settings, private account: Account) { game.onLand = () => this.landed(); account.onChange = () => this.news(); game.reel.onChange = () => this.reeled(); this.bench = new LoadoutScreen(game, s, () => () => this.go("character"), () => account.totals); this.cast = new CharacterScreen(game, s); this.against = s.mode in AGAINST ? s.mode as Against : "skirmish"; this.kit = new LoadoutCard({ game, settings: s, totals: () => account.totals, open: (at) => { this.click(); this.go("loadout", at); }, who: () => { this.click(); this.go("character"); } }); game.onLost = (why) => { this.trouble = why; this.render(); }; game.onSearch = () => this.sought(); this.invited(); void this.count(); for (const t of ["online", "offline"]) addEventListener(t, () => void this.count()); setInterval(() => { if (this.phase === "menu" && !document.hidden) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
   /** Notices when a newer build has gone live while this tab sat open. */
   private async freshen() {
     if (this.stale || this.phase === "playing" || !import.meta.env.PROD) return;
@@ -94,7 +96,19 @@ export class Menu {
   private invited() { const at = new URLSearchParams(location.search).get("join"); if (at === null) return; history.replaceState(null, "", location.pathname); if (!this.enter(at)) this.trouble = "That link doesn't lead to a game."; else if (this.game.lobbied) setTimeout(() => void this.room()); }
   /** Sets up for the private game behind a code or link. False if it isn't one. */
   private enter(text: string) { const to = readInvite(text); if (!to || to.kind !== "live") return false; Object.assign(this.s, { mode: "private", map: to.map, code: to.code }); this.save(); return true; }
-  private async count() { try { this.status = readStatus(await (await fetch("/live/status")).json()); } catch { return; /* the rooms are a nicety */ } this.recount(); }
+  private async count() {
+    const was = this.plugged, had = this.here.size, ask = () => fetch("/live/status", { signal: AbortSignal.timeout(6000) }).catch(() => null); let r = navigator.onLine ? await ask() : null;
+    // one lost request isn't a lost connection
+    if (!r && navigator.onLine) { await new Promise((ok) => setTimeout(ok, 1500)); r = await ask(); }
+    heard(!!r); if (r) this.status = await r.json().then(readStatus, () => this.status); else { this.status = NOBODY; await this.lookup(); }
+    this.plugged = connected(); if ((this.plugged !== was || (!this.plugged && this.here.size !== had)) && this.phase !== "playing" && !this.busy && !this.asking && (this.panel === "none" || this.panel === "bots")) this.render(); else this.recount();
+  }
+  /** Finds out which maps are downloaded. The one that's loaded always counts. */
+  private async lookup() { const has = await kept([...CATALOGUE.map((m) => m.id), YARD.id]), now = this.game.world?.def.id; if (now) has.add(now); this.here = has; }
+  /** The downloaded maps, in the catalogue's order. */
+  private get downloaded() { const now = this.game.world?.def.id; return CATALOGUE.filter((m) => this.here.has(m.id) || m.id === now); }
+  /** This map, or with no connection and it not downloaded, one that is. */
+  private near(id: string) { const all = this.downloaded; return connected() || !all.length || all.some((m) => m.id === id) ? id : all[0]!.id; }
   /** Puts the latest rooms on the page without drawing the rest again, so nothing you're doing is lost. */
   private recount() { for (const e of this.root.querySelectorAll<HTMLElement>("[data-live]")) { const now = this.rooms(e.dataset.live === "all"); if (now.outerHTML !== e.outerHTML) e.replaceWith(now); } for (const e of this.root.querySelectorAll(".searching")) e.textContent = this.searching(); }
   /** What the Ranked button says under its name. */
@@ -102,7 +116,7 @@ export class Menu {
   /** The open rooms: one on its own large, more as rows, the fullest three or all of them. With none, the home says nothing. */
   private rooms(all: boolean) {
     const d = h("div", "live-now"), n = everyone(this.status), list = this.status.rooms; d.dataset.live = all ? "all" : "top";
-    if (!all && !list.length && connected()) return d; const cap = h("div", "cap", `<span class="lab"><i class="pulse${n ? " on" : ""}"></i>Live now · ${n} online</span>`); if (!all && list.length > 1) cap.append(button("link", "All rooms", () => { this.click(); this.go("rooms"); })); d.append(cap);
+    if (!all && !list.length) return d; const cap = h("div", "cap", `<span class="lab"><i class="pulse${n ? " on" : ""}"></i>Live now · ${n} online</span>`); if (!all && list.length > 1) cap.append(button("link", "All rooms", () => { this.click(); this.go("rooms"); })); d.append(cap);
     if (!connected()) d.append(h("p", "quiet", "You're offline. Playing with people needs a connection, but bots and the sandbox work without one."));
     else if (!list.length) d.append(h("p", "quiet", "No rooms are open right now. Play online starts one."));
     else if (!all && list.length === 1) d.append(roomSpot(list[0]!, () => { this.click(); this.goLive(list[0]); }));
@@ -147,7 +161,7 @@ export class Menu {
   /** What Space and Enter do: the big button of the page you're on. */
   private primary() {
     if (this.phase !== "menu" || this.ready || this.lobbying) { void this.play(); return; }
-    if (this.panel === "bots") this.startBots(); else if (this.panel === "ranked") this.findMatch(); else if (this.panel === "friends") this.host(); else if (this.basicsLeft().length) this.startBasics(); else this.goLive();
+    if (this.panel === "bots") this.startBots(); else if (this.panel === "ranked") this.findMatch(); else if (this.panel === "friends") this.host(); else if (!connected()) this.goBots(); else if (this.basicsLeft().length) this.startBasics(); else this.goLive();
   }
   /** The lessons of The basics you haven't done yet. Until there are none, the home screen offers them before live matches. */
   private basicsLeft() { return basicsLeft(this.s); }
@@ -157,6 +171,8 @@ export class Menu {
   /** Any map but the last one you were on, for a match nobody has started yet. */
   private fresh() { const others = CATALOGUE.filter((m) => m.id !== this.s.map); return others[Math.floor(Math.random() * others.length)]!.id; }
   private goLive(room?: { map: string; id?: string }) { const s = this.s; s.mode = "live"; s.map = room?.map ?? this.status.rooms[0]?.map ?? this.fresh(); this.seat = room?.id; this.save(); void this.play(); }
+  /** A match against bots on a downloaded map: the one picked, or any but the last. */
+  private goBots(map?: string) { const all = this.downloaded.map((m) => m.id), others = all.filter((id) => id !== this.s.map); this.against = "skirmish"; this.s.map = map ?? others[Math.floor(Math.random() * others.length)] ?? all[0] ?? this.s.map; this.startBots(); }
   private startBots() { this.s.mode = this.against; this.save(); void this.play(); }
   private findMatch() { this.s.mode = "ranked"; this.save(); void this.play(); }
   /** Makes your private room and opens its lobby, where you pick the map and the rules. */
@@ -164,7 +180,7 @@ export class Menu {
   /** Into a friend's room from its code or link. */
   private visit(text: string) { if (!this.enter(text)) { this.trouble = "That isn't a room code."; this.render(); return; } this.typed = ""; this.click(); this.panel = "none"; void this.room(); }
   /** Straight into the sandbox, on the map it was last played on. Everything else about it is changed from its pause menu. */
-  private sandbox() { const s = this.s; s.mode = "sandbox"; if (!cardOf(s.sandboxMap)) s.sandboxMap = s.map; this.save(); this.click(); void this.play(); }
+  private sandbox() { const s = this.s; s.mode = "sandbox"; if (!cardOf(s.sandboxMap)) s.sandboxMap = s.map; s.sandboxMap = this.near(s.sandboxMap); this.save(); this.click(); void this.play(); }
   /** Moves a paused sandbox to another map. */
   private resettle(id: string) { if (id === this.s.sandboxMap) return; this.s.sandboxMap = id; this.save(); this.click(); this.game.toMenu(); void this.play(); }
   /** The map the mode you've picked plays on. */
@@ -177,7 +193,7 @@ export class Menu {
     const run = !!this.game.run; if (!run && this.s.mode === "ranked" && this.phase !== "paused" && !this.ready && !this.account.user) { this.trouble = "Ranked needs an account, so your rating follows you."; this.go("account"); return; }
     if (this.phase !== "paused" && !connected()) {
       if (!run && online(this.s.mode)) { this.trouble = "You're offline. Pick a match against bots, or the sandbox."; this.render(); return; }
-      const map = this.ground; if (this.game.world?.def.id !== map && !(await kept([map])).has(map)) { this.trouble = "That map isn't downloaded yet. Pick one you've played before."; this.render(); return; }
+      const map = this.ground; if (this.game.world?.def.id !== map && !(await kept([map])).has(map)) { this.trouble = run ? "The tutorial isn't downloaded yet. Open it once with a connection to keep it." : "That map isn't downloaded yet. Pick one you've played before."; this.game.run = null; this.render(); return; }
     }
     if (!run && this.game.lobbied && this.phase !== "paused") { await this.room(); return; }
     this.busy = true; this.reel?.stop(); this.shelf?.close();
@@ -404,18 +420,29 @@ export class Menu {
     // a level is a purple square that says Level; a ranked tier is a gold hexagon with its name
     const lv = button(`level ${this.panel === "stats" ? "on" : ""}`, `Level <b>${levelFor(a.totals.xp)}</b>`, () => { this.click(); this.go(this.panel === "stats" ? "none" : "stats"); }); lv.title = "Your level, from XP. Your stats"; rest.append(lv);
     if (placed(a)) { const rk = button("tier", tierName(a), () => { this.click(); this.go(p === "menu" ? "ranked" : "stats"); }); rk.title = `Your rank, from ranked matches: ${tierName(a)}`; rest.append(rk); }
-    if (a.known) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); bar.append(tabs, rest); return bar;
+    if (a.user || (a.known && connected())) link(rest, a.user?.name ?? "Sign in", "account", a.offer || a.setup ? "fresh" : ""); bar.append(tabs, rest); return bar;
   }
   /** The home screen: one big way into a live match, a card for each other mode, and the open rooms when there are any. Until The basics are done the big button plays them instead. */
   private home() {
+    if (!connected()) return this.unplugged();
     const left = this.basicsLeft(), fresh = left.length > 0 && !this.ready, d = h("section", "home");
     const go = button("play cta", `${this.ready ? "Enter the match" : fresh ? "Play tutorial" : "Play online"}<small>Enter</small>`, () => this.primary());
     d.append(h("h1", "", fresh ? "Welcome to Sniper Pro Max" : "Drop into a live match"), go);
     if (fresh) { const done = BASICS.lessons.length - left.length, chips = h("div", "basics", `<span class="chips">${BASICS.lessons.map((id) => `<i${this.s.lessons.includes(id) ? ' class="done"' : ""}>${LESSONS.find((l) => l.id === id)?.name ?? id}</i>`).join("")}</span><span>${done} of ${BASICS.lessons.length} basics done</span>`); d.append(chips); }
     if (this.trouble) d.append(h("p", "trouble", this.trouble));
-    const card = (icon: keyof typeof ICONS, name: string, line: string, go: () => void) => button("way", `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[icon]}</svg><b>${name}</b><span>${line}</span>`, go), ways = h("div", "ways");
-    ways.append(card("ranked", "Ranked 1v1", `<i class="searching">${this.searching()}</i>`, () => { this.click(); this.go("ranked"); }), card("bots", "Against bots", "Any map, any level", () => { this.click(); this.go("bots"); }), card("friends", "With friends", "Private room", () => { this.click(); this.go("friends"); }), card("sandbox", "Sandbox", "No rules, no score", () => this.sandbox()));
+    const ways = h("div", "ways");
+    ways.append(way("ranked", "Ranked 1v1", `<i class="searching">${this.searching()}</i>`, () => { this.click(); this.go("ranked"); }), way("bots", "Against bots", "Any map, any level", () => { this.click(); this.go("bots"); }), way("friends", "With friends", "Private room", () => { this.click(); this.go("friends"); }), way("sandbox", "Sandbox", "No rules, no score", () => this.sandbox()));
     d.append(ways); if (!fresh) d.append(this.rooms(false), glimpse(this.account.totals, placed(this.account) ? tierName(this.account) : "", () => { this.click(); this.go("stats"); })); return d;
+  }
+  /** The home screen with no connection: only what works without one. */
+  private unplugged() {
+    const d = h("section", "home unplugged"), maps = this.downloaded, ways = h("div", "ways"), wall = h("div", "local");
+    d.append(h("p", "state", "You're offline"), h("h1", "", "Play against bots"), button("play cta", "Play offline<small>Enter</small>", () => this.primary())); if (this.trouble) d.append(h("p", "trouble", this.trouble));
+    ways.append(way("bots", "Set up a match", "Pick the map and the bots", () => { this.click(); this.s.map = this.near(this.s.map); this.go("bots"); }), way("sandbox", "Sandbox", "No rules, no score", () => this.sandbox()));
+    if (this.here.has(YARD.id)) ways.append(way("tutorial", "Tutorial", "Learn to move and shoot", () => { this.click(); this.go("tutorial"); }));
+    for (const m of maps.slice(0, 4)) { const b = button("", `<img src="${file(`/ui/map-${m.id}.webp`)}" alt="" decoding="async" draggable="false"/><b>${m.name}</b>`, () => { this.click(); this.goBots(m.id); }); b.ariaLabel = `Play ${m.name} against bots`; wall.append(b); }
+    const box = h("section", "stored", `<header><b>Downloaded maps</b><span>${maps.length} of ${CATALOGUE.length}</span></header>`); if (maps.length > 4) box.querySelector("header")!.append(button("link", "See them all", () => { this.click(); this.s.map = this.near(this.s.map); this.go("bots"); }));
+    box.append(wall, h("p", "", "Play a map once with a connection and it's kept here.")); d.append(ways, box); return d;
   }
   private drawer(p: Drawer) {
     const d = h("section", p === "bots" ? "drawer picking" : "drawer"), back = button("drawer-back", "← Back", () => { this.click(); this.go("none"); }), [title, body, foot] = p === "bots" ? this.bots() : p === "ranked" ? this.ranked() : p === "friends" ? this.friends() : (["All rooms", [h("p", "lede", "Pick one to join it mid-match."), this.rooms(true)], null] as const);
@@ -446,7 +473,7 @@ export class Menu {
   }
   render() {
     const r = this.root, p = this.phase, studio = this.panel === "loadout" || this.panel === "character", scroll = (r.querySelector(".sheet, .drawer") ?? r.querySelector("main"))?.scrollTop ?? 0, held = this.maps.root.contains(document.activeElement) ? document.activeElement as HTMLElement : null; hideTip(); r.innerHTML = ""; r.classList.toggle("studio", studio); r.classList.toggle("reading", !studio && this.panel !== "none"); r.classList.toggle("drawn", drawn(this.panel));
-    const ranked = this.s.mode === "ranked", bar = this.bar(), go = button("play", this.ready ? "Enter the match" : p === "paused" ? (this.game.live ? "Respawn" : "Resume") : p === "over" ? (ranked ? "Find another match" : this.game.live ? "Next round" : "Again") : this.basicsLeft().length ? "Play tutorial" : "Play online", () => this.primary()); go.title = "Space"; r.append(bar);
+    const ranked = this.s.mode === "ranked", bar = this.bar(), go = button("play", this.ready ? "Enter the match" : p === "paused" ? (this.game.live ? "Respawn" : "Resume") : p === "over" ? (ranked ? "Find another match" : this.game.live ? "Next round" : "Again") : !connected() ? "Play offline" : this.basicsLeft().length ? "Play tutorial" : "Play online", () => this.primary()); go.title = "Space"; r.append(bar);
     if (studio) { bar.append(go); r.append(this.panel === "loadout" ? this.bench.root : this.cast.root); this.bench.measure(); return; }
     const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, toggleAds: this.s.toggleAds, tool: this.s.tool, gun: this.game.primary }, this.lesson, (t) => { this.lesson = t; this.click(); const e = this.root.querySelector(".sheet"); if (e) e.scrollTop = 0; this.render(); this.root.querySelector<HTMLElement>(`[data-tab="${t}"]`)?.focus(); }, (ids) => { if (ids.length) this.learn(ids); else { this.click(); this.go("tutorial"); } })] : this.panel === "tutorial" ? [gallery({ done: this.s.lessons, picked: this.picked, play: (ids) => this.learn(ids), pick: (id) => { if (!this.picked.delete(id)) this.picked.add(id); this.click(); this.render(); }, set: (ids) => { this.picked = new Set(ids); this.click(); this.render(); } })] : this.panel === "credits" ? [h("section", "sheet credits", `${CREDITS}<p class="build">${buildLabel()}</p>`)] : this.panel === "highlights" ? this.kept() : drawn(this.panel) ? [this.drawer(this.panel), this.screening() ?? this.kit.render()] : this.lobbying && this.game.live?.rules ? [this.lobby()] : p === "menu" ? [this.home(), this.screening() ?? this.kit.render()] : [this.setup(), this.screening() ?? (p === "paused" && this.game.live ? this.kit.render() : this.you())]));
     if (p === "paused" && this.game.live && this.panel === "none") main.onclick = (e) => { if (!(e.target as HTMLElement).closest("button, a, input, .lcard, .reel")) this.primary(); };

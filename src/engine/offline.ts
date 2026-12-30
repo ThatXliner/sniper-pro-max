@@ -17,8 +17,11 @@ export function keep() {
   void navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ keep: performance.getEntriesByType("resource").map((e) => e.name) }));
 }
 
+let reached = true;
+/** Notes whether the server could be reached. The browser alone calls Wi-Fi with no internet behind it online. */
+export const heard = (ok: boolean) => { reached = ok; };
 /** Whether there's a network to reach the server on. */
-export const connected = () => typeof navigator === "undefined" || navigator.onLine;
+export const connected = () => typeof navigator === "undefined" || (navigator.onLine && reached);
 
 /** The maps that can load with no network: the ones whose bake, the one big file every map has, is kept. */
 export async function kept(ids: readonly string[]): Promise<Set<string>> {

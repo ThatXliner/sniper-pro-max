@@ -24,7 +24,7 @@ export class MapPicker {
     this.size = size; for (const b of this.sizes.children as HTMLCollectionOf<HTMLElement>) { b.classList.toggle("on", b.dataset.size === size); b.ariaPressed = String(b.dataset.size === size); }
     this.wall.replaceChildren(...this.listed.map((m) => this.tiles.get(m.id)!)); this.rove(this.tiles.get(this.now)); this.reveal("instant");
   }
-  private surprise() { const others = this.listed.filter((m) => m.id !== this.now); if (!others.length) return; this.pick(others[Math.floor(Math.random() * others.length)]!.id); this.reveal("smooth"); }
+  private surprise() { const others = this.listed.filter((m) => m.id !== this.now && !this.tiles.get(m.id)!.classList.contains("away")); if (!others.length) return; this.pick(others[Math.floor(Math.random() * others.length)]!.id); this.reveal("smooth"); }
   /** Marks the map you've picked. */
   show(id: string) {
     if (id === this.now) return; const m = cardOf(id)!; this.now = id;
