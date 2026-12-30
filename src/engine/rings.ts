@@ -18,14 +18,17 @@ export class Rings {
       fragmentShader: `varying vec2 vQ; varying vec3 vL; varying vec3 vHow; varying vec2 vEye; varying float vSeed;
         float h( vec2 p ) { return fract( sin( dot( p, vec2( 12.98, 78.23 ) ) ) * 43758.54 ); } float n( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( h( i ), h( i + vec2( 1, 0 ) ), f.x ), mix( h( i + vec2( 0, 1 ) ), h( i + vec2( 1, 1 ) ), f.x ), f.y ); }
         void main() {
-          float r = length( vQ ), age = vHow.x, t = age / vHow.y, big = vHow.z, w = 0.13 + 0.09 * min( big, 2.0 ), front = ${PACE.toFixed(2)} * age, s = front - r + ( n( vQ * 3.0 + vSeed * 40.0 ) - 0.5 ) * 0.05;
+          float r = length( vQ ), age = vHow.x, t = age / vHow.y, big = vHow.z, w = 0.13 + 0.09 * min( big, 2.0 ), front = ${PACE.toFixed(2)} * age, px = fwidth( r ), wide = ( 0.09 + 0.17 * big ) * ( 0.55 + 0.9 * min( 1.0, age * 2.5 ) );
+          /* ahead of the first ring, and behind the last once the foam has gone, there's nothing to work out */
+          bool foamy = r < wide * 1.4 && t < 0.8; if ( ! foamy && ( r > front + 0.03 || front - r > w * 8.0 ) ) discard;
+          float s = front - r + ( n( vQ * 3.0 + vSeed * 40.0 ) - 0.5 ) * 0.05;
           /* four or so crests behind the front, the first the highest, lower the further they've come */
           float e = smoothstep( 0.0, w * 0.5, s ) * exp( - s / ( w * 1.9 ) ) * min( 1.0, 0.35 / ( 0.2 + front ) + 0.12 ) * ( 1.0 - t ) * ( 0.6 + 0.6 * min( big, 1.5 ) );
-          e *= 1.0 - smoothstep( 0.25, 0.7, fwidth( r ) / w );
+          e *= 1.0 - smoothstep( 0.25, 0.7, px / w );
           /* the side leaning away from you takes the sky, the side towards you lets you see down */
           float a = s / w * 6.2832, side = dot( vQ / max( r, 0.01 ), vEye ), lean = cos( a ) * side, up = max( 0.0, - lean ) * 0.9 + max( 0.0, sin( a ) ) * 0.45, down = max( 0.0, lean ) * 0.8 + max( 0.0, - sin( a ) ) * 0.3;
           /* and white water in the middle, that breaks up as it spreads */
-          float wide = ( 0.09 + 0.17 * big ) * ( 0.55 + 0.9 * min( 1.0, age * 2.5 ) ), lace = n( vQ * 34.0 + vSeed * 9.0 ) * 0.5 + n( vQ * 15.0 - vSeed * 5.0 ) * 0.5, gap = abs( lace - 0.5 ) * 2.0, froth = ( 1.0 - smoothstep( wide * 0.3, wide, r + ( n( vQ * 13.0 + vSeed * 20.0 ) - 0.5 ) * wide * 0.8 ) ) * ( 1.0 - smoothstep( 0.55 - 0.75 * t, 0.85 - 0.75 * t, gap ) ) * ( 1.0 - smoothstep( 0.35, 0.8, t ) );
+          float froth = 0.0; if ( foamy ) { float lace = n( vQ * 34.0 + vSeed * 9.0 ) * 0.5 + n( vQ * 15.0 - vSeed * 5.0 ) * 0.5, gap = abs( lace - 0.5 ) * 2.0; froth = ( 1.0 - smoothstep( wide * 0.3, wide, r + ( n( vQ * 13.0 + vSeed * 20.0 ) - 0.5 ) * wide * 0.8 ) ) * ( 1.0 - smoothstep( 0.55 - 0.75 * t, 0.85 - 0.75 * t, gap ) ) * ( 1.0 - smoothstep( 0.35, 0.8, t ) ); }
           vec3 sky = vL * 0.5; float light = clamp( up * e, 0.0, 0.8 ), dark = clamp( down * e, 0.0, 0.6 ), foam = froth * 0.7;
           vec4 c = vec4( sky * light, light + dark * ( 1.0 - light ) ); c = mix( c, vec4( sky, 1.0 ), foam ); gl_FragColor = c;
         }`,
