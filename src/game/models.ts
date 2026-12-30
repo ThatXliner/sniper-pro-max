@@ -63,7 +63,8 @@ function dress(root: THREE.Object3D, kind: LitKind, paint = 0x4a4f45, visor = 0x
   const mats: Mats = {};
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    const n = (o.material as THREE.Material).name;
+    // a body dressed before goes by what it was made of, not by what it was last given
+    const was = o.material as THREE.Material, n: string = was.userData.gear ?? was.name;
     mats[n] ??= Object.assign(gearMaterial(n, kind, paint, visor, vest), { userData: { gear: n } });
     o.material = mats[n]!;
     o.frustumCulled = false;

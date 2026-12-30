@@ -389,11 +389,11 @@ const XP_GROWN: Partial<Record<Difficulty, number>> = { normal: 1.15, sharp: 1.5
 /** What kills on these bots pay against somebody at `level`, rising with the bots. */
 export const xpRateAt = (d: Difficulty, level: number) => { const g = XP_GROWN[d], r = XP_RATE[d]; return g === undefined ? r : r + (g - r) * grownBy(level); };
 /** In the order the menu shows them. */
-export const MODES = ["skirmish", "endless", "sandbox", "watch", "live", "private", "ranked"] as const;
+export const MODES = ["skirmish", "endless", "sandbox", "watch", "live", "private", "ranked", "zombies"] as const;
 /** Those, or the tutorial, which is only ever played as a run of lessons picked from its gallery and so is never the one you've picked. */
 export type Mode = (typeof MODES)[number] | "tutorial";
 /** No clock and nobody wins. You stop when you've had enough. */
-export const untimed = (m: Mode) => m === "endless" || m === "sandbox" || m === "tutorial" || m === "watch";
+export const untimed = (m: Mode) => m === "endless" || m === "zombies" || m === "sandbox" || m === "tutorial" || m === "watch";
 /** Nothing counts and nothing can go wrong: your own sandbox, the tutorial, which is a sandbox with lessons in it, or a match you only watch. */
 export const practice = (m: Mode) => m === "sandbox" || m === "tutorial" || m === "watch";
 /** Played on the server, with other people. */

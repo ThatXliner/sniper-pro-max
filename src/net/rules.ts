@@ -1,6 +1,7 @@
 import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, STOCK, TUNE_RANGE, tuned, type Difficulty, type Rifle, type Tune } from "../game/config";
 import { CHARACTERS } from "../game/characters";
 import { WAIT } from "../game/respawn";
+import { HOME, baseOf } from "../game/bases";
 
 /** Seats on one team, and whether bots fill the ones people don't. */
 export interface Side { seats: number; bots: boolean }
@@ -10,14 +11,17 @@ export type Tuning = "off" | "own" | "room";
 export type Feet = "own" | "classic" | "flow";
 /** What the owner of a private room sets, and the server keeps. Zero in `goal` or `limit` is no limit. */
 export interface Rules {
+  /** what's played: the two sides against each other, or everybody against waves of zombies */ game: Game;
   map: string; sides: [Side, Side]; goal: number; /** seconds */ limit: number; skill: Difficulty; /** seconds dead before you may come back */ respawn: number; /** whether the dead may fly about and watch */ freecam: boolean;
   tuning: Tuning; tunes: Record<string, Partial<Tune>>; /** ids of every item nobody may carry */ banned: string[];
   /** percent of normal, for people, bots and bullets alike */ gravity: number; /** percent of each gun's own bullet speed */ speed: number; /** what it takes to put somebody down, as a number a hit of 100 is measured against */ health: number; headshots: boolean; feet: Feet;
 }
+export const GAMES = ["match", "zombies"] as const;
+export type Game = (typeof GAMES)[number];
 /** A bullet speed so high nothing has time to fall. */
 export const HITSCAN = 100_000;
 const LIMITS = { seats: [1, 8], goal: [1, 999], limit: [30, 7200], respawn: [0, 60], gravity: [5, 400], speed: [10, 1000], health: [1, 1000] } as const;
-export const LIVE: Rules = { map: "souk", sides: [{ seats: 8, bots: true }, { seats: 8, bots: true }], goal: 50, limit: 300, skill: "normal", respawn: WAIT, freecam: true, tuning: "off", tunes: {}, banned: [], gravity: 100, speed: 100, health: 100, headshots: false, feet: "own" };
+export const LIVE: Rules = { game: "match", map: "souk", sides: [{ seats: 8, bots: true }, { seats: 8, bots: true }], goal: 50, limit: 300, skill: "normal", respawn: WAIT, freecam: true, tuning: "off", tunes: {}, banned: [], gravity: 100, speed: 100, health: 100, headshots: false, feet: "own" };
 /** What a fresh private room starts as. */
 export const fresh = (map: string, skill: Difficulty = "normal"): Rules => ({ ...structuredClone(LIVE), map, skill });
 
@@ -69,7 +73,10 @@ export interface Fit { known: (map: string) => boolean; held: [number, number] }
 export function mend(r: Rules, patch: unknown, fit: Fit): Rules {
   if (!obj(patch)) return r;
   const p = patch, out: Rules = { ...r, sides: [{ ...r.sides[0] }, { ...r.sides[1] }], tunes: { ...r.tunes } };
+  if (GAMES.includes(p.game as Game)) out.game = p.game as Game;
   if (typeof p.map === "string" && fit.known(p.map)) out.map = p.map;
+  // zombies want a base to come at, and only some maps have one
+  if (out.game === "zombies" && !baseOf(out.map)) out.map = HOME;
   if (Array.isArray(p.sides)) for (const t of [0, 1] as const) { const s = p.sides[t]; if (!obj(s)) continue; if (num(s.seats)) out.sides[t].seats = Math.max(fit.held[t], clamp(s.seats, LIMITS.seats, r.sides[t].seats)); if (typeof s.bots === "boolean") out.sides[t].bots = s.bots; }
   if (num(p.goal)) out.goal = p.goal <= 0 ? 0 : clamp(p.goal, LIMITS.goal, r.goal);
   if (num(p.limit)) out.limit = p.limit <= 0 ? 0 : clamp(p.limit, LIMITS.limit, r.limit);
@@ -87,7 +94,7 @@ export function mend(r: Rules, patch: unknown, fit: Fit): Rules {
   return out;
 }
 /** Seats a team's bots hold when `people` sit on it: all the empty ones, if bots are on and anything can be shot. */
-export const botsFor = (r: Rules, team: 0 | 1, people: number) => (r.sides[team].bots && armed(r) ? Math.max(0, r.sides[team].seats - people) : 0);
+export const botsFor = (r: Rules, team: 0 | 1, people: number) => (r.game === "match" && r.sides[team].bots && armed(r) ? Math.max(0, r.sides[team].seats - people) : 0);
 
 /** What a gun does in this room: tuned the way the room says (`own` is the holder's sandbox tuning), then with its bullet speed and the pull on it set. */
 export function ruled(g: Rifle, r: Rules, own?: Partial<Tune>): Rifle {

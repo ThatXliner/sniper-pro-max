@@ -1,7 +1,7 @@
 import { at as file } from "../engine/files";
 import { DIFFICULTY, GUNS, LEVELS, STOCK, TUNE_RANGE, type Tune } from "../game/config";
 import type { Live } from "../net/live";
-import { ARMORY, HITSCAN, LIVE, PRESETS, playable, preset, type Rules } from "../net/rules";
+import { ARMORY, GAMES, HITSCAN, LIVE, PRESETS, playable, preset, type Rules } from "../net/rules";
 import type { Seat, Team } from "../net/protocol";
 import { cardOf } from "../world/catalogue";
 import { button, h, slider } from "./dom";
@@ -42,6 +42,7 @@ export class Lounge {
   private who() {
     const r = this.r, n = this.live.roster.filter((s) => s.real).length, bots = r.sides.some((s) => s.bots), d = h("div", "lgwho");
     const top = h("div", "lgtop", `<h1>${this.owns ? "Your room" : "Private room"}</h1><output>${this.hooks.code()}</output>`); top.append(button("link", "Copy link", async () => { this.hooks.click(); try { await navigator.clipboard.writeText(`${location.origin}/?join=${this.hooks.code()}`); } catch { /* the code is on the screen */ } })); d.append(top, h("p", "sub", `${n} ${n === 1 ? "person" : "people"} in. ${bots ? "Bots fill the empty seats on the sides that want them." : "Empty seats stay empty."}${this.live.lobby ? "" : " A match is on."}`));
+    if (r.game === "zombies") { top.nextElementSibling!.textContent = `${n} ${n === 1 ? "person" : "people"} in. Everybody is on the same side.${this.live.lobby ? "" : " A run is on."}`; const box = h("div", "team ours", "<h3><span>Holding the castle</span></h3>"); for (const s of this.live.roster.filter((x) => x.real)) { const row = h("div", "p", `<span>${s.name.replace(/[<&]/g, "")}${s.id === this.live.id ? " (you)" : ""}</span>`); if (s.id === this.live.owner) row.append(h("em", "", "owner")); box.append(row); } d.append(box); return d; }
     const teams = h("div", "teams"); for (const t of [0, 1] as const) teams.append(this.team(t)); d.append(teams); return d;
   }
   private team(t: Team) {
@@ -74,7 +75,9 @@ export class Lounge {
     row.append(o); return row;
   }
   private match() {
-    const r = this.r, out: HTMLElement[] = [this.maps.root]; this.maps.show(r.map); this.maps.lock(!this.owns);
+    const r = this.r, game = this.opts("Game", GAMES.map((g) => ({ label: g === "zombies" ? "Zombies" : "Teams", on: r.game === g, set: () => this.ask({ game: g }) })));
+    if (r.game === "zombies") { game.append(h("p", "note", `Everybody holds the castle on ${cardOf(r.map)?.name ?? "the map"} together. Waves of the dead come faster every time. Somebody who goes down can be helped back up, and the run ends when nobody is left standing.`)); return [game]; }
+    const out: HTMLElement[] = [game, this.maps.root]; this.maps.show(r.map); this.maps.lock(!this.owns);
     out.push(this.opts("Win at", [...GOALS.map((g) => ({ label: g ? String(g) : "No limit", on: r.goal === g, set: () => this.ask({ goal: g }) }))], { on: r.goal > 0 && !GOALS.includes(r.goal), value: r.goal || 50, unit: "kills", min: 1, max: 999, set: (v) => this.ask({ goal: v }) }));
     out.push(this.opts("Time", TIMES.map((t) => ({ label: t ? `${t / 60} min` : "No limit", on: r.limit === t, set: () => this.ask({ limit: t }) })), { on: r.limit > 0 && !TIMES.includes(r.limit), value: Math.round((r.limit || 300) / 6) / 10, unit: "min", min: 0.5, max: 120, step: 0.5, set: (v) => this.ask({ limit: Math.round(v * 60) }) }));
     if (r.sides.some((s) => s.bots)) out.push(this.opts("Bot skill", LEVELS.map((d) => ({ label: DIFFICULTY[d].name, on: r.skill === d, set: () => this.ask({ skill: d }) }))));

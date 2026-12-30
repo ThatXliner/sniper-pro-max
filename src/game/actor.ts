@@ -25,6 +25,7 @@ export interface Person extends Actor {
   eye(out: THREE.Vector3): THREE.Vector3;
   /** seconds added before bots react to them, from what's on their rifle */ notice: number;
   /** what they have in their hands, as anyone looking at them sees */ held?: Held;
+  /** on the floor waiting for a hand up, so nothing goes for them */ down?: boolean;
   /** where they were before blinking; bots keep shooting at it for a moment */ decoy: { pos: THREE.Vector3; until: number } | null;
 }
 

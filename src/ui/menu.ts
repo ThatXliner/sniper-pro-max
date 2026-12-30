@@ -20,6 +20,7 @@ import { PLACED, label } from "../net/glicko";
 import { RULES } from "../net/protocol";
 import type { Found } from "../net/search";
 import { CATALOGUE, YARD, cardOf } from "../world/catalogue";
+import { HOME } from "../game/bases";
 import { accountPanel } from "./account";
 import { CharacterScreen, powerIcon } from "./character";
 import { rank } from "./badge";
@@ -57,7 +58,7 @@ type Page = "none" | "settings" | "credits" | "howto" | "stats" | "account" | "h
 const DRAWERS = ["bots", "ranked", "friends", "rooms"] as const; type Drawer = (typeof DRAWERS)[number];
 const drawn = (p: Page): p is Drawer => (DRAWERS as readonly string[]).includes(p);
 /** The matches against bots the home screen offers, each with a line on what it is. */
-const AGAINST = { skirmish: `First to ${RULES.live.goal}`, endless: "Endless", watch: "Watch" } as const; type Against = keyof typeof AGAINST;
+const AGAINST = { skirmish: `First to ${RULES.live.goal}`, endless: "Endless", zombies: "Zombies", watch: "Watch" } as const; type Against = keyof typeof AGAINST;
 /** The run of lessons a newcomer plays before the home screen offers live matches. */
 const BASICS = RUNS.find((p) => p.id === "basics")!;
 /** Line drawings for the small cards under the rooms. */
@@ -175,7 +176,7 @@ export class Menu {
   private goLive(room?: { map: string; id?: string }) { const s = this.s; s.mode = "live"; s.map = room?.map ?? this.status.rooms[0]?.map ?? this.fresh(); this.seat = room?.id; this.save(); void this.play(); }
   /** A match against bots on a downloaded map: the one picked, or any but the last. */
   private goBots(map?: string) { const all = this.downloaded.map((m) => m.id), others = all.filter((id) => id !== this.s.map); this.against = "skirmish"; this.s.map = map ?? others[Math.floor(Math.random() * others.length)] ?? all[0] ?? this.s.map; this.startBots(); }
-  private startBots() { this.s.mode = this.against; this.save(); void this.play(); }
+  private startBots() { this.s.mode = this.against; if (this.against === "zombies") this.s.map = HOME; this.save(); void this.play(); }
   private findMatch() { this.s.mode = "ranked"; this.save(); void this.play(); }
   /** Makes your private room and opens its lobby, where you pick the map and the rules. */
   private host() { const s = this.s; s.mode = "private"; if (!s.code) s.code = freshCode(); this.save(); this.click(); this.panel = "none"; void this.room(); }
@@ -401,6 +402,8 @@ export class Menu {
     if (e.type === "mousedown") addEventListener("click", (c) => { c.preventDefault(); c.stopPropagation(); }, { capture: true, once: true }); setTimeout(() => this.render());
   }
   private report(r: Result) {
+    const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+    if (r.run) { const d = h("section", "report", `<h1>You lasted ${clock(r.time)}</h1><p class="line">${r.run.wave > 1 ? `Through ${r.run.wave - 1} ${r.run.wave === 2 ? "wave" : "waves"}, into wave ${r.run.wave}` : "The first wave got you"}</p>`), s = r.score; d.append(h("dl", "", [["Zombies killed", r.run.kills], ["Headshots", s.kills ? `${s.heads} (${Math.round((s.heads / s.kills) * 100)}%)` : 0], ["Accuracy", `${Math.round(s.accuracy * 100)}%`], ["Longest", far(s) || "–"]].map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join(""))); return d; }
     const s = r.score, d = h("section", r.rated ? "report ranked" : "report", `<h1${r.won ? "" : ' class="lost"'}>${r.won ? "You won" : `${r.foe ?? "They"} won`}</h1><p class="line">${r.you} to ${r.them} in ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, "0")}</p>`);
     const x = r.rated; if (x) d.querySelector("h1")!.after(h("p", `rated ${x.change >= 0 ? "up" : "down"}`, `<b>${x.change > 0 ? "+" : x.change < 0 ? "−" : "±"}${Math.abs(x.change)}</b> · ${label(x.r, x.rd)}`), ...(x.why === "forfeit" ? [h("p", "why", x.won ? "They left the match, so it counts as a win." : "You left the match, so it counts as a loss.")] : []), ...(x.rd > PLACED ? [h("p", "why", "A few more matches to get a rank.")] : []));
     if (x) { d.append(button("link", "Back to the menu", () => { this.click(); this.game.toMenu(); })); return d; }
@@ -451,11 +454,12 @@ export class Menu {
     d.append(back, h("h2", "", title), ...body); if (this.trouble) d.append(h("p", "trouble", this.trouble)); if (foot) { foot.classList.add("sticky"); d.append(foot); } return d;
   }
   /** What a match against bots will be, in a line. */
-  private summary() { const s = this.s; return `${AGAINST[this.against]} · ${DIFFICULTY[levelOf({ ...s, mode: this.against })].name} · ${cardOf(s.map)?.name ?? ""}`; }
+  private summary() { const s = this.s; if (this.against === "zombies") return `Zombies · ${cardOf(HOME)?.name ?? ""}`; return `${AGAINST[this.against]} · ${DIFFICULTY[levelOf({ ...s, mode: this.against })].name} · ${cardOf(s.map)?.name ?? ""}`; }
   private bots(): [string, HTMLElement[], HTMLElement] {
     const s = this.s, rated = this.account.user && this.account.rating && this.account.rating.rd <= PLACED ? this.account.rating : null, mine = rated ? levelForRating(rated.r) : null;
-    const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", watch: "Two full squads of bots go at it and you just watch, through one's eyes or over their shoulder, like a stream. Nobody can see you and nothing counts." };
-    const mode = this.choice("Match", (Object.keys(AGAINST) as Against[]).map((v) => ({ v, label: AGAINST[v], note: notes[v] })), this.against, (v) => { this.against = v; }); mode.classList.add("kinds");
+    const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", zombies: `Hold the castle on ${cardOf(HOME)?.name ?? "the map"} against the dead. They come in waves, faster every time, and the run ends when they get you. See how long you last.`, watch: "Two full squads of bots go at it and you just watch, through one's eyes or over their shoulder, like a stream. Nobody can see you and nothing counts." };
+    const mode = this.choice("Match", (Object.keys(AGAINST) as Against[]).map((v) => ({ v, label: AGAINST[v], note: notes[v] })), this.against, (v) => { const was = this.against; this.against = v; if ((v === "zombies") !== (was === "zombies")) this.render(); }); mode.classList.add("kinds");
+    if (this.against === "zombies") { const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), h("span", "sum", this.summary())); return ["Against bots", [mode], foot]; }
     const bots = this.choice("How good they are", LEVELS.map((d) => ({ v: d, label: `${DIFFICULTY[d].name}${d === mine ? '<em class="yours">your rank</em>' : ""}`, note: DIFFICULTY[d].blurb })), levelOf({ ...s, mode: this.against }), (v) => { if (this.against === "watch") s.watch = v; else s.difficulty = v; }); bots.classList.add("levels"); bots.querySelector("legend")!.append(lineupMark());
     this.maps.show(s.map); if (connected()) this.maps.away(null); else void kept(CATALOGUE.map((m) => m.id)).then((r) => { if (this.game.world) r.add(this.game.world.def.id); this.maps.away(r); });
     const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), h("span", "sum", this.summary()), button("link", "Look around", () => void this.look())); return ["Against bots", [mode, bots, this.maps.root], foot];
