@@ -24,6 +24,8 @@ The owner's standing decisions about how Sniper Pro Max plays, sounds and looks.
 
 **Baseline.** Normal should be easy to hit yet dangerous. Commit 4467c2d4 is the reference: later bot work reports Normal's numbers (time to first shot, sprint/walk/still shares, the scripted player's kills per death) against it and flags drift nobody asked for. `bun tools/fidget.ts` measures how restless bots are.
 
+**Close up, every bot reacts.** A bot you're right on top of (knifing it from behind, meeting it on a staircase) tries to shoot you, at every level including Chill. Lower levels react slower, never not at all. Bots panic and run up close only when they have nothing to fire. Running feet behind a bot add up until it's sure to hear them; a chased bot runs for cover about three times in four at no fight, and fights back more the more fight it has. Being ignored at point-blank breaks the feeling that bots are people.
+
 **Bot changes stay targeted.** Run `bun tools/match.ts` or `bun tools/bots.ts` before and after.
 
 ## Movement
