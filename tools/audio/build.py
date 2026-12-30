@@ -1,5 +1,6 @@
 """Mixes the game's sound cues out of CC0 recordings (assets-src) plus a little synthesis.
-Run: uv run --with numpy --with scipy python tools/audio/build.py [names to write, all when left out]"""
+Run: uv run --with numpy --with scipy python tools/audio/build.py [names to write, all when left out]
+The music is cut by music.py."""
 import subprocess, glob, os, re, sys, json, numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve, resample_poly
 SR = 48000; SRC = "assets-src/"; OUT = "public/audio/"; os.makedirs(OUT, exist_ok=True); rng = np.random.default_rng(4)
@@ -169,7 +170,6 @@ def raw(name, x, lufs, br):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libopus", "-b:a", f"{br}k", f"{OUT}{name}.webm"], input=x.astype(np.float32).tobytes(), check=True); meta[name] = [round(len(x) / SR, 1), f"{i:.1f}->{lufs} LUFS"]
 raw("amb_souk", bed("souk", 28, .5, 2600, 9, 3), -30, 80)
 hum = sum(np.sin(2 * np.pi * f * np.arange(28 * SR) / SR + p) * a for f, a, p in ((50, .5, 0), (100, .3, 1), (150, .12, 2), (299.9, .04, 0)))[:, None].repeat(2, 1); raw("amb_annex", bed("annex", 28, .25, 700, 5, 8) + hum * .05, -31, 80)
-for n, f in (("music_souk", "Ibn Al-Noor"), ("music_menu", "Desert City"), ("music_annex", "Mesmerize")): raw(n, fade(load(SRC + f"music/{f}.mp3"), .02, 2), -20, 96)
 # Blue Hour: evening traffic, crickets on the roofs and a church bell a long way off
 def dusk(L=28):
     r = np.random.default_rng(21); n = int(L * SR); T = np.arange(n) / SR; x = bed("rooftops", L, .3, 1200, 5, 21)
@@ -179,7 +179,7 @@ def dusk(L=28):
     b = flt(wet(bell(311, 5, 1.6, ((1, 1), (2.0, .45), (2.4, .4), (3.0, .2), (.5, .5))), FAR, .8, .25), None, 1400)
     for at in (9.0, 11.6): i = int(at * SR); x[i:i + len(b)] += pk(b)[:n - i] * .05
     return x
-raw("amb_rooftops", dusk(), -30, 80); raw("music_rooftops", fade(load(SRC + "music/Bossa Antigua.mp3"), .02, 2), -20, 96)
+raw("amb_rooftops", dusk(), -30, 80)
 
 
 # knives, grenades and the suppressor. Added last so the noise every earlier cue is built from stays the same.
@@ -223,7 +223,6 @@ def chisel(L, seed):
             q = int((at + b * r.uniform(.5, .56)) * SR); y += np.roll(np.pad(hit, ((0, len(y) - len(hit)), (0, 0))), q, 0) * r.uniform(.5, 1)
     return pk(y)
 raw("amb_quarry", bed("quarry", 28, .5, 2200, 6, 21) + cicadas(28, 4) * .05 + chisel(28, 6) * .07, -30, 80)
-raw("music_quarry", fade(load(SRC + "music/Beauty Flow.mp3"), .02, 2), -20, 96)
 # the freighter: rain on steel, the sea working along the hull, an engine far below. Kept last for the same reason.
 SEA = SRC + "sea/"
 def loop(x, L): c = 3 * SR; e = np.linspace(0, np.pi / 2, c)[:, None]; y = x[:int(L * SR)].copy(); y[:c] = x[:c] * np.sin(e) + x[int(L * SR):int(L * SR) + c] * np.cos(e); return y
@@ -238,15 +237,13 @@ if not ONLY or "amb_freighter".startswith(ONLY):
     engine = (sum(np.sin(2 * np.pi * f * T + p) * a for f, a, p in ((31, .5, 0), (46.5, .35, 1), (62, .3, 2), (93, .12, .5))) * (1 + .25 * np.sin(2 * np.pi * 1.94 * T)))[:, None].repeat(2, 1)
     storm = rms(flt(tl(load(SEA + "amb_rain2.flac", 8, 34)), 180, 9000), -27) + rms(flt(tl(load(SEA + "rain-gutter-loop_0.mp3")), 300, 6000), -38) + rms(tide(28), -29) + rms(engine, -33)
     raw("amb_freighter", loop(storm, 28) + rms(bed("freighter", 28, .3, 900, 5, 13), -34), -30, 80)
-# this track has flat, dense drums, so the soft limiter takes 4 dB off; the finished file measures -20
-raw("music_freighter", fade(load(SRC + "music/Rising Tide.mp3"), .02, 2), -16.2, 96) if not ONLY or "music_freighter".startswith(ONLY) else meta.update(music_freighter="kept")
 meta.setdefault("amb_freighter", "kept")
 # open desert: wind over a crest, slow and hollow, with sand hissing along the ground when it gusts
 if not ONLY or "amb_dunes".startswith(ONLY):
     n = 31 * SR; T = np.arange(n) / SR; r = np.random.default_rng(33); gust = (.45 + .3 * np.sin(2 * np.pi * T / 15.5 + 1) + .25 * np.sin(2 * np.pi * T / 6.2 + 4))[:, None]
     hiss = flt(r.normal(size=(n, 2)), 2600, 9000) * gust ** 3 * (.7 + .3 * np.sin(2 * np.pi * 2.3 * T + 2 * np.sin(T)))[:, None]; howl = sum(flt(r.normal(size=(n, 2)), f * .97, f * 1.03) * (np.clip(np.sin(2 * np.pi * T / p + q), 0, 1) ** 2)[:, None] for f, p, q in ((310, 15.5, .6), (415, 10.33, 2.5), (520, 31, 4)))
     raw("amb_dunes", rms(bed("dunes", 28, .5, 1500, 4, 34), -27) + loop(rms(hiss, -42) + rms(howl, -41), 28), -30, 80)
-raw("music_dunes", fade(load(SRC + "music/Finding the Balance.mp3"), .02, 2), -20, 96); meta.setdefault("amb_dunes", "kept")
+meta.setdefault("amb_dunes", "kept")
 # stepping through the dark, all of it recordings at the speed they were made: a breath drawn in, a coat going past your ears, then your weight coming down and rolling away
 def freesound(n, group, user, into="shade"):
     path = f"{SRC}{into}/{n}.mp3"

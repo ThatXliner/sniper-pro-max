@@ -56,7 +56,7 @@ try {
     const map = await stored(); if (!map || map === settings.map) throw connected() || map ? e : new Error("You're offline and no map is downloaded yet. Open the game once with a connection");
     heard(false); settings.map = map; boot.expect(map); await game.load(map, unwatch, true);
   }
-  game.audio.playMusic("music_menu");
+  game.audio.playMusic("menu");
   menu.show("menu");
   addEventListener("pointerdown", () => void game.audio.start(), { once: true });
   let last = performance.now();

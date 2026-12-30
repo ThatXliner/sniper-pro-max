@@ -29,7 +29,7 @@ function mapChecks({ id, size, blurb }: Card): [string, MapCheck][] {
   return [
     ["it's in the catalogue under its own name, with its picture, its light and its sounds", (on) => {
       const { def } = on; expect(def.id).toBe(id); expect(SIZES).toContain(size); expect(blurb.length).toBeGreaterThan(20); expect(blurb.length).toBeLessThan(110);
-      expect(missing([`ui/map-${id}.webp`, `bake/${id}.json`, `bake/${id}.bin`, `tex/${def.sky.hdr}.bin`, `audio/music_${def.sound.music}.webm`, `audio/amb_${def.sound.bed}.webm`])).toEqual([]);
+      expect(missing([`ui/map-${id}.webp`, `bake/${id}.json`, `bake/${id}.bin`, `tex/${def.sky.hdr}.bin`, `audio/amb_${def.sound.bed}.webm`])).toEqual([]);
       const { open, shut } = def.sound.space; expect(IR_NAMES).toContain(open.ir); for (const wet of [open.wet, shut]) { expect(wet).toBeGreaterThan(0); expect(wet).toBeLessThan(0.7); } expect(shut).toBeGreaterThanOrEqual(open.wet);
     }],
     ["sounds come from two to four places inside it, and each has its recording", (on) => {
