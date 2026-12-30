@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { lit } from "../engine/lighting";
 import type { Bot } from "./bots";
 import { BREEDS, spotsOf, wearOf, type Defenses, type Wear, type ZombieKind } from "./zombies";
@@ -8,6 +8,8 @@ import { BREEDS, spotsOf, wearOf, type Defenses, type Wear, type ZombieKind } fr
 const EVERY = 0.19, THICK = 0.17;
 /** How much of a barricade's stakes are still up at each stage, and how far the rest lean. */
 const STAGES: Record<Wear, { up: number; lean: number }> = { whole: { up: 1, lean: 0.02 }, cracked: { up: 0.88, lean: 0.06 }, failing: { up: 0.68, lean: 0.11 }, gone: { up: 0, lean: 0 } };
+/** The most soft places shown at once. */
+const SORES = 64, UP = new THREE.Vector3(0, 1, 0);
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = new THREE.Vector3(), AT = new THREE.Vector3(), spots: THREE.Vector3[] = [];
 /** The same dice for the same stake every time, so a barricade breaks the same way on every screen. */
 const dice = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -27,14 +29,12 @@ function sore(): THREE.BufferGeometry {
 export class Undead {
   readonly group = new THREE.Group();
   private hot = lit(new THREE.MeshStandardMaterial({ color: 0x4a2216, roughness: 0.55, emissive: BREEDS.titan.glow }), "prop", { extraFragment: SORE }); private lamp = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
-  private marks: { glow: THREE.Mesh[]; pack: THREE.Group; lamp: THREE.Mesh }[] = []; private armed = new Map<Bot, number>();
+  /** a growth for each soft place, and what bombers carry, all of them at once */ private sores: THREE.InstancedMesh; private packs: THREE.InstancedMesh[]; private armed = new Map<Bot, number>();
   private stakes: THREE.InstancedMesh; private bands: THREE.InstancedMesh; private worn: Wear[] = []; private first: number[] = []; /** whether each has been built at all */ private ever: boolean[] = []; private t = 0;
   constructor(private wards: Defenses, bodies: number) {
     const ball = sore(), charge = lit(new THREE.MeshStandardMaterial({ color: 0x8a2a1e, roughness: 0.7 }), "prop"), strap = lit(new THREE.MeshStandardMaterial({ color: 0x24272b, roughness: 0.8 }), "prop"), stick = new THREE.CylinderGeometry(0.035, 0.035, 0.26, 8), belt = new THREE.BoxGeometry(0.34, 0.05, 0.1), bulb = new THREE.SphereGeometry(0.03, 8, 6);
-    for (let i = 0; i < bodies; i++) {
-      const glow = BREEDS.titan.spots!.map(() => { const m = new THREE.Mesh(ball, this.hot); m.visible = false; this.group.add(m); return m; }), pack = new THREE.Group(), lamp = new THREE.Mesh(bulb, this.lamp);
-      for (let k = 0; k < 4; k++) { const s = new THREE.Mesh(stick, charge); s.position.set((k - 1.5) * 0.08, 0, 0); pack.add(s); } const b = new THREE.Mesh(belt, strap); b.position.z = 0.01; lamp.position.set(0, 0.16, -0.02); pack.add(b, lamp); pack.visible = false; this.group.add(pack); this.marks.push({ glow, pack, lamp });
-    }
+    const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; this.group.add(o); return o; };
+    this.sores = many(ball, this.hot, SORES); this.packs = [many(mergeGeometries([0, 1, 2, 3].map((k) => stick.clone().translate((k - 1.5) * 0.08, 0, 0))), charge, bodies), many(belt.translate(0, 0, 0.01), strap, bodies), many(bulb.translate(0, 0.16, -0.02), this.lamp, bodies)];
     const wood = lit(new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.92 }), "prop"), iron = lit(new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.6, metalness: 0.5 }), "prop");
     let n = 0; for (const w of wards.list) { this.first.push(n); n += w.slight ? 0 : Math.max(2, Math.round((w.plan.wide * 2) / EVERY)); this.worn.push("whole"); }
     this.stakes = new THREE.InstancedMesh(new THREE.CylinderGeometry(THICK / 2, THICK / 2 + 0.015, 1, 7).translate(0, 0.5, 0), wood, n); this.bands = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.09, THICK + 0.05), iron, wards.list.length * 2);
@@ -56,11 +56,12 @@ export class Undead {
   update(dt: number, bots: readonly Bot[], kind: (b: Bot) => ZombieKind | undefined) {
     this.t += dt; const pulse = 0.75 + 0.25 * Math.sin(this.t * 5); this.hot.emissiveIntensity = 3.4 * pulse;
     this.wards.list.forEach((w, i) => { const wear = wearOf(w.hp, w.full); if (wear !== this.worn[i] || (w.full > 0) !== this.ever[i]) this.stand(i, wear); });
-    this.marks.forEach((m, i) => {
-      const b = bots[i], k = b && b.alive && b.rig.root.visible ? kind(b) : undefined, breed = k && BREEDS[k]; for (const g of m.glow) g.visible = false; m.pack.visible = false; if (!b || !breed) return;
-      if (breed.spots) spotsOf(b, breed, spots).forEach((p, n) => { const g = m.glow[n]!; g.visible = true; g.position.copy(p); g.scale.setScalar(breed.spots![n]!.r * breed.scale * (0.92 + 0.08 * pulse)); });
-      if (breed.blast) { const { j, fwd } = b.rig, since = this.t - (this.armed.get(b) ?? -9), fast = since < 1.2; m.pack.visible = true; m.pack.position.copy(j.chest).addScaledVector(fwd, 0.16 * breed.scale); m.pack.position.y -= 0.06; m.pack.rotation.y = b.yaw; m.pack.scale.setScalar(breed.scale); m.lamp.visible = Math.sin(this.t * (fast ? 40 : 9) + i) > 0; }
+    let sores = 0, packs = 0, lamps = 0; bots.forEach((b, i) => {
+      const k = b.alive && b.rig.root.visible ? kind(b) : undefined, breed = k && BREEDS[k]; if (!breed) return;
+      if (breed.spots) spotsOf(b, breed, spots).forEach((p, n) => { if (sores < SORES) this.sores.setMatrixAt(sores++, M.compose(p, Q.identity(), S.setScalar(breed.spots![n]!.r * breed.scale * (0.92 + 0.08 * pulse)))); });
+      if (breed.blast) { const { j, fwd } = b.rig, since = this.t - (this.armed.get(b) ?? -9), fast = since < 1.2; M.compose(AT.copy(j.chest).addScaledVector(fwd, 0.16 * breed.scale).setY(j.chest.y - 0.06), Q.setFromAxisAngle(UP, b.yaw), S.setScalar(breed.scale)); this.packs[0]!.setMatrixAt(packs, M); this.packs[1]!.setMatrixAt(packs++, M); if (Math.sin(this.t * (fast ? 40 : 9) + i) > 0) this.packs[2]!.setMatrixAt(lamps++, M); }
     });
+    [[this.sores, sores], [this.packs[0]!, packs], [this.packs[1]!, packs], [this.packs[2]!, lamps]].forEach((x) => { const [m, n] = x as [THREE.InstancedMesh, number]; m.count = n; if (n) m.instanceMatrix.needsUpdate = true; });
     this.lamp.color.setHex(0xff2a1a).multiplyScalar(3);
   }
   /** Everything it draws, for building the shaders ahead of the first wave. */

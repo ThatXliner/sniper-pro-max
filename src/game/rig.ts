@@ -116,6 +116,8 @@ export class Rig {
     this.hipsParentInv.copy(this.bones.hips!.parent!.matrixWorld).invert();
     this.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.frustumCulled = false; });
   }
+  /** Moves the whole of it along as it stands, which costs next to nothing beside another pose. For a body of ordinary size. */
+  carry(x: number, y: number, z: number) { for (const n of JOINTS) { const p = this.j[n]; p.x += x; p.y += y; p.z += z; } const h = this.bones.hips!; h.position.copy(this.j.pelvis).divide(this.root.scale).applyMatrix4(this.hipsParentInv); }
 
   /** Swaps what the hands hold. */
   get holding(): HeldModel | null { const root = this.gun.children[0]; return root ? { ...this.held, root } : null; }

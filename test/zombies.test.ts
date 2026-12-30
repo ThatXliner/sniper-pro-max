@@ -7,7 +7,7 @@ import { noTags } from "../src/game/actor";
 import type { Bot } from "../src/game/bots";
 import { RIFLES } from "../src/game/config";
 import { Rig } from "../src/game/rig";
-import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, spotsOf, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
+import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, sizeAt, spotsOf, watchFrom, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
 import { BREAK, TICKS, type Down } from "../src/net/protocol";
 import { fresh } from "../src/net/rules";
 import { loadMap } from "../src/world/build";
@@ -53,6 +53,16 @@ describe("what they are", () => {
     const h = new Horde(base, f.world.apart(), f.nav, () => [], () => new Rig(soldier), quiet, () => 0.5), z = h.raise("titan", V(0, 0, 12))!, spots = spotsOf(z, BREEDS.titan);
     expect(spots.length).toBe(3); for (const s of spots) expect(z.trace(s.clone().add(V(0, 0, 10)), s.clone().add(V(0, 0, -10)), 0)?.zone).toBe("head");
     const belly = z.rig.j.pelvis; expect(z.trace(belly.clone().add(V(0, 0, 10)), belly.clone().add(V(0, 0, -10)), 0)?.zone).toBe("limb");
+  });
+  test("one far off is hit just where it's drawn, though it only moves its limbs now and then", () => {
+    const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1500); cam.position.set(0, 1.6, 20); cam.updateMatrixWorld(); watchFrom(cam, 1440); const far = V(0, 1, -50), wide = sizeAt(far); expect(wide).toBeGreaterThan(0); expect(sizeAt(V(0, 1, 60))).toBe(0);
+    cam.fov = 12; cam.updateProjectionMatrix(); watchFrom(cam, 1440); expect(sizeAt(far)).toBeGreaterThan(wide * 4); cam.fov = 60; cam.updateProjectionMatrix(); watchFrom(cam, 1440);
+    const h = new Horde(base, f.world.apart(), f.nav, () => [stander(V(0, 0, 20))], () => new Rig(soldier), quiet, () => 0.5), z = h.raise("walker", h.nav.footing(V(0, 0, -50), 8))!, bone = V(0, 0, 0); h.phase = { at: "rest", left: Infinity };
+    for (let i = 0; i < 90; i++) {
+      h.update(1 / 60); const { head } = z.rig.j; expect(z.trace(head.clone().add(V(0, 0, 10)), head.clone().add(V(0, 0, -10)), 0)?.zone).toBe("head"); expect(Math.hypot(head.x - z.pos.x, head.z - z.pos.z)).toBeLessThan(0.6);
+      z.rig.root.updateMatrixWorld(true); z.rig.root.getObjectByName("head")!.getWorldPosition(bone); expect(bone.distanceTo(head)).toBeLessThan(0.3);
+    }
+    h.close();
   });
   test("a bomber that's shot takes the ones around it along", () => {
     const me = stander(V(0, 0, 20)), booms: THREE.Vector3[] = [], h = horde([me], { boom: (at) => booms.push(at) }), at = h.nav.footing(V(0, 0, -30), 8), b = h.raise("bomber", at)!, near = [1, -1].map((x) => h.raise("walker", at.clone().add(V(x, 0, 1)))!), far = h.raise("walker", h.nav.footing(V(20, 0, -50), 8))!;
