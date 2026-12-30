@@ -36,7 +36,7 @@ const FLOAT = 0.35;
 /** How far over the lip of a roof your feet have to pass, for a throw aimed onto it. */
 const LIP = 0.3;
 /** Stamina, as shares of a full bar. Walking, sprinting and hopping are free; slides, dives and double jumps each take a bite, and so does a wall kick off the same wall again. */
-export const SLIDE_COST = 0.26, DIVE_COST = 0.3, DOUBLE_COST = 0.25, KICK_COST = 0.18, REFILL = 0.32, REST = 0.55;
+export const SLIDE_COST = 0.26, DIVE_COST = 0.6, DOUBLE_COST = 0.25, KICK_COST = 0.18, REFILL = 0.32, REST = 0.55;
 /** Stamina to brace a low landing that doesn't need a full slide boost. */
 const LAND_COST = 0.16;
 /** A dive in the air throws you this many m/s faster the way you hold, on top of what you had: what makes a super jump go far as well as high. */
@@ -342,15 +342,15 @@ export class Player {
     return true;
   }
 
-  /** A dive lays you flat. On the floor that's all it does, and lying flat stops you. In the air it also throws you up again, from wherever you are, and on along the way you're holding, faster than you were unless it's off a wall, and you land flat. */
+  /** A dive lays you flat. On the floor that's all it does, and lying flat stops you. In the air it also throws you up again, from wherever you are, and on along the way you're holding, faster than you were, and you land flat. */
   private dive(wish: THREE.Vector3) {
     if (this.flat) return;
     if (this.move.at === "ground" || this.move.at === "slide") { this.lieDown(); this.move = { at: "ground" }; this.onEvent("dive", 1); return; }
-    const walled = this.move.at === "wall"; this.offWall(); const m = this.move;
+    this.offWall(); const m = this.move;
     if (m.at !== "air" || wish.lengthSq() === 0) return;
     if (m.dived || !this.spend(DIVE_COST)) return this.tuck(this.mob);
-    // the push never takes you past what a chain can reach, so super jumps one after another don't build speed for ever
-    const s = walled ? this.speed : Math.min(this.speed + DIVE_PUSH, Math.max(this.speed, TOP * this.mob)); this.vel.x = wish.x * s; this.vel.z = wish.z * s;
+    // no cap on the push: what keeps super jumps back to back from running away is DIVE_COST
+    const s = this.speed + DIVE_PUSH; this.vel.x = wish.x * s; this.vel.z = wish.z * s;
     this.vel.y = Math.max(this.vel.y, JUMP * 0.95);
     this.lieDown(); this.move = { at: "air", since: m.since, dived: true }; this.onEvent("dive", 1);
   }

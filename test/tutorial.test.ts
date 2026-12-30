@@ -371,6 +371,8 @@ describe("a hard move is taught a part at a time, with what's hard shown as you 
 });
 /** Slides and hops out of it, and with `dive` dives at the top too; or for the plain super jump part, jumps from a run and dives. */
 const slider = (dive: boolean) => { let t0 = -9; return ({ i, p, t, tut }: { i: Pad; p: Player; t: number; tut: Tutorial }) => {
+  // a super jump stacks speed, so after a flat landing it waits out the skid, as anyone starting again would, before it gets up
+  if (p.prone && p.speed > 0.5) { for (const a of [...i.down]) i.up(a); return; }
   run(i); const plain = tut.part.name === "Dive at the top";
   // up out of the slide with jump, and straight on with another, while it's still faster than a sprint
   if (p.move.at === "ground" && !plain && p.speed > 7.7) i.tap("jump");

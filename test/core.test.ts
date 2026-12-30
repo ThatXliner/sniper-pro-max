@@ -143,9 +143,9 @@ describe("movement", () => {
   test("a super jump carries you well past where a plain sprint jump lands", () => {
     expect(superJump(null).landed).toBeGreaterThan(airSlide(null).landed * 1.8);
   });
-  test("a dive on a wall run is an air dive: it leaves the wall no faster, and you land flat", () => {
+  test("a dive on a wall run is an air dive: it leaves the wall with the same push, and you land flat", () => {
     const off = wallOff("dive")!;
-    expect(off.left).toBe(true); expect(off.flat).toBe(true); expect(off.landed).toBeLessThanOrEqual(off.press + 0.01);
+    expect(off.left).toBe(true); expect(off.flat).toBe(true); expect(off.landed).toBeGreaterThan(off.press + 1);
   });
   test("wall run, slide off and jump back on, over and over, is no faster than the same hops with no wall", () => {
     expect(wallChain(0.2, 24).mps).toBeLessThan(wallChain(0.2, 24, false).mps);
