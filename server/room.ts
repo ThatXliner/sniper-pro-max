@@ -20,8 +20,8 @@ import { LIVE, botsFor, startsOn, fresh, mend, playable, strike, type Rules } fr
 import { BETWEEN, stepAt } from "../src/net/poll";
 import { Lull, settledAt, wanted } from "../src/game/settle";
 import { BREEDS, Downs, Horde, REVIVE, ZOMBIES, baseOf } from "../src/game/zombies";
-import { readRun, type Saved } from "../src/game/runs";
-import { STAGE, Works, skyward, type Job, type Kept } from "../src/game/works";
+import { MINE, readRun, type Saved } from "../src/game/runs";
+import { STAGE, Works, flagOf, skyward, type Job, type Kept } from "../src/game/works";
 import { cardOf } from "../src/world/catalogue";
 import type { MapDef } from "../src/world/kit";
 import type { Rated } from "../src/net/glicko";
@@ -40,6 +40,8 @@ const STRAY = 6;
 const SLOW = 5;
 /** Seconds without a word before someone counts as away. */
 const SILENT = 3;
+/** Seconds a run waits for whoever it belongs to when their connection drops. Their screen tries for eighteen. */
+const AWAIT = 20;
 /** Seconds for both to turn up at the start of a ranked match. */
 const ARRIVE = 60;
 /** Metres a spawn may be from one of the map's own. */
@@ -87,7 +89,7 @@ export class Room {
   people: Guest[] = []; squad!: Squad; /** the zombies, when that's what the room is playing. The squad is empty then */ horde: Horde | null = null; private downs = new Downs(); /** who left in the middle of this run, by what they're known by, and how they were */ private left = new Map<string, { out: boolean; hp: number }>(); /** what they've built, beside the horde */ works: Works | null = null; score: [number, number] = [0, 0]; clock = 0; /** seconds of the break left, 0 while playing */ rest = 0;
   /** what the owner of a private room has set, or what an open one always is */ rules: Rules; /** who holds a private room's rules: whoever has been in it longest */ owner: Guest | null = null; /** a private room's people are in the lobby, not a match */ lobby: boolean;
   private bullets!: Bullets; private smoke!: Smoke; private walls!: Walls; /** the map and this room's walls on it */ private world!: Collision; /** panes that have gone since the round began, where each was hit and which way */ private panes = new Map<number, [V, V]>(); /** seconds this room has run */ now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000; /** the two who play a ranked match, and what settles it */ private match: { users: [number, number]; rate: Rate; born: number } | null = null; /** both have arrived and it has begun */ private begun = false; /** it has been settled */ done = false; /** a map for the lobby is being built */ private laying = false; /** the map a run goes to next, and what the server needs of it once it's built */ private grows: { map: string; ground: Ground | null } | null = null; private quietly = new Lull();
-  /** whether the next run is saved and what it goes on from, as the owner has it */ private plan: { on: boolean; run: Saved | null } | null = null; /** whose save the run being played goes in, and what they're known by if they leave and come back */ private keeper: { g: Guest; me: readonly string[] } | null = null;
+  /** whether the next run is saved and what it goes on from, as the owner has it */ private plan: { on: boolean; run: Saved | null } | null = null; /** whose run is being played, what they're known by if they drop out and come back, and when they dropped out if they have */ private keeper: { g: Guest; me: readonly string[]; gone: number | null } | null = null;
   /** a public room's say on the maps, between matches */ private ballots: Ballots | null = null; /** the map the vote picked, once it's built */ private coming: Ground | null = null; /** when everyone was last told how the vote stands */ private tallied = 0;
   /** the map that's laid out. Only a new private room has none, until its first one is built */ private laid: Ground | null;
   /** There is one whenever a match is on. */
@@ -146,7 +148,7 @@ export class Room {
   /** The map the next match starts on: where a saved run left off, or what the rules say. */
   private get starts() { return this.rules.game === "zombies" && this.plan?.on && this.plan.run ? this.plan.run.site : startsOn(this.rules); }
   /** What the lobby is told of the save. */
-  private get keeps(): Keeping | null { const p = this.plan, r = p?.on ? p.run : null; return p && { on: p.on, site: r?.site ?? "", wave: r?.wave ?? 0, money: Math.round(r?.works.money ?? 0), stage: r?.works.built.find(([id]) => id === "flag")?.[1] ?? STAGE.camp }; }
+  private get keeps(): Keeping | null { const p = this.plan, r = p?.on ? p.run : null; return p && { on: p.on, site: r?.site ?? "", wave: r?.wave ?? 0, money: Math.round(r?.works.money ?? 0), stage: r ? flagOf(r.works) : STAGE.camp }; }
   /** Whether it plays on a map, or is about to. */
   on(map: string) { return [this.laid?.def.id, this.starts, this.grows?.map, this.rules.map].includes(map); }
   get ranked() { return this.kind === "ranked"; }
@@ -179,22 +181,24 @@ export class Room {
   join(name: string, send: (m: Down) => void, want?: Team, level = 0, rank: number | null = null, me: readonly string[] = []): Guest {
     const a = this.count(0), b = this.count(1), open = [this.free(0) > 0, this.free(1) > 0], even: Team = open[0] && (!open[1] || a <= b) ? 0 : 1, team = this.horde ? 0 : want !== undefined && open[want] ? want : even;
     const taken = new Set(this.seats().map((s) => s.name)); let n = name || "Guest"; for (let i = 2; taken.has(n); i++) n = `${name || "Guest"} ${i}`;
-    const g = new Guest(this.nextId++, n, team, send); g.strike = (h) => strike(this.rules, h.zone, h.weapon, h.damage); g.level = cleanLevel(level); g.rank = rank; g.heard = g.played = this.now; g.me = me; this.people.push(g); if (this.keeper && !this.people.includes(this.keeper.g) && me.some((k) => this.keeper!.me.includes(k))) this.keeper.g = g; this.owner ??= g; const was = this.horde && me.map((k) => this.left.get(k)).find((w) => w); if (was) { g.hp = was.hp; if (was.out) { g.out = true; this.downs.gone.add(g.id); } } this.claim(g); this.reseason(); this.fill(team);
-    this.welcome(g); if (this.grows) g.send({ t: "grow", map: this.grows.map }); this.tell({ t: "seats", seats: this.seats() }, g); if (this.lobby && !this.ready) void this.lay();
+    const g = new Guest(this.nextId++, n, team, send); g.strike = (h) => strike(this.rules, h.zone, h.weapon, h.damage); g.level = cleanLevel(level); g.rank = rank; g.heard = g.played = this.now; g.me = me; this.people.push(g); const k = this.keeper, home = !!k && k.gone !== null && me.some((x) => k.me.includes(x)); if (home) { /* whoever the run belongs to is back, and it's their room again */ Object.assign(k, { g, gone: null }); this.owner = g; this.plan = { on: true, run: null }; } this.owner ??= g; const was = this.horde && me.map((k) => this.left.get(k)).find((w) => w); if (was) { g.hp = was.hp; if (was.out) { g.out = true; this.downs.gone.add(g.id); } } this.claim(g); this.reseason(); this.fill(team);
+    this.welcome(g); if (home) this.post(); if (this.grows) g.send({ t: "grow", map: this.grows.map }); this.tell({ t: "seats", seats: this.seats() }, g); if (this.lobby && !this.ready) void this.lay();
     if (this.ranked && this.full && !this.begun) { this.begun = true; this.fresh(); }
     return g;
   }
   private hello(g: Guest): Down { return { t: "welcome", id: g.id, ...(this.horde && (g.out || g.hp < 100) ? { as: { out: g.out, hp: r2(g.hp) } } : {}), team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), panes: this.lobby ? [] : [...this.panes].map(([i, [p, d]]) => [i, ...p, ...d]), rest: r2(this.rest === Infinity ? 0 : this.rest), map: this.laid?.def.id ?? this.starts, ...(this.loop ? { room: this.loop.id } : {}), ...(this.ballots ? { poll: this.ballots.poll } : {}), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby, ready: this.ready, keeps: this.keeps } } : {}) }; }
   private welcome(g: Guest) { g.send(this.hello(g)); }
-  leave(g: Guest) {
+  /** @param dropped only their connection went, so they may be back */
+  leave(g: Guest, dropped = false) {
     const i = this.people.indexOf(g); if (i < 0) return;
     // somebody in a ranked match who drops out keeps their seat for a while
     if (this.match && !this.done) { g.gone = this.now; g.send = () => {}; this.away(g); return; }
     // a run is one life, so going out of the door isn't a way to get another: whoever is down or out when they leave is out when they come back
     if (this.horde && !this.lobby) for (const k of g.me) this.left.set(k, { out: g.out || g.down, hp: g.hp });
-    if (this.works && g.me[0]) this.pass(g.id, tagOf(g.me[0]));
+    const k = this.keeper?.g === g ? this.keeper : null; if (k) k.gone = this.now; if (this.works && g.me[0]) this.pass(g.id, tagOf(g.me[0]));
     this.people.splice(i, 1); this.reseason(); this.ballots?.drop(g.id); if (!this.lobby) for (const b of this.bots) if (b.target === g) { b.target = null; b.seen = false; } this.fill(g.team); this.tell({ t: "seats", seats: this.seats() });
     if (g === this.owner) { this.owner = this.people[0] ?? null; /* the next owner has a save of their own */ this.plan = null; if (this.grounds) { this.post(); if (this.lobby && !this.ready) void this.lay(); } }
+    if (k && !dropped) this.stop(g.name);
   }
   /** Tells everyone how a private room stands. */
   private post() { if (this.owner) this.tell({ t: "rules", rules: this.rules, owner: this.owner.id, ready: this.ready, keeps: this.keeps }); }
@@ -206,7 +210,7 @@ export class Room {
   }
   /** What the owner asks of a lobby: other rules, somebody on the other team, or the match to begin. Nobody else's word counts, and not while a match is on. */
   private manage(g: Guest, m: Extract<Up, { t: "rules" | "move" | "start" | "keep" }>) {
-    if (!this.grounds || g !== this.owner || !this.lobby) return;
+    if (!this.grounds || g !== this.owner || !this.lobby || (m.t === "keep" && this.rules.game !== "zombies")) return;
     if (m.t === "rules") { const next = mend(this.rules, m.p, { known: (id) => !!cardOf(id), held: [this.count(0), this.count(1)] }); if (JSON.stringify(next) !== JSON.stringify(this.rules)) { const other = next.game !== this.rules.game; this.rules = next; if (other) { this.people.forEach((p, i) => (p.team = next.game === "zombies" || i % 2 === 0 ? 0 : 1)); this.tell({ t: "seats", seats: this.seats() }); } this.post(); if (!this.ready) void this.lay(); } }
     else if (m.t === "keep") { this.plan = { on: m.on, run: m.run }; this.post(); if (!this.ready) void this.lay(); }
     else if (m.t === "move") { const who = this.people.find((p) => p.id === m.id), team = m.team === 1 ? 1 : 0; if (who && who.team !== team && this.free(team) > 0) { who.team = team; this.tell({ t: "seats", seats: this.seats() }); } }
@@ -216,7 +220,7 @@ export class Room {
   private start() {
     if (!this.lobby || !this.people.length || !playable(this.rules) || !this.ready) return; this.lobby = false; this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; this.arena();
     for (const g of this.people) { g.kills = g.assists = g.deaths = g.heads = 0; g.alive = g.paused = g.down = g.out = false; g.diedAt = -Infinity; g.hp = 100; g.heard = g.played = this.now; g.thrown = []; g.decoy = null; }
-    this.keeper = this.horde && this.plan?.on ? { g: this.owner!, me: this.owner!.me } : null; const run = this.keeper && this.plan!.run; if (run) { this.horde!.resume(run.wave, run.clock, run.killed); this.works!.restore(run.works); for (const g of this.people) this.claim(g); this.owner!.kills = run.score.kills; this.owner!.heads = run.score.heads; }
+    this.keeper = this.horde && this.plan?.on ? { g: this.owner!, me: this.owner!.me, gone: null } : null; const run = this.keeper && this.plan!.run; if (run) { this.horde!.resume(run.wave, run.clock, run.killed); this.works!.restore(run.works); this.pass(MINE, this.owner!.id); for (const g of this.people) this.claim(g); this.owner!.kills = run.score.kills; this.owner!.heads = run.score.heads; }
     for (const g of this.people) this.welcome(g);
   }
   /** Hands what one number has bought at the armory to another. */
@@ -225,8 +229,8 @@ export class Room {
   private claim(g: Guest) { for (const k of g.me) this.pass(tagOf(k), g.id); }
   /** Sends the run as it stands to whoever keeps it, in the quiet between waves. The middle of a wave is never kept: that goes back to how things were before it. */
   private keep() {
-    const h = this.horde, w = this.works, k = this.keeper; if (!k || !h?.wave || !w || this.rest || h.phase.at !== "rest" || !this.people.includes(k.g)) return;
-    k.g.send({ t: "kept", run: readRun({ site: this.ground.def.id, wave: h.wave, clock: h.clock, killed: h.killed, works: { ...w.kept, gear: (w.kept.gear ?? []).flatMap(([id, grade, parts]): NonNullable<Kept["gear"]> => { const g = this.people.find((p) => p.id === id); return !g ? [[id, grade, parts]] : g.me[0] ? [[tagOf(g.me[0]), grade, parts]] : []; }) }, score: { kills: k.g.kills, heads: k.g.heads, shots: 0, hits: 0, longest: 0 }, at: Date.now() })! });
+    const h = this.horde, w = this.works, k = this.keeper; if (!k || k.gone !== null || !h?.wave || !w || this.rest || h.phase.at !== "rest") return;
+    k.g.send({ t: "kept", run: readRun({ site: this.ground.def.id, wave: h.wave, clock: h.clock, killed: h.killed, works: { ...w.kept, gear: (w.kept.gear ?? []).flatMap(([id, grade, parts]): NonNullable<Kept["gear"]> => { const g = this.people.find((p) => p.id === id); return !g ? [[id, grade, parts]] : g === k.g ? [[MINE, grade, parts]] : g.me[0] ? [[tagOf(g.me[0]), grade, parts]] : []; }) }, score: { kills: k.g.kills, heads: k.g.heads, shots: 0, hits: 0, longest: 0 }, at: Date.now() })! });
   }
   /** The match is over and the break has run out: everyone goes back to deciding what the next one is. */
   private toLobby() { this.horde?.close(); this.horde = this.works = null; this.lobby = true; this.rest = 0; this.bullets.clear(); for (const g of this.people) g.alive = false; this.tell({ t: "lobby" }); this.tell({ t: "seats", seats: this.seats() }); /* a run ends somewhere else than the next one begins */ if (!this.ready) { this.post(); void this.lay(); } }
@@ -413,15 +417,19 @@ export class Room {
   private shambling(h: Horde) { const up = this.bots.filter((b) => b.alive); return herd(up.map((b) => ({ id: b.id, life: b.life, hp: b.hp, kind: ZOMBIES.indexOf(h.kindOf(b)) + 1, x: b.pos.x, y: b.pos.y, z: b.pos.z, yaw: b.yaw, aim: b.aim, crouch: b.crouch, air: b.aloft ? 1 : 0 })), up.length); }
   /** One step of a zombies run: the horde, whoever is down, and the end of it once nobody is standing. */
   private run(dt: number) {
-    const h = this.horde!; h.update(dt); this.works!.step(dt, this.people.map((p) => ({ id: p.id, pos: p.pos, up: p.alive && !p.down, actor: p })));
+    const h = this.horde!, k = this.keeper; if (k && k.gone !== null && this.now - k.gone > AWAIT) { this.stop(k.g.name); return; } h.update(dt); this.works!.step(dt, this.people.map((p) => ({ id: p.id, pos: p.pos, up: p.alive && !p.down, actor: p })));
     this.grow(dt); const moved = this.downs.step(dt, this.people.filter((p) => p.alive).map((p) => ({ id: p.id, pos: p.pos, up: !p.down })));
     for (const id of moved.up) { const g = this.people.find((p) => p.id === id); if (g) { g.down = false; g.hp = REVIVE.hp; g.hitAt = this.now; } this.tell({ t: "up", id }); }
     for (const id of moved.gone) { const g = this.people.find((p) => p.id === id); if (g) { g.down = g.alive = false; g.out = true; g.deaths++; g.diedAt = this.now; } this.tell({ t: "bled", id }); }
     // somebody who has paused, or hasn't come in yet, may still stand
     if (!this.people.length || this.people.some((p) => !p.down && !p.out)) return;
     /* a run is one life */ if (this.keeper) { this.keeper.g.send({ t: "kept", run: null }); this.keeper = null; this.plan = { on: true, run: null }; }
-    this.rest = BREAK; this.bullets.clear(); for (const g of this.people) { g.alive = g.down = false; } this.tell({ t: "over", score: this.score, rest: this.rest, run: { wave: h.wave, clock: r2(h.clock) } }); this.tell({ t: "seats", seats: this.seats() });
+    this.wind();
   }
+  /** The run is over for everybody in it. @param left whose it was, if it's because they went */
+  private wind(left?: string) { const h = this.horde!; this.rest = BREAK; this.bullets.clear(); for (const g of this.people) { g.alive = g.down = false; } this.tell({ t: "over", score: this.score, rest: this.rest, run: { wave: h.wave, clock: r2(h.clock), ...(left === undefined ? {} : { left }) } }); this.tell({ t: "seats", seats: this.seats() }); }
+  /** A run goes on only while whoever it belongs to is there. Their slot stays as it was last saved. */
+  private stop(name: string) { this.keeper = null; if (!this.lobby && this.horde && !this.rest) this.wind(name); }
   /** Has the map the run goes to next built while there's time, and goes there once it's paid for, nobody is about and every screen can show it. */
   private grow(dt: number) {
     const w = this.works!, h = this.horde!, next = w.due ?? wanted(w); this.quietly.step(dt, w, h);

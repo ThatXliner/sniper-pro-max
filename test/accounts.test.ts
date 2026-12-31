@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { openAccounts } from "../server/accounts";
 import { Career } from "../src/game/career";
 import { apart, KNIVES, NADES, readPrefs, RIFLES, SIDEARMS, stockPrefs, type Settings } from "../src/game/config";
-import { TOGETHER, type Saved } from "../src/game/runs";
+import { type Saved } from "../src/game/runs";
 import { none, readTotals, type Totals } from "../src/game/totals";
 import { Account, excuse } from "../src/net/account";
 
@@ -41,7 +41,7 @@ const open = () => openAccounts(":memory:"), some = (t: Partial<Totals>): Totals
 
 test("make an account with a passkey, use it on another computer, sign out", async () => {
   const server = open(), a = browser(server), b = browser(server), key = await passkey(); expect((await a.call("/api/me")).body).toEqual({ user: null });
-  const up = await join(a, "Maverick", key); expect(up.status).toBe(200); expect(up.body).toEqual({ runs: [null, null, null, null], user: { name: "Maverick", passkeys: 1 }, totals: none(), prefs: null, rating: null }); for (const word of ["HttpOnly", "Secure", "SameSite=Lax"]) expect(up.set).toContain(word);
+  const up = await join(a, "Maverick", key); expect(up.status).toBe(200); expect(up.body).toEqual({ runs: [null, null, null], user: { name: "Maverick", passkeys: 1 }, totals: none(), prefs: null, rating: null }); for (const word of ["HttpOnly", "Secure", "SameSite=Lax"]) expect(up.set).toContain(word);
   expect((await enter(b, key)).body.user.name).toBe("Maverick"); await b.call("/api/leave", {}); expect((await b.call("/api/me")).body.user).toBeNull(); expect((await a.call("/api/me")).body.user.name).toBe("Maverick");
 });
 test("names are checked, and belong to one person whatever the capitals", async () => {
@@ -117,20 +117,20 @@ test("your setup follows you, and a computer with its own asks which to keep", a
 test("closing the passkey prompt isn't an error", async () => { const c = computer(open(), { ...await passkey(), use: async () => { throw Object.assign(new Error("no"), { name: "NotAllowedError" }); } }), a = c.page(), e = await a.enter().catch((x) => x); expect([excuse(e), a.user]).toEqual(["", null]); expect(excuse(new Error("Somebody has that name."))).toBe("Somebody has that name."); });
 
 const zed = (wave: number, at = wave): Saved => ({ site: "drawbridge-camp", wave, clock: 60, killed: 9, works: { money: 250, built: [["gate", 1, 0.5]], gear: [] }, score: { kills: 9, heads: 9, shots: 9, hits: 9, longest: 50 }, at });
-const waves = (a: Account) => [...a.runs.all, a.runs.together].map((r) => r?.wave ?? 0);
-test("runs of zombies follow the account, the one with friends too", async () => {
-  const server = open(), key = await passkey(), home = computer(server, key), away = computer(server, key), a = home.page(); a.runs.put(1, zed(3)); a.runs.put(TOGETHER, zed(8)); await a.create("Slider"); expect(waves(a)).toEqual([0, 3, 0, 8]);
-  const b = away.page(); await b.enter(); expect(waves(b)).toEqual([0, 3, 0, 8]); b.runs.put(1, zed(4)); b.runs.put(TOGETHER, null); await b.pull(); await a.pull(); expect(waves(a)).toEqual([0, 4, 0, 0]);
+const waves = (a: Account) => a.runs.all.map((r) => r?.wave ?? 0);
+test("runs of zombies follow the account", async () => {
+  const server = open(), key = await passkey(), home = computer(server, key), away = computer(server, key), a = home.page(); a.runs.put(1, zed(3)); a.runs.put(2, zed(8)); await a.create("Slider"); expect(waves(a)).toEqual([0, 3, 8]);
+  const b = away.page(); await b.enter(); expect(waves(b)).toEqual([0, 3, 8]); b.runs.put(1, zed(4)); b.runs.put(2, null); await b.pull(); await a.pull(); expect(waves(a)).toEqual([0, 4, 0]);
   // a page left open with an old copy doesn't bring back a run that ended
-  a.runs.put(1, null); await a.pull(); expect(waves(b)).toEqual([0, 4, 0, 0]); await b.pull(); expect(waves(b)).toEqual([0, 0, 0, 0]); await home.page().refresh(); expect(waves(home.page())).toEqual([0, 0, 0, 0]);
+  a.runs.put(1, null); await a.pull(); expect(waves(b)).toEqual([0, 4, 0]); await b.pull(); expect(waves(b)).toEqual([0, 0, 0]); await home.page().refresh(); expect(waves(home.page())).toEqual([0, 0, 0]);
 });
 test("a run played with no connection is sent later", async () => { const c = computer(open(), await passkey()), a = c.page(); await a.create("Jester"); c.net.down = true; a.runs.put(0, zed(6)); await a.pull(); const later = c.page(); c.net.down = false; await later.refresh(); expect((await c.call("/api/me")).body.runs[0].wave).toBe(6); });
 test("signing in moves this browser's runs to free places and loses none", async () => {
   const server = open(), key = await passkey(), home = computer(server, key), away = computer(server, key), a = home.page(); for (const i of [0, 1]) a.runs.put(i, zed(10 + i)); await a.create("Cougar");
-  const b = away.page(); for (const i of [0, 1]) b.runs.put(i, zed(20 + i)); await b.enter(); expect(waves(b)).toEqual([10, 11, 20, 0]); await b.leave(); expect(waves(b)).toEqual([0, 21, 0, 0]);
+  const b = away.page(); for (const i of [0, 1]) b.runs.put(i, zed(20 + i)); await b.enter(); expect(waves(b)).toEqual([10, 11, 20]); await b.leave(); expect(waves(b)).toEqual([0, 21, 0]);
 });
 test("a browser whose stats are left out keeps its runs too", async () => { const server = open(), key = await passkey(), home = computer(server, key), away = computer(server, key); await home.page().create("Stinger"); away.play(5); const b = away.page(); b.runs.put(0, zed(9)); await b.enter(); expect(waves(b)[0]).toBe(0); await b.answer(false); await away.page().refresh(); expect(waves(b)[0]).toBe(0); await b.leave(); expect(waves(b)[0]).toBe(9); });
 test("runs need an account and make sense, and a clock far ahead can't hold a place", async () => {
   const now = 1e6, server = openAccounts(":memory:", () => now), a = browser(server); expect((await a.call("/api/runs", { runs: [zed(1)] })).status).toBe(401); await join(a, "Sundown", await passkey()); expect((await a.call("/api/runs", { runs: "x" })).status).toBe(400);
-  expect((await a.call("/api/runs", { runs: [zed(1, 9e15), { ...zed(1), site: "souk" }, 7, null, zed(2)] })).body.runs).toEqual([zed(1, now + 60_000), null, null, null]);
+  expect((await a.call("/api/runs", { runs: [zed(1, 9e15), { ...zed(1), site: "souk" }, 7, null, zed(2)] })).body.runs).toEqual([zed(1, now + 60_000), null, null]);
 });

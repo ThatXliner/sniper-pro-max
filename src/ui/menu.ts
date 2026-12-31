@@ -23,8 +23,7 @@ import { RULES } from "../net/protocol";
 import type { Found } from "../net/search";
 import { CATALOGUE, YARD, cardOf } from "../world/catalogue";
 import { HOME, openingOf } from "../game/bases";
-import { TOGETHER, type Saved } from "../game/runs";
-import { placeName } from "../game/works";
+import { placeOf } from "../game/works";
 import { accountPanel } from "./account";
 import { CharacterScreen, powerIcon } from "./character";
 import { rank } from "./badge";
@@ -64,8 +63,6 @@ type Page = "none" | "settings" | "credits" | "howto" | "stats" | "account" | "h
 const DRAWERS = ["bots", "ranked", "friends", "rooms"] as const; type Drawer = (typeof DRAWERS)[number];
 const drawn = (p: Page): p is Drawer => (DRAWERS as readonly string[]).includes(p);
 /** The matches against bots the home screen offers, each with a line on what it is. */
-/** How far a run you put down had come. */
-const placeOf = (r: Saved) => placeName(r.works.built.find(([id]) => id === "flag")?.[1] ?? 0);
 const ago = (at: number) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)), of = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`; return m < 1 ? "just now" : m < 60 ? of(m, "minute") : m < 1440 ? of(Math.round(m / 60), "hour") : of(Math.round(m / 1440), "day"); };
 const AGAINST = { skirmish: `First to ${RULES.live.goal}`, endless: "Endless", zombies: "Zombies" } as const; type Against = keyof typeof AGAINST;
 /** The run of lessons a newcomer plays before the home screen offers live matches. */
@@ -102,12 +99,12 @@ const PLAYER = {
 export class Menu {
   readonly root = h("div", "menu");
   private panel: Page = "none"; /** tutorial lessons ticked to play together */ private picked = new Set<string>(); /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false; /** which page of How to play is open */ private lesson: Tab = "match";
-  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; /** a friend's room code, not used yet */ private typed = ""; /** who's in which open room */ private status: Status = NOBODY; /** the home was last drawn for a connection */ private plugged = connected(); /** the maps that are downloaded, looked up while there's no connection */ private here = new Set<string>(); /** the room picked from the list, for the next join */ private seat: string | undefined; private against: Against; private bench: LoadoutScreen; private cast: CharacterScreen; private card = new SearchCard(); /** the queue found somebody and the match is being set up */ private entering = false; /** a ranked match is loaded and waiting for a click to start */ private ready = false; /** made the first time there's something to show */ /** the lobby of the private room you're in, and whether it's what the Play page shows */ private lounge: Lounge | null = null; private lobbying = false; private starting = false; private stock: Downloads | null = null; private reel: ReelScreen | null = null; private shelf: Highlights | null = null; private loading = false; /** whether the reel has the right-hand side */ private watching = false;
+  private phase: Phase = "menu"; private result: Result | null = null; private busy = false; private trouble = ""; /** a friend's room code, not used yet */ private typed = ""; /** who's in which open room */ private status: Status = NOBODY; /** the home was last drawn for a connection */ private plugged = connected(); /** the maps that are downloaded, looked up while there's no connection */ private here = new Set<string>(); /** the room picked from the list, for the next join */ private seat: string | undefined; private against: Against; private bench: LoadoutScreen; private cast: CharacterScreen; private card = new SearchCard(); /** the queue found somebody and the match is being set up */ private entering = false; /** a ranked match is loaded and waiting for a click to start */ private ready = false; /** made the first time there's something to show */ /** the lobby of the private room you're in */ private lounge: Lounge | null = null; private starting = false; private stock: Downloads | null = null; private reel: ReelScreen | null = null; private shelf: Highlights | null = null; private loading = false; /** whether the reel has the right-hand side */ private watching = false;
   private maps = new MapPicker((id) => { this.s.map = id; this.save(); this.click(); this.maps.show(id); const sum = this.root.querySelector(".drawer .sum"); if (sum) sum.textContent = this.summary(); });
   /** the maps in a paused sandbox, made the first time one is paused */ private grounds: MapPicker | null = null;
   /** your loadout as a card: the home screen's right side, and anywhere else that keeps a place for it, as `menu.kit.mount(el)` */ readonly kit: LoadoutCard;
   /** how to fly, along the bottom, while you look round a map */ private flight = h("p", "flight");
-  constructor(private game: Game, private s: Settings, private account: Account) { game.onLand = () => this.landed(); account.onChange = () => this.news(); game.reel.onChange = () => this.reeled(); this.bench = new LoadoutScreen(game, s, () => () => this.go("character"), () => account.totals); this.cast = new CharacterScreen(game, s); this.against = s.mode in AGAINST ? s.mode as Against : "skirmish"; this.kit = new LoadoutCard({ game, settings: s, totals: () => account.totals, open: (at) => { this.click(); this.go("loadout", at); }, who: () => { this.click(); this.go("character"); } }); game.onLost = (why) => { this.trouble = why; this.render(); }; game.onSearch = () => this.sought(); this.invited(); void this.count(); for (const t of ["online", "offline"]) addEventListener(t, () => void this.count()); setInterval(() => { if (this.phase === "menu" && !document.hidden) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) { void this.freshen(); if (this.phase !== "playing") void account.pull(); } }); }
+  constructor(private game: Game, private s: Settings, private account: Account) { game.onLand = () => this.landed(); game.onQuiet = () => void this.invite(); account.onChange = () => this.news(); game.reel.onChange = () => this.reeled(); this.bench = new LoadoutScreen(game, s, () => () => this.go("character"), () => account.totals); this.cast = new CharacterScreen(game, s); this.against = s.mode in AGAINST ? s.mode as Against : "skirmish"; this.kit = new LoadoutCard({ game, settings: s, totals: () => account.totals, open: (at) => { this.click(); this.go("loadout", at); }, who: () => { this.click(); this.go("character"); } }); game.onLost = (why) => { this.trouble = why; this.render(); }; game.onSearch = () => this.sought(); this.invited(); void this.count(); for (const t of ["online", "offline"]) addEventListener(t, () => void this.count()); setInterval(() => { if (this.phase === "menu" && !document.hidden) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) { void this.freshen(); if (this.phase !== "playing") void account.pull(); } }); }
   /** Notices when a newer build has gone live while this tab sat open. */
   private async freshen() {
     if (this.stale || this.phase === "playing" || !import.meta.env.PROD) return;
@@ -198,8 +195,20 @@ export class Menu {
   private goBots(map?: string) { const all = this.downloaded.map((m) => m.id), others = all.filter((id) => id !== this.s.map); this.against = "skirmish"; this.s.map = map ?? others[Math.floor(Math.random() * others.length)] ?? all[0] ?? this.s.map; this.startBots(); }
   private startBots(file = this.berth) { this.s.mode = this.against; if (this.against === "zombies") { this.s.map = HOME; this.game.file = file; this.slot = null; } this.save(); void this.play(); }
   private findMatch() { this.s.mode = "ranked"; this.save(); void this.play(); }
-  /** Makes your private room and opens its lobby, where you pick the map and the rules. From the zombies page it's already set to zombies. */
-  private async host(zombies = false) { const s = this.s; s.mode = "private"; if (!s.code) s.code = freshCode(); this.save(); this.click(); this.panel = "none"; await this.room(); if (zombies && this.lobbying) this.game.live?.ask({ t: "rules", p: { game: "zombies" } }); }
+  /** Makes your private room and opens its lobby, where you pick the map and the rules. With one of your runs of zombies it's set up to go on with that, or to start it in an empty slot. */
+  private async host(berth: number | null = null) {
+    const s = this.s, zombies = berth !== null; s.mode = "private"; /* the last code may be a friend's, and a run of yours wants a room of yours */ if (!s.code || zombies) s.code = freshCode(); this.save(); this.click(); this.panel = "none"; await this.room(); if (!zombies) return;
+    const live = this.game.live; if (this.lobbying && live) { live.berth = berth; live.ask({ t: "rules", p: { game: "zombies", map: HOME } }); return; }
+    // nobody could be let in, so here is the run to play alone
+    const why = this.trouble; s.mode = this.against = "zombies"; this.slot = berth; this.save(); this.go("bots"); this.trouble = why; this.render();
+  }
+  /** Lets your friends into the run you're in: puts it down, and opens a room that goes on with it. */
+  private async invite() { const at = this.game.file; this.game.toMenu(); document.exitPointerLock?.(); await this.host(at); }
+  /** The way to ask them in from a paused run. In the middle of a wave it waits for that to be over. */
+  private inviting() {
+    const g = this.game, d = h("div", "asks"); if (!g.asking) { d.append(button("solid", "Invite friends", () => { if (g.between) { void this.invite(); return; } this.click(); g.asking = true; this.render(); this.root.querySelector<HTMLElement>(".asks button")?.focus({ preventScroll: true }); })); return d; }
+    d.append(h("p", "", "<b>Finish this wave first.</b> Your friends can come in once it's cleared."), button("link", "Never mind", () => { this.click(); g.asking = false; this.render(); })); return d;
+  }
   /** Into a friend's room from its code or link. */
   private visit(text: string) { if (!this.enter(text)) { this.trouble = "That isn't a room code."; this.render(); return; } this.typed = ""; this.click(); this.panel = "none"; void this.room(); }
   /** Straight into the sandbox, on the map it was last played on. Everything else about it is changed from its pause menu. */
@@ -239,20 +248,22 @@ export class Menu {
   /** Plays these tutorial lessons back to back, leaving whatever you're in for them. */
   private learn(ids: string[]) { if (this.busy) return; this.click(); if (this.phase !== "menu") this.game.toMenu(); this.game.run = runOf(ids); this.picked.clear(); this.panel = "none"; void this.play(); }
 
+  /** You're in a private room, so its lobby is what the Play page shows. */
+  private get lobbying() { return !!this.game.live?.rules; }
   /** Joins the private room the settings ask for, and shows its lobby. */
   private async room() {
     if (this.busy || this.lobbying) return; this.busy = true; this.trouble = ""; const go = this.root.querySelector(".play"); if (go) go.textContent = "Joining";
-    try { this.game.leaveOther(); await this.game.join(); this.lobbying = true; } catch (e) { this.trouble = (e as Error).message; } finally { this.busy = false; this.render(); }
+    try { this.game.leaveOther(); await this.game.join(); } catch (e) { this.trouble = (e as Error).message; } finally { this.busy = false; this.render(); }
   }
   /** Goes from the lobby into the match the room is playing. */
   private async begin() {
     const live = this.game.live; if (this.busy || !live?.rules || live.lobby) return; this.busy = true; this.starting = false; this.reel?.stop(); void this.game.audio.start().then(() => {}); void this.game.input.lock();
     try { const map = live.map; if (!this.game.has(map)) await boot.over(map, this.s.mode, (after) => this.game.load(map, after)); await this.nextRound(); this.game.start(); }
-    catch (e) { this.trouble = (e as Error).message; document.exitPointerLock?.(); this.lobbying = !!this.game.live?.rules; this.render(); } finally { this.busy = false; }
+    catch (e) { this.trouble = (e as Error).message; document.exitPointerLock?.(); this.render(); } finally { this.busy = false; }
   }
   /** Puts the menu away and flies round the picked map until Esc. */
   private async look() {
-    if (this.busy) return; this.busy = true; this.click(); this.reel?.stop(); this.shelf?.close(); void this.game.audio.start(); const g = this.game, asked = g.input.lock(), map = this.lobbying && g.live?.rules ? g.live.starts : this.ground;
+    if (this.busy) return; this.busy = true; this.click(); this.reel?.stop(); this.shelf?.close(); void this.game.audio.start(); const g = this.game, asked = g.input.lock(), map = this.lobbying ? g.live!.starts : this.ground;
     try {
       if (!g.has(map)) await boot.over(map, this.s.mode, (after) => g.load(map, after));
       // the mouse is only yours a moment after the browser has said yes. Without it, or after Esc while the map loaded, the menu stays
@@ -263,7 +274,7 @@ export class Menu {
   private landed() { this.root.classList.remove("away"); this.root.inert = false; this.flight.classList.remove("on"); }
   /** The private room's lobby, made once for each room you're in. */
   private lobby() {
-    const live = this.game.live!, { runs } = this.game; if (this.lounge?.live !== live) { live.onKept = (run) => runs.put(TOGETHER, run); this.lounge = new Lounge(live, { saved: () => runs.together, wipe: () => runs.put(TOGETHER, null), code: () => roomCode({ kind: "live", map: this.s.map, code: this.s.code }), click: () => this.click(), leave: () => { this.click(); this.game.toMenu(); }, look: () => void this.look(), join: () => void (this.phase === "paused" ? this.play() : this.begin()), start: () => { this.starting = true; setTimeout(() => (this.starting = false), 4000); void this.game.input.lock(); live.ask({ t: "start" }); }, change: () => { /* the match has begun without you, so here is the way in */ if (!live.lobby) this.game.endTour(); if (this.starting && !live.lobby) void this.begin(); } }); }
+    const live = this.game.live!, { runs } = this.game; if (this.lounge?.live !== live) { live.onKept = (run) => this.game.keep(live, run); this.lounge = new Lounge(live, { runs, code: () => this.code, click: () => this.click(), leave: () => { this.click(); this.game.toMenu(); }, look: () => void this.look(), join: () => void (this.phase === "paused" ? this.play() : this.begin()), start: () => { this.starting = true; setTimeout(() => (this.starting = false), 4000); void this.game.input.lock(); live.ask({ t: "start" }); }, change: () => { /* the match has begun without you, so here is the way in */ if (!live.lobby) this.game.endTour(); if (this.starting && !live.lobby) void this.begin(); } }); }
     return this.lounge.root;
   }
 
@@ -341,11 +352,13 @@ export class Menu {
     tell(); a.onPlayback.add(tell);
     d.append(keys, this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; a.setVolume(s.volume, v); }, (v) => `${Math.round(v * 100)}%`)); return d;
   }
+  /** What to give a friend to get into your room. */
+  private get code() { return roomCode({ kind: "live", map: this.s.map, code: this.s.code }); }
   /** What a paused match says first: whether you'll come back with something else, and a way to start over from anywhere. */
   private halt() {
     if (this.game.live) return this.off();
     const d = h("section", "halt", "<h1>Paused</h1>"), { changed, name } = this.game.next, box = this.game.sandbox, n = this.game.reel.best.length; if (n && !box && !this.watching) d.append(button("edit", `Watch your highlights so far (${n})`, () => { this.click(); this.watching = true; this.render(); }));
-    if (changed && !box) d.append(h("p", "", `Waiting for your next spawn: <b>${name}</b>.`)); if (this.game.living && !this.game.zombies) d.append(button("solid", "Respawn", () => void this.play(true))); return d;
+    if (changed && !box) d.append(h("p", "", `Waiting for your next spawn: <b>${name}</b>.`)); if (this.game.zombies && this.game.file >= 0 && this.game.living && connected()) d.append(this.inviting()); if (this.game.living && !this.game.zombies) d.append(button("solid", "Respawn", () => void this.play(true))); return d;
   }
   /** The paused screen, or the one after a match: what happened, and what can be changed before going on. A paused sandbox has everything about it here, its map too. */
   private setup() {
@@ -520,7 +533,7 @@ export class Menu {
   /** The runs you can go on with, and room for new ones. */
   private berths() {
     const box = h("fieldset", "choice berths", "<legend>Your runs</legend>"), row = h("div", "opts"), all = this.game.runs.all, at = this.berth, redraw = () => { this.click(); this.render(); this.root.querySelector<HTMLElement>(`[data-pick="run/${this.berth}"]`)?.focus({ preventScroll: true }); };
-    all.forEach((r, i) => { const b = button(`berth${i === at ? " on" : ""}`, r ? `<b>${placeOf(r)}</b><span>Wave ${r.wave} cleared · $${Math.round(r.works.money).toLocaleString("en")}</span>` : "<b>New run</b><span>Start from a camp</span>", () => { this.slot = i; this.wiping = -1; redraw(); }); b.setAttribute("aria-pressed", String(i === at)); b.dataset.pick = `run/${i}`; row.append(b); });
+    all.forEach((r, i) => { const b = button(`berth${i === at ? " on" : ""}`, r ? `<b>${placeOf(r.works)}</b><span>Wave ${r.wave} cleared · $${Math.round(r.works.money).toLocaleString("en")}</span>` : "<b>New run</b><span>Start from a camp</span>", () => { this.slot = i; this.wiping = -1; redraw(); }); b.setAttribute("aria-pressed", String(i === at)); b.dataset.pick = `run/${i}`; row.append(b); });
     const r = all[at], note = h("p");
     if (!r) note.append("Saves after every wave, so you can leave and come back.");
     else if (this.wiping === at) note.append("Delete this run for good? ", button("link", "Delete it", () => { this.game.runs.put(at, null); this.slot = at; this.wiping = -1; redraw(); }), " ", button("link", "Keep it", () => { this.wiping = -1; redraw(); }));
@@ -530,14 +543,14 @@ export class Menu {
   /** What you'll take into a run of zombies, and under it that it's all you get for a good while. */
   private geared() { const r = this.game.runs.all[this.berth], d = h("div", "geared"); d.append(this.kit.render(), this.kit.pledge(!!r?.works.built.some((b) => b[0] === "armory"), !!r)); return d; }
   /** What a match against bots will be, in a line. */
-  private summary() { const s = this.s; if (this.against === "zombies") { const r = this.game.runs.all[this.berth]; return r ? `${placeOf(r)} · Wave ${r.wave + 1} is next` : `Zombies · ${cardOf(HOME)?.name ?? ""}`; } return `${AGAINST[this.against]} · ${DIFFICULTY[s.difficulty].name} · ${cardOf(s.map)?.name ?? ""}`; }
+  private summary() { const s = this.s; if (this.against === "zombies") { const r = this.game.runs.all[this.berth]; return r ? `${placeOf(r.works)} · Wave ${r.wave + 1} is next` : `Zombies · ${cardOf(HOME)?.name ?? ""}`; } return `${AGAINST[this.against]} · ${DIFFICULTY[s.difficulty].name} · ${cardOf(s.map)?.name ?? ""}`; }
   private bots(): [string, HTMLElement[], HTMLElement] {
     const s = this.s, rated = this.account.user && this.account.rating && this.account.rating.rd <= PLACED ? this.account.rating : null, mine = rated ? levelForRating(rated.r) : null, sum = h("span", "sum", this.summary());
     const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", zombies: "Hold out against wave after wave of the dead, and turn a camp into a castle. See how long you last." };
     const mode = this.choice("Match", (Object.keys(AGAINST) as Against[]).map((v) => ({ v, label: AGAINST[v], note: notes[v] })), this.against, (v) => { const was = this.against; this.against = v; if ((v === "zombies") !== (was === "zombies")) this.render(); }); mode.classList.add("kinds");
     if (this.against === "zombies") {
       const siege = h("div", "siege", `<img src="${file("/ui/zombies.webp")}" alt="" decoding="async" draggable="false"/><ul><li><b>Build it up</b>Start with a few tents. Every kill pays for walls, turrets and, one day, a castle.</li><li><b>Pick your shots</b>Hit a bomber's charge and it takes the crowd with it. Titans only feel it where they glow.</li><li><b>Stay up</b>When they get you, it's over. With friends, somebody can help you back up.</li></ul>`);
-      const foot = h("div"); foot.append(button("play cta", this.game.runs.all[this.berth] ? "Continue" : "Start", () => this.startBots()), sum, button("link", "Play with friends", () => void this.host(true))); return ["Against bots", [mode, this.berths(), siege], foot];
+      const foot = h("div"); foot.append(button("play cta", this.game.runs.all[this.berth] ? "Continue" : "Start", () => this.startBots()), sum, button("link", "Play with friends", () => void this.host(this.berth))); return ["Against bots", [mode, this.berths(), siege], foot];
     }
     const bots = levelPicker("How good they are", s.difficulty, mine, (v) => { s.difficulty = v; this.save(); this.notch(v); sum.textContent = this.summary(); });
     this.maps.show(s.map); if (connected()) this.maps.away(null); else void kept(CATALOGUE.map((m) => m.id)).then((r) => { if (this.game.world) r.add(this.game.world.def.id); this.maps.away(r); });
@@ -560,10 +573,10 @@ export class Menu {
     const r = this.root, p = this.phase, studio = this.panel === "loadout" || this.panel === "character", scroll = (r.querySelector(".sheet, .drawer") ?? r.querySelector("main"))?.scrollTop ?? 0, held = this.maps.root.contains(document.activeElement) ? document.activeElement as HTMLElement : null; hideTip(); r.innerHTML = ""; r.classList.toggle("studio", studio); r.classList.toggle("reading", !studio && this.panel !== "none"); r.classList.toggle("drawn", drawn(this.panel));
     const ranked = this.s.mode === "ranked", bar = this.bar(), go = button("play", this.ready ? "Enter the match" : p === "paused" ? (this.game.live ? "Respawn" : "Resume") : p === "over" ? (ranked ? "Find another match" : this.game.live ? "Next round" : "Again") : !connected() ? "Play offline" : this.basicsLeft().length ? "Play tutorial" : "Play online", () => this.primary()); go.title = "Space"; r.append(bar);
     if (studio) { bar.append(go); r.append(this.panel === "loadout" ? this.bench.root : this.cast.root); this.bench.measure(); return; }
-    this.kit.siege = this.panel === "bots" && this.against === "zombies" ? { pack: this.game.runs.all[this.berth]?.kit ?? null } : null; const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, toggleAds: this.s.toggleAds, tool: this.s.tool, gun: this.game.primary }, this.lesson, (t) => { this.lesson = t; this.click(); const e = this.root.querySelector(".sheet"); if (e) e.scrollTop = 0; this.render(); this.root.querySelector<HTMLElement>(`[data-tab="${t}"]`)?.focus(); }, (ids) => { if (ids.length) this.learn(ids); else { this.click(); this.go("tutorial"); } })] : this.panel === "tutorial" ? [gallery({ ropes: this.s.ropes, zombies: () => this.learnZombies(), done: this.s.lessons, picked: this.picked, play: (ids) => this.learn(ids), pick: (id) => { if (!this.picked.delete(id)) this.picked.add(id); this.click(); this.render(); }, set: (ids) => { this.picked = new Set(ids); this.click(); this.render(); } })] : this.panel === "credits" ? [h("section", "sheet credits", `${CREDITS}<p class="build">${buildLabel()}</p>`)] : this.panel === "highlights" ? this.kept() : this.panel === "downloads" && this.stock ? [this.stock.root] : drawn(this.panel) ? [this.drawer(this.panel), this.screening() ?? (this.kit.siege ? this.geared() : this.kit.render())] : this.lobbying && this.game.live?.rules ? [this.lobby()] : p === "menu" ? [this.home(), this.screening() ?? this.kit.render()] : [this.setup(), this.screening() ?? (p === "paused" && this.game.live && !this.game.fixed ? this.kit.render() : this.you())]));
+    this.kit.siege = this.panel === "bots" && this.against === "zombies" ? { pack: this.game.runs.all[this.berth]?.kit ?? null } : null; const main = h("main"); main.append(...(this.panel === "stats" ? [record(this.account.totals, p === "menu" || this.game.score.practice ? null : this.game.score, this.where())] : this.panel === "account" ? [accountPanel(this.account, this.s.name, () => this.click())] : this.panel === "settings" ? [this.settings()] : this.panel === "howto" ? [howto({ key: (a) => this.game.key(a), legs: this.s.legs, toggleAds: this.s.toggleAds, tool: this.s.tool, gun: this.game.primary }, this.lesson, (t) => { this.lesson = t; this.click(); const e = this.root.querySelector(".sheet"); if (e) e.scrollTop = 0; this.render(); this.root.querySelector<HTMLElement>(`[data-tab="${t}"]`)?.focus(); }, (ids) => { if (ids.length) this.learn(ids); else { this.click(); this.go("tutorial"); } })] : this.panel === "tutorial" ? [gallery({ ropes: this.s.ropes, zombies: () => this.learnZombies(), done: this.s.lessons, picked: this.picked, play: (ids) => this.learn(ids), pick: (id) => { if (!this.picked.delete(id)) this.picked.add(id); this.click(); this.render(); }, set: (ids) => { this.picked = new Set(ids); this.click(); this.render(); } })] : this.panel === "credits" ? [h("section", "sheet credits", `${CREDITS}<p class="build">${buildLabel()}</p>`)] : this.panel === "highlights" ? this.kept() : this.panel === "downloads" && this.stock ? [this.stock.root] : drawn(this.panel) ? [this.drawer(this.panel), this.screening() ?? (this.kit.siege ? this.geared() : this.kit.render())] : this.lobbying ? [this.lobby()] : p === "menu" ? [this.home(), this.screening() ?? this.kit.render()] : [this.setup(), this.screening() ?? (p === "paused" && this.game.live && !this.game.fixed ? this.kit.render() : this.you())]));
     if (p === "paused" && this.game.live && this.panel === "none") main.onclick = (e) => { if (!(e.target as HTMLElement).closest("button, a, input, .lcard, .reel, .tune")) this.primary(); };
     // at home the card holds your loadout and the big button is on the left, so the footer is only for a match you're in or just played
-    const lobby = this.panel === "none" && this.lobbying && !!this.game.live?.rules, foot = h("footer"); if (this.trouble && p !== "menu") foot.append(h("p", "trouble", this.trouble)); if (!lobby && p !== "menu") foot.append(...(this.game.fixed ? [] : [rack(this.s.loadouts, this.s.pick, (i) => this.pick(i))]), go); r.append(main); if (foot.childElementCount) r.append(foot); r.classList.toggle("lobby", lobby);
+    const lobby = this.panel === "none" && this.lobbying, foot = h("footer"); if (this.trouble && p !== "menu") foot.append(h("p", "trouble", this.trouble)); if (!lobby && p !== "menu") foot.append(...(this.game.fixed ? [] : [rack(this.s.loadouts, this.s.pick, (i) => this.pick(i))]), go); r.append(main); if (foot.childElementCount) r.append(foot); r.classList.toggle("lobby", lobby);
     (r.querySelector(".sheet, .drawer") ?? main).scrollTop = scroll; if (lobby) this.lounge?.settle(); for (const m of [this.maps, this.grounds]) if (m?.root.isConnected) m.settle(); if (this.maps.root.isConnected) held?.focus({ preventScroll: true });
   }
 }

@@ -62,7 +62,7 @@ import type { Mark, MarkKind } from "./controller";
 import { photograph, type Overhead } from "../engine/overhead";
 import { ROPES, Ropes, type Look, type Run, type Sight } from "./ropes";
 import { Closeup, vantage, type Subject } from "./closeup";
-import { Runs } from "./runs";
+import { MINE, Runs, type Saved } from "./runs";
 import { Growth, type Next } from "./growth";
 import { Lull, settledAt, wanted } from "./settle";
 import { ARMORY_AFTER, WORKS, Works, skyward } from "./works";
@@ -130,7 +130,7 @@ class Self implements Person {
   readonly name = "You"; notice = 0; decoy: Person["decoy"] = null; held: Held | undefined = undefined; readonly team = 0 as const; readonly human = true;
   alive = false; hp = 100; /** it never goes below this */ least = -Infinity; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); hitAt = -99;
   /** what the room makes of a hit on you */ strike: (h: Hit) => number = (h) => h.damage;
-  constructor(public body: Player, private onHurt: (h: Hit) => void, readonly id = 1) {}
+  constructor(public body: Player, private onHurt: (h: Hit) => void, readonly id = MINE) {}
   get pos() { return this.body.pos; } get vel() { return this.body.vel; }
   eye(o: THREE.Vector3) { return this.body.eyePos(o); }
   head(o: THREE.Vector3) { return this.body.eyePos(o); }
@@ -151,6 +151,8 @@ const SLOW = 4000;
 const CRACK = 2;
 /** Seconds between dying in a run of your own and its results. */
 const LAST_LOOK = 1.6;
+/** Seconds between a wave being dealt with and your friends' way in opening, if you've asked for it. */
+const USHER = 3;
 /** Seconds it takes to get dark before the place around you changes, and it's light again in about as long. */
 const DUSK = 0.35;
 export class Game {
@@ -170,7 +172,7 @@ export class Game {
   /** Gives one of them its kind's colours. */
   private attire(b: Bot, kind: ZombieKind) { if (this.looks.get(b.rig) === kind) return; this.looks.set(b.rig, kind); const big = !!BREEDS[kind].giant, glow = BREEDS[kind].glow, { cloth, build } = lookOf(kind, this.zrigs.indexOf(b.rig)); this.crowd?.dress(b.rig, big ? null : { cloth, glow, build }); if (big) { dressActor(b.rig.root, cloth, glow, "actor", undefined, build); wreck(b); } else strip(b.rig.root); wrecked(b, big); }
   /** Puts away what a run of zombies stood up: its defences come out of the map. */
-  private endRun() { this.alarm = new Alarm(); this.hud.threats([], 0, 0, this.player?.pos); this.unchart(); this.vm.guiding = false; this.bowed = 0; this.hud.root.classList.remove("guiding"); this.shutCounter(false); this.kit = null; this.shopped = false; this.gaze = null; this.hud.gaze(null); this.blew = false; this.felled.clear(); this.ropes = this.course = null; this.dusk?.remove(); this.dusk = null; if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.colossi) { this.scene.remove(this.colossi.group); unload(this.colossi.group); this.colossi = null; } if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
+  private endRun() { this.asking = false; this.usher = USHER; this.alarm = new Alarm(); this.hud.threats([], 0, 0, this.player?.pos); this.unchart(); this.vm.guiding = false; this.bowed = 0; this.hud.root.classList.remove("guiding"); this.shutCounter(false); this.kit = null; this.shopped = false; this.gaze = null; this.hud.gaze(null); this.blew = false; this.felled.clear(); this.ropes = this.course = null; this.dusk?.remove(); this.dusk = null; if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.colossi) { this.scene.remove(this.colossi.group); unload(this.colossi.group); this.colossi = null; } if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
   /** the place a run goes to next, while it's being built, and what holds a wave back for it */ private growth: Growth; private quiet = new Lull(); /** what the way from one to the other is hidden behind, and seconds of it left before it's done */ private dusk: HTMLElement | null = null; private falling = 0;
   /** Has the next place built while there's time, and moves there once it's paid for and nobody is about. The server says when in a live run. */
   private grows(dt: number) {
@@ -195,7 +197,18 @@ export class Game {
   /** The runs you've put down, and which of them you're playing. */
   readonly runs = new Runs(); /** -1 for one that isn't kept */ file = -1;
   /** Puts the run down as it stands, in the quiet between waves. The middle of a wave is never kept: that goes back to how things were before it. */
-  private bookmark() { const h = this.horde, b = this.builder; if (!h?.wave || !b || h.phase.at !== "rest" || !this.self.alive) return; const { kills, heads, shots, hits, longest } = this.score; this.runs.put(this.file, { site: this.world!.def.id, wave: h.wave, clock: h.clock, killed: h.killed, works: b.works.kept, kit: this.kit ?? undefined, score: { kills, heads, shots, hits, longest }, at: Date.now() }); }
+  private bookmark() {
+    const l = this.live, own = l?.keeping && l.run?.rest ? this.runs.all[l.berth!] : null; /* in a room the server says how the run stands, but not what you carry */ if (own && this.kit) this.runs.put(l!.berth!, { ...own, kit: this.kit, at: Date.now() });
+    const h = this.horde, b = this.builder; if (!h?.wave || !b || !this.between) return; this.runs.put(this.file, { site: this.world!.def.id, wave: h.wave, clock: h.clock, killed: h.killed, works: b.works.kept, kit: this.kit ?? undefined, score: this.shooting, at: Date.now() });
+  }
+  private get shooting(): Saved["score"] { const { kills, heads, shots, hits, longest } = this.score; return { kills, heads, shots, hits, longest }; }
+  /** The run of yours that a room is playing has moved on, or is over. */
+  keep(live: Live, run: Saved | null) { const at = live.berth; if (at === null) return; const was = this.runs.all[at], here = this.live === live && !!this.kit; this.runs.put(at, run && { ...run, kit: here ? this.kit! : was?.kit, score: here ? this.shooting : was?.score ?? run.score }); }
+  /** It's the quiet between two waves of a run of your own, when it can be put down or handed over. */
+  get between() { return this.horde?.phase.at === "rest" && this.self.alive; }
+  /** you want your friends in as soon as this wave is dealt with */ asking = false; private usher = USHER; /** it is, so their way in can open */ onQuiet: () => void = () => {};
+  /** Opens the way in for them once the wave has been dealt with for a moment. */
+  private ushers(dt: number) { if (!this.asking) return; if (!this.between) { this.usher = USHER; return; } if ((this.usher -= dt) <= 0) { this.asking = false; /* not in the middle of a frame, which still needs what this puts away */ queueMicrotask(() => this.onQuiet()); } }
   /** Takes up the run in the slot being played, if there's one on this ground. */
   private takeUp() { const r = this.runs.all[this.file]; if (!r || r.site !== this.world!.def.id) return; this.horde!.resume(r.wave, r.clock, r.killed); this.builder!.works.restore(r.works); Object.assign(this.score, r.score); this.self.kills = r.score.kills; }
   /** What the horde does that you see or hear. A live run is told the same things by the server. */
@@ -307,7 +320,7 @@ export class Game {
   /** They've started piling up: you're told where, and hear them at it. */
   private heaped(ward: number, at: THREE.Vector3) { const w = this.horde?.wards.list[ward] ?? this.wards?.list[ward]; this.hud.runText(w ? `They're climbing over the ${w.plan.name.toLowerCase()}` : "They're climbing the wall"); this.audio.play("dead_moan", { at, gain: 3, rate: 1.15 }); }
   /** A wave is dealt with. */
-  private won() { const n = this.horde?.wave ?? this.live?.run?.wave ?? 0; this.hud.cleared(n, n === ARMORY_AFTER && !this.armed ? ". You can build an armory now" : ""); this.audio.play("levelup", { bus: "ui", gain: 0.8 }); }
+  private won() { const n = this.horde?.wave ?? this.live?.run?.wave ?? 0; this.hud.cleared(n, this.asking ? ". Opening the way in for your friends" : n === ARMORY_AFTER && !this.armed ? ". You can build an armory now" : ""); this.audio.play("levelup", { bus: "ui", gain: 0.8 }); }
   /** when the bell was last rung for a breach, and when a gap was last heard */ private pealed = -99; private shoved = 0;
   /** They're in: you're told how, the bell goes, and you hear them where they got in. */
   private breached(how: string, at: THREE.Vector3) {
@@ -560,8 +573,8 @@ export class Game {
   leaveOther() { if (this.live && this.live.game !== this.wanted) { this.live.close(); this.live = null; } }
 
   start() {
-    this.kept?.(); this.wrap(); this.land(); const live = this.live, s = this.settings, w = this.world!, skill = this.warm ? DIFFICULTY.normal : seasoned(DIFFICULTY[this.level], levelFor(this.xp())); this.trained = this.level; this.killcam.ready(w); this.diedAt = null; this.endRun(); const zed = this.zombies ? baseOf(w.def.id) : undefined, saved = live ? null : this.runs.all[this.file]; if (zed) this.kit = (saved?.site === w.def.id && saved.kit) || kitOf(s); /* bots that stand still for you aren't highlights, and no tape has room for a horde */ this.reel.begin(w.def.id, w.stamp, !practice(this.mode) && !zed); this.shutBox();
-    this.score = new Score(practice(this.mode) || this.warm || !!zed); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.tethers.clear(); this.punch.clear(); this.thump.still(); this.bite.still(); this.powder.clear(); this.bells.clear(); this.panes.clear(); this.stirs.clear(); this.waders.clear(); this.fixtures.clear(); this.loose.clear(); this.cracks.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
+    this.kept?.(); this.wrap(); this.land(); const live = this.live, s = this.settings, w = this.world!, skill = this.warm ? DIFFICULTY.normal : seasoned(DIFFICULTY[this.level], levelFor(this.xp())); this.trained = this.level; this.killcam.ready(w); this.diedAt = null; this.endRun(); const zed = this.zombies ? baseOf(w.def.id) : undefined, saved = live ? (live.keeping ? this.runs.all[live.berth!] : null) : this.runs.all[this.file]; if (zed) this.kit = ((live || saved?.site === w.def.id) && saved?.kit) || kitOf(s); /* bots that stand still for you aren't highlights, and no tape has room for a horde */ this.reel.begin(w.def.id, w.stamp, !practice(this.mode) && !zed); this.shutBox();
+    this.score = new Score(practice(this.mode) || this.warm || !!zed); if (live && saved) Object.assign(this.score, saved.score); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.tethers.clear(); this.punch.clear(); this.thump.still(); this.bite.still(); this.powder.clear(); this.bells.clear(); this.panes.clear(); this.stirs.clear(); this.waders.clear(); this.fixtures.clear(); this.loose.clear(); this.cracks.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
     this.scene.remove(this.gadgets.group); unload(this.gadgets.group); this.gadgets.still(); this.shades.off(); Object.assign(screen, { blink: 0, veil: null }); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.kitted.tool, this.shade); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;
     // a wall's parts all melt on the same frame, and that is one sound
     this.gadgets.onBroke = (key, i, at, shot) => { if (shot) { this.audio.play("wall_break", { at, gain: 1.5 }); this.reel.tape.note("crack", key, i); } else if (key !== this.thawed) { this.thawed = key; this.audio.play("wall_melt", { at, gain: 0.8 }); } };
@@ -1383,7 +1396,7 @@ export class Game {
   private field(dt: number) {
     this.gadgets.update(dt, this.player, this.vm.offHand); this.powder.update(dt); if (this.zombies) watchFrom(this.cam, this.high); this.squad.update(dt); this.palms();
     if (this.fallen > 0 && (this.fallen -= dt) <= 0) { this.finish(); return; }
-    this.grows(dt); this.lookout(dt); if (this.wards && this.live?.run?.works.site === this.builder?.works.site) this.live!.run!.wards.forEach((hp, n) => this.wards!.set(n, hp)); if (this.live?.run) for (const b of this.dead) { const a = standOf(b)?.act; if (a) a.t += dt; const said = b.alive && standOf(b) ? this.live.run.big.find((x) => x[0] === b.id) : undefined; if (said) unpack(b, said); } if (this.undead) { const dead = this.dead; this.undead.update(dt, dead, kindOf); this.colossi?.update(dt, dead, breedOf); this.crowd?.update(this.cam, this.player.pos, this.high); this.moan(dt); } this.builder?.update(dt);
+    this.ushers(dt); this.grows(dt); this.lookout(dt); if (this.wards && this.live?.run?.works.site === this.builder?.works.site) this.live!.run!.wards.forEach((hp, n) => this.wards!.set(n, hp)); if (this.live?.run) for (const b of this.dead) { const a = standOf(b)?.act; if (a) a.t += dt; const said = b.alive && standOf(b) ? this.live.run.big.find((x) => x[0] === b.id) : undefined; if (said) unpack(b, said); } if (this.undead) { const dead = this.dead; this.undead.update(dt, dead, kindOf); this.colossi?.update(dt, dead, breedOf); this.crowd?.update(this.cam, this.player.pos, this.high); this.moan(dt); } this.builder?.update(dt);
     for (const [key, f] of this.fizz) { f.t += dt; fly(this.world!.collision, f.pos, f.vel, dt); if (f.t > 6) this.fizz.delete(key); else if (f.t % 0.24 < 0.12) this.fx.emit({ pos: f.pos.clone().add(new THREE.Vector3(0, 0.08, 0)), color: 0xff2a3c, life: 0.05, size: 0.16 + f.pos.distanceTo(this.ear) * 0.012, glow: 6 }); }
     this.bullets.update(dt); this.bells.stir(this.self, this.audio.sees!, true); for (const b of this.squad.bots) this.bells.stir(b, this.audio.sees!); this.bells.tread(this.self, this.squad.bots); this.bells.update(dt); if (this.tolled.length) this.shaken(); this.panes.update(dt); this.stir(dt); this.fixtures.update(dt); this.loose.update(dt); this.cracks.update(dt); for (const [who, s] of this.lit) if (!who.alive || this.now > s.until) this.lit.delete(who); else if (!who.human) this.mess.glitter(who as Bot, s.ink, dt); this.mess.update(dt); this.punch.update(dt); this.fx.update(dt); this.tracker.update(dt, this.cam.position);
   }

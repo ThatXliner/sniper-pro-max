@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from "@simplewebauthn/server";
 import { plus, readTotals } from "../src/game/totals";
 import { cleanUser, type Mine } from "../src/net/protocol";
-import { readSlots, type Slot } from "../src/game/runs";
+import { readRun, readSlots, SLOTS, squeeze, type Slot } from "../src/game/runs";
 import { openRatings } from "./ratings";
 
 /** Accounts, so your stats and setup follow you between computers. A name and a passkey, nothing else.
@@ -41,6 +41,7 @@ export function openAccounts(path: string, now = () => Date.now()) {
   const ratings = openRatings(db, now);
   const q = {
     runs: db.query<{ place: number; run: string }, [number]>("SELECT place, run FROM runs WHERE user_id = ?"),
+    dropRun: db.query<null, [number, number]>("DELETE FROM runs WHERE user_id = ? AND place = ?"),
     /** whichever was touched last stays */ putRun: db.query<null, [number, number, number, string]>("INSERT INTO runs (user_id, place, at, run) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, place) DO UPDATE SET at = excluded.at, run = excluded.run WHERE excluded.at > at"),
     named: db.query<User, [string]>("SELECT * FROM users WHERE name_key = ?"), user: db.query<User, [number]>("SELECT * FROM users WHERE id = ?"),
     join: db.query<{ id: number }, [string, string, string, number]>("INSERT INTO users (name, name_key, handle, created) VALUES (?, ?, ?, ?) RETURNING id"),
@@ -52,7 +53,12 @@ export function openAccounts(path: string, now = () => Date.now()) {
   };
   const prompts = new Map<string, Prompt>(), tries = new Map<string, { n: number; until: number }>();
 
-  const runsOf = (id: number) => { const out: unknown[] = []; for (const r of q.runs.all(id)) out[r.place] = JSON.parse(r.run); return readSlots(out); };
+  const runsOf = (id: number) => {
+    const out: unknown[] = []; for (const r of q.runs.all(id)) out[r.place] = JSON.parse(r.run); const all = readSlots(out);
+    // a run with friends used to have a place of its own, after the others. It moves to a free one, once there is one
+    const old = readRun(out[SLOTS]); if (old && squeeze(all, old)) db.transaction(() => { all.forEach((s, i) => { if (s) q.putRun.run(id, i, s.at, JSON.stringify(s)); }); q.dropRun.run(id, SLOTS); })();
+    return all;
+  };
   const mine = (u: User): Mine => ({ runs: runsOf(u.id), user: { name: u.name, passkeys: q.keys.all(u.id).length }, totals: readTotals(JSON.parse(u.totals)), prefs: u.prefs === null ? null : JSON.parse(u.prefs), rating: ratings.standing(u.id) });
   const token = (req: Request) => { for (const part of (req.headers.get("cookie") ?? "").split(";")) { const [k, ...v] = part.trim().split("="); if (k === COOKIE) return v.join("="); } return null; };
   const who = (req: Request) => { const t = token(req), s = t ? q.session.get(hash(t), now()) : null; return s ? q.user.get(s.user_id) : null; };

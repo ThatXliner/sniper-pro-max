@@ -121,7 +121,7 @@ export async function serve() {
         if (d.kind === "queue") { if (raw === '{"t":"stop"}' && d.seeker) { ladder.leave(d.seeker); ws.close(); } return; }
         const m = typeof raw === "string" ? readUp(raw) : null; if (m && d.room && d.guest) d.room.hear(d.guest, m);
       },
-      close(ws) { const { room, guest, seeker } = ws.data; if (seeker) ladder.leave(seeker); if (!room || !guest) return; room.leave(guest); if (!room.ranked && !room.people.length) { rooms.delete(room.key); grounds.tidy(); } },
+      close(ws, code) { const { room, guest, seeker } = ws.data; if (seeker) ladder.leave(seeker); if (!room || !guest) return; /* what a socket that was never closed properly ends with */ room.leave(guest, code === 1006); if (!room.ranked && !room.people.length) { rooms.delete(room.key); grounds.tidy(); } },
     },
   });
 

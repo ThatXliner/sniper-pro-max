@@ -13,7 +13,7 @@ import type { Chip } from "../game/wall";
 import { startsOn, strike, type Rules } from "./rules";
 import type { Saved } from "../game/runs";
 import type { Poll, Thumb } from "./poll";
-import { r2, r3, unherd, type Body, type Down, type Keeping, type Kind, type Run, type Seat, type Team, type Up, type V } from "./protocol";
+import { r2, r3, unherd, type Body, type Down, type Ended, type Keeping, type Kind, type Run, type Seat, type Team, type Up, type V } from "./protocol";
 import { ZOMBIES, onCharge, type ZombieKind } from "../game/zombies";
 import type { Job, WorkEvent } from "../game/works";
 
@@ -64,10 +64,10 @@ export interface Stage {
 
 /** A seat in a live game. Stands in for the bots a solo match would run itself. */
 export class Live implements Cast {
-  bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0; /** how the zombies run stands, when the room is playing one, and how the last one ended */ run: Run | null = null; ended: { wave: number; clock: number } | null = null;
+  bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0; /** how the zombies run stands, when the room is playing one, and how the last one ended */ run: Run | null = null; ended: Ended | null = null;
   /** what a ranked match did to your rating, once it has */ rated: Extract<Down, { t: "rated" }> | null = null;
   private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; /** the ones in a horde that aren't in it are dead */ horde: boolean; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private born = 0; private said = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
-  /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** whether the next run of zombies is saved, and where it goes on from */ keeps: Keeping | null = null; /** the run you're keeping has moved on, or is over */ onKept: ((run: Saved | null) => void) | null = null; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
+  /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** whether the next run of zombies is saved, and where it goes on from */ keeps: Keeping | null = null; /** which of your runs this room plays when it's yours, -1 for one that isn't kept, or null until that's settled */ berth: number | null = null; /** the run you're keeping has moved on, or is over */ onKept: ((run: Saved | null) => void) | null = null; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
   /** the map a run is about to go to, and the last one that's ready on this screen */ grows: string | null = null; built: string | null = null;
   /** how you were when you left the zombies run you're back in */ as: { out: boolean; hp: number } | null = null;
   /** the map the room is on, and a public room's number, "" for any other */ map = ""; room = "";
@@ -111,6 +111,8 @@ export class Live implements Cast {
   get gone() { return this.closed; }
   /** Whether this screen is the owner's, who can change a private room's rules. */
   get owns() { return this.owner === this.id; }
+  /** Whether what's played in the room is a run of yours, which goes back in its slot. */
+  get keeping() { return this.owns && !!this.keeps?.on && this.berth !== null && this.berth >= 0; }
   /** Asks to change the rules, or to start. The server only listens to the owner, in the lobby. */
   ask(m: Extract<Up, { t: "rules" | "move" | "start" | "keep" }>) { this.send(m); }
   /** The map the room's next match starts on. */

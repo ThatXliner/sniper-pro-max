@@ -111,7 +111,7 @@ export type Down =
   /** you were gone so long that your seat went to a bot */
   | { t: "idle" }
   /** `rest` is seconds until the next match */
-  | { t: "over"; score: [number, number]; rest: number; /** how a zombies run ended */ run?: { wave: number; clock: number } }
+  | { t: "over"; score: [number, number]; rest: number; /** how a zombies run ended */ run?: Ended }
   /** how a public room's vote stands now, and seconds until the next match */
   | { t: "poll"; poll: Poll; rest: number }
   /** a ranked match is settled: whether you won, what it did to your rating and your record now. `why` is "forfeit" when somebody left */
@@ -187,6 +187,8 @@ export const cleanName = (s: unknown) => (typeof s === "string" ? s : "").replac
 /** An account's name, or null if it won't do. Two that differ only in capitals are the same. */
 export const cleanUser = (s: unknown) => (typeof s === "string" && /^[A-Za-z0-9_-]{3,16}$/.test(s) ? s : null);
 /** What an account holds. `prefs` is as some browser sent it, so read it with `readPrefs`. */
+/** How a zombies run ended: `left` is whose run it was, when it stopped because they went. */
+export interface Ended { wave: number; clock: number; left?: string }
 /** What a lobby knows of the save its next run uses: whether it's saved at all, and with a run to go on from, where that stands. `wave` is 0 for a new one. */
 export interface Keeping { on: boolean; site: string; wave: number; money: number; /** how far up the flag is */ stage: number }
 export interface Mine { /** your runs of zombies, place by place */ runs: unknown; user: { name: string; passkeys: number }; totals: Totals; prefs: unknown; /** how you stand on the ranked ladder, or null for somebody who has never played it */ rating: Standing | null }
