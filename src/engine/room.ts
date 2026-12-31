@@ -23,11 +23,15 @@ export async function findRoom({ pos, surface, solid }: Solids, { min, max }: { 
   })));
   return stack(layers.map((l, nth) => l ?? survey({ pos, surface, solid }, bounds, nth, of)));
 }
-export function setRoom(r: Room) {
-  room.uRmIndex.value.dispose(); room.uRmBricks.value.dispose(); const row = ACROSS * SIDE, deep = r.bricks.length / (row * row * 2);
+/** Gets it ready for the card. What comes back is for `setRoom`. */
+export function roomOf(r: Room) {
+  const row = ACROSS * SIDE, deep = r.bricks.length / (row * row * 2);
   const index = new THREE.Data3DTexture(r.index, ...r.size), bricks = new THREE.Data3DTexture(r.bricks, row, row, deep); bricks.format = THREE.RGFormat; bricks.minFilter = bricks.magFilter = THREE.LinearFilter;
   for (const t of [index, bricks]) { t.unpackAlignment = 1; t.needsUpdate = true; }
-  room.uRmIndex.value = index; room.uRmBricks.value = bricks; room.uRmMin.value.set(...r.min); room.uRmAtlas.value.set(row, row, deep);
+  return { index, bricks, min: r.min, atlas: [row, row, deep] as const };
+}
+export function setRoom({ index, bricks, min, atlas }: ReturnType<typeof roomOf>) {
+  room.uRmIndex.value.dispose(); room.uRmBricks.value.dispose(); room.uRmIndex.value = index; room.uRmBricks.value = bricks; room.uRmMin.value.set(...min); room.uRmAtlas.value.set(...atlas);
 }
 
 const ROOM_GLSL = /* glsl */ `

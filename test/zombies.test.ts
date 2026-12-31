@@ -39,7 +39,7 @@ describe("how hard it gets", () => {
   });
   test("more of you bring more of them", () => { expect(waveOf(8, 4).pack.walker).toBeGreaterThan(waveOf(8, 1).pack.walker); expect(waveOf(8, 4).gap).toBeLessThan(waveOf(8, 1).gap); });
   test("a perfect Scout alone is never even touched, an hour in", () => {
-    for (const seed of [1, 2]) { const o = survive(f, scout, PERFECT, 3600, seed); expect(o).toMatchObject({ held: true, took: 0, fell: 0 }); expect(o.wave).toBeGreaterThan(DIRECTOR.plateau); expect(o.wards).toBeGreaterThan(0.5); }
+    for (const seed of [1, 2]) { const o = survive(f, scout, PERFECT, 3600, seed); expect(o).toMatchObject({ held: true, took: 0, fell: 0 }); expect(o.wave).toBeGreaterThan(DIRECTOR.quick); expect(o.wards).toBeGreaterThan(0.5); }
   });
   test("somebody who lands six in ten is got in the end", () => { for (const seed of [1, 2, 3]) expect(survive(f, scout, { soft: 0.6, react: 0.5, swing: 0.45 }, 7200, seed).held).toBe(false); });
 });
@@ -108,9 +108,9 @@ describe("going down and getting up", () => {
 });
 
 describe("a room of zombies", () => {
-  let ground: Ground; beforeAll(async () => { ground = { def: await loadMap("drawbridge"), collision: f.world, nav: f.nav, soldier }; });
+  let ground: Ground, castle: Ground; beforeAll(async () => { const camp = await field("drawbridge-camp"); ground = { def: await loadMap("drawbridge-camp"), collision: camp.world, nav: camp.nav, soldier }; castle = { def: await loadMap("drawbridge"), collision: f.world, nav: f.nav, soldier }; });
   const open = (n: number) => {
-    const room = new Room("t", ground, "normal", "live", async () => ground), people = Array.from({ length: n }, (_, i) => { const got: Down[] = [], g = room.join(`p${i}`, (m) => got.push(m)); return { g, got, of: <T extends Down["t"]>(t: T) => got.filter((m): m is Extract<Down, { t: T }> => m.t === t) }; });
+    const room = new Room("t", ground, "normal", "live", async (map) => (map === ground.def.id ? ground : castle)), people = Array.from({ length: n }, (_, i) => { const got: Down[] = [], g = room.join(`p${i}`, (m) => got.push(m)); return { g, got, of: <T extends Down["t"]>(t: T) => got.filter((m): m is Extract<Down, { t: T }> => m.t === t) }; });
     room.hear(people[0]!.g, { t: "rules", p: { game: "zombies", map: "drawbridge" } }); room.hear(people[0]!.g, { t: "start" }); return { room, people };
   };
   const at = (room: Room, g: Guest, x = 0) => room.hear(g, { t: "spawn", p: [x, 0, 21] });

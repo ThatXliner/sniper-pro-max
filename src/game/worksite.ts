@@ -4,7 +4,7 @@ import { LAYER, lit } from "../engine/lighting";
 import type { Machine } from "./bases";
 import { DARK, BRASS, CLOTH, IRON, LIE, OLIVE, RED, STEEL, WOOD, bags, bar, barrel, bit, box, rod } from "./pieces";
 import { STAGED, blaze } from "./stages";
-import { HEIGHT, isMachine, type Works } from "./works";
+import { HEIGHT, STAGE, isMachine, type Works } from "./works";
 
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), C = new THREE.Color();
 
@@ -76,7 +76,8 @@ export class Worksite {
   private ghost: THREE.Mesh; private made: THREE.Material[];
   constructor(private works: Works) {
     const metal = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.25, side: THREE.DoubleSide }), "prop"), glow = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...o }), paint = glow({ color: 0xffffff, opacity: 0.8 }), hot = glow({ color: 0xff5a2a, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }), ghost = glow({ color: 0xffd27a, opacity: 0.2 }); this.fire = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.made = [metal, paint, hot, ghost, this.fire];
-    for (const [n, make] of STAGED.entries()) { const { solid, lit: burning } = make(), g = new THREE.Group(); [[solid, metal], [burning, this.fire]].forEach(([parts, mat]) => { const all = parts as THREE.BufferGeometry[]; if (!all.length) return; const m = new THREE.Mesh(shape(`stage${n}:${(mat as THREE.Material).id}`, () => all)!, mat as THREE.Material); // the last step is plates flat on walls and thin wire, whose shadows nobody would miss and every frame would pay for
+    // what a castle puts on hangs off its own walls, so nothing before it wears any
+    for (const [n, make] of works.grown ? STAGED.entries() : []) { const { solid, lit: burning } = make(), g = new THREE.Group(); [[solid, metal], [burning, this.fire]].forEach(([parts, mat]) => { const all = parts as THREE.BufferGeometry[]; if (!all.length) return; const m = new THREE.Mesh(shape(`stage${n}:${(mat as THREE.Material).id}`, () => all)!, mat as THREE.Material); // the last step is plates flat on walls and thin wire, whose shadows nobody would miss and every frame would pay for
       if (mat === metal && n < 2) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } m.matrixAutoUpdate = false; g.add(m); }); g.visible = false; this.stages.push(g); this.group.add(g); }
     const flat = new THREE.RingGeometry(0.46, 0.56, 40).rotateX(-Math.PI / 2), none = new THREE.BufferGeometry();
     this.stands = works.plots.map((p, i) => {
@@ -93,7 +94,7 @@ export class Worksite {
   mark(at: THREE.Vector3 | null, wide = 0, called = false) { for (const m of [this.ring, this.aim, this.beam]) m.visible = !!at; if (!at) return; for (const m of [this.ring, this.aim, this.beam]) m.position.copy(at).setY(at.y + 0.12); this.beam.visible = called; this.ring.scale.setScalar(wide * (called ? 1 : 0.97 + 0.03 * Math.sin(this.t * 6))); }
   /** @param from where you are @param look the way each gun with somebody on it points, by plot, and where each turret's mark is */
   update(dt: number, from: THREE.Vector3, look: (i: number) => { yaw: number; pitch: number } | THREE.Vector3 | null) {
-    this.t += dt; const { works } = this; this.stages.forEach((g, i) => (g.visible = works.stage > i)); this.fire.color.setScalar(blaze(this.t)); let near = -1, nd = HINT;
+    this.t += dt; const { works } = this; this.stages.forEach((g, i) => (g.visible = works.stage >= STAGE.castle + i)); this.fire.color.setScalar(blaze(this.t)); let near = -1, nd = HINT;
     this.stands.forEach((s, i) => {
       const p = works.plots[i]!, w = works.wards.list[i]!, level = works.levels[i]!, up = w.hp > 0;
       if (level !== s.level) { s.level = level; s.grew = 0; const g = isMachine(p.kind) ? [part(p.kind, level || 1, "foot"), part(p.kind, level || 1, "head")] : [shape(`ward${i}:${level}`, () => armour(w.plan.wide, w.plan.tall, level)), null]; [s.foot, s.head].forEach((m, k) => { m.visible = !!g[k]; if (g[k]) m.geometry = g[k]!; }); }

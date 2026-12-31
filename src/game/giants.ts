@@ -94,7 +94,7 @@ export const along = (b: Bot, f: Fall, tall: number, k: number, out: THREE.Vecto
 
 /** What a giant needs of the horde it walks with. */
 export interface Ground {
-  base: Base; wards: Defenses; world: Collision; roll(): number; bots: readonly Bot[]; people(): readonly Person[];
+  /** where they are now, which grows */ base(): Base; wards: Defenses; world: Collision; roll(): number; bots: readonly Bot[]; people(): readonly Person[];
   /** shoves one aside */ shove(z: Bot, x: number, y: number): void; /** kills one under something */ crush(z: Bot, at: THREE.Vector3, by: Actor, weapon: string): void;
   mauled(z: Bot, who: Person, h: Hit, dead: boolean): void;
 }
@@ -103,15 +103,17 @@ const flat = (a: THREE.Vector3, b: THREE.Vector3) => Math.hypot(a.x - b.x, a.z -
 export class Giants {
   constructor(private g: Ground) {}
   /** Joins one that's put down somewhere to the nearest lane, on its way in. */
-  join(b: Bot, breed: Breed, at: THREE.Vector3) { const st = stands.get(b)!; let bd = Infinity; this.g.base.lanes.forEach((_, n) => { const way = this.way({ ...st, lane: n }, breed); way.forEach(([x, , z], i) => { const from = way[i - 1]; if (!from) return; const dx = x - from[0], dz = z - from[2], k = THREE.MathUtils.clamp(((at.x - from[0]) * dx + (at.z - from[2]) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(from[0] + dx * k - at.x, from[2] + dz * k - at.z); if (d < bd) { bd = d; st.lane = n; st.leg = i; } }); }); return at; }
+  join(b: Bot, breed: Breed, at: THREE.Vector3) { const st = stands.get(b)!; let bd = Infinity; this.g.base().lanes.forEach((_, n) => { const way = this.way({ ...st, lane: n }, breed); way.forEach(([x, , z], i) => { const from = way[i - 1]; if (!from) return; const dx = x - from[0], dz = z - from[2], k = THREE.MathUtils.clamp(((at.x - from[0]) * dx + (at.z - from[2]) * dz) / (dx * dx + dz * dz), 0, 1), d = Math.hypot(from[0] + dx * k - at.x, from[2] + dz * k - at.z); if (d < bd) { bd = d; st.lane = n; st.leg = i; } }); }); return at; }
   /** Picks a lane for one and gives back where it comes up. The smaller sort walks beside the middle of it. */
   place(b: Bot, breed: Breed): THREE.Vector3 {
-    const st = stands.get(b)!, { lanes } = this.g.base, roll = this.g.roll; st.lane = Math.floor(roll() * lanes.length); st.leg = 1; st.off = (roll() - 0.5) * Math.max(0, 11 - breed.scale) * 0.6; return new THREE.Vector3(...lanes[st.lane]![0]!);
+    const st = stands.get(b)!, { lanes } = this.g.base(), roll = this.g.roll; st.lane = Math.floor(roll() * lanes.length); st.leg = 1; st.off = (roll() - 0.5) * Math.max(0, 11 - breed.scale) * 0.6; return new THREE.Vector3(...lanes[st.lane]![0]!);
   }
+  /** The walls have changed: one that had got where it was going goes on to where that is now. */
+  turn(b: Bot, breed: Breed) { const st = stands.get(b)!; st.leg = Math.min(st.leg, this.way(st, breed).length - 1); }
   /** Metres to where it stops. */
   left(b: Bot, breed: Breed) { const st = stands.get(b)!, way = this.way(st, breed); let d = 0, at = b.pos; for (let i = st.leg; i < way.length; i++) { const p = B.set(...way[i]!); d += Math.hypot(p.x - at.x, p.z - at.z); at = A.copy(p); } return d; }
   /** The whole lane for a colossal one. A smaller one goes on up to the foot of the wall. */
-  private way(st: Stand, breed: Breed) { const { lanes, close } = this.g.base; return breed.giant!.knee ? lanes[st.lane]! : [...lanes[st.lane]!, close[st.lane]!]; }
+  private way(st: Stand, breed: Breed) { const { lanes, close } = this.g.base(); return breed.giant!.knee ? lanes[st.lane]! : [...lanes[st.lane]!, close[st.lane]!]; }
   /** The floor under a foot that steps over what's only knee high to it. */
   private floor(x: number, y: number, z: number, breed: Breed) { const h = this.g.world.cast(A.set(x, y + breed.scale * 0.35, z), DOWN, breed.scale); return h ? h.point.y : y; }
 

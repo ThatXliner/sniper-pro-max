@@ -1,16 +1,19 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
 import { Room, type Ground, type Guest } from "../server/room";
+import { newContact } from "../src/engine/collision";
 import { noTags } from "../src/game/actor";
+import { settledAt } from "../src/game/settle";
 import type { Hit, Person } from "../src/game/actor";
 import { MOUNTED, RIFLES } from "../src/game/config";
 import type { Rig } from "../src/game/rig";
-import { BENCH, BENCH_REST, FALL, MOUNT, POT, SENTRY, STRIKE, WORKS, Works, payFor, shellsOf, type WorkEvent } from "../src/game/works";
+import { BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, WORKS, Works, payFor, shellsOf, type WorkEvent } from "../src/game/works";
+import { HOME, sitesOf } from "../src/game/bases";
 import { BREEDS, Horde, baseOf, type HordeHooks } from "../src/game/zombies";
 import { TICKS, readUp, type Down } from "../src/net/protocol";
 import { loadMap } from "../src/world/build";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { PERFECT, field, survive, type Field } from "../tools/zombies";
+import { PERFECT, field, fields, survive, type Field } from "../tools/zombies";
 
 setDefaultTimeout(120_000);
 const base = baseOf("drawbridge")!, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), STEP = 1 / 40;
@@ -23,14 +26,14 @@ const someone = (id: number, pos: THREE.Vector3) => ({ id, name: `p${id}`, team:
 const open = (money = POT) => {
   const me = someone(1, V(0, 0, 24)), told: WorkEvent[] = [], hooks: HordeHooks = { came() {}, heaped() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {}, paid: (z, kind, by, soft) => w.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1) };
   const h = new Horde(base, f.world.apart(), f.nav, () => [me], () => nobody, hooks, () => 0.5, false), w: Works = new Works(base, h.wards, h, (e) => told.push(e)); h.phase = { at: "rest", left: Infinity }; w.money = money;
-  const plot = (id: string) => h.wards.list.findIndex((q) => q.plan.id === id), up = (id: string, level = 1): number => { const i = plot(id); if (id !== "flag" && level > 1) up("flag", level - 1); const had = w.money; w.money = 1e6; while (w.levels[i]! < level) expect(w.build(i, w.levels[i]!, w.job(i)!.what, 1)).toBe(true); w.money = had; return i; };
+  const plot = (id: string) => h.wards.list.findIndex((q) => q.plan.id === id), up = (id: string, level = 1): number => { const i = plot(id); if (id !== "flag" && level > 1) up("flag", Math.max(w.stage, NEEDS[level - 1]!)); const had = w.money; w.money = 1e6; while (w.levels[i]! < level) expect(w.build(i, w.levels[i]!, w.job(i)!.what, 1)).toBe(true); w.money = had; return i; };
   const play = (s: number) => { for (let t = 0; t < s; t += STEP) { h.update(STEP); w.step(STEP, [{ id: 1, pos: me.pos, up: true, actor: me }], () => 0.5); } };
   const hit = (z: ReturnType<Horde["raise"]>, zone: Hit["zone"], damage = 1e5) => z!.hurt({ zone, point: V(0, 0, 0), dir: V(0, 0, 1), damage, from: me, weapon: "Scout", distance: 10, tags: noTags() });
   return { me, h, w, told, plot, up, play, hit };
 };
 
 describe("money", () => {
-  test("a run starts with a bare castle and enough for one barricade", () => { const { h, w } = open(); expect(h.wards.list.every((q) => q.hp === 0 && q.full === 0)).toBe(true); expect(w.money).toBeGreaterThanOrEqual(WORKS.barricade.tiers[0]!.price); expect(w.money).toBeLessThan(WORKS.sentry.tiers[0]!.price); });
+  test("everywhere starts with nothing on it but its flag, and enough for one barricade", () => { const { h, w } = open(); expect(h.wards.list.every((q) => q.plan.id === "flag" || (q.hp === 0 && q.full === 0))).toBe(true); expect(w.stage).toBe(STAGE.castle); expect(w.money).toBeGreaterThanOrEqual(WORKS.barricade.tiers[0]!.price); expect(w.money).toBeLessThan(WORKS.sentry.tiers[0]!.price); });
   test("bombers, titans and weak spots pay more", () => { const pay = (k: "walker" | "bomber" | "titan", soft = false) => payFor(k, BREEDS[k].hp, soft, false); expect(pay("bomber")).toBeGreaterThan(pay("walker")); expect(pay("titan")).toBeGreaterThan(pay("bomber")); expect(pay("walker", true)).toBeGreaterThan(pay("walker")); });
   test("a kill pays once, by where it was hit", () => { const { h, w, hit, play } = open(0), at = V(0, 0, -30); hit(h.raise("walker", at), "torso"); play(0.1); expect(w.money).toBe(payFor("walker", 100, false, false)); w.money = 0; hit(h.raise("walker", at), "head"); play(0.1); expect(w.money).toBe(payFor("walker", 100, true, false)); });
   test("whatever a shot bomber takes with it pays too, and one that gets through pays nothing", () => {
@@ -41,18 +44,18 @@ describe("money", () => {
 
 describe("building", () => {
   test("each step costs its price, holds more, and is refused when you can't pay", () => {
-    const { h, w, plot, up } = open(0), i = plot("gate"); expect(w.build(i, 0, "build", 1)).toBe(false); w.money = 60; expect(w.build(i, 0, "build", 1)).toBe(true); expect(w.money).toBe(0); expect(h.wards.standing(i)).toBe(true); const first = h.wards.list[i]!.hp;
-    up("flag"); w.money = 1000; expect(w.build(i, 1, "upgrade", 1)).toBe(true); expect(h.wards.list[i]!.hp).toBeGreaterThan(first);
+    const { h, w, plot } = open(0), i = plot("gate"); expect(w.build(i, 0, "build", 1)).toBe(false); w.money = 60; expect(w.build(i, 0, "build", 1)).toBe(true); expect(w.money).toBe(0); expect(h.wards.standing(i)).toBe(true); const first = h.wards.list[i]!.hp;
+    w.money = 1000; expect(w.build(i, 1, "upgrade", 1)).toBe(true); expect(h.wards.list[i]!.hp).toBeGreaterThan(first);
   });
-  test("the next step of anything waits for the flag, and the flag waits for nothing but its price", () => {
-    const { w, up, plot } = open(1e5), i = up("gate"), flag = plot("flag"); expect(w.stage).toBe(0); expect(w.job(i)!.needs).toBe(1); expect(w.build(i, 1, "upgrade", 1)).toBe(false); up("flag"); expect(w.stage).toBe(1); expect(w.build(i, 1, "upgrade", 1)).toBe(true); expect(w.build(i, 2, "upgrade", 1)).toBe(false); up("flag", 2); expect(w.build(i, 2, "upgrade", 1)).toBe(true); expect(w.job(i)).toBeNull();
-    w.money = WORKS.flag.tiers[2]!.price; expect(w.build(flag, 2, "upgrade", 1)).toBe(true); expect(w.money).toBe(0); expect(w.job(flag)).toBeNull();
+  test("the best of anything waits for the flag, and the flag waits for nothing but its price", () => {
+    const { w, up, plot } = open(1e5), i = up("gate", 2), flag = plot("flag"); expect(w.job(i)!.needs).toBe(STAGE.fortified); expect(w.build(i, 2, "upgrade", 1)).toBe(false); up("flag", STAGE.fortified); expect(w.build(i, 2, "upgrade", 1)).toBe(true);
+    w.money = WORKS.flag.tiers[4]!.price; expect(w.build(flag, 4, "upgrade", 1)).toBe(true); expect(w.money).toBe(0); expect(w.job(flag)).toBeNull();
   });
-  test("a stronghold's works stand up to more, and nothing hurts the flag", () => { const { h, up } = open(), i = up("gate"), lost = () => { const had = h.wards.list[i]!.hp; h.wards.hurt(i, 100); return had - h.wards.list[i]!.hp; }, weak = lost(); const flag = up("flag", 3); expect(lost()).toBeCloseTo(weak / 2, 5); h.wards.hurt(flag, 1e6); expect(h.wards.standing(flag)).toBe(true); });
+  test("a stronghold's works stand up to more, and nothing hurts the flag", () => { const { h, up } = open(), i = up("gate"), lost = () => { const had = h.wards.list[i]!.hp; h.wards.hurt(i, 100); return had - h.wards.list[i]!.hp; }, weak = lost(); const flag = up("flag", STAGE.stronghold); expect(lost()).toBeCloseTo(weak / 2, 5); h.wards.hurt(flag, 1e6); expect(h.wards.standing(flag)).toBe(true); });
   test("two people asking at once pay once", () => { const { w, plot } = open(1000), i = plot("gate"); expect(w.build(i, 0, "build", 1)).toBe(true); expect(w.build(i, 0, "build", 2)).toBe(false); expect(w.money).toBe(1000 - WORKS.barricade.tiers[0]!.price); });
   test("a broken one is mended before it's made any better, for less than it cost", () => { const { h, w, up } = open(1000), i = up("sentry-yard"); h.wards.hurt(i, 1e5); const j = w.job(i)!; expect(j.what).toBe("repair"); expect(j.price).toBeLessThan(WORKS.sentry.tiers[0]!.price); expect(w.build(i, 1, "repair", 1)).toBe(true); expect(h.wards.standing(i)).toBe(true); expect(w.levels[i]).toBe(1); });
   test("a barricade is solid once it's up and never before, and machines are in nobody's way", () => { const { h, up, plot } = open(), walled = () => h.wards.toll(0, 1.2); expect(walled()).toBe(1); up("gate"); expect(walled()).toBeGreaterThan(1); const n = f.world.blocks.length; up("radio"); expect(f.world.blocks.length).toBe(n); expect(h.wards.list[plot("radio")]!.slight).toBe(true); });
-  test("the lull doesn't put up what nobody has paid for", () => { const { h } = open(); h.wards.mend(1); expect(h.wards.list.every((q) => q.hp === 0)).toBe(true); });
+  test("the lull doesn't put up what nobody has paid for", () => { const { h } = open(); h.wards.mend(1); expect(h.wards.list.every((q) => q.plan.id === "flag" || q.hp === 0)).toBe(true); });
   test("every spot has floor under it, and can be reached from there", () => { const { w } = open(); w.plots.forEach((p, i) => { if (i < base.wards.length) return; const d = f.world.cast(p.at.clone().setY(p.at.y + 1), V(0, -1, 0), 3); expect(d && Math.abs(d.point.y - p.at.y), p.name).toBeLessThan(0.15); expect(w.near(p.at), p.name).toBe(i); }); });
 });
 
@@ -88,21 +91,35 @@ describe("strikes", () => {
   test("it lands in the same places on every screen", () => { expect(shellsOf(V(3.2, 0, -31.4), 2)).toEqual(shellsOf(V(3.2, 0, -31.4), 2)); });
 });
 
+describe("a place that grows", () => {
+  test("every spot in every place has floor under it, and can be walked to", async () => { for (const [map, { base: b, world, nav }] of await fields()) { const from = nav.footing(V(...b.core), 6); for (const { id, at } of b.fixtures) { const d = world.cast(V(...at).setY(at[1] + 1), V(0, -1, 0), 3), p = V(...at); expect(d && Math.abs(d.point.y - at[1]), `${map} ${id}`).toBeLessThan(0.15); expect(nav.path(from, p), `${map} ${id}`).not.toBeNull(); } } });
+  test("nobody ends up in a wall, in the air or shut out of reach, wherever they stood", async () => {
+    const all = [...(await fields()).values()]; for (let k = 1; k < all.length; k++) { const was = all[k - 1]!, { world, nav, base: b } = all[k]!, from = nav.nearest(V(...b.core), 6); for (let i = 0; i < was.nav.size; i += 97) { if (was.nav.region[i] !== was.nav.main) continue; const p = settledAt(world, nav, V(was.nav.x[i]!, was.nav.y[i]!, was.nav.z[i]!), b.core), body = p.clone();
+      const c = world.capsule(body, 0.3, 1.78, newContact()); expect(body.distanceTo(p), `${b.map} ${p.toArray()}`).toBeLessThan(0.35); expect(c.ceil).toBe(false); expect(world.cast(p.clone().setY(p.y + 0.5), V(0, -1, 0), 0.8), `${b.map} ${p.toArray()}`).not.toBeNull(); } expect(from).toBeGreaterThanOrEqual(0); }
+  });
+});
+
 describe("how long a run lasts", () => {
   const scout = RIFLES.find((r) => r.id === "scout")!;
-  test("a perfect Scout who never spends a thing is never touched", () => { expect(survive(f, scout, PERFECT, 3600, 3)).toMatchObject({ held: true, took: 0, spent: 0 }); });
-  test("building keeps a poorer shot going longer", () => { const body = { soft: 0, react: 0.3, swing: 0.3 }; for (const seed of [1, 2, 3]) { const bare = survive(f, scout, body, 2400, seed), built = survive(f, scout, { ...body, builds: true }, 2400, seed); expect(built.lasted).toBeGreaterThan(bare.lasted); expect(built.spent).toBeGreaterThan(0); } });
+  test.each(sitesOf(HOME))("a perfect Scout who never spends a thing is never touched, starting at %s", async (map) => { expect(survive((await fields()).get(map)!, scout, PERFECT, 3600, 3)).toMatchObject({ held: true, took: 0, spent: 0 }); });
+  test("building keeps a poorer shot going longer, all the way from the camp", async () => { const all = await fields(), camp = all.get("drawbridge-camp")!, body = { soft: 0, react: 0.3, swing: 0.3 }; let bare = 0, built = 0; for (const seed of [1, 2, 3]) { bare += survive(camp, scout, body, 2400, seed).lasted; const b = survive(camp, scout, { ...body, builds: true }, 2400, seed, all); built += b.lasted; expect(b.spent).toBeGreaterThan(0); } expect(built).toBeGreaterThan(bare); });
 });
 
 describe("in a room", () => {
-  const start = async (n: number) => {
-    const ground: Ground = { def: await loadMap("drawbridge"), collision: f.world, nav: f.nav, soldier }, room = new Room("t", ground, "normal", "live", async () => ground), people = Array.from({ length: n }, (_, i) => { const got: Down[] = [], g = room.join(`p${i}`, (m) => got.push(m)); return { g, got, of: <T extends Down["t"]>(t: T) => got.filter((m): m is Extract<Down, { t: T }> => m.t === t) }; });
+  /** The server's grounds, made once. */
+  let made: Promise<Map<string, Ground>> | null = null; const sites = () => (made ??= fields().then(async (all) => new Map(await Promise.all([...all].map(async ([id, q]) => [id, { def: await loadMap(id), collision: q.world, nav: q.nav, soldier }] as const)))));
+  /** A run that has got as far as the castle, unless it's told to stop sooner. */
+  const start = async (n: number, to = "drawbridge") => {
+    const all = await sites(), room = new Room("t", all.get("drawbridge-camp")!, "normal", "live", async (id) => all.get(id)!), people = Array.from({ length: n }, (_, i) => { const got: Down[] = [], g = room.join(`p${i}`, (m) => got.push(m)); return { g, got, of: <T extends Down["t"]>(t: T) => got.filter((m): m is Extract<Down, { t: T }> => m.t === t) }; });
     room.hear(people[0]!.g, { t: "rules", p: { game: "zombies", map: "drawbridge" } }); room.hear(people[0]!.g, { t: "start" }); for (const p of people) room.hear(p.g, { t: "spawn", p: [0, 0, 21] }); room.horde!.phase = { at: "rest", left: 1e6 };
-    const wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { for (const g of room.people) g.heard = room.now; room.tick(1 / TICKS); } }, put = (g: Guest, i: number) => g.pos.copy(room.works!.plots[i]!.at), plot = (id: string) => room.horde!.wards.list.findIndex((q) => q.plan.id === id); return { room, people, wait, put, plot };
+    const wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { for (const g of room.people) g.heard = room.now; room.tick(1 / TICKS); } }, put = (g: Guest, i: number) => g.pos.copy(room.works!.plots[i]!.at), plot = (id: string) => room.horde!.wards.list.findIndex((q) => q.plan.id === id);
+    /** Puts the flag up a step and has every screen say it's ready. */
+    const grow = async (ready = room.people) => { const w = room.works!, i = plot("flag"); w.money += w.job(i)!.price; expect(w.build(i, w.stage, w.job(i)!.what, 1)).toBe(true); wait(0.1); await Promise.resolve(); for (const g of ready) room.hear(g, { t: "raised", map: w.due! }); wait(0.1); };
+    while (room.ground.def.id !== to) await grow(); return { room, people, wait, put, plot, grow };
   };
   test("everybody spends from one pot, only within reach, and all hear of it", async () => {
-    const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, i = plot("sentry-yard"); w.money = 700; a!.g.pos.set(0, 7, 60); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); expect(w.money).toBe(700);
-    put(a!.g, i); put(b!.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); room.hear(b!.g, { t: "build", i, level: 0, what: "build" }); expect(w.money).toBe(400); expect(b!.of("work")).toEqual([{ t: "work", e: "built", i, by: a!.g.id }]);
+    const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, i = plot("sentry-yard"); w.money = WORKS.sentry.tiers[0]!.price + 400; const pot = w.money; a!.g.pos.set(0, 7, 60); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); expect(w.money).toBe(pot);
+    put(a!.g, i); put(b!.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); room.hear(b!.g, { t: "build", i, level: 0, what: "build" }); expect(w.money).toBe(400); expect(b!.of("work").slice(-1)).toEqual([{ t: "work", e: "built", i, by: a!.g.id }]);
     wait(0.2); const z = b!.of("snap").at(-1)!.z!; expect(z.works).toMatchObject({ money: 400 }); expect(z.works.levels[i]).toBe(1); expect(z.wards.length).toBe(w.plots.length);
   });
   test("two can't have one seat, and the gun only counts for whoever's in it", async () => {
@@ -124,7 +141,21 @@ describe("in a room", () => {
   test("strikes and benches are the room's to give", async () => {
     const { room, people: [a], wait, put, plot } = await start(1), w = room.works!, r = plot("radio"), b = plot("bench-yard"); w.money = 1e5; room.hear(a!.g, { t: "call", p: [0, 0, -40] }); expect(a!.of("strike").length).toBe(0);
     put(a!.g, r); room.hear(a!.g, { t: "build", i: r, level: 0, what: "build" }); room.hear(a!.g, { t: "call", p: [0, 0, -40] }); room.hear(a!.g, { t: "call", p: [0, 0, -40] }); expect(a!.of("strike").length).toBe(1); wait(4); expect(a!.of("shell").length).toBe(STRIKE[0].shells);
-    const flag = plot("flag"); put(a!.g, flag); room.hear(a!.g, { t: "build", i: flag, level: 0, what: "build" }); put(a!.g, b); room.hear(a!.g, { t: "build", i: b, level: 0, what: "build" }); room.hear(a!.g, { t: "build", i: b, level: 1, what: "upgrade" }); room.hear(a!.g, { t: "bench", i: b }); expect(w.times(a!.g.id)).toBe(BENCH[1].times);
+    put(a!.g, b); room.hear(a!.g, { t: "build", i: b, level: 0, what: "build" }); room.hear(a!.g, { t: "build", i: b, level: 1, what: "upgrade" }); room.hear(a!.g, { t: "bench", i: b }); expect(w.times(a!.g.id)).toBe(BENCH[1].times);
   });
+  test("a run begins at the camp, and the flag turns it into the next place with all that's built and all the money", async () => {
+    const { room, people: [a, b], wait, put, plot, grow } = await start(2, "drawbridge-camp"), w = room.works!; expect(room.ground.def.id).toBe("drawbridge-camp"); expect(a!.of("welcome").at(-1)!.map).toBe("drawbridge-camp");
+    w.money = 1000; for (const id of ["sentry-yard", "gate", "west"]) { put(a!.g, plot(id)); room.hear(a!.g, { t: "build", i: plot(id), level: 0, what: "build" }); } room.horde!.wards.hurt(plot("gate"), 400); const share = room.horde!.wards.list[plot("gate")]!; expect(share.hp / share.full).toBeCloseTo(0.5); const had = w.money;
+    await grow(); expect(room.ground.def.id).toBe("drawbridge-fort"); expect(b!.of("grow")[0]!.map).toBe("drawbridge-fort"); expect(b!.of("site").at(-1)!.map).toBe("drawbridge-fort"); expect(w.levels[plot("sentry-yard")]).toBe(1);
+    const gate = room.horde!.wards.list[plot("gate")]!; expect(gate.hp / gate.full).toBeCloseTo(0.5); /* there's no such gap in a palisade, so what boarded it up is paid back */ expect(plot("west")).toBe(-1); expect(w.money).toBe(had + WORKS.barricade.tiers[0]!.price); wait(0.2); expect(b!.of("snap").at(-1)!.z!.works.site).toBe("drawbridge-fort");
+  });
+  test("it waits for the last of them to fall, and for everybody's screen, but not for ever", async () => {
+    const { room, people: [a], wait, grow } = await start(2, "drawbridge-camp"), h = room.horde!, z = h.raise("walker", h.nav.footing(V(0, 0, -60), 8))!; await grow(); expect(room.ground.def.id).toBe("drawbridge-camp"); z.hurt({ zone: "head", point: z.pos, dir: V(0, 0, 1), damage: 1e5, from: a!.g, weapon: "Scout", distance: 9, tags: noTags() }); wait(0.2); expect(room.ground.def.id).toBe("drawbridge-fort");
+    await grow([a!.g]); expect(room.ground.def.id).toBe("drawbridge-fort"); h.phase = { at: "rest", left: 8 }; wait(2); expect(room.ground.def.id).toBe("drawbridge-fort"); wait(1.5); expect(room.ground.def.id).toBe("drawbridge-walls"); expect(h.wave).toBe(0); expect(h.phase.at === "rest" && h.phase.left).toBeGreaterThan(10);
+  });
+  test("a giant left standing outside doesn't hold it up, and goes on against the new walls", async () => {
+    const { room, wait, grow } = await start(1, "drawbridge-walls"), h = room.horde!, z = h.raise("behemoth", V(0, 0, -20))!; await grow(); expect(room.ground.def.id).toBe("drawbridge"); expect(z.alive).toBe(true); expect(h.kindOf(z)).toBe("behemoth"); wait(20); expect(z.pos.z).toBeCloseTo(-15, 0); expect(z.alive).toBe(true);
+  });
+  test("the next run starts from the camp again", async () => { const { room, wait } = await start(1, "drawbridge-fort"), g = room.people[0]!; room.hear(g, { t: "ouch", from: g.id, damage: 100, gun: "Frag", head: false, dead: true }); wait(12); expect(room.lobby).toBe(true); await Promise.resolve(); await Promise.resolve(); expect(room.ready).toBe(true); expect(room.ground.def.id).toBe("drawbridge-camp"); });
   test("a message that makes no sense is thrown out", () => { expect(readUp(JSON.stringify({ t: "build", i: "x", level: 0, what: "build" }))).toBeNull(); expect(readUp(JSON.stringify({ t: "call", p: [0, null, 1] }))).toBeNull(); });
 });

@@ -37,7 +37,7 @@ import { loadSky } from "./sky";
 import { setSkyHue } from "./rich";
 import { damp, isRough, rings, seaMaterial, setShore, waterMaterial } from "./water";
 import { handled, worn } from "./worn";
-import { findRoom, roomy, setRoom } from "./room";
+import { findRoom, roomOf, roomy, setRoom } from "./room";
 import { marks, trod } from "./trod";
 import albedo from "../world/albedo.json";
 import { setWeather, weathered } from "./weather";
@@ -170,19 +170,19 @@ export function unload(o: THREE.Object3D, keep?: Set<THREE.BufferGeometry>) {
   });
 }
 /** The map on the graphics card, and the light its sky gives. */
-let shown: { group: THREE.Group; sky: THREE.Texture; light: THREE.WebGLRenderTarget } | null = null;
+let shown: { group: THREE.Group; /** the file the sky is from */ file: string; sky: THREE.DataTexture; light: THREE.WebGLRenderTarget } | null = null;
 const texturesOf = (m: THREE.Mesh) => Object.values(m.material as THREE.Material).filter((v) => v instanceof THREE.Texture);
 /** Takes the map before this one off the graphics card, except for what this one is built of too. */
 async function swap(next: NonNullable<typeof shown>) {
   const was = shown; shown = next; if (!was) return;
   const meshes: THREE.Mesh[] = []; next.group.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o); }); const textures = new Set(meshes.flatMap(texturesOf));
-  unload(was.group, new Set(meshes.map((m) => m.geometry))); was.sky.dispose(); was.light.dispose();
+  unload(was.group, new Set(meshes.map((m) => m.geometry))); if (was.light !== next.light) { was.sky.dispose(); was.light.dispose(); }
   for (const t of [...texCache.values(), ...(await Promise.all(propCache.values())).flat().flatMap(texturesOf)]) if (!textures.has(t)) t.dispose();
 }
 
 /** What a map needs that doesn't have to wait for its walls: its sky, its baked light, and the pictures and models kept in its list. */
 function lightOf(def: MapDef) {
-  const sky = loadSky(file(`/tex/${def.sky.hdr}.bin`)), meta = counted(file(`/bake/${def.id}.json`), (r) => r.json()), baked = Promise.all([meta, counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]);
+  const sky = shown?.file === def.sky.hdr ? Promise.resolve(shown.sky) : loadSky(file(`/tex/${def.sky.hdr}.bin`)), meta = counted(file(`/bake/${def.id}.json`), (r) => r.json()), baked = Promise.all([meta, counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]);
   // making what a surface is painted with asks for its pictures. Water and lamps are made in more ways than one, and have next to none
   meta.then(({ needs }: { needs?: Needs }) => { for (const id of needs?.surfaces ?? []) if (id in SURFACES && !isWet(id)) surfaceMaterial(id); for (const id of needs?.props ?? []) if (id in PROPS) propMeshes(id).catch(() => {}); }).catch(() => {});
   sky.catch(() => {}); baked.catch(() => {}); return { id: def.id, sky, baked };
@@ -191,9 +191,16 @@ let ahead: ReturnType<typeof lightOf> | null = null;
 /** Starts downloading them for a map that'll be wanted in a moment. */
 export const fetchLight = (def: MapDef) => { ahead = lightOf(def); };
 
+/** A map with everything about it worked out that takes a while. */
+export interface Made { world: World; /** what else has to be on the card before it can be shown without a wait */ textures: THREE.Texture[]; /** Puts it in the scene, under its own sky and in its own light */ enter(): void; /** Draws the shadows that never move, once it's in the scene */ shade(): void; /** Lets go of the map before this one, which has to be out of the scene */ settle(): Promise<void> }
+/** Loads a map and shows it. */
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, part?: Part) => void = () => {}): Promise<World> {
+  const made = await makeWorld(def, scene, pipe, stage); made.enter(); await ready(pipe.renderer, rehearse(pipe.renderer, made.shade)); made.shade(); await made.settle(); return made.world;
+}
+/** Gets a map ready behind the one that's on the screen, and changes nothing about that one. `turn` is waited for between pieces of the work. */
+export async function makeWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, part?: Part) => void = () => {}, turn = turns()): Promise<Made> {
   const { sky: skyFile, baked } = ahead?.id === def.id ? ahead : lightOf(def); ahead = null; for (const k of [...lost]) fill(k, texCache.get(k)!);
-  const kit = await raise(def), turn = turns(), group = new THREE.Group(), room = findRoom(kit.soup, def.bounds), floor = layFloor(kit.soup, def), rough = isRough(def), shore = kit.shore && shoreOf(kit.shore); setShore(shore);
+  const kit = await raise(def); await turn(); const group = new THREE.Group(), room = findRoom(kit.soup, def.bounds); await turn(); const floor = layFloor(kit.soup, def); await turn(); const rough = isRough(def), shore = kit.shore && shoreOf(kit.shore);
   const shape = (b: Drawn) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(b.nor, 3));
@@ -205,21 +212,22 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
   // leaves, water and what hangs in the air hold no marks
   const seen = new Seen(), look = (id: SurfaceId, pos: ArrayLike<number>, idx: ArrayLike<number>) => { const { leaf, airy } = surfaceOf(id); if (!leaf && !airy && !isWet(id)) seen.add(pos, idx); };
   for (const [id, b] of kit.batches) {
-    await turn(); const g = shape(b); look(id, g.getAttribute("position").array, g.getIndex()!.array);
+    await turn(); const g = shape(b); await turn(); look(id, g.getAttribute("position").array, g.getIndex()!.array);
     const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade, rough)), { leaf, decal, airy } = surfaceOf(id), still = shore?.still[id];
     if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (still) /* the sun gets to the bottom, and everything else you can see through goes over it */ { g.setAttribute("still", new THREE.BufferAttribute(still, 3)); m.renderOrder = -3; } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" || id === "partyink" ? -2 : -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
     m.name = id; group.add(m); if (still && kit.bells.some((b) => b.ripples)) group.add(rings(m, surfaceMaterial(id, false, false, true)));
   }
-  const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
+  await turn(); const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
   const movers = new Movers([...kit.hung.map((h) => h.drawn.body), ...kit.works.flatMap((w) => w.parts.map((p) => p.drawn))], group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, !!b.fade && !surfaceOf(id).bound)), { decal, airy } = surfaceOf(id); if (decal) m.renderOrder = -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; });
-  const belfry = new Belfry([...kit.bells, ...kit.hung], movers, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
+  await turn(); const belfry = new Belfry([...kit.bells, ...kit.hung], movers, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)); m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.matrixWorldAutoUpdate = false; m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds));
   const glazing = new Glazing(kit.panes, group, (id, b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id, true)); if (surfaceOf(id).decal) m.renderOrder = -1; m.matrixAutoUpdate = m.frustumCulled = false; return m; });
   const books = kit.shelved ? new BooksDrawn(new Shelf(kit.shelved), (group.getObjectByName("books") as THREE.Mesh).geometry.getAttribute("position") as THREE.BufferAttribute, group, (b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial("books", true, rough)); m.matrixAutoUpdate = m.frustumCulled = false; return m; }) : null;
-  const looseDrawn = new LooseDrawn(kit.looseThings, group, (id, b, casts) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)), { leaf, airy } = surfaceOf(id); if (leaf) { const cast = new THREE.Mesh(m.geometry, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = cast.frustumCulled = false; group.add(cast); } else if (casts && !airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds), movers, (id) => (group.getObjectByName(id) as THREE.Mesh | undefined)?.geometry ?? null, books, kit.looseThings.some((t) => t.crown) ? new LeavesDrawn(group, (b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial("leaves", false, rough)); m.matrixAutoUpdate = m.frustumCulled = false; return m; }) : null);
-  for (const drawn of [...[...kit.bells, ...kit.hung].flatMap((h) => [h.drawn.body, h.drawn.clapper]), ...kit.works.flatMap((w) => w.parts.map((p) => p.drawn)), ...kit.panes.flatMap((p) => [p.drawn.glass, p.drawn.behind]), ...kit.looseThings.map((t) => t.drawn)]) for (const [id, b] of drawn) look(id, b.pos, b.idx);
+  await turn(); const looseDrawn = new LooseDrawn(kit.looseThings, group, (id, b, casts) => { const m = new THREE.Mesh(shape(b), surfaceMaterial(id)), { leaf, airy } = surfaceOf(id); if (leaf) { const cast = new THREE.Mesh(m.geometry, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = cast.frustumCulled = false; group.add(cast); } else if (casts && !airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = m.frustumCulled = false; return m; }, () => pipe.shadows.renderStatic(scene, bounds), movers, (id) => (group.getObjectByName(id) as THREE.Mesh | undefined)?.geometry ?? null, books, kit.looseThings.some((t) => t.crown) ? new LeavesDrawn(group, (b) => { const m = new THREE.Mesh(shape(b), surfaceMaterial("leaves", false, rough)); m.matrixAutoUpdate = m.frustumCulled = false; return m; }) : null);
+  for (const drawn of [...[...kit.bells, ...kit.hung].flatMap((h) => [h.drawn.body, h.drawn.clapper]), ...kit.works.flatMap((w) => w.parts.map((p) => p.drawn)), ...kit.panes.flatMap((p) => [p.drawn.glass, p.drawn.behind]), ...kit.looseThings.map((t) => t.drawn)]) { await turn(); for (const [id, b] of drawn) look(id, b.pos, b.idx); }
   const byProp = Map.groupBy(kit.props, (p) => p.id);
   await Promise.all([...byProp].map(async ([id, list]) => {
     for (const src of await propMeshes(id)) {
+      await turn();
       const im = new THREE.InstancedMesh(src.geometry, src.material, list.length), at = src.geometry.getAttribute("position"), pos = Float32Array.from({ length: at.count * 3 }, (_, i) => at.getComponent(Math.floor(i / 3), i % 3)), model = seen.add(pos, src.geometry.getIndex()?.array ?? Array.from({ length: at.count }, (_, i) => i), false), m = new THREE.Matrix4(), q = new THREE.Quaternion();
       list.forEach((p, i) => im.setMatrixAt(i, m.compose(new THREE.Vector3(...p.pos), q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), p.yaw), new THREE.Vector3().setScalar(p.scale)).multiply(src.matrix)));
       list.forEach((_, i) => { im.getMatrixAt(i, m); seen.copy(model, m); });
@@ -230,41 +238,31 @@ export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
 
   const [meta, buf] = await baked;
   const dim = meta.dim as [number, number, number], n = dim[0] * dim[1] * dim[2], data = new Uint16Array(buf);
-  (["uGiR", "uGiG", "uGiB"] as const).forEach((u, c) => {
-    const t = new THREE.Data3DTexture(data.slice(c * n * 4, (c + 1) * n * 4), ...dim);
-    t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-    shared[u].value?.dispose(); shared[u].value = t;
-  });
-  shared.uGiMin.value.set(...(meta.min as [number, number, number])); shared.uGiDim.value.set(...dim);
-  shared.uGiSize.value.set((dim[0] - 1) * meta.step, (dim[1] - 1) * meta.step, (dim[2] - 1) * meta.step);
-  const sky = meta.openSky as number[];
-  shared.uOpenSky.value = (0.2126 * sky[0]! + 0.7152 * sky[1]! + 0.0722 * sky[2]!) * 0.5;
-  setSkyHue(sky);
-  const sun = new THREE.Vector3(...(meta.sun as [number, number, number]));
-  shared.uSunDir.value.copy(sun);
+  const gi = [0, 1, 2].map((c) => { const t = new THREE.Data3DTexture(data.subarray(c * n * 4, (c + 1) * n * 4), ...dim); t.type = THREE.HalfFloatType; t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t; });
+  const openSky = meta.openSky as number[], sun = new THREE.Vector3(...(meta.sun as [number, number, number]));
 
-  const hdr = await skyFile; stage("Lighting the sky");
-  hdr.mapping = THREE.EquirectangularReflectionMapping;
-  const pm = new THREE.PMREMGenerator(pipe.renderer);
-  await ready(pipe.renderer, rehearse(pipe.renderer, () => pm.fromEquirectangular(hdr).dispose()));
-  const light = pm.fromEquirectangular(hdr); scene.environment = light.texture; pm.dispose();
-  scene.background = hdr;
-  scene.backgroundIntensity = def.sky.skyScale * 1.6; scene.environmentIntensity = def.sky.skyScale;
-  scene.backgroundRotation.y = scene.environmentRotation.y = meta.skyTurn as number; setSkyTurn(scene.environmentRotation);
-
-  const lamp = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1);
-  lamp.layers = everywhere(); lamp.position.copy(sun); group.add(lamp);
-  scene.add(group);
+  const hdr = await skyFile; let light = shown?.sky === hdr ? shown.light : null;
+  if (!light) { stage("Lighting the sky"); hdr.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(pipe.renderer); await ready(pipe.renderer, rehearse(pipe.renderer, () => pm.fromEquirectangular(hdr).dispose())); light = pm.fromEquirectangular(hdr); pm.dispose(); }
+  const under = { group, file: def.sky.hdr, sky: hdr, light };
+  const lamp = new THREE.DirectionalLight(new THREE.Color(...def.sky.sunColor), 1); lamp.layers = everywhere(); lamp.position.copy(sun);
   stage("Waiting on textures"); await texturesReady(); stage("Building the map", "map");
-  pipe.setLook(def.look, def.sky.sunColor);
-  const collision = new Collision(kit.soup); const lit = new Set(kit.lights.flatMap((l) => l.corners.map((c) => c.surf))), /* before the windows are taken out of it */ drawn = new Map([...kit.batches].flatMap(([id, { pos, idx }]) => (lit.has(id) ? [[id, { pos, idx }] as const] : []))), rooms = furnish(kit, collision, def.bounds, group, surfaceMaterial("winWarm") as THREE.MeshStandardMaterial), behind = Map.groupBy(rooms?.from.map((f, i) => ({ ...f, i })) ?? [], (f) => f.surf), homes = new Map([...behind].map(([id, all]) => [id, new Map(all.map((f) => [f.v, f.i]))]));
+  const collision = await floor.walls; await turn(); const lit = new Set(kit.lights.flatMap((l) => l.corners.map((c) => c.surf))), /* before the windows are taken out of it */ drawn = new Map([...kit.batches].flatMap(([id, { pos, idx }]) => (lit.has(id) ? [[id, { pos, idx }] as const] : []))), rooms = furnish(kit, collision, def.bounds, group, surfaceMaterial("winWarm") as THREE.MeshStandardMaterial), behind = Map.groupBy(rooms?.from.map((f, i) => ({ ...f, i })) ?? [], (f) => f.surf), homes = new Map([...behind].map(([id, all]) => [id, new Map(all.map((f) => [f.v, f.i]))]));
   const fittings = new Fittings({ lights: kit.lights, works: kit.works, batches: drawn, hung: kit.hung.map((h) => h.drawn.body), paper: new Set(kit.hung.flatMap((h, i) => (h.soft ? [i] : []))) }, movers, kit.hung.length, (on, id, list) => {
     if (on >= 0) { const { geo, first, rest } = movers.shape(on, id); return [{ geo, rest, list: list.map((v) => v + first) }]; } const room = homes.get(id), inside = room ? list.flatMap((v) => room.get(v) ?? []) : [], { pos } = kit.batches.get(id)!;
     return [{ geo: (group.getObjectByName(id) as THREE.Mesh).geometry, rest: pos, list }, ...(inside.length ? [{ geo: rooms!.geo, rest: rooms!.geo.getAttribute("position").array, list: inside }] : [])];
   });
-  const shade = () => pipe.shadows.renderStatic(scene, bounds); await ready(pipe.renderer, rehearse(pipe.renderer, shade)); shade();
-  setRoom(await room); setWeather(def, group, scene, pipe.renderer, surfaceMaterial);
-  await swap({ group, sky: hdr, light });
-  const nav = floor.then((on) => on(collision));
-  return { def, group, collision, nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn, cracksDrawn: new CracksDrawn(def.ice ?? [], group), seen, hollows: kit.hollows, water: new Water(kit.batches, rough) };
+  await turn(); const near = roomOf(await room); await turn();
+  const enter = () => {
+    setShore(shore, group); (["uGiR", "uGiG", "uGiB"] as const).forEach((u, c) => { shared[u].value?.dispose(); shared[u].value = gi[c]!; });
+    shared.uGiMin.value.set(...(meta.min as [number, number, number])); shared.uGiDim.value.set(...dim);
+    shared.uGiSize.value.set((dim[0] - 1) * meta.step, (dim[1] - 1) * meta.step, (dim[2] - 1) * meta.step);
+    shared.uOpenSky.value = (0.2126 * openSky[0]! + 0.7152 * openSky[1]! + 0.0722 * openSky[2]!) * 0.5; setSkyHue(openSky); shared.uSunDir.value.copy(sun);
+    // the pipeline keeps a cube of its own of a sky it has seen
+    if (shown?.sky !== hdr) scene.background = hdr;
+    scene.environment = under.light.texture; scene.backgroundIntensity = def.sky.skyScale * 1.6; scene.environmentIntensity = def.sky.skyScale;
+    scene.backgroundRotation.y = scene.environmentRotation.y = meta.skyTurn as number; setSkyTurn(scene.environmentRotation);
+    group.add(lamp); scene.add(group); pipe.setLook(def.look, def.sky.sunColor); setRoom(near);
+  };
+  const world: World = { def, group, collision, nav: floor.nav, sun, bounds, stamp: kit.stamp, belfry, glazing, fittings, looseDrawn, cracksDrawn: new CracksDrawn(def.ice ?? [], group), seen, hollows: kit.hollows, water: new Water(kit.batches, rough) };
+  return { world, textures: [...gi, near.index, near.bricks, ...(shore ? [shore.map] : [])], enter, shade: () => pipe.shadows.renderStatic(scene, bounds), settle: () => { setWeather(def, group, scene, pipe.renderer, surfaceMaterial); return swap(under); } };
 }

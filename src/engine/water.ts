@@ -84,8 +84,9 @@ const TIDE = /* glsl */ `float tideNow() { return sin( uTime * 0.62 ) * 0.02 + s
 /** What was on the screen a moment ago and where it was seen from, for anything else that bends what is behind it. */
 export const seen = { uSeen: still.uSeen, uSeenFrom: still.uSeenFrom };
 /** Hands the water its map: what lies under it and where it ends. */
-export function setShore(shore: Shore | null) {
-  waters = [];
+/** @param group the map it's the shore of, whose water is the only one that rings from now on */
+export function setShore(shore: Shore | null, group: THREE.Group) {
+  waters = waters.filter(([flat]) => flat.parent === group);
   still.uShore.value?.dispose(); still.uShore.value = shore?.map ?? null; still.uTide.value = shore?.tide ?? -1e4;
   if (shore) { still.uShoreMin.value.copy(shore.min); still.uShoreSize.value.copy(shore.size); }
 }

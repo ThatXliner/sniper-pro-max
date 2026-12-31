@@ -9,11 +9,13 @@ import type { Bot } from "./bots";
 import { MOUNTED, type Rifle } from "./config";
 import type { Fx } from "./fx";
 import type { Player } from "./player";
-import { FALL, HEIGHT, MOUNT, SENTRY, STAGES, STRIKE, shellsOf, skyward, type Mount, type Works, type WorkEvent } from "./works";
+import { FALL, HEIGHT, MOUNT, SENTRY, STRIKE, WORKS, shellsOf, skyward, type Mount, type Works, type WorkEvent } from "./works";
 import { EYE, Worksite, perched } from "./worksite";
 
 /** Seconds the key is held to spend, and under which a press is a tap. */
 const HOLD = 0.5, TAP = 0.22;
+/** What raising the flag another step is called, from the camp up. */
+const RAISE = ["Put up a palisade", "Build stone walls", "Build a castle", "Fortify the castle", "Make it a stronghold"];
 /** Metres a zombie has to be away for the key to build rather than stab. */
 const ELBOWS = 3;
 /** How far up and down a mounted gun points. */
@@ -29,9 +31,11 @@ export interface Ground {
 }
 /** Your side of what gets built: the key you build, climb and load up with, the gun you sit at, the strikes you call, and what all of it looks and sounds like. In a live run the server owns the works, and this asks. */
 export class Builder {
-  readonly site: Worksite; private hud: WorksHud; private held = 0; /** the key has done its work, and has to come up first */ private spent = false; private heat = 0; private over = false; private cool = 0; private aiming = false; private spot: THREE.Vector3 | null = null; private called: { at: THREE.Vector3; wide: number; left: number } | null = null; private offer: { i: number; short: boolean } | null = null;
+  site: Worksite; private hud: WorksHud; private held = 0; /** the key has done its work, and has to come up first */ private spent = false; private heat = 0; private over = false; private cool = 0; private aiming = false; private spot: THREE.Vector3 | null = null; private called: { at: THREE.Vector3; wide: number; left: number } | null = null; private offer: { i: number; short: boolean } | null = null;
   /** just climbed off, before the server has said so */ private off = 0; private was = -1; private shots = new Map<number, number>(); /** seconds you've been at this gun */ private since = 0; private boosted = new Map<string, Rifle>(); private told: unknown = null; private busy = false; private roof: (p: THREE.Vector3) => THREE.Vector3;
   constructor(readonly works: Works, private g: Ground) { this.site = new Worksite(works); this.hud = new WorksHud(g.root); this.roof = skyward(g.world); }
+  /** The place is another one, with the spots it has. */
+  resite() { this.site.drop(); this.site = new Worksite(this.works); this.was = -1; this.off = this.held = 0; this.busy = this.aiming = false; this.offer = this.spot = this.called = null; this.shots.clear(); this.told = null; }
   /** The mounted gun you're at, or -1. */
   get seat() { return this.off > 0 ? -1 : this.works.seatOf(this.g.self.id); }
   /** `r` as it hits with hot rounds in it. */
@@ -99,15 +103,15 @@ export class Builder {
     const { audio, fx, self } = this.g, mine = e.by === self.id;
     if (e.e === "strike") { const level = Math.max(1, this.works.radio), last = FALL.first + shellsOf(e.at, level).length * FALL.gap; this.called = { at: e.at.clone(), wide: this.wide, left: last }; audio.play("whistle", { bus: "ui", gain: 0.8 }); this.g.say(mine ? "Strike on its way" : `${this.g.who(e.by)?.name ?? "A friend"} called a strike`); return; }
     if (e.e === "shell") { fx.trail(A.copy(e.at).setY(e.at.y + 130).clone(), e.at.clone(), 0xa8dcff, 0.55, 0.3, false, 9); fx.explode(e.at.clone(), 1.7); const d = e.at.distanceTo(this.g.player.pos); audio.play(d > 45 ? "blast_far" : "blast", { at: e.at, gain: 2.4, rate: 0.82, vary: 0.08 }); this.g.jolt(1.1 * Math.max(0, 1 - d / 70)); return; }
-    const p = this.works.plots[e.i]!; if (e.e === "bench") { audio.play("mag_in", { at: p.at, gain: 1.1 }); if (mine) { this.g.refill(this.works.levels[e.i]! > 2); audio.play("ready", { bus: "ui" }); } return; }
+    const p = this.works.plots[e.i]; if (!p) return; if (e.e === "bench") { audio.play("mag_in", { at: p.at, gain: 1.1 }); if (mine) { this.g.refill(this.works.levels[e.i]! > 2); audio.play("ready", { bus: "ui" }); } return; }
     if (mine) audio.play("coin_spill", { bus: "ui", gain: 0.45 }); for (const k of [0, 0.16, 0.3]) audio.play("hammer_hit", { at: p.at, gain: 1.3, delay: k, vary: 0.1 }); audio.play(p.kind === "barricade" || p.kind === "bench" || p.kind === "flag" ? "hit_wood" : "hit_metal", { at: p.at, gain: 1.2, delay: 0.36 });
-    if (p.kind === "flag") { this.g.say(`The castle is ${["", "held", "fortified", "a stronghold"][this.works.stage] || "standing"}`); audio.play("levelup", { bus: "ui", gain: 0.7 }); }
+    if (p.kind === "flag") { /* the server says so before it says how things stand */ const name = WORKS.flag.tiers[this.works.stage - (this.g.live ? 0 : 1)]?.name ?? ""; this.g.say(this.works.grown ? name : `${name} on the way`); audio.play("levelup", { bus: "ui", gain: 0.7 }); }
     fx.puff(p.at.clone().setY(p.at.y + 0.3), 0xc9b99a, 22, 2.4, 0.8);
   }
   private draw() {
     /* one thing asked of you at a time */ const { works, g } = this, o = this.aiming || this.called ? null : this.offer, job = o ? works.job(o.i) : null, seat = this.seat, radio = works.radio, hot = works.hot.get(g.self.id), verb = { build: "Build", upgrade: "Upgrade to", repair: "Repair" } as const, called = o && works.plots[o.i]!.kind === "barricade" ? works.plots[o.i]!.name.toLowerCase() : "";
     this.hud.show({ money: works.money, key: g.key("melee"), hot: hot?.left ?? 0, strike: radio ? { rest: works.rest, key: g.key("strike"), aiming: this.aiming } : null, gun: seat >= 0 ? { heat: this.heat, over: this.over, key: this.since < 4 ? g.key("melee") : null } : null,
-      offer: o ? { tap: this.use(o.i), act: job ? (job.needs ? `${job.tier.name} once the castle is ${STAGES[job.needs]!.toLowerCase()}` : works.plots[o.i]!.kind === "flag" ? `${job.tier.name === "Held" ? "Raise the flag and hold the castle" : `Make the castle ${job.tier.name === "Stronghold" ? "a stronghold" : "fortified"}`}` : o.short ? `${job.what === "repair" ? "Repair" : job.tier.name}, not enough money` : job.what === "repair" ? `Repair the ${called || job.tier.name.toLowerCase()}` : job.what === "build" && called ? `Board up the ${called}` : `${verb[job.what]} ${job.tier.name.toLowerCase()}`) : "", gain: job && job.what !== "repair" ? job.tier.gain : "", price: job && !job.needs ? job.price : null, short: o.short || !!job?.needs, held: Math.min(1, this.held / HOLD) } : null });
+      offer: o ? { tap: this.use(o.i), act: job ? (job.needs ? `${job.tier.name}, after ${WORKS.flag.tiers[job.needs - 1]!.name.toLowerCase()}` : works.plots[o.i]!.kind === "flag" ? o.short ? `${job.tier.name}, not enough money` : RAISE[works.stage]! : o.short ? `${job.what === "repair" ? "Repair" : job.tier.name}, not enough money` : job.what === "repair" ? `Repair the ${called || job.tier.name.toLowerCase()}` : job.what === "build" && called ? `Board up the ${called}` : `${verb[job.what]} ${job.tier.name.toLowerCase()}`) : "", gain: job && job.what !== "repair" ? job.tier.gain : "", price: job && !job.needs ? job.price : null, short: o.short || !!job?.needs, held: Math.min(1, this.held / HOLD) } : null });
   }
   close() { this.hud.drop(); this.site.drop(); }
 }

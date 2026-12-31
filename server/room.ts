@@ -16,8 +16,9 @@ import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
 import { FALL, WALL, Walls, owner } from "../src/game/wall";
 import { pack, standOf } from "../src/game/giants";
 import { AGAIN, BREAK, EVERY, GRACE, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Run, type Seat, type Team, type Up, type V } from "../src/net/protocol";
-import { LIVE, botsFor, fresh, mend, playable, strike, type Rules } from "../src/net/rules";
+import { LIVE, botsFor, startsOn, fresh, mend, playable, strike, type Rules } from "../src/net/rules";
 import { BETWEEN, stepAt } from "../src/net/poll";
+import { Lull, settledAt, wanted } from "../src/game/settle";
 import { BREEDS, Downs, Horde, REVIVE, ZOMBIES, baseOf } from "../src/game/zombies";
 import { Works, skyward, type Job } from "../src/game/works";
 import { cardOf } from "../src/world/catalogue";
@@ -31,6 +32,8 @@ export interface Ground { def: MapDef; collision: Collision; nav: Nav; soldier: 
 const vec = (v: V) => new THREE.Vector3(...v), flat = (v: THREE.Vector3): V => [r2(v.x), r2(v.y), r2(v.z)], unit = (v: THREE.Vector3): V => [r3(v.x), r3(v.y), r3(v.z)];
 /** Metres a splat may be from where its shot could have got to, for a slow line. */
 const STRAY = 6;
+/** Seconds of quiet left when a run stops waiting for the screens that can't show the next map yet. */
+const SLOW = 5;
 /** Seconds without a word before someone counts as away. */
 const SILENT = 3;
 /** Seconds for both to turn up at the start of a ranked match. */
@@ -60,7 +63,7 @@ export class Bones extends Rig { constructor(src: THREE.Object3D) { super(src); 
 
 /** A person in a room. Where they are is their word; whether they live is the room's. */
 export class Guest implements Person {
-  readonly human = true; /** on the floor in a zombies run, waiting for a hand up */ down = false; /** bled out, and out of this run */ out = false; /** what they're known by if they leave and come back: their account, and their browser */ me: readonly string[] = []; level = 0; /** the level their rank is worth, or null if they have none. The bots go by this before `level` */ rank: number | null = null; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); life = 0; notice = 0; decoy: Person["decoy"] = null;
+  readonly human = true; /** the last map their screen said it had ready for a run to go to */ raised = ""; /** on the floor in a zombies run, waiting for a hand up */ down = false; /** bled out, and out of this run */ out = false; /** what they're known by if they leave and come back: their account, and their browser */ me: readonly string[] = []; level = 0; /** the level their rank is worth, or null if they have none. The bots go by this before `level` */ rank: number | null = null; alive = false; hp = 100; kills = 0; deaths = 0; heads = 0; assists = 0; readonly credit = new Credit(); life = 0; notice = 0; decoy: Person["decoy"] = null;
   pos = new THREE.Vector3(); vel = new THREE.Vector3(); yaw = 0; pitch = 0; tall = 1.78; aim = 0; air = false; heard = 0; /** when they last stood on the field */ played = 0; hitAt = -9; /** when somebody last killed them in this match */ diedAt = -Infinity; /** they paused in the middle of a life, which they may still give up */ paused = false; /** when they raised their last two walls, the older first */ walled: [number, number] = [-9, -9]; /** when they were last told to come back */ told = -9; /** what they've thrown that hasn't landed yet */ thrown: { w: string; at: number; o: THREE.Vector3 }[] = []; /** shots and blasts of theirs that could still break a pane, and when they last broke some */ sent: { at: number; o: V; d: V }[] = []; blasts: { at: number; p: V; kind: NadeId }[] = []; broke: number[] = []; held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; /** whose clothes they have on, once they've said */ tool?: Tool;
   /** what this room makes of a hit on them */ strike: (h: Hit) => number = (h) => h.damage;
   /** cues they may still send, and when that was worked out */ private cues = CUES; private cued = 0;
@@ -79,7 +82,7 @@ export class Guest implements Person {
 export class Room {
   people: Guest[] = []; squad!: Squad; /** the zombies, when that's what the room is playing. The squad is empty then */ horde: Horde | null = null; private downs = new Downs(); /** who left in the middle of this run, by what they're known by, and how they were */ private left = new Map<string, { out: boolean; hp: number }>(); /** what they've built, beside the horde */ works: Works | null = null; score: [number, number] = [0, 0]; clock = 0; /** seconds of the break left, 0 while playing */ rest = 0;
   /** what the owner of a private room has set, or what an open one always is */ rules: Rules; /** who holds a private room's rules: whoever has been in it longest */ owner: Guest | null = null; /** a private room's people are in the lobby, not a match */ lobby: boolean;
-  private bullets!: Bullets; private smoke!: Smoke; private walls!: Walls; /** the map and this room's walls on it */ private world!: Collision; /** panes that have gone since the round began, where each was hit and which way */ private panes = new Map<number, [V, V]>(); /** seconds this room has run */ now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000; /** the two who play a ranked match, and what settles it */ private match: { users: [number, number]; rate: Rate; born: number } | null = null; /** both have arrived and it has begun */ private begun = false; /** it has been settled */ done = false; /** a map for the lobby is being built */ private laying = false;
+  private bullets!: Bullets; private smoke!: Smoke; private walls!: Walls; /** the map and this room's walls on it */ private world!: Collision; /** panes that have gone since the round began, where each was hit and which way */ private panes = new Map<number, [V, V]>(); /** seconds this room has run */ now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000; /** the two who play a ranked match, and what settles it */ private match: { users: [number, number]; rate: Rate; born: number } | null = null; /** both have arrived and it has begun */ private begun = false; /** it has been settled */ done = false; /** a map for the lobby is being built */ private laying = false; /** the map a run goes to next, and what the server needs of it once it's built */ private grows: { map: string; ground: Ground | null } | null = null; private quietly = new Lull();
   /** a public room's say on the maps, between matches */ private ballots: Ballots | null = null; /** the map the vote picked, once it's built */ private coming: Ground | null = null; /** when everyone was last told how the vote stands */ private tallied = 0;
   /** `grounds` makes it private: a lobby where the owner picks the map and the rules, and starts the match. */
   constructor(readonly key: string, public ground: Ground, difficulty: Difficulty = "normal", readonly kind: Kind = "live", private grounds?: (map: string) => Promise<Ground>, readonly loop?: Loop, private botLevels?: readonly [Difficulty, Difficulty]) {
@@ -111,7 +114,7 @@ export class Room {
       cue: (b, kind, at) => { if (kind !== "land" && kind !== "mantle") this.tell({ t: "cue", id: b.id, kind: kind === "dive" ? "jump" : kind, p: flat(at) }); },
       step() {}, smoked: (a, b) => this.smoke.blocks(a, b),
     }, () => new Bones(soldier), [botsFor(this.rules, 0, this.count(0)), botsFor(this.rules, 1, this.count(1))], levels ? "nobody" : "both sides", this.open ? LOBBY.map(({ level, share }) => ({ skill: DIFFICULTY[level], share })) : []);
-    this.squad.rule(this.rules); this.horde = this.works = null; this.downs.clear(); this.left.clear(); const base = this.rules.game === "zombies" ? baseOf(def.id) : undefined; if (!base) return;
+    this.squad.rule(this.rules); this.horde = this.works = this.grows = null; this.downs.clear(); this.left.clear(); const base = this.rules.game === "zombies" ? baseOf(def.id) : undefined; if (!base) return;
     this.horde = new Horde(base, collision, nav, () => this.people.filter((p) => p.alive), () => new Bones(soldier), {
       boom: (at, _breed, by) => this.tell({ t: "boom", id: by.id, p: flat(at) }), armed: (z) => this.tell({ t: "armed", id: z.id }), wave: (n) => this.tell({ t: "wave", n }), lull: (rest) => this.tell({ t: "lull", rest }), ward() {}, step() {}, came() {}, heaped: (w, at) => this.tell({ t: "heap", w, p: flat(at) }),
       fell: (z, at, dir, by, weapon) => this.kill(by instanceof Guest ? by : z, z, weapon, false, at, dir), paid: (z, kind, by, soft) => this.works?.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1),
@@ -129,7 +132,9 @@ export class Room {
   private free(team: Team) { if (this.rules.game === "zombies" && team) return 0; return this.rules.sides[team].seats - this.count(team); }
   get full() { return this.free(0) <= 0 && this.free(1) <= 0; }
   /** The map the rules ask for is the one that's laid out. In a lobby it takes a moment after the owner picks another. */
-  get ready() { return this.ground.def.id === this.rules.map; }
+  get ready() { return this.ground.def.id === startsOn(this.rules); }
+  /** Whether it plays on a map, or is about to. */
+  on(map: string) { return [this.ground.def.id, startsOn(this.rules), this.grows?.map, this.rules.map].includes(map); }
   get ranked() { return this.kind === "ranked"; }
   /** A public room's number, or "" for any other. */
   get id() { return this.loop?.id ?? ""; }
@@ -161,7 +166,7 @@ export class Room {
     const a = this.count(0), b = this.count(1), open = [this.free(0) > 0, this.free(1) > 0], even: Team = open[0] && (!open[1] || a <= b) ? 0 : 1, team = this.horde ? 0 : want !== undefined && open[want] ? want : even;
     const taken = new Set(this.seats().map((s) => s.name)); let n = name || "Guest"; for (let i = 2; taken.has(n); i++) n = `${name || "Guest"} ${i}`;
     const g = new Guest(this.nextId++, n, team, send); g.strike = (h) => strike(this.rules, h.zone, h.weapon, h.damage); g.level = cleanLevel(level); g.rank = rank; g.heard = g.played = this.now; g.me = me; this.people.push(g); this.owner ??= g; const was = this.horde && me.map((k) => this.left.get(k)).find((w) => w); if (was) { g.hp = was.hp; if (was.out) { g.out = true; this.downs.gone.add(g.id); } } this.reseason(); this.fill(team);
-    this.welcome(g); this.tell({ t: "seats", seats: this.seats() }, g);
+    this.welcome(g); if (this.grows) g.send({ t: "grow", map: this.grows.map }); this.tell({ t: "seats", seats: this.seats() }, g);
     if (this.ranked && this.full && !this.begun) { this.begun = true; this.fresh(); }
     return g;
   }
@@ -181,7 +186,7 @@ export class Room {
   /** Gets the map the owner has picked, one at a time however many they go through. The old one stays until the new one is there, and is picked again if it never is. */
   private async lay() {
     if (this.laying) return; this.laying = true;
-    while (!this.ready && this.people.length) { const map = this.rules.map; try { const g = await this.grounds!(map); if (this.rules.map === map) this.ground = g; } catch (e) { console.error(map, e); if (this.rules.map === map) this.rules = { ...this.rules, map: this.ground.def.id }; } }
+    while (!this.ready && this.people.length) { const map = startsOn(this.rules); try { const g = await this.grounds!(map); if (startsOn(this.rules) === map) this.ground = g; } catch (e) { console.error(map, e); if (startsOn(this.rules) === map) this.rules = { ...this.rules, game: "match", map: this.ground.def.id }; } }
     this.laying = false; this.post();
   }
   /** What the owner asks of a lobby: other rules, somebody on the other team, or the match to begin. Nobody else's word counts, and not while a match is on. */
@@ -198,7 +203,7 @@ export class Room {
     for (const g of this.people) this.welcome(g);
   }
   /** The match is over and the break has run out: everyone goes back to deciding what the next one is. */
-  private toLobby() { this.horde?.close(); this.horde = this.works = null; this.lobby = true; this.rest = 0; this.bullets.clear(); for (const g of this.people) g.alive = false; this.tell({ t: "lobby" }); this.tell({ t: "seats", seats: this.seats() }); }
+  private toLobby() { this.horde?.close(); this.horde = this.works = null; this.lobby = true; this.rest = 0; this.bullets.clear(); for (const g of this.people) g.alive = false; this.tell({ t: "lobby" }); this.tell({ t: "seats", seats: this.seats() }); /* a run ends somewhere else than the next one begins */ if (!this.ready) { this.post(); void this.lay(); } }
   /** Everything back to nothing. */
   private settle() {
     if (this.horde) return;
@@ -288,6 +293,7 @@ export class Room {
     if (m.t === "here") { if (!this.ranked) g.heard = g.played = this.now; return; }
     g.heard = this.now; if (this.ranked && (this.done || g.gone !== null)) return;
     if (m.t === "me") { if (!g.alive) { if (!this.rest && this.waited(g) && this.now - Math.max(g.diedAt, g.told) > 1) this.recall(g); return; } if (this.ranked && !g.ledger.move(this.now, m.p, THREE.MathUtils.clamp(m.tall, 0.8, 1.8), m.yaw)) return; g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
+    else if (m.t === "raised") g.raised = m.map;
     else if (m.t === "lift") this.downs.hold(g.id, m.on && g.alive && !g.down);
     else if (m.t === "build" || m.t === "sit" || m.t === "bench" || m.t === "call") this.work(g, m);
     else if (m.t === "spawn") { if (g.down || g.out) return; if (this.rest || (!g.alive && !this.waited(g)) || (this.ranked && !this.spot(g, m.p))) return; g.ledger.clear(this.now, m.p, 1.78); g.pos.set(...m.p); g.vel.set(0, 0, 0); /* pausing in a zombies run is no way to get well */ if (!this.horde) g.hp = 100; g.alive = true; g.paused = false; g.life++; g.decoy = null; }
@@ -381,12 +387,21 @@ export class Room {
   /** One step of a zombies run: the horde, whoever is down, and the end of it once nobody is standing. */
   private run(dt: number) {
     const h = this.horde!; h.update(dt); this.works!.step(dt, this.people.map((p) => ({ id: p.id, pos: p.pos, up: p.alive && !p.down, actor: p })));
-    const moved = this.downs.step(dt, this.people.filter((p) => p.alive).map((p) => ({ id: p.id, pos: p.pos, up: !p.down })));
+    this.grow(dt); const moved = this.downs.step(dt, this.people.filter((p) => p.alive).map((p) => ({ id: p.id, pos: p.pos, up: !p.down })));
     for (const id of moved.up) { const g = this.people.find((p) => p.id === id); if (g) { g.down = false; g.hp = REVIVE.hp; g.hitAt = this.now; } this.tell({ t: "up", id }); }
     for (const id of moved.gone) { const g = this.people.find((p) => p.id === id); if (g) { g.down = g.alive = false; g.out = true; g.deaths++; g.diedAt = this.now; } this.tell({ t: "bled", id }); }
     // somebody who has paused, or hasn't come in yet, may still stand
     if (!this.people.length || this.people.some((p) => !p.down && !p.out)) return;
     this.rest = BREAK; this.bullets.clear(); for (const g of this.people) { g.alive = g.down = false; } this.tell({ t: "over", score: this.score, rest: this.rest, run: { wave: h.wave, clock: r2(h.clock) } }); this.tell({ t: "seats", seats: this.seats() });
+  }
+  /** Has the map the run goes to next built while there's time, and goes there once it's paid for, nobody is about and every screen can show it. */
+  private grow(dt: number) {
+    const w = this.works!, h = this.horde!, next = w.due ?? wanted(w); this.quietly.step(dt, w, h);
+    if (next && this.grows?.map !== next && this.grounds) { const at = (this.grows = { map: next, ground: null as Ground | null }); this.tell({ t: "grow", map: next }); this.grounds(next).then((g) => { at.ground = g; }, (e) => { console.error(next, e); if (this.grows === at) this.grows = null; }); }
+    const p = h.phase; if (!w.due || !this.grows?.ground || !h.calm || p.at !== "rest" || (this.people.some((g) => g.gone === null && g.raised !== next) && p.left > SLOW)) return;
+    const { ground } = this.grows, base = baseOf(ground.def.id)!; this.grows = null; this.ground = ground; this.panes.clear(); this.walls.clear(); this.bullets.clear(); this.world.become(ground.collision); w.resite(base); h.resite(base, ground.nav);
+    // whoever is up moves themselves, and says where to
+    for (const g of this.people) if (g.down) g.pos.copy(settledAt(this.world, ground.nav, g.pos, base.core)); this.tell({ t: "site", map: ground.def.id });
   }
   private runNow(h: Horde): Run { const p = h.phase; return { wave: h.wave, rest: p.at === "rest" ? r2(p.left) : 0, clock: r2(h.clock), wards: h.wards.list.map((w) => Math.round(w.hp)), down: [...this.downs.list].map(([id, f]) => [id, r2(f.left), r2(f.lift), f.by ?? 0]), gone: [...this.downs.gone], big: h.bots.flatMap((b) => { const st = b.alive ? standOf(b) : undefined; return st ? [pack(b.id, st)] : []; }), works: this.works!.now }; }
   /** Somebody spends, climbs up, loads up or calls a strike. */

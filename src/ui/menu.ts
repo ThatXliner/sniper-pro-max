@@ -22,7 +22,8 @@ import { PLACED, label } from "../net/glicko";
 import { RULES } from "../net/protocol";
 import type { Found } from "../net/search";
 import { CATALOGUE, YARD, cardOf } from "../world/catalogue";
-import { HOME } from "../game/bases";
+import { HOME, openingOf } from "../game/bases";
+import { startsOn } from "../net/rules";
 import { accountPanel } from "./account";
 import { CharacterScreen, powerIcon } from "./character";
 import { rank } from "./badge";
@@ -194,7 +195,7 @@ export class Menu {
   /** Moves a paused sandbox to another map. */
   private resettle(id: string) { if (id === this.s.sandboxMap) return; this.s.sandboxMap = id; this.save(); this.click(); this.game.toMenu(); void this.play(); }
   /** The map the mode you've picked plays on. */
-  private get ground() { return this.game.run ? YARD.id : this.s.mode === "sandbox" ? this.s.sandboxMap : this.s.map; }
+  private get ground() { return this.game.run ? YARD.id : this.s.mode === "sandbox" ? this.s.sandboxMap : this.s.mode === "zombies" ? openingOf(this.s.map) : this.s.map; }
   private pick(i: number) { takeFirst(this.s, i); this.click(); this.game.hold(); this.render(); }
 
   /** `fresh` gives up the life you paused in for a new one, with whatever you've picked. */
@@ -232,12 +233,12 @@ export class Menu {
   /** Goes from the lobby into the match the room is playing. */
   private async begin() {
     const live = this.game.live; if (this.busy || !live?.rules || live.lobby) return; this.busy = true; this.starting = false; this.reel?.stop(); void this.game.audio.start().then(() => {}); void this.game.input.lock();
-    try { const map = live.rules.map; if (!this.game.has(map)) await boot.over(map, this.s.mode, (after) => this.game.load(map, after)); await this.nextRound(); this.game.start(); }
+    try { const map = live.map; if (!this.game.has(map)) await boot.over(map, this.s.mode, (after) => this.game.load(map, after)); await this.nextRound(); this.game.start(); }
     catch (e) { this.trouble = (e as Error).message; document.exitPointerLock?.(); this.lobbying = !!this.game.live?.rules; this.render(); } finally { this.busy = false; }
   }
   /** Puts the menu away and flies round the picked map until Esc. */
   private async look() {
-    if (this.busy) return; this.busy = true; this.click(); this.reel?.stop(); this.shelf?.close(); void this.game.audio.start(); const g = this.game, asked = g.input.lock(), map = (this.lobbying && g.live?.rules?.map) || this.ground;
+    if (this.busy) return; this.busy = true; this.click(); this.reel?.stop(); this.shelf?.close(); void this.game.audio.start(); const g = this.game, asked = g.input.lock(), map = this.lobbying && g.live?.rules ? startsOn(g.live.rules) : this.ground;
     try {
       if (!g.has(map)) await boot.over(map, this.s.mode, (after) => g.load(map, after));
       // the mouse is only yours a moment after the browser has said yes. Without it, or after Esc while the map loaded, the menu stays
@@ -487,10 +488,10 @@ export class Menu {
   private summary() { const s = this.s; if (this.against === "zombies") return `Zombies · ${cardOf(HOME)?.name ?? ""}`; return `${AGAINST[this.against]} · ${DIFFICULTY[s.difficulty].name} · ${cardOf(s.map)?.name ?? ""}`; }
   private bots(): [string, HTMLElement[], HTMLElement] {
     const s = this.s, rated = this.account.user && this.account.rating && this.account.rating.rd <= PLACED ? this.account.rating : null, mine = rated ? levelForRating(rated.r) : null, sum = h("span", "sum", this.summary());
-    const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", zombies: "Hold the castle against wave after wave of the dead. See how long you last." };
+    const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", zombies: "Hold out against wave after wave of the dead, and turn a camp into a castle. See how long you last." };
     const mode = this.choice("Match", (Object.keys(AGAINST) as Against[]).map((v) => ({ v, label: AGAINST[v], note: notes[v] })), this.against, (v) => { const was = this.against; this.against = v; if ((v === "zombies") !== (was === "zombies")) this.render(); }); mode.classList.add("kinds");
     if (this.against === "zombies") {
-      const siege = h("div", "siege", `<img src="${file("/ui/zombies.webp")}" alt="" decoding="async" draggable="false"/><ul><li><b>Build it up</b>Every kill pays. Spend it on barricades, turrets and orbital strikes.</li><li><b>Pick your shots</b>Bombers take the crowd with them. Titans only feel it where they glow.</li><li><b>Stay up</b>When they get you, it's over. With friends, somebody can help you back up.</li></ul>`);
+      const siege = h("div", "siege", `<img src="${file("/ui/zombies.webp")}" alt="" decoding="async" draggable="false"/><ul><li><b>Build it up</b>Start with a few tents. Every kill pays for walls, turrets and, one day, a castle.</li><li><b>Pick your shots</b>Bombers take the crowd with them. Titans only feel it where they glow.</li><li><b>Stay up</b>When they get you, it's over. With friends, somebody can help you back up.</li></ul>`);
       const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), sum, button("link", "Play with friends", () => void this.host(true))); return ["Against bots", [mode, siege], foot];
     }
     const bots = levelPicker("How good they are", s.difficulty, mine, (v) => { s.difficulty = v; this.save(); this.notch(v); sum.textContent = this.summary(); });

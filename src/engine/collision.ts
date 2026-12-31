@@ -18,7 +18,7 @@ const FENCE = 4;
 const ROUND = Array.from({ length: 8 }, (_, i) => new THREE.Vector3(Math.cos((i * Math.PI) / 4 + 0.1), 0, Math.sin((i * Math.PI) / 4 + 0.1)));
 /** The map, and whatever else stands on it for a while: raycasts for bullets and sight, capsule sweeps for bodies. */
 export class Collision {
-  readonly bvh: MeshBVH;
+  bvh: MeshBVH;
   /** what stands on the map just now. Whoever puts one in takes it out again, and calls `stir` both times */ blocks: Block[] = []; /** goes up whenever `blocks` changes, for anyone who planned around them */ stirred = 0;
   private surf: Uint8Array;
   private clip: Uint8Array;
@@ -35,6 +35,12 @@ export class Collision {
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     this.bvh = new MeshBVH(g, { indirect: true });
   }
+  /** The walls and the tree made for them, to send to another thread. */
+  pack() { const { surf, clip, bvh } = this; return { surf, clip, pos: bvh.geometry.attributes.position!.array as Float32Array, tree: MeshBVH.serialize(bvh, { cloneBuffers: false }) }; }
+  /** Walls another thread made the tree for, which is most of the work. */
+  static unpack({ surf, clip, pos, tree }: ReturnType<Collision["pack"]>): Collision { const c = new Collision({ pos: [], surface: [], solid: [] }), g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); return Object.assign(c, { surf, clip, bvh: MeshBVH.deserialize(tree, g, { setIndex: false }) }); }
+  /** Becomes another map where it stands, for everyone who holds on to it. What stood on it goes. */
+  become({ bvh, surf, clip }: Collision) { Object.assign(this, { bvh, surf, clip, clipIndex: undefined, alone: undefined, patches: [], ready: [], shapes: [], blocks: [] }); this.stir(); }
   /** The same map with nothing standing on it, for a room that shares the map with other rooms. */
   apart(): Collision { return Object.assign(Object.create(Collision.prototype) as Collision, this, { blocks: [], stirred: 0, alone: undefined, patches: [] }); }
   private alone?: Collision;

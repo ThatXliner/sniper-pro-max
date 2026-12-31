@@ -63,4 +63,11 @@ export const CATALOGUE: readonly Card[] = [
 ];
 /** The training yard. It's only for Training, so it isn't in the list you pick from, nor in room codes. */
 export const YARD: Card = { id: "yard", name: "The Yard", blurb: "Where the Tutorial's lessons happen: a field, a wall to climb, an alley and a range, and nobody shooting back.", size: "small", load: () => import("./maps/yard"), links: () => import("./links/yard.json") };
-export const cardOf = (id: string) => CATALOGUE.find((m) => m.id === id) ?? (id === YARD.id ? YARD : undefined);
+/** What stands on Drawbridge's ground before there's a castle there. Only a run of zombies goes through them, so they aren't in the list you pick from either. */
+const EARLY: readonly Card[] = [
+  { id: "drawbridge-camp", name: "Drawbridge", blurb: "A few tents round a fire.", size: "large", load: () => import("./maps/drawbridge/campsite") },
+  { id: "drawbridge-fort", name: "Drawbridge", blurb: "A wall of logs round the tents.", size: "large", load: () => import("./maps/drawbridge/fort") },
+  { id: "drawbridge-walls", name: "Drawbridge", blurb: "Stone all the way round.", size: "large", load: () => import("./maps/drawbridge/walls") },
+];
+/** Any map by its id, the ones outside the list too. */
+export const cardOf = (id: string) => [...CATALOGUE, YARD, ...EARLY].find((m) => m.id === id);

@@ -1,7 +1,7 @@
 import { KNIVES, LEVELS, NADES, PARTS, RIFLES, SIDEARMS, STOCK, TUNE_RANGE, tuned, type Difficulty, type Rifle, type Tune } from "../game/config";
 import { CHARACTERS } from "../game/characters";
 import { WAIT } from "../game/respawn";
-import { HOME, baseOf } from "../game/bases";
+import { HOME, baseOf, openingOf } from "../game/bases";
 
 /** Seats on one team, and whether bots fill the ones people don't. */
 export interface Side { seats: number; bots: boolean }
@@ -106,3 +106,5 @@ const GUNS = new Set([...RIFLES, ...SIDEARMS].map((g) => g.name));
 export const strike = (r: Pick<Rules, "headshots" | "health">, zone: string, weapon: string, damage: number) => (r.headshots && zone !== "head" && GUNS.has(weapon) ? 0 : (damage * 100) / r.health);
 /** The legs everybody has, or undefined when each has their own. */
 export const legsOf = (r: Rules) => (r.feet === "own" ? undefined : r.feet);
+/** The map these rules start on. A run of zombies begins on what stood there first. */
+export const startsOn = ({ game, map }: Pick<Rules, "game" | "map">) => (game === "zombies" ? openingOf(map) : map);

@@ -48,6 +48,7 @@ export type Down =
   /** a wave of zombies is on its way, or the last of one is dealt with and the next is `rest` seconds off */
   | { t: "wave"; n: number } | { t: "lull"; rest: number } | { t: "heap"; w: number; p: V }
   /** something was built, mended or used at plot `i`, or a strike was called on `p`, or one shell of it has landed there */
+  | /** a run is about to go to this map, so have it ready */ { t: "grow"; map: string } | /** it's there now */ { t: "site"; map: string }
   | { t: "work"; e: "built" | "upgraded" | "repaired" | "bench"; i: number; by: number } | { t: "strike"; p: V; by: number } | { t: "shell"; p: V; by: number }
   /** somebody went down, was helped up, or bled out */
   | { t: "down"; id: number; by: number; gun: string } | { t: "up"; id: number } | { t: "bled"; id: number }
@@ -145,7 +146,7 @@ export type Up =
   /** climb onto a mounted gun, or off the one you're on */
   | { t: "sit"; i: number; on: boolean }
   /** use a bench, or call a strike down on a place */
-  | { t: "bench"; i: number } | { t: "call"; p: V };
+  | /** the map a run is about to go to can be shown here */ { t: "raised"; map: string } | { t: "bench"; i: number } | { t: "call"; p: V };
 
 /** The most one hit from each weapon can take, by the name it goes by in the feed. */
 export const MOST: Record<string, number> = Object.fromEntries([...[...RIFLES, ...SIDEARMS].map((r) => [r.name, r.bead?.eye ?? r.damage.head * (r.pellets?.count ?? 1) * (r.both ? r.mag : 1)]), ...[...KNIVES, ...RIFLES.flatMap((r) => r.flint?.bayonet ?? [])].map((k) => [k.name, k.back]), [RAMROD.name, RAMROD.damage.head], ...Object.values(NADES).map((n) => [n.name, n.damage])]);
@@ -172,7 +173,7 @@ export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool" | "deed" | "cue" | "thumb" | "part" | "any">;
 const UP: Record<Up["t"], Shape> = {
-  rules: { p: "any" }, move: { id: "num", team: "num" }, start: {}, rate: { v: "thumb" }, pick: { map: "str", v: "thumb" },
+  raised: { map: "str" }, rules: { p: "any" }, move: { id: "num", team: "num" }, start: {}, rate: { v: "thumb" }, pick: { map: "str", v: "thumb" },
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, respawn: {}, here: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", left: "num", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec", part: "part" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
   nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed", had: "num", from: "num" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec", on: "num" }, unhook: { k: "num" }, cue: { kind: "cue" }, lift: { on: "bool" }, build: { i: "num", level: "num", what: "str" }, sit: { i: "num", on: "bool" }, bench: { i: "num" }, call: { p: "vec" },

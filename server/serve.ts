@@ -27,7 +27,7 @@ export async function serve() {
   const root = resolve(arg("root", "dist")), port = +arg("port", "8101"), hostname = arg("bind", "127.0.0.1");
 
   const soldier = (await new GLTFLoader().parseAsync(await Bun.file(join(root, "models/soldier.glb")).arrayBuffer(), "")).scene;
-  const rooms = new Map<string, Room>(), grounds = new Grounds<Ground>(async (id) => ({ ...(await survey(id)), soldier }), (id) => [...rooms.values()].some((r) => r.ground.def.id === id || r.rules.map === id)), accounts = openAccounts(arg("db", join(root, "../data/accounts.db"))), tally = openTally(arg("stats-db", join(root, "../data/stats.db"))), votes = openMapVotes(arg("maps-db", join(root, "../data/maps.db"))), MAPS = CATALOGUE.map((m) => m.id);
+  const rooms = new Map<string, Room>(), grounds = new Grounds<Ground>(async (id) => ({ ...(await survey(id)), soldier }), (id) => [...rooms.values()].some((r) => r.on(id))), accounts = openAccounts(arg("db", join(root, "../data/accounts.db"))), tally = openTally(arg("stats-db", join(root, "../data/stats.db"))), votes = openMapVotes(arg("maps-db", join(root, "../data/maps.db"))), MAPS = CATALOGUE.map((m) => m.id);
   accounts.tidy(); setInterval(() => accounts.tidy(), 86_400_000);
 
   /** Where a ranked match is, for each account that is in one, so coming back to the queue finds it again. */

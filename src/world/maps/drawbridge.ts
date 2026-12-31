@@ -27,17 +27,19 @@ const MOAT = [6, 11] as const, TOWER: V3 = [-20, 0, -4.4], DOCK: Rect = [-IN, -2
 /** hills, once you're well past the edge */
 const rise = (x: number, z: number) => { const t = clamp((Math.max(Math.abs(x) - EDGE, CAMP - z, z - BACK) - 35) / 110); return t * t * (3 - 2 * t); }, oak = paint("woodLight", 0xc49c78);
 
-const land = ground({
+/** The ground it all stands on. Before there was a castle nobody had `dug` a moat, and `trod` says where feet have worn the grass off instead. */
+export const earth = (dug: boolean, trod?: (x: number, z: number) => number) => ground({
   x: [-EDGE, EDGE], z: [CAMP, BACK + 12], s: "grass", tint: 0xf4f4dc, beyond: 170, steep: null,
   height: (x, z) => {
     const d = Math.hypot(Math.max(Math.abs(x) - X, 0), Math.max(-z, z - BACK, 0)), field = clamp((d - 13) / 9) * (z < 0 ? 1 : 0.4), far = clamp((Math.max(Math.abs(x) - EDGE, CAMP - z, 0)) / 40);
     const hump = (a: number, b: number, w: number, h: number) => h * Math.exp(-((x - a) ** 2 + (z - b) ** 2) / (w * w)), y = (noise(x / 14 + 3, z / 14) - 0.5) * 0.9 + hump(0, -34, 11, -0.5) + hump(-44, -30, 9, 1.3) + hump(46, -40, 10, 1.5) + far * 5 * noise(x / 40, z / 40 + 7) + 44 * rise(x, z) * (0.35 + noise(x / 60 + 2, z / 60));
-    return d < MOAT[1] ? mix(BED, 0, clamp((d - MOAT[0]) / (MOAT[1] - MOAT[0]))) : y * field;
+    return dug && d < MOAT[1] ? mix(BED, 0, clamp((d - MOAT[0]) / (MOAT[1] - MOAT[0]))) : y * field;
   },
   ways: [{ pts: [[0, -11], [0.5, -26], [-1.5, -44], [0, -62], [0, -84], [6, -130]], w: 4.4, s: "soil", track: true, shoulder: 5, tint: 0xf0dcc0 }],
   pads: [{ x: 0, z: PALE - 0.5, w: 84, d: 8, y: 0.1, fade: 4 }, { x: -31, z: -38, w: 9, d: 14, y: 2.3, fade: 5 }, { x: 35, z: -31, w: 9, d: 14, y: 0.9, fade: 4 }, { x: 32.5, z: -54, w: 20, d: 11, y: 1.1, fade: 4 }, { x: 13, z: -46, w: 9, d: 10, y: 0.1, fade: 3 }, { x: 0, z: -12.5, w: 7, d: 4, y: 0, fade: 2 }, { x: -15.5, z: -44.7, w: 12, d: 10.4, y: 0, fade: 3 }],
-  patches: [{ s: "soil", tint: 0xe8d8c4, where: (x, z) => { const d = Math.hypot(Math.max(Math.abs(x) - X, 0), Math.max(-z, z - BACK, 0)), trod = z < 0 ? clamp(1.5 - Math.abs(z + 40) / 34) * clamp(1.4 - Math.abs(x) / 46) : 0; return Math.max(clamp((9.2 - d) / 2), trod * clamp((noise(x / 7, z / 7 + 2) - 0.36) * 4)); } }],
+  patches: [{ s: "soil", tint: 0xe8d8c4, where: trod ?? ((x, z) => { const d = Math.hypot(Math.max(Math.abs(x) - X, 0), Math.max(-z, z - BACK, 0)), trod = z < 0 ? clamp(1.5 - Math.abs(z + 40) / 34) * clamp(1.4 - Math.abs(x) / 46) : 0; return Math.max(clamp((9.2 - d) / 2), trod * clamp((noise(x / 7, z / 7 + 2) - 0.36) * 4)); }) }],
 });
+const land = earth(true);
 
 // ---------------------------------------------------------------- the castle
 const FOOT = { ...paint("rubbleWall", 0xe8ece0), high: 1.1 }, KEEP: Style = { ...STYLES.castle, wall: paint("castle", 0xfff8ec), inner: paint("limewash", 0xf0e4d4), roof: { kind: "merlons", m: SLABS }, trim: DRESSED, base: FOOT, window: { ...STYLES.castle.window, every: 4.4 } }, TOWERS: Style = { ...STYLES.castle, storey: 3.5, wall: ASHLAR, inner: paint("limewash", 0xf0e4d4), roof: { kind: "merlons", m: SLABS }, trim: DRESSED, base: FOOT, window: { ...STYLES.castle.window, every: 3.8 } };
@@ -168,6 +170,14 @@ function moat(k: Kit) {
 
 // ---------------------------------------------------------------- the camp
 interface Works { chapel: Built }
+export function farmhouse(k: Kit) {
+  const fy = 0.02, farm = paint("rubbleWall", 0xf4ece0); ruin(k, "x", -48.4, -20, -11, fy, 2.9, { m: farm, holes: [{ at: -15.6, w: 1.5, h: 2.2 }] }); ruin(k, "x", -41, -20, -11, fy, 2.2, { m: farm, holes: [{ at: -13, w: 1.6, h: 2.2 }] }); ruin(k, "z", -20, -48.4, -41, fy, 3.4, { m: farm, holes: [{ at: -44.6, w: 1.2, h: 1.2, sill: 1 }] }); ruin(k, "z", -11, -48.4, -41, fy, 1.6, { m: farm, holes: [{ at: -45, w: 1.8, h: 2 }] }); beam(k, paint("wood", 0x5a4a40), [-19.6, 2.9, -47.6], [-12.4, 0.2, -43], 0.24, 0.26); item(k, "hay", -15.5, fy, -41.4, Math.PI);
+}
+export function church(k: Kit): Built {
+  const cy = 1.1, chapel = building(k, { x0: 34.5, x1: 41.5, z0: -58, z1: -50, y: cy, floors: 3, style: { ...STYLES.castle, storey: 3.3, thick: 0.45, wall: paint("rubbleWall", 0xf8f0e4), roof: { kind: "merlons", m: paint("concrete", 0xd8d0c4) } }, doors: [["x-", -53, 0, { w: 1.5 }], ["z+", 38, 0, { w: 1.4 }]], windows: [["z+", 38.6, 1, { w: 1.1, h: 1.5, sill: 0.95 }], ["z+", 36.4, 2, { w: 1.1, h: 1.5, sill: 0.95 }]], stairs: [{ side: "x+", from: -56.8, toward: "+", w: 1.3 }], dress: ["store", "empty", "empty"], head: "open" });
+  const nave = paint("rubbleWall", 0xf8f0e4); ruin(k, "x", -56.6, 23.4, 34.5, cy, 4.6, { m: nave, holes: [{ at: 27, w: 1.1, h: 2, sill: 1.2 }, { at: 31, w: 1.1, h: 2, sill: 1.2 }] }); ruin(k, "x", -50.4, 23.4, 34.5, cy, 3.4, { m: nave, holes: [{ at: 28.6, w: 1.8, h: 2.4 }, { at: 32, w: 1.1, h: 1.6, sill: 1.1 }] }); ruin(k, "z", 23.4, -56.6, -50.4, cy, 5, { m: nave, holes: [{ at: -53.5, w: 1.9, h: 2.8 }] }); k.slab("slab", 23.6, 34.6, cy - 0.3, cy + 0.03, -56.4, -50.6, { bevel: 0, tint: 0xd8d0c4 }); for (const x of [27, 29.6]) for (const z of [-55, -52]) k.box("wood", x, cy + 0.02, z, 0.4, 0.46, 1.9, { tint: 0xa88868, yaw: k.rand(-0.3, 0.3) }); banner(k, [40.9, cy + 9.9, -51], RED, 4);
+  return chapel;
+}
 function camp(k: Kit): Works {
   // in front: stakes, shields on wheels and baskets of earth
   stakes(k, land, [-13, -16], [-4.6, -15.4]); stakes(k, land, [5, -15.6], [12.6, -16.4]); stakes(k, land, [30, -16], [38, -15]); stakes(k, land, [-38, -16], [-28, -16.4]);
@@ -175,10 +185,9 @@ function camp(k: Kit): Works {
   gabions(k, land, [-13, -33.4], [-6.4, -33.4]); gabions(k, land, [5.6, -29.4], [12, -29.4]); gabions(k, land, [16, -25], [21.6, -25]); gabions(k, land, [-25.6, -27], [-20, -27]); gabions(k, land, [-46, -24], [-41, -23]); gabions(k, land, [43, -26], [48, -25.4]); gabions(k, land, [23, -39.6], [28.6, -39.6]);
   trebuchet(k, [-31, 2.3, -38]); trebuchet(k, [35, 0.9, -31], -0.12); siegeTower(k, [13, 0.1, -43], 3);
   // a farm that was in the way: walls to the waist and one gable
-  const fy = 0.02, farm = paint("rubbleWall", 0xf4ece0); ruin(k, "x", -48.4, -20, -11, fy, 2.9, { m: farm, holes: [{ at: -15.6, w: 1.5, h: 2.2 }] }); ruin(k, "x", -41, -20, -11, fy, 2.2, { m: farm, holes: [{ at: -13, w: 1.6, h: 2.2 }] }); ruin(k, "z", -20, -48.4, -41, fy, 3.4, { m: farm, holes: [{ at: -44.6, w: 1.2, h: 1.2, sill: 1 }] }); ruin(k, "z", -11, -48.4, -41, fy, 1.6, { m: farm, holes: [{ at: -45, w: 1.8, h: 2 }] }); beam(k, paint("wood", 0x5a4a40), [-19.6, 2.9, -47.6], [-12.4, 0.2, -43], 0.24, 0.26); item(k, "hay", -15.5, fy, -41.4, Math.PI);
+  farmhouse(k);
   // the chapel, roof gone, with somebody else's flag on its tower
-  const cy = 1.1, chapel = building(k, { x0: 34.5, x1: 41.5, z0: -58, z1: -50, y: cy, floors: 3, style: { ...STYLES.castle, storey: 3.3, thick: 0.45, wall: paint("rubbleWall", 0xf8f0e4), roof: { kind: "merlons", m: paint("concrete", 0xd8d0c4) } }, doors: [["x-", -53, 0, { w: 1.5 }], ["z+", 38, 0, { w: 1.4 }]], windows: [["z+", 38.6, 1, { w: 1.1, h: 1.5, sill: 0.95 }], ["z+", 36.4, 2, { w: 1.1, h: 1.5, sill: 0.95 }]], stairs: [{ side: "x+", from: -56.8, toward: "+", w: 1.3 }], dress: ["store", "empty", "empty"], head: "open" });
-  const nave = paint("rubbleWall", 0xf8f0e4); ruin(k, "x", -56.6, 23.4, 34.5, cy, 4.6, { m: nave, holes: [{ at: 27, w: 1.1, h: 2, sill: 1.2 }, { at: 31, w: 1.1, h: 2, sill: 1.2 }] }); ruin(k, "x", -50.4, 23.4, 34.5, cy, 3.4, { m: nave, holes: [{ at: 28.6, w: 1.8, h: 2.4 }, { at: 32, w: 1.1, h: 1.6, sill: 1.1 }] }); ruin(k, "z", 23.4, -56.6, -50.4, cy, 5, { m: nave, holes: [{ at: -53.5, w: 1.9, h: 2.8 }] }); k.slab("slab", 23.6, 34.6, cy - 0.3, cy + 0.03, -56.4, -50.6, { bevel: 0, tint: 0xd8d0c4 }); for (const x of [27, 29.6]) for (const z of [-55, -52]) k.box("wood", x, cy + 0.02, z, 0.4, 0.46, 1.9, { tint: 0xa88868, yaw: k.rand(-0.3, 0.3) }); banner(k, [40.9, cy + 9.9, -51], RED, 4);
+  const chapel = church(k);
   // behind the palisade: tents, fires, stores
   palisade(k, PALE, -40, -4, 0.1, [[-9.5, -1], [-34, 1]]); palisade(k, PALE, 4, 40, 0.1, [[9.5, 1], [34, -1]]); for (const s of [-1, 1]) { k.box("wood", s * 3.7, -0.2, PALE, 0.5, 5.4, 0.5, { tint: 0xa88868 }); banner(k, [s * 3.7, 5.1, PALE], RED, 2.6); } k.box("wood", 0, 4.6, PALE, 8.4, 0.4, 0.36, { tint: 0xa88868 }); signboard({ k, side: "z-", at: PALE - 0.18 }, "HOME FOR HARVEST", 0, 4.68, 0.32, { board: paint("wood", 0x8a6a50) });
   for (const [x, z, y, kind] of [[-13, -72, 0.2, "army"], [14, -72.4, -0.15, "army"], [-25, -71, 0.4, "bell"], [26, -70, -0.3, "bell"], [-36, -73, 0.7, "army"], [37, -73, -0.6, "army"], [-44, -56, 1.2, "bell"], [-30, -53, 0.5, "bell"], [47, -60, -1.4, "bell"]] as const) tent(k, land.at(x, z), y, { kind, tint: k.pick(kind === "bell" ? [0xe8dcc0, 0xe0cca8] : [0xe0d0ac, 0xc8a884]), tint2: 0xb03a2c });
@@ -190,7 +199,7 @@ function camp(k: Kit): Works {
 }
 
 /** Woods all round, fields past them, and the banks people run along to the back door. */
-function country(k: Kit) {
+export function country(k: Kit, land: Land) {
   land.build(k);
   for (const s of [-1, 1]) { for (const [z, o] of [[2, 0], [17, 1.6], [30, -0.8], [50, 1], [63, -0.6], [74, 1.2]] as const) { const x = s * (51.6 + o); broadleaf(k, land.at(x, z + s * 2), { h: k.rand(7, 9.5) }); bush(k, land.at(x - s * 2.2, z + 3.6), { r: k.rand(0.7, 1.1) }); } for (const [z, r] of [[9, 1.1], [24.6, 1.3], [44, 1.2], [57, 1.1], [69, 1.2]] as const) boulder(k, land.at(s * 50, z), r, r * 1.1); for (let z = 12; z < 74; z += 15) stones(k, land, s * 49.6, z, 2, 6); low(k, [s * 47.6, 20 + s * 3], [s * 51.4, 20 + s * 3], 0); low(k, [s * 47.6, 54 - s * 3], [s * 51.4, 54 - s * 3], 0); }
   fence(k, land, [[47.4, 78.6], [EDGE, 78.6]], { h: 1.3 }); fence(k, land, [[-47.4, 78.6], [-EDGE, 78.6]], { h: 1.3 });
@@ -212,7 +221,9 @@ function fights(s: Stones, c: Works) {
   field([[-9.6, -35, -5.4, -34.2], [8.8, -31, 13, -30.2], [18.8, -26.6, 22.6, -25.6], [-22.8, -28.6, -19, -27.8], [45.4, -27.4, 42, -26.8], [-43.4, -25, -40, -24], [-7, -23.6, -5.2, -22.8], [7.6, -22.6, 9.4, -21.8], [-14, -27.6, -12.2, -26.8], [25.8, -41, 29.6, -40.2], [-15.5, -46.4, -15.6, -49.4], [30.6, -23.6, 32.6, -22.8]]);
   plan.row(7.9, far, [11.4, -47, 14.8, -44], [11.4, -46, 11.4, -44]); plan.row(7.8, far, [-19.8, -8, -20, -5.4]);
 }
-const lane = (...l: V3[]) => l, out = (...l: V2[]) => l.map(([x, z]) => land.at(x, z)), own = lit("morning", 1.8, { exposure: 0.84, lift: [0.006, 0.011, 0.018], fogDensity: 0.0016, haze: 0.0009 });
+/** Its light and its sky. */
+export const own = lit("morning", 1.8, { exposure: 0.84, lift: [0.006, 0.011, 0.018], fogDensity: 0.0016, haze: 0.0009 });
+const lane = (...l: V3[]) => l, out = (...l: V2[]) => l.map(([x, z]) => land.at(x, z));
 const drawbridge: MapPlan = {
   ...own, sky: { ...own.sky, skyScale: 1.9 }, id: "drawbridge", sound: { music: "dunes", bed: "quarry" },
   bounds: { min: [-EDGE, -5, CAMP], max: [EDGE, 18, BACK + 2] },
@@ -228,6 +239,6 @@ const drawbridge: MapPlan = {
   spawns: [[[-10, 0, 71], [-5, 0, 70], [1, 0, 72], [6, 0, 70], [10, 0, 68], [-8, 0, 67], [14, 0, 73], [4, 0, 73.5]], [[-19, 0, -76], [-6, 0, -76], [-2, 0, -74], [6, 0, -76], [3, 0, -78], [20, 0, -76], [8, 0, -68], [-7, 0, -67.6]].map(([x, , z]): V3 => land.at(x!, z!))],
   posts: plan.posts, menu: { pos: [-41, 6.5, -34], look: [2, 4, 8] },
   ambience: [{ cue: "creak", at: [-20, 5, -8], radius: 16, gain: 0.6 }, { cue: "creak", at: [0, 2, -8], radius: 12, gain: 0.5 }, { cue: "fountain", at: [-30, -2, 34], radius: 14, gain: 0.35 }, { cue: "wind", at: [0, 12, 20], radius: 70, gain: 0.45 }],
-  build: (k) => plan.build(k, (kit) => { country(kit); const s = castle(kit); moat(kit); fights(s, camp(kit)); }),
+  build: (k) => plan.build(k, (kit) => { country(kit, land); const s = castle(kit); moat(kit); fights(s, camp(kit)); }),
 };
 export default drawbridge;

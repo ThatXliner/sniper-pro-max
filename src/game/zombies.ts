@@ -63,13 +63,15 @@ export const MEND = 0.35;
 
 /** Every breakable part of a base. Anything that hurts one, a bomber now, a strike or a turret's own health later, goes through `hurt` or `blast`. */
 export class Defenses {
-  readonly list: Ward[];
+  readonly list: Ward[] = [];
   /** the share of any damage that gets through to them */ stout = 1;
   /** goes up whenever one falls or stands again, so routes are found afresh */ version = 0;
   /** @param world what they stand in: a standing one is a block there. Without one they only keep count */
-  constructor(plans: readonly WardPlan[], private world: Collision | null = null, private changed: (i: number, w: Ward, was: number) => void = () => {}) {
-    this.list = plans.map((plan) => { const ux = Math.cos(plan.yaw), uz = -Math.sin(plan.yaw), [x, y, z] = plan.at; return { plan, hp: plan.hp, full: plan.hp, slight: false, safe: false, at: vec(plan.at), block: { x, y, z, ux, uz, wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "wood", team: 0 } }; });
-    for (const w of this.list) this.world?.blocks.push(w.block); this.world?.stir();
+  constructor(plans: readonly WardPlan[], private world: Collision | null = null, private changed: (i: number, w: Ward, was: number) => void = () => {}) { this.lay(plans); }
+  /** Takes out whatever stood, and puts these up instead. */
+  lay(plans: readonly WardPlan[]) {
+    this.clear(); this.list.splice(0, Infinity, ...plans.map((plan) => { const ux = Math.cos(plan.yaw), uz = -Math.sin(plan.yaw), [x, y, z] = plan.at; return { plan, hp: plan.hp, full: plan.hp, slight: false, safe: false, at: vec(plan.at), block: { x, y, z, ux, uz, wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "wood" as const, team: 0 } }; }));
+    for (const w of this.list) this.world?.blocks.push(w.block); this.world?.stir(); this.version++;
   }
   /** One more thing to break that isn't a barricade, not up yet. */
   add(plan: WardPlan, safe = false) { const [x, y, z] = plan.at; this.list.push({ plan, hp: 0, full: 0, slight: true, safe, at: vec(plan.at), block: { x, y, z, ux: Math.cos(plan.yaw), uz: -Math.sin(plan.yaw), wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "panel", team: 0 } }); }
@@ -112,17 +114,23 @@ const TOLL = 30;
 // ---------------------------------------------------------------- when they come
 
 /** Seconds before the first wave. The wave from which they come no quicker, and the later one from which there are no more of them either and nothing gets any harder. The most zombies on the field at once, giants aside, and the bodies there are for them all, dead ones lying about included. The most giants standing at once: past that the rest of a wave's stay in the ground. */
-export const DIRECTOR = { first: 40, quick: 12, plateau: 20, crowd: 60, pool: 72, giants: 4 };
+export const DIRECTOR = { first: 40, quick: 18, plateau: 26, crowd: 60, pool: 72, giants: 4 };
 /** Seconds of quiet once a wave is dealt with: long enough to walk the walls, spend what it paid and get back to your spot. */
 export const LULL = 45;
+/** Seconds of quiet there are at least once the place has grown, to look round it. */
+const SETTLE = 15;
 export interface Wave { n: number; /** 0 in the first wave to 1 once they're as fast as they get */ pace: number; /** how many come out of the ground together, and seconds from one lot to the next */ surge: number; gap: number; /** seconds of quiet once it's dealt with, and seconds after which the next comes whether or not it is */ rest: number; cap: number; pack: Record<ZombieKind, number> }
 /** How many of each come in a first wave, in one from `quick`, and in one from `plateau`, for somebody alone: a crowd by then, with enough in it that goes off for one good round to count for a lot. */
-export const SWELL: Record<"walker" | "runner" | "bomber" | "surge" | "gap" | "cap", [number, number, number]> = { walker: [12, 104, 104], runner: [4, 28, 28], bomber: [1, 15, 15], surge: [12, 55, 55], gap: [14, 11, 11], cap: [150, 150, 150] };
+export const SWELL: Record<"walker" | "runner" | "bomber" | "surge" | "gap" | "cap", [number, number, number]> = { walker: [6, 104, 104], runner: [1, 28, 28], bomber: [0, 15, 15], surge: [6, 55, 55], gap: [14, 11, 11], cap: [150, 150, 150] };
 /** What wave `n` is for a crew of this many, counting from 1. Past the plateau every wave is the same one. Everybody past the first brings more of them, and brings them closer together. */
-export function waveOf(n: number, crew = 1): Wave {
-  const { quick, plateau } = DIRECTOR, pace = Math.min(1, (n - 1) / (quick - 1)), late = THREE.MathUtils.clamp((n - quick) / (plateau - quick), 0, 1), more = 1 + 0.6 * (crew - 1), of = (k: number) => Math.round(k * more), at = (k: keyof typeof SWELL) => { const [a, b, c] = SWELL[k]; return n < quick ? mix(a, b, pace) : mix(b, c, late); };
-  const titan = n < 5 ? 0 : n < quick ? 1 : 2, behemoth = n >= plateau || (n >= 8 && n % 3 === 2) ? 1 : 0;
-  return { n, pace, surge: of(at("surge")), gap: at("gap") / (1 + 0.15 * (crew - 1)), rest: LULL, cap: at("cap"), pack: { walker: of(at("walker")), runner: n < 2 ? 0 : of(at("runner")), bomber: n < 2 ? 0 : of(at("bomber")), titan: of(titan), behemoth } };
+/** How far up they go against each place before the castle, of all that a castle gets: as far as a perfect shot who never builds still holds there. */
+const HOLDS = [0.9, 0.7, 0.9] as const;
+/** The most giants standing at once before there's a castle to hold them off from. */
+const FEW = 2;
+export function waveOf(n: number, crew = 1, stage: number = HOLDS.length): Wave {
+  const { quick, plateau } = DIRECTOR, pace = Math.min(HOLDS[stage] ?? 1, (n - 1) / (quick - 1)), late = THREE.MathUtils.clamp((n - quick) / (plateau - quick), 0, 1), more = 1 + 0.6 * (crew - 1), of = (k: number) => Math.round(k * more), at = (k: keyof typeof SWELL) => { const [a, b, c] = SWELL[k]; return pace < 1 ? mix(a, b, pace) : mix(b, c, late); };
+  const titan = n < 8 ? 0 : pace < 1 ? 1 : 2, behemoth = (pace === 1 && n >= plateau) || (n >= 14 && n % 3 === 2) ? 1 : 0;
+  return { n, pace, surge: of(at("surge")), gap: at("gap") / (1 + 0.15 * (crew - 1)), rest: LULL, cap: at("cap"), pack: { walker: of(at("walker")), runner: n < 3 ? 0 : of(at("runner")), bomber: n < 4 ? 0 : of(at("bomber")), titan: of(titan), behemoth } };
 }
 /** Who comes in a wave, in the order they come: the kinds dealt out evenly, then shuffled a little so no two waves are alike. */
 export function lineup(w: Wave, roll: () => number): ZombieKind[] {
@@ -242,18 +250,29 @@ export class Horde implements Cast {
   readonly bots: Bot[] = []; readonly wards: Defenses;
   /** the wave that's on, or the last one that was */ wave = 0; phase: Phase = { at: "rest", left: DIRECTOR.first }; /** seconds anybody has been standing */ clock = 0;
   /** how many have died, and the most there have been at once */ killed = 0; most = 0;
-  readonly climbs: Climbs; readonly wits = new Wits(() => this.stage);
-  private minds = new Map<Bot, Mind>(); private flow: Flow; /** the way to the foot of any wall worth piling against, for those who go for one */ private walls: Flow; private core: THREE.Vector3; private frame = 0; private row: Bot[] = []; private giants: Giants; private now = 0; private blasts: { at: THREE.Vector3; breed: Breed; by: Bot; t: number }[] = [];
+  climbs: Climbs; wits = new Wits(() => this.stage);
+  private minds = new Map<Bot, Mind>(); private flow: Flow; /** the way to the foot of any wall worth piling against, for those who go for one */ private walls: Flow; private readonly core = new THREE.Vector3(); private frame = 0; private row: Bot[] = []; private giants: Giants; private now = 0; private blasts: { at: THREE.Vector3; breed: Breed; by: Bot; t: number }[] = [];
   /** which way of getting about the next zombie is given. Whoever teaches them another sets this, from how far along the run is */ gait: (kind: ZombieKind, h: Horde) => keyof typeof MOVES = () => "walk";
   /** @param draws somebody is looking, so bodies are posed and lie where they fall */
-  constructor(readonly base: Base, private world: Collision, readonly nav: Nav, private people: () => readonly Person[], makeRig: () => Rig, private hooks: HordeHooks = QUIET, private roll: () => number = Math.random, private draws = true) {
-    this.wards = new Defenses(base.wards, world, (i, w, was) => this.hooks.ward(i, w, was)); this.wards.keen = () => this.wits.keen; const toll = (x: number, z: number) => this.wards.toll(x, z) * this.wits.toll(x, z); this.flow = new Flow(nav, toll); this.walls = new Flow(nav, toll); this.climbs = new Climbs(world, nav, this.wards, base.gates.map(vec), () => this.stage, (i, at) => this.hooks.heaped(i, at)); this.core = vec(base.core);
-    this.giants = new Giants({ base, wards: this.wards, world, roll: () => this.roll(), bots: this.bots, people: () => this.standing(), shove: (z, x, y) => { const m = this.minds.get(z); if (m) this.nudge(z, m, x, y); }, crush: (z, at, by, weapon) => this.slay(z, at, new THREE.Vector3(0, -1, 0), by, weapon), mauled: (z, p, h, dead) => this.hooks.mauled(z, p, h, dead) });
+  constructor(public base: Base, private world: Collision, public nav: Nav, private people: () => readonly Person[], makeRig: () => Rig, private hooks: HordeHooks = QUIET, private roll: () => number = Math.random, private draws = true) {
+    this.wards = new Defenses(base.wards, world, (i, w, was) => this.hooks.ward(i, w, was)); this.wards.keen = () => this.wits.keen; const routes = this.chart(); this.flow = routes.flow; this.walls = routes.walls; this.climbs = routes.climbs;
+    this.giants = new Giants({ base: () => this.base, wards: this.wards, world, roll: () => this.roll(), bots: this.bots, people: () => this.standing(), shove: (z, x, y) => { const m = this.minds.get(z); if (m) this.nudge(z, m, x, y); }, crush: (z, at, by, weapon) => this.slay(z, at, new THREE.Vector3(0, -1, 0), by, weapon), mauled: (z, p, h, dead) => this.hooks.mauled(z, p, h, dead) });
     for (let i = 0; i < DIRECTOR.pool; i++) { const b = new Bot(200 + i, BREEDS.walker.name, 1, makeRig()); turn(b, "walker"); ground(b, world); this.bots.push(b); }
   }
   get enemies() { return this.bots; }
+  /** The ways round the place as it stands. */
+  private chart() {
+    const { nav, wards, base } = this, toll = (x: number, z: number) => wards.toll(x, z) * this.wits.toll(x, z); this.core.set(...base.core);
+    return { flow: new Flow(nav, toll), walls: new Flow(nav, toll), climbs: new Climbs(this.world, nav, wards, base.gates.map(vec), () => this.stage, (i, at) => this.hooks.heaped(i, at)) };
+  }
+  /** Whether the place can change under everybody's feet: the wave is dealt with and nothing is still going off. */
+  get calm() { return this.phase.at === "rest" && !this.blasts.length && !this.coming.length && this.bots.every((z) => !z.alive || (!!standOf(z) && standOf(z)!.act?.kind !== "hold")); }
+  /** The place has become `base`, and its walls are in the world and its defences laid out already. Whoever lay dead is gone, and nobody comes for a moment yet. */
+  resite(base: Base, nav: Nav) {
+    this.base = base; this.nav = nav; /* the ways in are others now */ this.wits = new Wits(() => this.stage); Object.assign(this, this.chart()); this.row.length = 0; /* a giant outside stays, and finds where the walls are now */ for (const z of this.bots) { const m = this.minds.get(z); if (m?.breed.giant) this.giants.turn(z, m.breed); else { this.minds.delete(z); z.rig.setVisible(false); } } if (this.phase.at === "rest") this.phase.left = Math.max(this.phase.left, SETTLE);
+  }
   /** How far along the run is, 0 to 1: what the waves are paced by, and what a table of behaviour can go by. */
-  get stage() { return waveOf(Math.max(1, this.wave)).pace; }
+  get stage() { return waveOf(Math.max(1, this.wave), 1, this.base.stage).pace; }
   /** What the big ones have in hand that could come down on somebody: where, how near is too near, and seconds until it does. */
   perils() { return this.giants.perils(); }
   /** Everybody still on their feet. */
@@ -281,7 +300,7 @@ export class Horde implements Cast {
   private show(dt: number) { for (const z of this.bots) { if (z.alive) animate(z, dt, this.hooks.step); else if (z.rig.root.visible) collapse(z, dt, this.world); } }
   /** Brings the waves on. */
   /** the wave that's on, for as many of you as there were when it began */ private on = waveOf(1);
-  private next() { this.on = waveOf(++this.wave, Math.max(1, this.people().length)); this.phase = { at: "wave", queue: lineup(this.on, this.roll), next: 0, age: 0 }; this.hooks.wave(this.wave); }
+  private next() { this.on = waveOf(++this.wave, Math.max(1, this.people().length), this.base.stage); this.phase = { at: "wave", queue: lineup(this.on, this.roll), next: 0, age: 0 }; this.hooks.wave(this.wave); }
   private direct(dt: number) {
     for (const up of this.coming.splice(0, AT_ONCE)) up();
     const p = this.phase; let alive = this.coming.length, big = 0; for (const z of this.bots) if (z.alive) { if (standOf(z)) big++; else alive++; }
@@ -298,13 +317,13 @@ export class Horde implements Cast {
   /** Brings up a lot of them together, in a crowd at one of the places they come from. */
   private surge(kinds: readonly ZombieKind[]) {
     const gates = this.base.gates, [x, y, z] = gates[Math.floor(this.roll() * gates.length)]!, wide = 1 + Math.sqrt(kinds.length) * TIGHT, slow = Math.min(...kinds.map((k) => BREEDS[k]).filter((b) => !b.spots).map((b) => mix(...b.speed, this.on.pace)));
-    for (const kind of kinds) this.coming.push(() => { if (BREEDS[kind].giant) { if (this.bots.reduce((n, b) => n + +(b.alive && !!standOf(b)), 0) < DIRECTOR.giants) this.raise(kind); return; } const a = this.roll() * Math.PI * 2, d = wide * Math.sqrt(this.roll()), b = this.raise(kind, this.nav.footing(P.set(x + Math.cos(a) * d * 1.5, y, z + Math.sin(a) * d), 8)); if (!b) return; const m = this.minds.get(b)!; m.rise = RISE * (1 + this.roll()); if (Number.isFinite(slow)) m.march = Math.min(m.speed, slow * (0.96 + 0.14 * this.roll())); });
+    for (const kind of kinds) this.coming.push(() => { if (BREEDS[kind].giant) { if (this.bots.reduce((n, b) => n + +(b.alive && !!standOf(b)), 0) < (this.base.stage < HOLDS.length ? FEW : DIRECTOR.giants)) this.raise(kind); return; } const a = this.roll() * Math.PI * 2, d = wide * Math.sqrt(this.roll()), b = this.raise(kind, this.nav.footing(P.set(x + Math.cos(a) * d * 1.5, y, z + Math.sin(a) * d), 8)); if (!b) return; const m = this.minds.get(b)!; m.rise = RISE * (1 + this.roll()); if (Number.isFinite(slow)) m.march = Math.min(m.speed, slow * (0.96 + 0.14 * this.roll())); });
   }
   /** Stands one of a kind up, out at one of the places they come from or at `where`. Null when every body is in use. */
   raise(kind: ZombieKind, where?: THREE.Vector3) {
     // whoever has been dead longest gets up again, so bodies lie where they fell for as long as they can
     let z: Bot | null = null, since = Infinity; for (const b of this.bots) { const m = this.minds.get(b); if (b.alive || (m && (!m.done || (m.breed.giant && this.now < m.fell)))) continue; const t = m?.fell ?? -1; if (t < since) { since = t; z = b; } } if (!z) return null;
-    turn(z, kind); const breed = BREEDS[kind], g = this.base.gates[Math.floor(this.roll() * this.base.gates.length)]!, at = (where && breed.giant ? this.giants.join(z, breed, where.clone()) : where?.clone()) ?? (breed.giant ? this.giants.place(z, breed) : null) ?? this.nav.footing(new THREE.Vector3(g[0] + (this.roll() - 0.5) * 5, g[1], g[2] + (this.roll() - 0.5) * 5), 8), w = waveOf(this.wave);
+    turn(z, kind); const breed = BREEDS[kind], g = this.base.gates[Math.floor(this.roll() * this.base.gates.length)]!, at = (where && breed.giant ? this.giants.join(z, breed, where.clone()) : where?.clone()) ?? (breed.giant ? this.giants.place(z, breed) : null) ?? this.nav.footing(new THREE.Vector3(g[0] + (this.roll() - 0.5) * 5, g[1], g[2] + (this.roll() - 0.5) * 5), 8), w = waveOf(this.wave, 1, this.base.stage);
     z.life++; z.alive = true; z.hp = breed.hp; z.pos.copy(at); z.vel.set(0, 0, 0); z.yaw = Math.atan2(-(this.base.core[0] - at.x), -(this.base.core[2] - at.z)); z.flinch = z.recoil = z.aim = z.crouch = 0; this.climbs.forget(z); z.credit.settle(z, z); z.wound = null;
     const speed = mix(breed.speed[0], breed.speed[1], w.pace) * (0.92 + 0.16 * this.roll()); this.minds.set(z, { kind, breed, speed, to: at.clone(), look: 0, made: -1, far: this.flow.left(this.nav.at(at.x, at.y, at.z)), floor: at.y, rise: where ? 0 : breed.giant?.rise ?? RISE, risen: breed.giant?.rise ?? RISE, march: speed, prey: null, swing: 0, fuse: -1, dazed: 0, fell: 0, done: false, lane: (this.roll() - 0.5) * 1.4 * this.wits.spread, move: this.gait(kind, this), stuck: 0, last: at.clone(), idle: 0, careful: 0, steps: false });
     if (!this.row.includes(z)) this.row.push(z); this.hooks.came(z, kind); if (this.draws) { z.rig.setVisible(true); animate(z, Infinity, () => {}); } return z;

@@ -107,7 +107,7 @@ describe("in the way of the rest", () => {
 
 describe("in a room", () => {
   const start = async (n: number) => {
-    const ground: Ground = { def: await loadMap("drawbridge"), collision: f.world, nav: f.nav, soldier }, room = new Room("t", ground, "normal", "live", async () => ground), people = Array.from({ length: n }, (_, i) => { const got: Down[] = [], g = room.join(`p${i}`, (m) => got.push(m)); return { g, got, of: <T extends Down["t"]>(t: T) => got.filter((m): m is Extract<Down, { t: T }> => m.t === t) }; });
+    const camp = await field("drawbridge-camp"), ground: Ground = { def: await loadMap("drawbridge-camp"), collision: camp.world, nav: camp.nav, soldier }, room = new Room("t", ground, "normal", "live", async () => ground), people = Array.from({ length: n }, (_, i) => { const got: Down[] = [], g = room.join(`p${i}`, (m) => got.push(m)); return { g, got, of: <T extends Down["t"]>(t: T) => got.filter((m): m is Extract<Down, { t: T }> => m.t === t) }; });
     room.hear(people[0]!.g, { t: "rules", p: { game: "zombies", map: "drawbridge" } }); room.hear(people[0]!.g, { t: "start" }); for (const p of people) room.hear(p.g, { t: "spawn", p: [0, 0, 21] }); room.horde!.phase = { at: "rest", left: 1e6 };
     const wait = (s: number, until = () => false) => { for (let i = 0; i < s * TICKS; i++) { for (const g of room.people) g.heard = room.now; room.tick(1 / TICKS); if (until()) return; } }, b = room.horde!.raise("behemoth", V(0, 0, -15))!; b.yaw = 0; standOf(b)!.cool = standOf(b)!.clutch = 1e9; wait(0.2);
     /** What a screen sends: where the round went in and, since only it sees the limbs, which part that is. */

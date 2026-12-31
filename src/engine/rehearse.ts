@@ -18,8 +18,8 @@ const channel = new MessageChannel(), waiting: (() => void)[] = []; channel.port
 /** Lets the page get on. Unlike a timer it comes straight back, also in a tab nobody is looking at. */
 const breathe = () => new Promise<void>((r) => { waiting.push(r); channel.port2.postMessage(0); });
 const nap = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-/** Call it between pieces of work: it lets the page get on whenever a turn is over. */
-export function turns(ms = TURN) { let from = performance.now(); return async () => { if (performance.now() - from < ms) return; await breathe(); from = performance.now(); }; }
+/** Call it between pieces of work: it lets the page get on whenever a turn is over. `rest` is what it waits for then. */
+export function turns(ms = TURN, rest = breathe) { let from = performance.now(); return async () => { if (performance.now() - from < ms) return; await rest(); from = performance.now(); }; }
 
 /** Tells apart what takes a shader, or a set-up on the card, of its own. */
 const kind = (camera: THREE.Camera, scene: THREE.Object3D | null, geometry: THREE.BufferGeometry, material: THREE.Material, o: THREE.InstancedMesh & THREE.SkinnedMesh) => [material.uuid, material.side, scene?.uuid, camera.layers.mask, o.isInstancedMesh && !!o.instanceColor, o.isInstancedMesh, o.isSkinnedMesh, Object.entries(geometry.attributes).map(([n, a]) => n + a.itemSize), geometry.morphAttributes.position?.length].join();

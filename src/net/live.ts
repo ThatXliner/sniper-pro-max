@@ -66,6 +66,7 @@ export class Live implements Cast {
   /** what a ranked match did to your rating, once it has */ rated: Extract<Down, { t: "rated" }> | null = null;
   private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private born = 0; private said = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
   /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
+  /** the map a run is about to go to, and the last one that's ready on this screen */ grows: string | null = null; built: string | null = null;
   /** how you were when you left the zombies run you're back in */ as: { out: boolean; hp: number } | null = null;
   /** the map the room is on, and a public room's number, "" for any other */ map = ""; room = "";
   /** how a public room's vote stands, between matches, and your own say in it */ poll: Poll | null = null; thumbs: { rate: Thumb; picks: Record<string, Thumb> } = { rate: 0, picks: {} }; /** the break or the vote moved on */ onPoll: (() => void) | null = null;
@@ -95,7 +96,7 @@ export class Live implements Cast {
   }
   /** A welcome: the first one when you arrive, and for a private room another each time its match starts. */
   private begin(m: Extract<Down, { t: "welcome" }>) {
-    if (this.stage) this.leaveStage(); this.map = m.map; this.room = m.room ?? ""; this.vote(m.poll ?? null);
+    if (this.stage) this.leaveStage(); this.map = m.map; this.grows = this.built = null; this.room = m.room ?? ""; this.vote(m.poll ?? null);
     this.side = m.team; this.roster = m.seats; this.clouds = m.smoke; this.walls = m.walls; this.panes = m.panes; this.next = m.rest ? performance.now() + m.rest * 1000 : 0; this.snaps = []; this.early = []; this.ahead = -Infinity; this.score = [0, 0]; this.clock = 0; this.run = this.ended = null; this.as = m.as ?? null;
     if (m.priv) { this.rules = m.priv.rules; this.owner = m.priv.owner; this.lobby = m.priv.lobby; this.ready = m.priv.ready; }
   }
@@ -142,6 +143,7 @@ export class Live implements Cast {
     if (m.t === "poll") { this.next = performance.now() + m.rest * 1000; this.vote(m.poll); this.onPoll?.(); return; }
     if (m.t === "welcome") { this.begin(m); this.onRoom?.(); this.onPoll?.(); return; }
     if (m.t === "rules") { this.rules = m.rules; this.owner = m.owner; this.ready = m.ready; this.onRoom?.(); return; }
+    if (m.t === "grow") { this.grows = m.map; return; } if (m.t === "site") { this.map = m.map; this.grows = null; return; }
     if (m.t === "lobby") { this.lobby = true; this.next = 0; const s = this.stage; if (s) s.lobby(); this.onRoom?.(); return; }
     if (m.t === "seats" && !this.stage) { this.roster = m.seats; this.onRoom?.(); return; }
     const s = this.stage; if (!s) { this.early.push(m); if (this.early.length > 400) this.early.shift(); return; }
@@ -233,6 +235,8 @@ export class Live implements Cast {
   lift(on: boolean) { this.send({ t: "lift", on }); }
   build(i: number, level: number, what: Job["what"]) { this.send({ t: "build", i, level, what }); }
   sit(i: number, on: boolean) { this.send({ t: "sit", i, on }); }
+  /** The place the run goes to next is ready here. */
+  raised(map: string) { this.built = map; this.send({ t: "raised", map }); }
   bench(i: number) { this.send({ t: "bench", i }); }
   callDown(p: THREE.Vector3) { this.send({ t: "call", p: [r2(p.x), r2(p.y), r2(p.z)] }); }
   /** Gives up this life for a new one. */
