@@ -1,9 +1,9 @@
 """Cuts the music (public/audio/music_*.webm) out of the tracks pinned in music.json. Which track plays where is src/engine/music.ts.
 Run: uv run --with numpy python tools/audio/music.py [names]
 Each track is downloaded once into assets-src/music and checked against its sha256 (filled in on the first fetch).
-Every file is cut the same way: leading silence off, anything past a track's `end` (seconds, for a live recording's applause) dropped, anything past CAP ended at its quietest moment with a fade, one gain to TARGET, and a limiter only when that gain would push the true peak over CEIL."""
+Every file is cut the same way: leading silence off, anything past a track's `end` (seconds, for a live recording's applause) dropped, whole pieces kept (no length cap), a short fade at the end, one gain to TARGET, and a limiter only when that gain would push the true peak over CEIL."""
 import subprocess, os, sys, json, hashlib, urllib.request, numpy as np
-SR = 48000; RAW = "assets-src/music/"; OUT = "public/audio/"; TARGET = -20.0; CEIL = -1.5; CAP = 200; FADE = 3.0; KBPS = 96
+SR = 48000; RAW = "assets-src/music/"; OUT = "public/audio/"; TARGET = -20.0; CEIL = -1.5; KBPS = 96
 MANIFEST = os.path.join(os.path.dirname(__file__), "music.json")
 os.makedirs(RAW, exist_ok=True); man = json.load(open(MANIFEST)); only = sys.argv[1:]
 
@@ -35,13 +35,7 @@ def rms(x, w):
 def cut(x):
     level = rms(x, SR // 5); loud = np.flatnonzero(level > -50)
     a = max(0, int(loud[0]) - SR // 20) if len(loud) else 0; x = x[a:]
-    if len(x) > (CAP + 20) * SR:
-        # end at the quietest second in the forty before the cap
-        hop = SR // 2; lo, hi = (CAP - 40) * SR, CAP * SR; level = rms(x[:hi + SR], SR)
-        at = lo + int(np.argmin(level[lo:hi:hop])) * hop; x = x[:at].copy()
-        x[-int(FADE * SR):] *= np.cos(np.linspace(0, np.pi / 2, int(FADE * SR)))[:, None] ** 2
-    else:
-        x = x.copy(); x[-SR // 2:] *= np.linspace(1, 0, SR // 2)[:, None]
+    x = x.copy(); x[-SR // 2:] *= np.linspace(1, 0, SR // 2)[:, None]
     x[:SR // 50] *= np.linspace(0, 1, SR // 50)[:, None]; return x
 
 def level(x):
