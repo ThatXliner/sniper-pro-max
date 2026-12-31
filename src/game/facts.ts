@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import { segSeg } from "./actor";
 import { MOUNTED } from "./config";
-import { ARM, BENCH, BENCH_REST, CALLED, GRADES, MEDBAY, MOUNT, STRIKE, WORKS, isRuin, isWall, pivotOf, reaching, type WorkKind, type Works } from "./works";
+import { ARM, BENCH, BENCH_REST, CALLED, GRADES, GRENADE_TURRET, MEDBAY, MOUNT, STRIKE, TRENCH_BUCKET, WORKS, isRuin, isWall, pivotOf, reaching, type WorkKind, type Works } from "./works";
 
 /** One line of what something does at a step. `now` is null for what only the next step has, and `next` where it stays as it is. */
 export interface Fact { name: string; now: string | null; next: string | null }
@@ -15,6 +15,8 @@ const ABOUT: Record<WorkKind, string> = {
   stone: "Part of your wall. If it breaks, they come in through the hole.",
   sentry: "Shoots whatever is nearest by itself. You can also climb on and fire it yourself, and it does more that way.",
   gun: "Climb on and fire it yourself. It never runs out, but it has to cool down.",
+  bucket: "Dumps a bucket of water on the small zombies below this wall, making them stop for a moment.",
+  grenade: "Lobs grenades at zombies it can see. Each blast catches the crowd around it.",
   bench: "Tap it to fill your ammo and grenades. Once it's upgraded, your rounds also hit harder for a while after you've used it.",
   horn: "Blow it when you're ready and the next wave comes early.",
   armory: "The one place to change what you carry. It sells guns and attachments, and can make your guns hit harder for good.",
@@ -34,6 +36,8 @@ function does(kind: WorkKind, l: number): [string, string][] {
     out.push(["Damage a second", n((MOUNTED.damage.torso * m.damage) / m.cycle)], ["Fires for", `${n(m.heat)} s`], ["Cools down in", `${n(m.cool)} s`]);
     if (m.auto) out.push(["Unmanned damage a second", n(m.auto.damage * m.auto.rate)], ["Unmanned reach", `${m.auto.reach} m`]);
   }
+  if (kind === "bucket") out.push(["Splash radius", `${n(TRENCH_BUCKET.radius)} m`], ["Stalls for", `${n(TRENCH_BUCKET.daze)} s`], ["Refills in", `${TRENCH_BUCKET.rest} s`]);
+  if (kind === "grenade") out.push(["Blast radius", `${GRENADE_TURRET.radius} m`], ["Reach", `${GRENADE_TURRET.reach} m`], ["Reloads in", `${n(1 / GRENADE_TURRET.rate)} s`]);
   if (kind === "bench") { const b = BENCH[k]!; if (b.secs) out.push(["Your damage", `${n(b.times)}x`], ["Lasts", `${b.secs} s`]); out.push(["Ready again in", `${BENCH_REST} s`]); }
   if (kind === "horn") out.push(["Money from that wave", `+${Math.round((CALLED - 1) * 100)}%`]);
   if (kind === "armory") out.push(["Best your guns get", `${n(GRADES[l]!.times)}x damage`]);

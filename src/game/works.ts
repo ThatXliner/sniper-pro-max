@@ -26,6 +26,8 @@ export const WORKS: Record<WorkKind, Work> = {
     { name: "Heavy mounted gun", price: 1000, hp: 1700, gain: "Hits harder, runs cooler" },
     { name: "Automated heavy gun", price: 2400, hp: 1700, gain: "Covers you while the seat is empty" },
   ] },
+  bucket: { size: [0.65, 2.4], tiers: [{ name: "Trench bucket", price: 650, hp: 850, gain: "Drenches and stalls zombies below the wall" }] },
+  grenade: { size: [0.65, 2.4], tiers: [{ name: "Grenade turret", price: 1400, hp: 1100, gain: "Lobs grenades into groups" }] },
   bench: { size: [0.9, 1.2], tiers: [{ name: "Ammo bench", price: 150, hp: 500, gain: "Full magazine, grenades and power" }, { name: "Hot loads", price: 450, hp: 800, gain: "Your rounds hit harder for a while" }, { name: "Powder store", price: 1000, hp: 1300, gain: "Harder still, and for longer" }] },
   horn: { size: [0.6, 1.6], tiers: [{ name: "Goat horn", price: 250, hp: 500, gain: "Call the next wave early. It pays 15% more" }] },
   armory: { size: [1.1, 2], tiers: [{ name: "Armory", price: 500, after: 5, hp: 700, gain: "Buy guns and attachments, and make your guns hit harder" }, { name: "Gunsmith", price: 1200, hp: 1100, gain: "Your guns can be made to hit harder still" }, { name: "Master gunsmith", price: 2500, hp: 1600, gain: "The best your guns can get" }] },
@@ -98,6 +100,8 @@ export const REACH = 3.2;
 const LOOSE = 2.5;
 /** What a turret that looks after itself does at each step: damage a round, rounds a second, metres it reaches. */
 export const SENTRY = [{ damage: 24, rate: 1.8, reach: 38 }, { damage: 24, rate: 2.1, reach: 42 }, { damage: 24, rate: 2.4, reach: 46 }] as const;
+export const GRENADE_TURRET = { damage: 145, rate: 1 / 4.8, reach: 54, radius: 4, travel: 0.65 };
+export const TRENCH_BUCKET = { radius: 3.8, rest: 11, daze: 2.6 };
 /** The height its barrels are at, and a mounted gun's, and how high whoever fires one stands. */
 export const HEIGHT = { sentry: 2.4, gun: 2.35 };
 const SKY = new THREE.Vector3(0, 1, 0);
@@ -140,7 +144,8 @@ export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: num
 export interface WorksNow { /** the map it stands on, whose spots these are */ site: string; money: number; levels: number[]; /** plot, then who's on it */ seats: [number, number][]; /** seconds until another strike, or 0 */ rest: number; /** plot, then what it's shooting at */ aims: [number, number][]; /** who, then seconds their rounds stay hot, and at which step of a bench */ hot: [number, number, number][]; /** who, then how hard their guns have been made to hit, and the guns and attachments they've bought */ gear: [number, number, string[]][] }
 /** What stands and what's in the pot, to be put back another day: each thing by its spot, how far up it is and the share of its health it has. */
 export interface Kept { money: number; built: [id: string, level: number, share: number][]; gear?: WorksNow["gear"] }
-export type WorkEvent = { e: "built" | "upgraded" | "repaired" | "bench" | "horn"; i: number; by: number } | { e: "strike"; at: THREE.Vector3; by: number } | { e: "shell"; at: THREE.Vector3; by: number };
+export type DefenseEffect = "drench" | "lob" | "impact";
+export type WorkEvent = { e: "built" | "upgraded" | "repaired" | "bench" | "horn"; i: number; by: number } | { e: "strike"; at: THREE.Vector3; by: number } | { e: "shell"; at: THREE.Vector3; by: number } | { e: "defense"; kind: DefenseEffect; i: number; at: THREE.Vector3; by: number };
 /** Somebody who can build, sit and call. */
 export interface Hand { id: number; pos: THREE.Vector3; up: boolean; actor: Actor }
 
@@ -177,9 +182,10 @@ export function shellsOf(at: THREE.Vector3, level: number): THREE.Vector3[] {
 /** The money, what's been built with it and what that does. It runs beside a `Horde` on whichever side owns the run, and only keeps `now` up to date anywhere else. */
 export class Works {
   money = POT; readonly plots: Plot[]; readonly levels: number[]; readonly seats = new Map<number, number>(); /** what each turret is shooting at, by plot */ readonly aims = new Map<number, number>(); /** whose rounds are hot, for how much longer and from which step */ readonly hot = new Map<number, { left: number; level: number }>(); rest = 0;
-  /** seconds until each may use a bench again */ private benched = new Map<number, number>(); private falling: { at: THREE.Vector3; t: number; by: Actor }[] = []; private guns = new Map<number, { from: THREE.Vector3; z: Bot | null; look: number; cool: number }>();
+  /** seconds until each may use a bench again */ private benched = new Map<number, number>(); private falling: { at: THREE.Vector3; t: number; by: Actor; grenade?: number }[] = []; private guns = new Map<number, { from: THREE.Vector3; z: Bot | null; look: number; cool: number }>();
   /** what each has bought at the armory */ readonly gear = new Map<number, { grade: number; bought: Set<string> }>(); /** waves dealt with, where the run is owned somewhere else */ past = 0;
   /** who a turret's kills are down to */ private crew: Actor; private flag = -1; private ruined: [ruin: Ruin, plot: number][] = [];
+  private weapons: number[] = []; private radios: number[] = [];
   constructor(private base: Base, readonly wards: Defenses, private horde: Horde | null = null, private tell: (e: WorkEvent) => void = () => {}, /** makes good the ground a strike is called on */ private roof: (p: THREE.Vector3) => THREE.Vector3 = (p) => p) {
     this.plots = []; this.levels = []; this.lay(base);
     this.crew = { id: 190, name: "Turret", team: 0, human: false, alive: true, life: 0, kills: 0, deaths: 0, heads: 0, assists: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), hurt: () => false, trace: () => null, head: (o: THREE.Vector3) => o.set(0, -99, 0), chest: (o: THREE.Vector3) => o.set(0, -99, 0) } as unknown as Actor;
@@ -188,7 +194,12 @@ export class Works {
   private lay(base: Base) {
     const { wards } = this; this.base = base; this.plots.splice(0, Infinity, ...plotsOf(base)); this.levels.splice(0, Infinity, ...this.plots.map((p) => (p.kind === "flag" ? base.step : isWall(p.kind) || (isRuin(p.kind) && base.ruins.includes(p.kind)) ? 1 : 0)));
     wards.strip(); for (const f of base.fixtures) { const [wide, tall] = WORKS[f.kind].size; wards.add({ id: f.id, name: f.name, at: f.at, yaw: f.yaw, wide, tall, hp: WORKS[f.kind].tiers[0]!.hp }, f.kind === "flag" || isRuin(f.kind)); } this.flag = this.plots.findIndex((p) => p.kind === "flag"); this.ruined = this.plots.flatMap(({ kind }, i): [Ruin, number][] => (isRuin(kind) ? [[kind, i]] : []));
-    this.levels.forEach((l, i) => { if (l) { const { hp } = this.tier(i)!; wards.build(i, hp); wards.set(i, hp); } });
+    this.weapons = []; this.radios = [];
+    this.plots.forEach(({ kind }, i) => {
+      if (kind === "gun" || kind === "sentry" || kind === "bucket" || kind === "grenade") this.weapons.push(i);
+      else if (kind === "radio") this.radios.push(i);
+      if (this.levels[i]) { const { hp } = this.tier(i)!; wards.build(i, hp); wards.set(i, hp); }
+    });
   }
   /** The map this stands on, and the one that takes its place as soon as it's quiet, if the flag has gone up for one or a ruin has been paid for. */
   get site() { return this.base.map; }
@@ -279,7 +290,7 @@ export class Works {
     this.plots.forEach((q, i) => { if (q.kind !== "medbay" || !this.works(i)) return; const m = MEDBAY[this.levels[i]! - 1]!; best = Math.max(best, q.at.distanceTo(p) < m.reach ? m.rate : m.all); }); return best;
   }
   /** The best radio that's up: 0 with none. */
-  get radio() { let best = 0; this.plots.forEach((p, i) => { if (p.kind === "radio" && this.works(i)) best = Math.max(best, this.levels[i]!); }); return best; }
+  get radio() { let best = 0; for (const i of this.radios) if (this.works(i)) best = Math.max(best, this.levels[i]!); return best; }
   /** Calls a strike down on `at`, if there's a radio, it's time for another, and that's not too far off. */
   call(at: THREE.Vector3, by: Actor) {
     const level = this.radio; if (!level || this.rest > 0 || at.distanceTo(by.pos) > STRIKE_REACH) return false; this.rest = STRIKE[level - 1]!.rest; const spot = this.roof(at.clone());
@@ -294,28 +305,65 @@ export class Works {
     for (const [id, t] of this.benched) if (t <= dt) this.benched.delete(id); else this.benched.set(id, t - dt);
     for (const [id, h] of this.hot) if ((h.left -= dt) <= 0) this.hot.delete(id);
     for (const [i, id] of this.seats) { const h = hands.find((x) => x.id === id); if (!h?.up || !this.works(i) || h.pos.distanceTo(this.plots[i]!.at) > REACH + LOOSE) this.seats.delete(i); }
-    const level = this.radio || 1, s = STRIKE[level - 1]!;
-    for (let k = this.falling.length - 1; k >= 0; k--) { const f = this.falling[k]!; if ((f.t -= dt) > 0) continue; this.falling.splice(k, 1); this.tell({ e: "shell", at: f.at, by: f.by.id }); this.horde?.blast(V.copy(f.at).setY(f.at.y + 1.2).clone(), s.radius, s.damage, f.by, 0, undefined, "Orbital strike"); }
-    if (this.horde) this.plots.forEach((p, i) => {
-      if (p.kind !== "sentry" && p.kind !== "gun") return;
-      const auto = MOUNT[p.kind][this.levels[i]! - 1]?.auto;
-      if (auto) this.watch(i, auto, dt, roll);
-    });
+    for (let k = this.falling.length - 1; k >= 0; k--) {
+      const f = this.falling[k]!;
+      if ((f.t -= dt) > 0) continue;
+      this.falling.splice(k, 1);
+      if (f.grenade !== undefined) {
+        this.tell({ e: "defense", kind: "impact", i: f.grenade, at: f.at, by: f.by.id });
+        this.horde?.blast(f.at, GRENADE_TURRET.radius, GRENADE_TURRET.damage, f.by, 0, undefined, "Turret");
+      } else {
+        const s = STRIKE[(this.radio || 1) - 1]!;
+        this.tell({ e: "shell", at: f.at, by: f.by.id });
+        this.horde?.blast(V.copy(f.at).setY(f.at.y + 1.2).clone(), s.radius, s.damage, f.by, 0, undefined, "Orbital strike");
+      }
+    }
+    if (this.horde) for (const i of this.weapons) {
+      const p = this.plots[i]!;
+      const level = this.levels[i]!;
+      if (!level) continue;
+      if (p.kind === "bucket" || p.kind === "grenade") this.watch(i, p.kind === "grenade" ? GRENADE_TURRET : null, dt, roll);
+      else if (p.kind === "sentry" || p.kind === "gun") {
+        const auto = MOUNT[p.kind][level - 1]?.auto;
+        if (auto) this.watch(i, auto, dt, roll);
+      }
+    }
   }
-  /** Rechecks nearby zombies periodically and shoots at the nearest one it can see. */
-  private watch(i: number, s: AutoFire, dt: number, roll: () => number) {
+  /** Runs a defense until it needs to refill, or looks for the next zombie it can reach. */
+  private watch(i: number, s: AutoFire | null, dt: number, roll: () => number) {
     if (!this.works(i) || this.seats.has(i)) { this.aims.delete(i); this.guns.delete(i); return; }
     const h = this.horde!;
     let g = this.guns.get(i);
     if (!g) this.guns.set(i, (g = { from: pivotOf(this.plots[i]!, new THREE.Vector3()), z: null, look: 0, cool: 0 }));
     const { from } = g;
     g.cool = Math.max(g.cool - dt, -dt);
-    if ((g.look -= dt) <= 0 || (g.z && !g.z.alive)) {
+    if (!s) {
+      if (g.cool > 0) return;
+      const at = h.drench(from, TRENCH_BUCKET.radius, TRENCH_BUCKET.daze);
+      g.cool += at ? TRENCH_BUCKET.rest : 0.4;
+      if (at) this.tell({ e: "defense", kind: "drench", i, at, by: this.crew.id });
+      return;
+    }
+    const grenade = s === GRENADE_TURRET;
+    g.look -= dt;
+    if (grenade && g.cool > 0.3) return;
+    if (g.look <= 0 || (g.z && !g.z.alive)) {
       g.look = 0.3 + roll() * 0.1;
       g.z = nearestVisible(h, from, s.reach, g.z);
       if (g.z) this.aims.set(i, g.z.id); else this.aims.delete(i);
     }
-    const z = g.z; if (!z?.alive || g.cool > 0) return; g.cool += 1 / s.rate; const soft = h.mark(from, z, W), at = W.clone(), dir = at.clone().sub(from).normalize();
+    const z = g.z;
+    if (!z?.alive || g.cool > 0) return;
+    if (grenade) {
+      if (z.pos.distanceToSquared(from) >= s.reach ** 2 || !h.sees(from, z)) return;
+      g.cool += 1 / s.rate;
+      const at = z.pos.clone().setY(z.pos.y + 0.55);
+      this.falling.push({ at, t: GRENADE_TURRET.travel, by: this.crew, grenade: i });
+      this.tell({ e: "defense", kind: "lob", i, at, by: this.crew.id });
+      return;
+    }
+    g.cool += 1 / s.rate;
+    const soft = h.mark(from, z, W), at = W.clone(), dir = at.clone().sub(from).normalize();
     if (z.hurt({ zone: soft ? "head" : "torso", part: soft ? "core" : undefined, point: at, dir, damage: s.damage, from: this.crew, weapon: "Turret", distance: at.distanceTo(from), tags: noTags() })) h.dropped(z, at, dir, this.crew, "Turret");
   }
 

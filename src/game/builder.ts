@@ -10,7 +10,7 @@ import { MOUNTED, type Rifle } from "./config";
 import type { Fx } from "./fx";
 import type { Player } from "./player";
 import { Spotting } from "./spotting";
-import { FALL, MOUNT, STRIKE, WORKS, isRuin, isWall, reaching, shellsOf, type Mount, type Works, type WorkEvent, pivotOf } from "./works";
+import { FALL, GRENADE_TURRET, MOUNT, STRIKE, WORKS, isRuin, isWall, reaching, shellsOf, type Mount, type Works, type WorkEvent, pivotOf } from "./works";
 import type { Ward } from "./zombies";
 import { EYE, Worksite, perched } from "./worksite";
 import { closer, faced } from "./facts";
@@ -96,7 +96,7 @@ export class Builder {
     const { works, g } = this, run = g.live?.run; if (run && run !== this.told) { this.told = run; works.past = run.rest > 0 ? run.wave : run.wave - 1; works.adopt(run.works, run.wards); } else if (!g.live) works.step(dt, [{ id: g.self.id, pos: g.player.pos, up: g.self.alive, actor: g.self }]);
     if (this.called && (this.called.left -= dt) <= 0) this.called = null; this.site.mark(this.called?.at ?? null, this.called?.wide);
     if (this.old && --this.old.frames < 0) this.letGo();
-    this.site.update(dt, g.player.pos, (i) => { const id = works.aims.get(i), z = id === undefined ? undefined : g.who(id); if (z) return z.chest(A).clone(); const at = works.seats.get(i); if (at === undefined) return null; if (at === g.self.id) return this.off > 0 ? null : g.player; const b = g.who(at); return b ? { yaw: b.yaw, pitch: b.pitch } : null; });
+    this.site.update(dt, g.player.pos, (i) => { const id = works.aims.get(i), z = id === undefined ? undefined : g.who(id); if (z?.alive) return z.chest(A).clone(); const at = works.seats.get(i); if (at === undefined) return null; if (at === g.self.id) return this.off > 0 ? null : g.player; const b = g.who(at); return b ? { yaw: b.yaw, pitch: b.pitch } : null; });
     // the owner of the run decides what a turret hits; this is only the sight and sound of it
     for (const [i, id] of works.aims) {
       const z = g.who(id), s = works.mount(i)?.auto;
@@ -122,7 +122,31 @@ export class Builder {
     const { audio, fx, self } = this.g, mine = e.by === self.id;
     if (e.e === "strike") { const level = Math.max(1, this.works.radio), last = FALL.first + shellsOf(e.at, level).length * FALL.gap; this.called = { at: e.at.clone(), wide: this.wide, left: last }; audio.play("whistle", { bus: "ui", gain: 0.8 }); this.g.say(mine ? "Strike on its way" : `${this.g.who(e.by)?.name ?? "A friend"} called a strike`); return; }
     if (e.e === "shell") { fx.trail(A.copy(e.at).setY(e.at.y + 130).clone(), e.at.clone(), 0xa8dcff, 0.55, 0.3, false, 9); fx.explode(e.at.clone(), 1.7); const d = e.at.distanceTo(this.g.player.pos); audio.play(d > 45 ? "blast_far" : "blast", { at: e.at, gain: 2.4, rate: 0.82, vary: 0.08 }); this.g.jolt(1.1 * Math.max(0, 1 - d / 70)); return; }
-    const p = this.works.plots[e.i]; if (!p) return; if (e.e === "horn") { audio.play("goat_horn", { at: p.at, gain: 5, vary: 0.02 }); this.site.toot(e.i); this.g.say(mine ? "The next wave is coming" : `${this.g.who(e.by)?.name ?? "A friend"} called the next wave`); return; } if (e.e === "bench") { audio.play("mag_in", { at: p.at, gain: 1.1 }); if (mine) { this.g.refill(); audio.play("ready", { bus: "ui" }); } return; }
+    const p = this.works.plots[e.i]; if (!p) return;
+    if (e.e === "defense") {
+      if (e.kind === "impact") {
+        fx.explode(e.at, 0.7);
+        audio.play(e.at.distanceTo(this.g.player.pos) > 45 ? "blast_far" : "blast", { at: e.at, gain: 1.25 });
+      } else if (e.kind === "lob") {
+        const from = this.site.muzzle(e.i, new THREE.Vector3(), D, 0.85);
+        fx.muzzle(from, D, 0.4);
+        const life = GRENADE_TURRET.travel, vel = A.subVectors(e.at, from).multiplyScalar(1 / life);
+        vel.y += 10 * life;
+        fx.emit({ pos: from, vel, life, color: 0xff9f4a, size: 0.13, drag: 0, grav: 20, glow: 3, stretch: 0.012 });
+        audio.play("shot_burst", { at: from, rate: 0.65, gain: 0.75 });
+      } else {
+        this.site.swing(e.i);
+        const from = pivotOf(p, new THREE.Vector3());
+        for (let j = 0; j < 16; j++) {
+          const vel = A.subVectors(e.at, from).multiplyScalar(0.65).add(B.randomDirection().multiplyScalar(1.8));
+          fx.emit({ pos: from, vel, life: 0.8 + Math.random() * 0.25, color: j % 2 ? 0xd5f4ff : 0x8dcce2, size: 0.07, drag: 0.1, grav: 14, stretch: 0.025 });
+        }
+        fx.splash(e.at, 2.5, 1);
+        audio.play("hit_water", { at: e.at, gain: 1.6, rate: 0.8 });
+      }
+      return;
+    }
+    if (e.e === "horn") { audio.play("goat_horn", { at: p.at, gain: 5, vary: 0.02 }); this.site.swing(e.i); this.g.say(mine ? "The next wave is coming" : `${this.g.who(e.by)?.name ?? "A friend"} called the next wave`); return; } if (e.e === "bench") { audio.play("mag_in", { at: p.at, gain: 1.1 }); if (mine) { this.g.refill(); audio.play("ready", { bus: "ui" }); } return; }
     if (mine) audio.play("coin_spill", { bus: "ui", gain: 0.45 }); for (const k of [0, 0.16, 0.3]) audio.play("hammer_hit", { at: p.at, gain: 1.3, delay: k, vary: 0.1 }); audio.play(p.kind === "barricade" || p.kind === "bench" || p.kind === "armory" || p.kind === "medbay" || p.kind === "horn" || p.kind === "flag" || isRuin(p.kind) || p.kind === "logs" ? "hit_wood" : p.kind === "stone" ? "hit_stone" : "hit_metal", { at: p.at, gain: 1.2, delay: 0.36 });
     if (p.kind === "flag") { /* the server says so before it says how things stand */ const name = WORKS.flag.tiers[this.works.raised - (this.g.live ? 0 : 1)]?.name ?? ""; this.g.say(this.works.grown ? name : `${name} on the way`); audio.play("levelup", { bus: "ui", gain: 0.7 }); }
     if (isRuin(p.kind)) { this.g.say(`${WORKS[p.kind].tiers[0]!.name} on the way`); audio.play("levelup", { bus: "ui", gain: 0.7 }); }

@@ -10,6 +10,7 @@ import type { Standing } from "./glicko";
 import type { Chip } from "../game/wall";
 import type { Rules } from "./rules";
 import { readRun, type Saved } from "../game/runs";
+import type { DefenseEffect } from "../game/works";
 import { isThumb, type Poll, type Thumb } from "./poll";
 
 /** Seats on each side, the score that wins, and how many seconds there are to get it. Bots keep whatever people don't fill, except in a ranked match, which only has the two of you. */
@@ -72,6 +73,7 @@ export type Down =
   /** something was built, mended or used at plot `i`, or a strike was called on `p`, or one shell of it has landed there */
   | /** a run is about to go to this map, so have it ready */ { t: "grow"; map: string } | /** it's there now */ { t: "site"; map: string }
   | { t: "work"; e: "built" | "upgraded" | "repaired" | "bench" | "horn"; i: number; by: number } | { t: "strike"; p: V; by: number } | { t: "shell"; p: V; by: number }
+  | { t: "defense"; kind: DefenseEffect; i: number; p: V; by: number }
   /** somebody went down, was helped up, or bled out */
   | { t: "down"; id: number; by: number; gun: string } | { t: "up"; id: number } | { t: "bled"; id: number }
   /** `w` is the gun's id */

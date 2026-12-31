@@ -7,7 +7,7 @@ import { settledAt } from "../src/game/settle";
 import type { Hit, Person } from "../src/game/actor";
 import { MOUNTED, RIFLES } from "../src/game/config";
 import type { Rig } from "../src/game/rig";
-import { ARMORY_AFTER, GRADES, GUN_PRICE, BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, STRIKE_REACH, WORKS, Works, newOn, payFor, isWall, pivotOf, shellsOf, type WorkEvent } from "../src/game/works";
+import { ARMORY_AFTER, GRADES, GUN_PRICE, BENCH, BENCH_REST, FALL, GRENADE_TURRET, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, STRIKE_REACH, WORKS, Works, newOn, payFor, isWall, pivotOf, shellsOf, type WorkEvent } from "../src/game/works";
 import { HOME, RUINS, siteOf, sitesOf } from "../src/game/bases";
 import { BREATH, BREEDS, Defenses, Horde, STACK, baseOf, waveOf, type HordeHooks } from "../src/game/zombies";
 import { MINE } from "../src/game/runs";
@@ -89,7 +89,7 @@ describe("building", () => {
 describe("machines", () => {
   test("a turret brings down what it can see and pays half for it", () => { const { h, w, up, play } = open(0); up("sentry-yard"); h.raise("walker", h.nav.footing(V(3, 0, 27), 4)); play(6); expect(h.killed).toBe(1); expect(w.money).toBe(payFor("walker", 100, false, true)); });
   test("a castle with everything on it falls if nobody lifts a finger", () => {
-    const { me, h, w, up } = open(0); let hp = 100, t = 0; me.pos.copy(h.nav.footing(V(...base.perch), 3)); me.hurt = (x: Hit) => { hp -= x.damage; return hp <= 0 ? !(me.alive = false) : false; }; base.wards.forEach((q) => up(q.id, 3)); base.fixtures.forEach((q) => { if (q.kind === "sentry" || q.kind === "gun") up(q.id, 3); });
+    const { me, h, w, up } = open(0); let hp = 100, t = 0; me.pos.copy(h.nav.footing(V(...base.perch), 3)); me.hurt = (x: Hit) => { hp -= x.damage; return hp <= 0 ? !(me.alive = false) : false; }; base.wards.forEach((q) => up(q.id, 3)); base.fixtures.forEach((q) => { if (q.kind === "sentry" || q.kind === "gun") up(q.id, 3); else if (q.kind === "bucket" || q.kind === "grenade") up(q.id); });
     h.phase = { at: "rest", left: 1 }; for (; t < 1800 && me.alive; t += STEP) { h.update(STEP); w.step(STEP, [], () => 0.5); } expect(me.alive).toBe(false); expect(h.wave).toBeGreaterThan(3);
   });
   test("a bomber wears down whatever it goes off beside", () => { const { h, up, play } = open(), i = up("bench-yard"), full = h.wards.list[i]!.hp; h.raise("bomber", h.nav.footing(V(-4, 0, 20), 4)); play(10); expect(h.wards.list[i]!.hp).toBeLessThan(full); });
@@ -123,6 +123,42 @@ describe("machines", () => {
     restored.play(4);
     expect(restored.h.killed).toBe(1);
     expect(restored.w.money).toBe(payFor("walker", BREEDS.walker.hp, false, true));
+  });
+  test("a trench bucket only stalls nearby zombies below the wall and needs time to refill", () => {
+    const { h, w, up, play, told } = open(), i = up("bucket-breach");
+    const near = h.nav.footing(V(24.5, 1.9, -2.2), 3), far = h.nav.footing(V(24.5, 0, -10), 3);
+    const caught = h.raise("runner", near)!, clear = h.raise("runner", far)!;
+    w.step(STEP, []);
+    expect(told.filter((e) => e.e === "defense")).toMatchObject([{ e: "defense", kind: "drench", i }]);
+    play(0.7);
+    expect(caught.pos.distanceTo(near)).toBeLessThan(0.15);
+    expect(clear.pos.distanceTo(far)).toBeGreaterThan(0.5);
+    expect(caught.hp).toBe(BREEDS.runner.hp);
+    const second = h.raise("runner", near.clone().setX(near.x - 0.7))!;
+    play(0.4);
+    expect(second.vel.length()).toBeGreaterThan(0);
+    expect(told.filter((e) => e.e === "defense").length).toBe(1);
+    expect(w.sit(i, 1)).toBe(false);
+  });
+  test("a grenade turret hits a group after the lob and pays turret money", () => {
+    const { h, w, up, play, told } = open(0), i = up("grenade-gate"), gate = up("gate");
+    const at = h.nav.footing(V(5.4, 0, -28), 4);
+    h.raise("walker", at);
+    h.raise("runner", at.clone().add(V(0.8, 0, 0)));
+    const far = h.raise("walker", at.clone().add(V(8, 0, 0)))!;
+    w.step(STEP, []);
+    expect(h.killed).toBe(0);
+    expect(told.at(-1)).toMatchObject({ e: "defense", kind: "lob", i });
+    for (let t = 0; t < GRENADE_TURRET.travel; t += STEP) w.step(STEP, []);
+    play(STEP);
+    expect(h.killed).toBe(2);
+    expect(far.hp).toBe(BREEDS.walker.hp);
+    expect(w.money).toBe(payFor("walker", 100, false, true) + payFor("runner", 60, false, true));
+    expect(h.wards.list[gate]!.hp).toBe(h.wards.list[gate]!.full);
+    expect(told.at(-1)).toMatchObject({ e: "defense", kind: "impact", i });
+    const restored = open(0).w;
+    restored.restore(w.kept);
+    expect(restored.works(i)).toBe(true);
   });
   test("one turret takes one of you, and one of you takes one turret", () => { const { w, up } = open(), i = up("sentry-yard"), g = up("gun-gate"); expect(w.sit(i, 1)).toBe(true); expect(w.sit(i, 2)).toBe(false); expect(w.sit(g, 1)).toBe(false); expect(w.sit(g, 2)).toBe(true); });
   test("somebody at a turret beats the turret at every step, and a mounted gun beats them both", () => { const by = (m: (typeof MOUNT.gun)[number]) => (MOUNTED.damage.torso * m.damage) / m.cycle, gun = Math.min(...MOUNT.gun.map(by)); MOUNT.sentry.forEach((m, k) => { expect(by(m)).toBeGreaterThan(SENTRY[k]!.damage * SENTRY[k]!.rate * 1.5); expect(by(m)).toBeLessThan(gun); }); });
@@ -229,6 +265,19 @@ describe("in a room", () => {
     wait(0.5);
     expect(z.hp).toBe(beforeWreck);
     expect(w.aims.has(i)).toBe(false);
+  });
+  test("a friend sees the grenade turret's launch and impact", async () => {
+    const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, h = room.horde!, i = plot("grenade-gate");
+    w.money = WORKS.grenade.tiers[0]!.price;
+    put(a!.g, i);
+    room.hear(a!.g, { t: "build", i, level: 0, what: "build" });
+    expect(w.money).toBe(0);
+    h.raise("walker", h.nav.footing(V(5.4, 0, -28), 4));
+    wait(0.15);
+    expect(b!.of("defense").map((e) => e.kind)).toEqual(["lob"]);
+    wait(GRENADE_TURRET.travel + 0.1);
+    expect(b!.of("defense").map((e) => e.kind)).toEqual(["lob", "impact"]);
+    expect(b!.of("snap").at(-1)!.z!.works.levels[i]).toBe(1);
   });
   test("a friend's strike lands for everybody, and nobody can call one from too far off", async () => {
     const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, r = plot("radio"); w.money = 1e5; put(a!.g, r); room.hear(a!.g, { t: "build", i: r, level: 0, what: "build" }); const { x, y, z } = b!.g.pos; room.hear(b!.g, { t: "call", p: [x, y, z - STRIKE_REACH - 5] }); expect(a!.of("strike").length).toBe(0); expect(w.rest).toBe(0);

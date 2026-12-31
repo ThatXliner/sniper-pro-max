@@ -132,7 +132,12 @@ export class Room {
       fell: (z, at, dir, by, weapon) => this.kill(by instanceof Guest ? by : z, z, weapon, false, at, dir), paid: (z, kind, by, soft, called) => this.works?.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1, called),
       mauled: (z, who, h, dead) => { const g = who as Guest; g.hitAt = this.now; this.downs.jolt(g.id); g.send({ t: "hurt", from: z.id, hp: Math.max(0, r2(g.hp)), damage: r2(h.damage), gun: h.weapon, head: false }); if (dead) this.kill(z, g, h.weapon, false, h.point, h.dir); else this.struck(g, h.point, h.dir, false, g); },
     }, Math.random, false);
-    this.works = new Works(base, this.horde.wards, this.horde, (e) => { this.tell(e.e === "strike" || e.e === "shell" ? { t: e.e, p: flat(e.at), by: e.by } : { t: "work", ...e }); if (e.e === "built" || e.e === "upgraded" || e.e === "repaired") this.keep(); }, skyward(collision));
+    this.works = new Works(base, this.horde.wards, this.horde, (e) => {
+      if (e.e === "defense") this.tell({ t: "defense", kind: e.kind, i: e.i, p: flat(e.at), by: e.by });
+      else if (e.e === "strike" || e.e === "shell") this.tell({ t: e.e, p: flat(e.at), by: e.by });
+      else this.tell({ t: "work", ...e });
+      if (e.e === "built" || e.e === "upgraded" || e.e === "repaired") this.keep();
+    }, skyward(collision));
   }
   /** Everybody on the field who isn't a person: the zombies in a run of them, or the bots. */
   private get bots(): Bot[] { return this.horde?.bots ?? this.squad.bots; }

@@ -5,7 +5,7 @@ type V3 = [number, number, number];
 /** A stretch of wall, gate or barricade that can be knocked down: the middle of its foot, the way across it, half its width and its height. */
 export interface WardPlan { id: string; name: string; at: V3; /** radians: the way along it */ yaw: number; wide: number; tall: number; hp: number; /** it's at a ruin out in the field, so whoever comes through is no nearer to being in */ afield?: true; /** it's the weak place in a wall and nobody put it up: what it's made of, half how thick it is, and the two ends of the stretch that wears it down */ wall?: { of: Stuff; deep: number; from: [number, number]; to: [number, number] } }
 /** What can be put up besides a barricade: a turret that looks after itself, one you climb onto and fire, a bench that sees to your gun, the radio that calls strikes down, the horn that brings the next wave on, the armory where you change what you carry, the med bay that heals you, and the flag the whole place is worked up under. Then the ruins out in the field that can be repaired. */
-export const RUINS = ["tower", "farm"] as const, MACHINES = ["sentry", "gun", "bench", "radio", "horn", "armory", "medbay", "flag", ...RUINS] as const;
+export const RUINS = ["tower", "farm"] as const, MACHINES = ["sentry", "gun", "bucket", "grenade", "bench", "radio", "horn", "armory", "medbay", "flag", ...RUINS] as const;
 export type Ruin = (typeof RUINS)[number];
 export type Machine = (typeof MACHINES)[number];
 /** A spot where one of them can be built. `yaw` is the way it faces, counted like a player's. */
@@ -39,6 +39,10 @@ const HIGH_GUNS: Fixture[] = [
   { id: "gun-breach", kind: "gun", name: "Breach gun", at: [21.4, 7, 1], yaw: 0, over: true }, { id: "gun-gate", kind: "gun", name: "Gatehouse gun", at: [0.3, 10.5, 0], yaw: 0, over: true }, { id: "gun-east", kind: "gun", name: "East wall gun", at: [27.8, 7, 1.2], yaw: 0, over: true },
   { id: "sentry-gate", kind: "sentry", name: "Gatehouse turret", at: [-5.3, 10.5, 0], yaw: 0, over: true }, { id: "sentry-breach", kind: "sentry", name: "Breach turret", at: [14.3, 7, 1.3], yaw: 0, over: true }, { id: "sentry-west", kind: "sentry", name: "West wall turret", at: [-15.3, 7, 1.3], yaw: 0, over: true },
 ], TOWER_BENCH: Fixture = { id: "bench-wall", kind: "bench", name: "Tower bench", at: [33, 7, 2.9], yaw: 0 };
+const CASTLE_DEFENSES: Fixture[] = [
+  { id: "bucket-breach", kind: "bucket", name: "Trench bucket", at: [23.6, 7, 1], yaw: 0, over: true },
+  { id: "grenade-gate", kind: "grenade", name: "Grenade turret", at: [4, 10.5, 0], yaw: 0, over: true },
+];
 /** The same ways for the giants, but the one on the right goes for the breach. */
 const TO_BREACH: V3[][] = [LANES[0]!, [[18, 0, -78], [20, 0, -58], [21, 0, -34], [22, 0, -16]], LANES[2]!], AT_BREACH: V3[] = [CLOSE[0]!, [22, 0, -3.4], CLOSE[2]!];
 const CASTLE_WARDS: WardPlan[] = [
@@ -96,7 +100,7 @@ export const BASES: Record<string, Base> = {
   },
   drawbridge: {
     map: "drawbridge", step: 10, stage: 3, ruins: [], core: [0, 0, 24], spawns: [[-3, 0, 15], [3, 0, 15], [-6, 0, 19], [6, 0, 19], [0, 0, 21], [-2, 0, 25], [4, 0, 24], [-5, 0, 23]], gates: GATES, lanes: OVER_MOAT, close: AT_MOAT,
-    wards: CASTLE_WARDS, fixtures: [...HIGH_GUNS, ...YARD, TOWER_BENCH, { id: "bench-keep", kind: "bench", name: "Keep bench", at: [3, 0, 42], yaw: 0 }, FLAG, RADIO, ...RUINED], perch: [23.25, 7, 0.25], keep: [32, 7, 30], keepAfter: [0, 0, 66], fire: null,
+    wards: CASTLE_WARDS, fixtures: [...HIGH_GUNS, ...YARD, TOWER_BENCH, { id: "bench-keep", kind: "bench", name: "Keep bench", at: [3, 0, 42], yaw: 0 }, FLAG, RADIO, ...RUINED, ...CASTLE_DEFENSES], perch: [23.25, 7, 0.25], keep: [32, 7, 30], keepAfter: [0, 0, 66], fire: null,
   },
 };
 /** What repairing each ruin adds to a place, and the ways round it for whoever comes: none of them out of the ground at its door, and no giant through the middle of it. */

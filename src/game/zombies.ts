@@ -472,9 +472,17 @@ export class Horde implements Cast {
    * @param breach what a defence right beside it loses; a blast from your own side leaves them alone @param breed what carried it, for whoever shows it */
   blast(at: THREE.Vector3, radius: number, damage: number, by: Actor, breach = 0, breed: Breed = BREEDS.bomber, weapon = breed.weapon) {
     if (by instanceof Bot) this.hooks.boom(at, breed, by);
-    for (const z of this.bots) { if (!z.alive) continue; const tough = !!BREEDS[this.kindOf(z)].spots, c = this.mid(z, new THREE.Vector3()), d = Math.min(c.distanceTo(at), z.pos.distanceTo(at)), hit = damage * (1 - d / radius); if (hit < 1 || !this.world.clear(at, c, -1, 0)) continue; const dir = c.clone().sub(at).normalize(); dir.y += 0.5;
+    const center = new THREE.Vector3(), limit = radius * radius;
+    for (const z of this.bots) {
+      if (!z.alive) continue;
+      const c = this.mid(z, center), d2 = Math.min(c.distanceToSquared(at), z.pos.distanceToSquared(at));
+      if (d2 >= limit) continue;
+      const d = Math.sqrt(d2), hit = damage * (1 - d / radius);
+      if (hit < 1 || !this.world.clear(at, c, -1, 0)) continue;
+      const tough = !!BREEDS[this.kindOf(z)].spots, dir = c.clone().sub(at).normalize(); dir.y += 0.5;
       // a blast gets under a thick hide better than a round does, though nothing like a hit where it's soft
-      if (z.hurt({ zone: tough ? "head" : "torso", point: c, dir, damage: tough ? hit * BLUNT : hit, from: by, weapon, distance: d, tags: { ...noTags(), by: "blast" } })) this.hooks.fell(z, at, dir, by, weapon); }
+      if (z.hurt({ zone: tough ? "head" : "torso", point: c.clone(), dir, damage: tough ? hit * BLUNT : hit, from: by, weapon, distance: d, tags: { ...noTags(), by: "blast" } })) this.hooks.fell(z, at, dir, by, weapon);
+    }
     this.climbs.blast(at, radius); if (breach) this.wards.blast(at, breed.blast!.wide, breach);
     const near = radius * NEAR; if (by.team === 1) for (const p of this.people()) { if (!p.alive || p.down) continue; const c = p.chest(new THREE.Vector3()), d = Math.min(c.distanceTo(at), p.pos.distanceTo(at)), hit = damage * (1 - (d / near) ** 2); if (d > near || hit < 1 || !(this.world.clear(at, c, -1, 0) || this.world.clear(at, p.head(new THREE.Vector3()), -1, 0))) continue; const h: Hit = { zone: "torso", point: c, dir: c.clone().sub(at).normalize(), damage: hit, from: by, weapon: breed.weapon, distance: d, tags: { ...noTags(), by: "blast" } }; this.hooks.mauled(by as Bot, p, h, p.hurt(h)); }
   }
@@ -494,6 +502,21 @@ export class Horde implements Cast {
   close() { this.wards.clear(); }
   /** A flash in its face, or paint in its eyes: it stands there for a while. A titan shakes it off sooner. */
   blind(z: Bot, secs: number) { const m = this.minds.get(z); if (m) m.dazed = Math.max(m.dazed, m.breed.spots ? secs * 0.35 : secs); }
+  /** Stalls the small zombies directly below a bucket, where the water can reach them. */
+  drench(from: THREE.Vector3, radius: number, secs: number) {
+    const reach = radius * radius;
+    let closest: Bot | null = null, nearest = reach;
+    for (const z of this.bots) {
+      if (!z.alive || z.pos.y > from.y - 1.8) continue;
+      const x = z.pos.x - from.x, dz = z.pos.z - from.z, d = x * x + dz * dz;
+      if (d >= reach) continue;
+      const m = this.minds.get(z);
+      if (!m || m.breed.giant || m.fuse >= 0 || !this.sees(from, z)) continue;
+      m.dazed = Math.max(m.dazed, secs);
+      if (d < nearest) { closest = z; nearest = d; }
+    }
+    return closest ? closest.pos.clone().setY(closest.pos.y + 0.12) : null;
+  }
   scare() {} fog() {} stagger() {} dropDecoy() {} heard() {} did() {}
 }
 
