@@ -300,7 +300,7 @@ export class Room {
     if (m.t === "me") { if (!g.alive) { if (!this.rest && this.waited(g) && this.now - Math.max(g.diedAt, g.told) > 1) this.recall(g); return; } if (this.ranked && !g.ledger.move(this.now, m.p, THREE.MathUtils.clamp(m.tall, 0.8, 1.8), m.yaw)) return; g.pos.set(...m.p); g.vel.set(...m.v).clampLength(0, 60); g.yaw = m.yaw; g.pitch = m.pitch; g.tall = THREE.MathUtils.clamp(m.tall, 0.8, 1.8); g.aim = THREE.MathUtils.clamp(m.aim, 0, 1); g.air = m.air; g.notice = THREE.MathUtils.clamp(m.notice, -0.5, 1); }
     else if (m.t === "raised") g.raised = m.map;
     else if (m.t === "lift") this.downs.hold(g.id, m.on && g.alive && !g.down);
-    else if (m.t === "build" || m.t === "sit" || m.t === "bench" || m.t === "call") this.work(g, m);
+    else if (m.t === "build" || m.t === "sit" || m.t === "bench" || m.t === "call" || m.t === "buy") this.work(g, m);
     else if (m.t === "spawn") { if (g.down || g.out) return; if (this.rest || (!g.alive && !this.waited(g)) || (this.ranked && !this.spot(g, m.p))) return; g.ledger.clear(this.now, m.p, 1.78); g.pos.set(...m.p); g.vel.set(0, 0, 0); /* pausing in a zombies run is no way to get well */ if (!this.horde) g.hp = 100; g.alive = true; g.paused = false; g.life++; g.decoy = null; }
     else if (m.t === "away") { if (g.down) return; g.paused ||= g.alive; this.away(g); }
     else if (m.t === "respawn") { if (!this.horde) this.giveUp(g); }
@@ -380,7 +380,7 @@ export class Room {
     else if (this.rest) { this.rest -= dt; if (this.rest <= 0) { if (this.grounds) this.toLobby(); else this.begin(); } }
     else {
       this.clock += dt; this.squad.rush = this.rules.limit > 0 && this.rules.limit - this.clock <= FINAL.seconds; if (this.ranked && (this.quiet += dt) > QUIET) { this.quiet -= AGAIN; this.tell({ t: "ping" }); } this.smoke.update(dt); this.walls.update(dt); this.squad.update(dt); this.bullets.update(dt); this.settle(); if (this.horde) this.run(dt);
-      for (const g of this.people) { if (g.alive && !g.down && this.now - g.heard > SILENT) this.recall(g); if (g.alive && !g.down && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = healed(g.hp, dt, this.now - g.hitAt); }
+      for (const g of this.people) { if (g.alive && !g.down && this.now - g.heard > SILENT) this.recall(g); if (g.alive && !g.down && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = this.works ? Math.min(100, g.hp + this.works.mending(g.pos) * dt) : healed(g.hp, dt, this.now - g.hitAt); }
     }
     for (const g of [...this.people]) if (g.alive) g.played = this.now; else if (!this.ranked && this.now - g.played > IDLE) { g.send({ t: "idle" }); this.leave(g); }
     if (!this.botLevels && this.ticks++ % EVERY === 0) this.tell({ t: "snap", at: r3(this.now), clock: r2(this.clock), score: this.score, b: this.picture(), ...(this.horde ? { h: this.shambling(this.horde), z: this.runNow(this.horde) } : {}) });
@@ -411,10 +411,10 @@ export class Room {
   }
   private runNow(h: Horde): Run { const p = h.phase; return { wave: h.wave, rest: p.at === "rest" ? r2(p.left) : 0, clock: r2(h.clock), tally: h.tally, wards: h.wards.list.map((w) => Math.round(w.hp)), down: [...this.downs.list].map(([id, f]) => [id, r2(f.left), r2(f.lift), f.by ?? 0]), gone: [...this.downs.gone], big: h.bots.flatMap((b) => { const st = b.alive ? standOf(b) : undefined; return st ? [pack(b.id, st)] : []; }), works: this.works!.now }; }
   /** Somebody spends, climbs up, loads up or calls a strike. */
-  private work(g: Guest, m: Extract<Up, { t: "build" | "sit" | "bench" | "call" }>) {
+  private work(g: Guest, m: Extract<Up, { t: "build" | "sit" | "bench" | "call" | "buy" }>) {
     const w = this.works; if (!w || this.rest || !g.alive || g.down) return; if (m.t === "call") { w.call(vec(m.p), g); return; }
     if (m.t === "sit" && !m.on) { w.leave(g.id); return; } if (!w.reaches(m.i, g.pos)) return;
-    if (m.t === "build") w.build(m.i, m.level, m.what as Job["what"], g.id); else if (m.t === "sit") w.sit(m.i, g.id); else if (w.plots[m.i]!.kind === "horn") w.blow(m.i, g.id); else w.bench(m.i, g.id);
+    if (m.t === "build") w.build(m.i, m.level, m.what as Job["what"], g.id); else if (m.t === "sit") w.sit(m.i, g.id); else if (m.t === "buy") w.buy(m.i, g.id, m.item); else if (w.plots[m.i]!.kind === "horn") w.blow(m.i, g.id); else w.bench(m.i, g.id);
   }
   /** The most a hit of theirs can take in a run: a mounted gun's needs them on it, and hot rounds count for more. */
   private armed(g: Guest, gun: string, zone: Zone, metres: number) { const w = this.works, i = w ? w.seatOf(g.id) : -1; if (gun === MOUNTED.name) return i < 0 ? 0 : MOUNTED.damage[zone] * (w!.mount(i)?.damage ?? 0); return most(gun, zone, metres) * (w?.times(g.id) ?? 1); }

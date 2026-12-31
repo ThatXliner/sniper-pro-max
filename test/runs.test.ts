@@ -10,7 +10,7 @@ import { field } from "../tools/zombies";
 
 setDefaultTimeout(120_000);
 const shelf = (text: string | null = null) => ({ getItem: () => text, setItem: (_: string, v: string) => { text = v; } });
-const score = { kills: 40, heads: 30, shots: 60, hits: 44, longest: 120 }, run = (o: Partial<Saved> = {}): Saved => ({ site: "drawbridge-camp", wave: 3, clock: 300, killed: 40, works: { money: 250, built: [["gate", 1, 0.5]] }, score, at: 1000, ...o });
+const score = { kills: 40, heads: 30, shots: 60, hits: 44, longest: 120 }, run = (o: Partial<Saved> = {}): Saved => ({ site: "drawbridge-camp", wave: 3, clock: 300, killed: 40, works: { money: 250, built: [["gate", 1, 0.5]], gear: [] }, score, at: 1000, ...o });
 const nobody = () => ({ setVisible() {}, startRagdoll() {}, root: { visible: false }, falling: false }) as unknown as Rig;
 /** A bare place with somebody standing in it. */
 const open = async (map: string) => {
@@ -25,7 +25,7 @@ describe("runs you put down", () => {
     later.put(2, null); expect(later.all).toEqual([run(), null, null]); later.put(1, run()); later.put(2, run()); expect(later.empty).toBe(-1); later.put(-1, run({ wave: 50 })); expect(later.all.map((x) => x!.wave)).toEqual([3, 3, 3]);
   });
   test("what can't be read is an empty slot", () => {
-    for (const text of ["", "{", "7", "null", JSON.stringify([{ site: "souk" }, { ...run(), site: "souk" }, { ...run(), wave: "x" }]), JSON.stringify([{ ...run(), works: { money: 1, built: [[1]] } }])]) expect(new Runs(shelf(text)).all).toEqual([null, null, null]);
+    for (const text of ["", "{", "7", "null", JSON.stringify([{ site: "souk" }, { ...run(), site: "souk" }, { ...run(), wave: "x" }]), JSON.stringify([{ ...run(), works: { money: 1, built: [[1]], gear: [] } }])]) expect(new Runs(shelf(text)).all).toEqual([null, null, null]);
     const blocked = new Runs({ getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } }); blocked.put(0, run()); expect(blocked.all[0]).toBeNull();
   });
   test("a place comes back as it was left, with the next wave the one after", async () => {
@@ -36,6 +36,6 @@ describe("runs you put down", () => {
     b.h.update(LULL - 1); expect(b.h.wave).toBe(12); for (let t = 0; t < 2; t += 0.05) b.h.update(0.05); expect(b.h.wave).toBe(13);
   });
   test("a palisade that was paid for but isn't up yet still goes up", async () => {
-    const { w } = await open("drawbridge-camp"); w.restore({ money: 0, built: [["flag", 1, 1], ["gone", 2, 1]] }); expect(w.due).toBe("drawbridge-fort"); expect(WORKS.flag.tiers[w.stage - 1]!.name).toBe("Palisade");
+    const { w } = await open("drawbridge-camp"); w.restore({ money: 0, built: [["flag", 1, 1], ["gone", 2, 1]], gear: [] }); expect(w.due).toBe("drawbridge-fort"); expect(WORKS.flag.tiers[w.stage - 1]!.name).toBe("Palisade");
   });
 });

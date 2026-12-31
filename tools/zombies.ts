@@ -6,7 +6,7 @@ import type { Hit, Person } from "../src/game/actor";
 import { noTags, segSeg } from "../src/game/actor";
 import type { Bot } from "../src/game/bots";
 import { SPRINT } from "../src/game/player";
-import { HEAL, RIFLES, fade, healed, type Rifle } from "../src/game/config";
+import { HEAL, RIFLES, fade, type Rifle } from "../src/game/config";
 import { Credit } from "../src/game/credit";
 import { Nav } from "../src/game/nav";
 import type { Rig } from "../src/game/rig";
@@ -32,7 +32,7 @@ const STEP = 1 / 40, LOOK = 0.1;
 /** Seconds before the first of them gets anywhere from which there is no more waiting for a better round. */
 const HURRY = 4;
 /** What a builder puts up, in order, one step of everything before the next of any, and the flag whenever the next step wants it. The bench is left out, and so are the guns, which want somebody on them. */
-const ORDER = ["gate", "west", "east", "back", "west-gate", "breach-w", "breach-e", "sentry-yard", "sentry-breach", "sentry-gate", "tower", "radio", "sentry-west", "postern", "drain", "watergate", "flag"];
+const ORDER = ["gate", "west", "east", "back", "west-gate", "breach-w", "breach-e", "sentry-yard", "medbay", "sentry-breach", "sentry-gate", "tower", "radio", "sentry-west", "postern", "drain", "watergate", "flag"];
 /** Where they look from: right where they stand, or leaning out over one side of it to see down the wall. */
 const LEANS = [[0, 0], [0.9, 0], [-0.9, 0], [0.9, -0.7], [0, -0.9]].map(([x, z]) => new THREE.Vector3(x, 0, z)), V = new THREE.Vector3();
 /** Metres a second they walk at, rifle up. */
@@ -82,7 +82,7 @@ export function survive({ base: first, world: map, nav: floor }: Field, gun: Rif
   const takes = (b: Bot) => { const { radius, damage } = BREEDS.bomber.blast!; let n = 0; for (const z of horde.bots) if (z !== b && z.alive && z.pos.distanceTo(b.pos) < radius && damage * (1 - z.pos.distanceTo(b.pos) / radius) >= z.hp) n += 1 + +(horde.kindOf(z) === "bomber") * 3; return n; };
   const harm = (z: Bot) => { let d = horde.left(z); horde.wards.list.forEach((w, i) => { if (w.hp > 0) d = Math.min(d, horde.wards.gap(i, z.pos)); }); return d / Math.max(0.1, horde.speedOf(z)); };
   for (; now < seconds && me.alive; now += STEP) {
-    horde.update(STEP); site.step(STEP, [{ id: 1, pos, up: me.alive, actor: me }], roll); if (horde.phase.at === "wave") mended.clear(); if (hand.builds && (walk -= STEP) <= 0 && horde.phase.at === "rest") spend(); if (hand.builds) hail(); if (hp < 100 && now - hurtAt > HEAL.after) hp = healed(hp, STEP, now - hurtAt);
+    horde.update(STEP); site.step(STEP, [{ id: 1, pos, up: me.alive, actor: me }], roll); if (horde.phase.at === "wave") mended.clear(); if (hand.builds && (walk -= STEP) <= 0 && horde.phase.at === "rest") spend(); if (hand.builds) hail(); /* in the quiet they go and stand by whatever heals them best; in a wave they stay at it */ if (hp < 100 && now - hurtAt > HEAL.after) hp = Math.min(100, hp + (horde.phase.at === "rest" ? Math.max(...[site.fire, ...site.plots.filter((p) => p.kind === "medbay").map((p) => p.at)].map((p) => (p ? site.mending(p) : 0)), 0) : site.mending(pos)) * STEP);
     for (let i = flying.length - 1; i >= 0; i--) { const f = flying[i]!; if ((f.t -= STEP) > 0) continue; flying.splice(i, 1); if (f.z.alive && f.z.life === f.life) { const spare = harm(f.z), k = key(f.z); owed.set(k, (owed.get(k) ?? 0) - f.costs); if (f.z.hurt(f.h)) { o.spare = Math.min(o.spare, spare); owed.delete(k); } } }
     const next = site.due && horde.calm ? all?.get(site.due) : undefined; if (next) { ({ base, nav } = next); world.become(next.world); site.resite(base); horde.resite(base, nav); o.grew.push(horde.wave); deep = nav.footing(new THREE.Vector3(...(hand.roams ? base.keep : base.perch)), 3); wall = nav.footing(new THREE.Vector3(...base.perch), 3); inside = within(); posts = beat(); post = wall; safe = back = aimed = null; way = []; bound = deep; pos.copy(deep); eye.copy(pos).setY(pos.y + 1.62); stand = heard = 0; seen.clear(); }
     let alive = 0, best: Bot | null = null, slack = Infinity, waiting = false, rich: Bot | null = null, worth = 0;

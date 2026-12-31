@@ -8,9 +8,9 @@ import { Defenses, type ZombieKind } from "../src/game/zombies";
 const STEP = 1 / 20;
 /** A camp nobody has touched, a pupil who knows `known`, and time to pass. */
 const LOOKS = ROPES.filter((q) => q.look).map((q) => q.id);
-const camp = (had: string[] = [], known = [...LOOKS, ...had]) => {
+const camp = (had: string[] = [], known = [...LOOKS, "set", ...had]) => {
   const base = baseOf("drawbridge-camp")!, works = new Works(base, new Defenses(base.wards)), knows = new Set(known), learnt: string[] = [], said: string[] = [];
-  const run = { works, wave: 0, quiet: true, kills: 0, seated: false, hooks: true, about: new Set<Sight>(), felled: new Set<ZombieKind>(), blown: false, kept: true, free: true, where: () => null }, ropes = new Ropes(knows, (id) => { knows.add(id); learnt.push(id); });
+  const run = { works, wave: 0, quiet: true, kills: 0, seated: false, hooks: true, about: new Set<Sight>(), felled: new Set<ZombieKind>(), blown: false, gun: "Scout", hp: 100, mending: false, shopped: false, kept: true, free: true, where: () => null }, ropes = new Ropes(knows, (id) => { knows.add(id); learnt.push(id); });
   const play = (s: number) => { for (let t = 0; t < s; t += STEP) { ropes.tick(STEP, run); const id = ropes.now?.id; if (id && said.at(-1) !== id) said.push(id); } };
   const build = (kind: string) => { const i = works.plots.findIndex((p) => p.kind === kind); works.money = 1e5; expect(works.build(i, works.levels[i]!, works.job(i)!.what, 1)).toBe(true); works.money = 0; };
   return { works, run, ropes, learnt, said, play, build };
@@ -40,19 +40,34 @@ describe("a first run of zombies teaches itself", () => {
     const d = camp(ROPES.map((q) => q.id)); d.works.money = 1e5; d.run.about.add("behemoth"); d.play(60); expect(d.said).toEqual([]);
   });
   test("the first of a kind is shown close up, once, and nothing moves on until you do", () => {
-    const c = camp([], ["see-camp", "see-gates"]); c.play(3); expect(c.ropes.now?.id).toBe("board"); c.run.about.add("bomber"); c.play(0.1); expect(c.ropes.now?.look).toBe("bomber"); expect(c.ropes.now?.lore).toBeTruthy();
+    const c = camp([], ["see-camp", "see-gates", "set"]); c.play(3); expect(c.ropes.now?.id).toBe("board"); c.run.about.add("bomber"); c.play(0.1); expect(c.ropes.now?.look).toBe("bomber"); expect(c.ropes.now?.lore).toBeTruthy();
     c.play(90); expect(c.ropes.now?.look).toBe("bomber"); c.ropes.looked(); expect(c.learnt).toEqual(["see-bomber"]); c.play(2); expect(c.ropes.now?.id).toBe("bomber");
     c.run.felled.add("bomber"); c.play(0.1); expect(c.ropes.passed).toBe(true); c.play(60); expect(c.said.filter((x) => x === "see-bomber")).toHaveLength(1);
   });
   test("a close-up waits until your hands are free, and comes again when there was nowhere to look from", () => {
-    const c = camp([], ["see-camp", "see-gates", "board", "shoot"]); c.run.free = false; c.run.about.add("walker"); c.play(5); expect(c.ropes.now).toBeNull();
+    const c = camp([], ["see-camp", "see-gates", "set", "board", "shoot"]); c.run.free = false; c.run.about.add("walker"); c.play(5); expect(c.ropes.now).toBeNull();
     c.run.free = true; c.play(0.1); expect(c.ropes.now?.look).toBe("walker"); c.ropes.later(); expect(c.learnt).toEqual([]); c.play(3); expect(c.ropes.now?.look).toBe("walker");
   });
   test("it opens on the camp and where they come from", () => {
-    const c = camp([], []); c.play(2); expect(c.ropes.now?.look).toBe("camp"); c.ropes.looked(); c.play(2); expect(c.ropes.now?.look).toBe("gates"); c.ropes.looked(); c.play(2); expect(c.ropes.now?.id).toBe("board");
+    const c = camp([], []); c.play(2); expect(c.ropes.now?.look).toBe("camp"); c.ropes.looked(); c.play(2); expect(c.ropes.now?.look).toBe("gates"); c.ropes.looked(); c.play(2); expect(c.ropes.now?.id).toBe("set"); c.play(11); expect(c.ropes.now?.id).toBe("board");
   });
   test("the horn is taught once there's a turret to lean on, then blowing it, and that your run is kept", () => {
     const c = camp(["board", "shoot", "bench", "turret", "take"]); c.build("sentry"); c.works.money = 300; c.run.wave = 1; c.play(2); expect(c.ropes.now?.id).toBe("saved"); c.play(13); expect(c.learnt).toContain("saved");
     expect(c.ropes.now?.id).toBe("horn"); c.build("horn"); c.play(5); expect(c.ropes.now?.id).toBe("blow"); c.run.blown = true; c.play(0.1); expect(c.learnt).toContain("blow");
+  });
+  test("you're told right after the look round that what you brought is all you get, and what changes that", () => {
+    const c = camp([], LOOKS); c.play(3); expect(c.ropes.now?.id).toBe("set"); const said = c.ropes.now!.say(() => "F", c.run as Run); expect(said).toContain("Scout"); expect(said).toContain("armory"); c.play(15); expect(c.learnt).toContain("set");
+  });
+  test("healing only comes up once you're hurt, whatever else is being taught, and passes when it works", () => {
+    const c = camp(); c.play(3); expect(c.ropes.now?.id).toBe("board"); c.run.hp = 60; c.play(0.2); expect(c.ropes.now?.id).toBe("heal"); expect(c.ropes.now!.spot!(c.run as Run)).toEqual(c.works.fire);
+    c.run.mending = true; c.play(0.2); expect(c.ropes.passed).toBe(true); c.play(4); expect(c.ropes.now?.id).toBe("board");
+  });
+  test("in a fight it only comes up when you're nearly gone", () => { const c = camp(["board", "shoot"]); c.run.quiet = false; c.run.hp = 60; c.play(4); expect(c.said).not.toContain("heal"); c.run.hp = 25; c.play(1); expect(c.ropes.now?.id).toBe("heal"); });
+  test("a med bay is only suggested to somebody who's hurt and can pay for one", () => {
+    const c = camp(["board", "shoot", "bench", "turret", "flag", "heal"]); c.works.money = 320; c.play(4); expect(c.said).not.toContain("medbay"); c.run.hp = 90; c.play(4); expect(c.ropes.now?.id).toBe("medbay");
+  });
+  test("the armory comes up once it can be built, then what it's for", () => {
+    const c = camp(ROPES.filter((q) => q.id !== "armory" && q.id !== "shop").map((q) => q.id)); c.works.money = 5000; c.works.past = 4; c.play(4); expect(c.ropes.now).toBeNull();
+    c.works.past = 5; c.play(1); expect(c.ropes.now?.id).toBe("armory"); c.build("armory"); c.play(4); expect(c.ropes.now?.id).toBe("shop"); c.run.shopped = true; c.play(0.2); expect(c.learnt).toEqual(["armory", "shop"]);
   });
 });

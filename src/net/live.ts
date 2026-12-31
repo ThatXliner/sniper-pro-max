@@ -239,6 +239,7 @@ export class Live implements Cast {
   /** The place the run goes to next is ready here. */
   raised(map: string) { this.built = map; this.send({ t: "raised", map }); }
   bench(i: number) { this.send({ t: "bench", i }); }
+  buy(i: number, item: string) { this.send({ t: "buy", i, item }); }
   callDown(p: THREE.Vector3) { this.send({ t: "call", p: [r2(p.x), r2(p.y), r2(p.z)] }); }
   /** Gives up this life for a new one. */
   respawn() { this.send({ t: "respawn" }); }

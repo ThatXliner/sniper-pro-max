@@ -2,7 +2,8 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import type { Actor } from "./actor";
 import { noTags } from "./actor";
-import { MACHINES, type Base, type Machine } from "./bases";
+import { FIRE, MACHINES, type Base, type Machine } from "./bases";
+import { PARTS, type Slot } from "./config";
 import type { Bot } from "./bots";
 import type { Defenses, Horde, ZombieKind } from "./zombies";
 
@@ -17,15 +18,27 @@ export const WORKS: Record<WorkKind, Work> = {
   barricade: { size: [0, 0], tiers: [{ name: "Timber", price: 60, hp: 800, gain: "Holds them up" }, { name: "Iron-bound", price: 180, hp: 1800, gain: "Stands up to bombers" }, { name: "Steel", price: 450, hp: 4000, gain: "Takes a real beating" }] },
   sentry: { size: [0.5, 2.2], tiers: [{ name: "Turret", price: 400, hp: 600, gain: "Shoots by itself" }, { name: "Twin turret", price: 800, hp: 1000, gain: "Two barrels" }, { name: "Quad turret", price: 1600, hp: 1600, gain: "Four barrels" }] },
   gun: { size: [0.7, 2.4], tiers: [{ name: "Mounted gun", price: 400, hp: 900, gain: "Climb up and fire it" }, { name: "Heavy mounted gun", price: 1000, hp: 1700, gain: "Hits harder, runs cooler" }] },
-  bench: { size: [0.9, 1.2], tiers: [{ name: "Ammo bench", price: 150, hp: 500, gain: "Full magazine, grenades and power" }, { name: "Hot loads", price: 450, hp: 800, gain: "Your rounds hit harder for a while" }, { name: "Armoury", price: 1000, hp: 1300, gain: "Harder still, for longer, and patches you up" }] },
+  bench: { size: [0.9, 1.2], tiers: [{ name: "Ammo bench", price: 150, hp: 500, gain: "Full magazine, grenades and power" }, { name: "Hot loads", price: 450, hp: 800, gain: "Your rounds hit harder for a while" }, { name: "Powder store", price: 1000, hp: 1300, gain: "Harder still, and for longer" }] },
   flag: { size: [0.4, 6], tiers: [{ name: "Palisade", price: 600, hp: 1, gain: "A wall of logs, a lookout and a gun at the gate" }, { name: "Stone walls", price: 3000, hp: 1, gain: "High walls, a radio, and better versions of what you have" }, { name: "Castle", price: 7000, hp: 1, gain: "A moat, a keep and far more to build" }, { name: "Fortified", price: 7000, hp: 1, gain: "The best version of everything" }, { name: "Stronghold", price: 10000, hp: 1, gain: "All you've built stands up to twice as much" }] },
   horn: { size: [0.6, 1.6], tiers: [{ name: "Goat horn", price: 250, hp: 500, gain: "Call the next wave early. It pays 15% more" }] },
+  armory: { size: [1.1, 2], tiers: [{ name: "Armory", price: 500, hp: 700, gain: "Change your weapons, buy attachments and make your guns hit harder" }, { name: "Gunsmith", price: 1200, hp: 1100, gain: "Your guns can be made to hit harder still" }, { name: "Master gunsmith", price: 2500, hp: 1600, gain: "The best your guns can get" }] },
+  medbay: { size: [1.2, 2.1], tiers: [{ name: "Med bay", price: 300, hp: 500, gain: "Stand by it to heal" }, { name: "Field hospital", price: 900, hp: 900, gain: "Heals you twice as fast, from farther off" }, { name: "Infirmary", price: 2200, hp: 1400, gain: "Heals you slowly wherever you are, and fastest up close" }] },
   radio: { size: [0.8, 3], tiers: [{ name: "Radio", price: 900, hp: 700, gain: "Call down orbital strikes" }, { name: "Uplink", price: 1800, hp: 1200, gain: "Bigger strikes, more often" }] },
 };
 /** How far up the flag is once there's a palisade, and so on. */
 export const STAGE = { camp: 0, palisade: 1, walls: 2, castle: 3, fortified: 4, stronghold: 5 } as const;
 /** How far up the flag has to be before the first step of something can go up, the second, and the third. */
 export const NEEDS = [STAGE.camp, STAGE.walls, STAGE.fortified] as const;
+/** The wave that has to be behind you before there can be an armory. Until then you have what you came with. */
+export const ARMORY_AFTER = 5;
+/** What an attachment costs at the armory, by where it goes. */
+export const PART_PRICE: Record<Slot, number> = { optic: 150, muzzle: 200, under: 200, mag: 300 };
+/** What making your guns hit harder costs, once for each step of the armory, and how many times harder they hit from then on. */
+export const GRADES = [{ times: 1, price: 0 }, { times: 1.2, price: 600 }, { times: 1.4, price: 1500 }, { times: 1.7, price: 3500 }] as const;
+/** What a med bay does at each step: health a second to anybody this near, and to anybody anywhere. */
+export const MEDBAY = [{ reach: 4, rate: 6, all: 0 }, { reach: 6, rate: 12, all: 0 }, { reach: 6, rate: 20, all: 2 }] as const;
+/** The same by the campfire, which is better than nothing. */
+export const FIRESIDE = { reach: 3.6, rate: 0.5 };
 /** How much less a stronghold's works lose to whatever hits them. */
 const STOUT = 0.5;
 /** What's in the pot at the start of a run. */
@@ -67,11 +80,11 @@ export const FALL = { first: 2.4, gap: 0.14 };
 /** A spot where something can go up. Its place in the list is its ward's in `Defenses` too. */
 export interface Plot { kind: WorkKind; name: string; at: THREE.Vector3; yaw: number }
 /** What the key would do at a plot just now. */
-export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: number; /** the flag has to be this far up first */ needs?: number };
+export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: number; /** the flag has to be this far up first */ needs?: number; /** this wave has to be behind you first */ wave?: number };
 /** How a base stands, as the server sends it. */
-export interface WorksNow { /** the map it stands on, whose spots these are */ site: string; money: number; levels: number[]; /** plot, then who's on it */ seats: [number, number][]; /** seconds until another strike, or 0 */ rest: number; /** plot, then what it's shooting at */ aims: [number, number][]; /** who, then seconds their rounds stay hot, and at which step of a bench */ hot: [number, number, number][] }
+export interface WorksNow { /** the map it stands on, whose spots these are */ site: string; money: number; levels: number[]; /** plot, then who's on it */ seats: [number, number][]; /** seconds until another strike, or 0 */ rest: number; /** plot, then what it's shooting at */ aims: [number, number][]; /** who, then seconds their rounds stay hot, and at which step of a bench */ hot: [number, number, number][]; /** who, then how hard their guns have been made to hit, and the attachments they've bought */ gear: [number, number, string[]][] }
 /** What stands and what's in the pot, to be put back another day: each thing by its spot, how far up it is and the share of its health it has. */
-export interface Kept { money: number; built: [id: string, level: number, share: number][] }
+export interface Kept { money: number; built: [id: string, level: number, share: number][]; gear?: WorksNow["gear"] }
 export type WorkEvent = { e: "built" | "upgraded" | "repaired" | "bench" | "horn"; i: number; by: number } | { e: "strike"; at: THREE.Vector3; by: number } | { e: "shell"; at: THREE.Vector3; by: number };
 /** Somebody who can build, sit and call. */
 export interface Hand { id: number; pos: THREE.Vector3; up: boolean; actor: Actor }
@@ -89,6 +102,7 @@ export function shellsOf(at: THREE.Vector3, level: number): THREE.Vector3[] {
 export class Works {
   money = POT; readonly plots: Plot[]; readonly levels: number[]; readonly seats = new Map<number, number>(); /** what each turret is shooting at, by plot */ readonly aims = new Map<number, number>(); /** whose rounds are hot, for how much longer and from which step */ readonly hot = new Map<number, { left: number; level: number }>(); rest = 0;
   /** seconds until each may use a bench again */ private benched = new Map<number, number>(); private falling: { at: THREE.Vector3; t: number; by: Actor }[] = []; private guns = new Map<number, { z: Bot | null; look: number; cool: number }>();
+  /** what each has bought at the armory */ readonly gear = new Map<number, { grade: number; parts: Set<string> }>(); /** waves dealt with, where the run is owned somewhere else */ past = 0;
   /** who a turret's kills are down to */ private crew: Actor; private flag = -1;
   constructor(private base: Base, readonly wards: Defenses, private horde: Horde | null = null, private tell: (e: WorkEvent) => void = () => {}, /** makes good the ground a strike is called on */ private roof: (p: THREE.Vector3) => THREE.Vector3 = (p) => p) {
     this.plots = []; this.levels = []; this.lay(base);
@@ -115,9 +129,11 @@ export class Works {
     this.seats.clear(); this.aims.clear(); this.guns.clear(); this.falling.length = 0;
   }
   /** Everything as it stands, and the same put back on a place nothing has been done to. */
-  get kept(): Kept { return { money: this.money, built: this.plots.flatMap((_, i): Kept["built"] => { const w = this.wards.list[i]!; return this.levels[i] ? [[w.plan.id, this.levels[i]!, w.full ? w.hp / w.full : 0]] : []; }) }; }
+  get kept(): Kept { return { money: this.money, built: this.plots.flatMap((_, i): Kept["built"] => { const w = this.wards.list[i]!; return this.levels[i] ? [[w.plan.id, this.levels[i]!, w.full ? w.hp / w.full : 0]] : []; }), gear: this.geared }; }
+  private get geared(): WorksNow["gear"] { return [...this.gear].map(([id, g]) => [id, g.grade, [...g.parts]]); }
+  private regear(all: WorksNow["gear"]) { this.gear.clear(); for (const [id, grade, parts] of all) this.gear.set(id, { grade, parts: new Set(parts) }); }
   restore(k: Kept) {
-    this.money = k.money; for (const [id, level, share] of k.built) { const i = this.wards.list.findIndex((w) => w.plan.id === id); if (i < 0) continue; this.levels[i] = Math.min(level, WORKS[this.plots[i]!.kind].tiers.length); this.wards.build(i, this.tier(i)?.hp ?? 0); this.wards.set(i, this.wards.list[i]!.full * share); } this.flown();
+    this.money = k.money; this.regear(k.gear ?? []); for (const [id, level, share] of k.built) { const i = this.wards.list.findIndex((w) => w.plan.id === id); if (i < 0) continue; this.levels[i] = Math.min(level, WORKS[this.plots[i]!.kind].tiers.length); this.wards.build(i, this.tier(i)?.hp ?? 0); this.wards.set(i, this.wards.list[i]!.full * share); } this.flown();
   }
   /** The flag is somewhere else, and what goes by it is told. */
   private flown() { this.wards.stout = this.stage >= STAGE.stronghold ? STOUT : 1; if (this.horde) this.horde.flag = this.stage; }
@@ -128,16 +144,18 @@ export class Works {
   mount(i: number): Mount | undefined { const { kind } = this.plots[i]!; return kind === "gun" || kind === "sentry" ? MOUNT[kind][this.levels[i]! - 1] : undefined; }
   /** Whether it's up and in one piece enough to use. */
   works(i: number) { return this.levels[i]! > 0 && this.wards.standing(i); }
+  /** Waves dealt with so far. */
+  get cleared() { return this.horde ? this.horde.wave - this.horde.waves : this.past; }
   /** What money can do for this plot now, or null when it's as good as it gets. */
   job(i: number): Job | null {
     const w = this.wards.list[i]!, l = this.levels[i]!, { tiers } = WORKS[this.plots[i]!.kind], here = tiers[l - 1], next = tiers[l], share = here ? w.hp / w.full : 1;
     const mend = (): Job => ({ what: "repair", tier: here!, price: Math.max(5, Math.round((here!.price * MENDING * (1 - share)) / 5) * 5) });
-    if (!here) return { what: "build", tier: next!, price: next!.price }; if (share < SHABBY) return mend(); if (i === this.flag) return next && !this.due ? { what: "upgrade", tier: next, price: next.price } : null;
+    if (!here) return { what: "build", tier: next!, price: next!.price, ...(this.plots[i]!.kind === "armory" && this.cleared < ARMORY_AFTER ? { wave: ARMORY_AFTER } : {}) }; if (share < SHABBY) return mend(); if (i === this.flag) return next && !this.due ? { what: "upgrade", tier: next, price: next.price } : null;
     const needs = NEEDS[l] ?? 0; if (next && needs <= this.stage) return { what: "upgrade", tier: next, price: next.price }; if (share < 0.99) return mend(); return next ? { what: "upgrade", tier: next, price: next.price, needs } : null;
   }
   /** Spends it. `level` is what whoever asked saw there, so asking twice never pays twice. */
   build(i: number, level: number, what: Job["what"], by: number): boolean {
-    const plot = this.plots[i]; if (!plot || this.levels[i] !== level) return false; const j = this.job(i); if (!j || j.needs || j.what !== what || j.price > this.money) return false;
+    const plot = this.plots[i]; if (!plot || this.levels[i] !== level) return false; const j = this.job(i); if (!j || j.needs || j.wave || j.what !== what || j.price > this.money) return false;
     this.money -= j.price; if (what !== "repair") this.levels[i]!++; if (i === this.flag) this.flown(); this.wards.build(i, j.tier.hp); this.wards.set(i, j.tier.hp); this.tell({ e: what === "build" ? "built" : what === "upgrade" ? "upgraded" : "repaired", i, by }); return true;
   }
   /** The plot nearest to somebody that's in reach, or -1. */
@@ -155,7 +173,23 @@ export class Works {
   /** Blows a horn: the next wave comes now, on top of whatever is still about. */
   blow(i: number, id: number) { if (this.plots[i]?.kind !== "horn" || !this.works(i) || !this.callable || !this.horde?.call()) return false; this.tell({ e: "horn", i, by: id }); return true; }
   /** How many times harder somebody's rounds hit just now. */
-  times(id: number) { const h = this.hot.get(id); return h ? BENCH[h.level - 1]!.times : 1; }
+  times(id: number) { const h = this.hot.get(id); return (h ? BENCH[h.level - 1]!.times : 1) * GRADES[this.gear.get(id)?.grade ?? 0]!.times; }
+  /** What something at an armory costs somebody, or null when it isn't for sale to them. @param item an attachment's id, or "grade" for guns that hit harder */
+  priceOf(i: number, id: number, item: string): number | null {
+    if (this.plots[i]?.kind !== "armory" || !this.works(i)) return null; const had = this.gear.get(id), grade = (had?.grade ?? 0) + 1;
+    if (item === "grade") return grade <= this.levels[i]! ? GRADES[grade]?.price ?? null : null; const p = PARTS.find((q) => q.id === item); return p && !had?.parts.has(item) ? PART_PRICE[p.slot] : null;
+  }
+  /** Buys it, for good. */
+  buy(i: number, id: number, item: string) {
+    const price = this.priceOf(i, id, item); if (price === null || price > this.money) return false; this.money -= price; let g = this.gear.get(id); if (!g) this.gear.set(id, (g = { grade: 0, parts: new Set() })); if (item === "grade") g.grade++; else g.parts.add(item); return true;
+  }
+  /** Where the campfire is, if this place has one. */
+  get fire(): THREE.Vector3 | null { const f = this.base.fire === undefined ? FIRE : this.base.fire; return f && new THREE.Vector3(...f); }
+  /** Health a second for somebody standing at `p`. Nobody heals by themselves in a run. */
+  mending(p: THREE.Vector3) {
+    const f = this.fire; let best = f && f.distanceTo(p) < FIRESIDE.reach ? FIRESIDE.rate : 0;
+    this.plots.forEach((q, i) => { if (q.kind !== "medbay" || !this.works(i)) return; const m = MEDBAY[this.levels[i]! - 1]!; best = Math.max(best, q.at.distanceTo(p) < m.reach ? m.rate : m.all); }); return best;
+  }
   /** The best radio that's up: 0 with none. */
   get radio() { let best = 0; this.plots.forEach((p, i) => { if (p.kind === "radio" && this.works(i)) best = Math.max(best, this.levels[i]!); }); return best; }
   /** Calls a strike down on `at`. */
@@ -187,11 +221,11 @@ export class Works {
     if (z.hurt({ zone: "torso", point: at, dir, damage: s.damage, from: this.crew, weapon: "Turret", distance: at.distanceTo(from), tags: noTags() })) h.dropped(z, at, dir, this.crew, "Turret");
   }
 
-  get now(): WorksNow { const c = (n: number) => Math.round(n * 10) / 10; return { site: this.site, money: this.money, levels: [...this.levels], seats: [...this.seats], rest: c(this.rest), aims: [...this.aims], hot: [...this.hot].map(([id, h]) => [id, c(h.left), h.level]) }; }
+  get now(): WorksNow { const c = (n: number) => Math.round(n * 10) / 10; return { site: this.site, money: this.money, levels: [...this.levels], seats: [...this.seats], rest: c(this.rest), aims: [...this.aims], hot: [...this.hot].map(([id, h]) => [id, c(h.left), h.level]), gear: this.geared }; }
   /** Takes on how things stand where the run is owned. */
   adopt(n: WorksNow, hp: readonly number[]) {
     if (n.site !== this.site) return; this.money = n.money; this.rest = n.rest; n.levels.forEach((l, i) => { this.levels[i] = l; this.wards.build(i, this.tier(i)?.hp ?? 0); }); hp.forEach((v, i) => this.wards.set(i, v));
-    for (const [m, list] of [[this.seats, n.seats], [this.aims, n.aims]] as const) { m.clear(); for (const [i, id] of list) m.set(i, id); } this.hot.clear(); for (const [id, left, level] of n.hot) this.hot.set(id, { left, level });
+    for (const [m, list] of [[this.seats, n.seats], [this.aims, n.aims]] as const) { m.clear(); for (const [i, id] of list) m.set(i, id); } this.hot.clear(); this.regear(n.gear); for (const [id, left, level] of n.hot) this.hot.set(id, { left, level });
   }
 }
 /** Finds what somebody looking straight down on a spot would see first, for a strike to land on. */

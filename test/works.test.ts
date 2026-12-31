@@ -7,7 +7,7 @@ import { settledAt } from "../src/game/settle";
 import type { Hit, Person } from "../src/game/actor";
 import { MOUNTED, RIFLES } from "../src/game/config";
 import type { Rig } from "../src/game/rig";
-import { BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, WORKS, Works, payFor, shellsOf, type WorkEvent } from "../src/game/works";
+import { ARMORY_AFTER, GRADES, BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, WORKS, Works, payFor, shellsOf, type WorkEvent } from "../src/game/works";
 import { HOME, sitesOf } from "../src/game/bases";
 import { BREATH, BREEDS, Horde, STACK, baseOf, type HordeHooks } from "../src/game/zombies";
 import { TICKS, readUp, type Down } from "../src/net/protocol";
@@ -152,6 +152,15 @@ describe("in a room", () => {
     const { room, people: [a], wait, put, plot } = await start(1), w = room.works!, r = plot("radio"), b = plot("bench-yard"); w.money = 1e5; room.hear(a!.g, { t: "call", p: [0, 0, -40] }); expect(a!.of("strike").length).toBe(0);
     put(a!.g, r); room.hear(a!.g, { t: "build", i: r, level: 0, what: "build" }); room.hear(a!.g, { t: "call", p: [0, 0, -40] }); room.hear(a!.g, { t: "call", p: [0, 0, -40] }); expect(a!.of("strike").length).toBe(1); wait(4); expect(a!.of("shell").length).toBe(STRIKE[0].shells);
     put(a!.g, b); room.hear(a!.g, { t: "build", i: b, level: 0, what: "build" }); room.hear(a!.g, { t: "build", i: b, level: 1, what: "upgrade" }); room.hear(a!.g, { t: "bench", i: b }); expect(w.times(a!.g.id)).toBe(BENCH[1].times);
+  });
+  test("the armory is the room's to open and to sell from, each buying for themselves", async () => {
+    const { room, people: [a, b], put, plot, wait } = await start(2, "drawbridge-camp"), w = room.works!, i = plot("armory"); w.money = 1e4; put(a!.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); expect(w.levels[i]).toBe(0);
+    room.horde!.wave = ARMORY_AFTER; room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); expect(w.levels[i]).toBe(1); room.hear(a!.g, { t: "buy", i, item: "grade" }); room.hear(a!.g, { t: "buy", i, item: "nonsense" }); expect(w.times(a!.g.id)).toBe(GRADES[1].times); expect(w.times(b!.g.id)).toBe(1);
+    wait(0.2); expect(b!.of("snap").at(-1)!.z!.works.gear).toEqual([[a!.g.id, 1, []]]);
+  });
+  test("somebody hurt only gets better at a med bay or by the fire", async () => {
+    const { room, people: [a], put, plot, wait } = await start(1, "drawbridge-camp"), w = room.works!, i = plot("medbay"), g = a!.g; w.money = 1e4; put(g, plot("horn")); g.hp = 40; g.hitAt = -99; wait(3); expect(g.hp).toBe(40);
+    put(g, i); room.hear(g, { t: "build", i, level: 0, what: "build" }); wait(2); expect(g.hp).toBeGreaterThan(48); expect(g.hp).toBeLessThan(60);
   });
   test("a run begins at the camp, and the flag turns it into the next place with all that's built and all the money", async () => {
     const { room, people: [a, b], wait, put, plot, grow } = await start(2, "drawbridge-camp"), w = room.works!; expect(room.ground.def.id).toBe("drawbridge-camp"); expect(a!.of("welcome").at(-1)!.map).toBe("drawbridge-camp");

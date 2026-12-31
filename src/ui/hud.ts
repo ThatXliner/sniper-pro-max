@@ -45,7 +45,7 @@ export class Hud {
   }
   private wonEl = el("cleared");
   /** A wave is over, in letters nobody misses. */
-  cleared(wave: number) { if (!this.wonEl.isConnected) this.root.append(this.wonEl); this.wonEl.innerHTML = `<b>Wave cleared</b>${wave ? `<span>Wave ${wave} survived</span>` : ""}`; this.replay(this.wonEl, "go"); }
+  cleared(wave: number, news = "") { if (!this.wonEl.isConnected) this.root.append(this.wonEl); this.wonEl.innerHTML = `<b>Wave cleared</b>${wave ? `<span>Wave ${wave} survived${news}</span>` : ""}`; this.replay(this.wonEl, "go"); }
   private tunedEl = el("tuned");
   /** What Auto changed about the graphics. */
   tuned(t: string) { this.tunedEl.textContent = t; if (!this.tunedEl.isConnected) this.root.append(this.tunedEl); this.replay(this.tunedEl, "go"); }

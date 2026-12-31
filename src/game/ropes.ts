@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import type { Action } from "../engine/input";
-import type { WorkKind, Works } from "./works";
+import { ARMORY_AFTER, type WorkKind, type Works } from "./works";
 import type { ZombieKind } from "./zombies";
 
 /** How a run stands, as far as a lesson needs to know. */
-export interface Run { works: Works; /** the wave that's on or was last, and whether it's quiet */ wave: number; quiet: boolean; kills: number; /** you're at a gun */ seated: boolean; /** you carry a grapple */ hooks: boolean; /** what's out of the ground and on its way */ about: ReadonlySet<Sight>; /** the kinds you've killed one of */ felled: ReadonlySet<ZombieKind>; /** you've used the horn */ blown: boolean; /** the run is kept, for you to carry on with */ kept: boolean; /** there's nothing in your hands a close-up would spoil */ free: boolean; /** where the nearest of a kind is */ where(kind: ZombieKind): THREE.Vector3 | null }
+export interface Run { works: Works; /** the wave that's on or was last, and whether it's quiet */ wave: number; quiet: boolean; kills: number; /** you're at a gun */ seated: boolean; /** you carry a grapple */ hooks: boolean; /** what's out of the ground and on its way */ about: ReadonlySet<Sight>; /** the kinds you've killed one of */ felled: ReadonlySet<ZombieKind>; /** you've used the horn */ blown: boolean; /** the run is kept, for you to carry on with */ kept: boolean; /** there's nothing in your hands a close-up would spoil */ free: boolean; /** the gun you came with */ gun: string; hp: number; /** your health is coming back */ mending: boolean; /** you've had a look round the armory */ shopped: boolean; /** where the nearest of a kind is */ where(kind: ZombieKind): THREE.Vector3 | null }
 /** Something out there worth a word: a kind, or one of any kind on its way up a wall. */
 export type Sight = ZombieKind | "climber";
 /** What a close-up can be of. */
@@ -13,15 +13,17 @@ export type Look = Sight | "camp" | "gates";
 export interface Rope {
   id: string; name: string; say(k: (a: Action) => string, r: Run): string;
   /** whether it's worth saying now */ ready(r: Run): boolean; /** whether you've got it. Without this it's about something that comes for you, and you've got it once that's gone */ done?(r: Run): boolean;
-  /** the kind it's about, which goes ahead of anything else */ meets?: ZombieKind; /** it's shown close up, with the world stopped, until you move on. That goes ahead of everything but another */ look?: Look; /** and what there is to know about it */ lore?: string;
+  /** the kind it's about, which goes ahead of anything else */ meets?: ZombieKind; /** so does this, though it's about none of them */ urgent?: true; /** it's shown close up, with the world stopped, until you move on. That goes ahead of everything but another */ look?: Look; /** and what there is to know about it */ lore?: string;
   /** seconds it's up for, for one there's nothing to do about */ reads?: number; /** where to go for it, or to aim */ spot?(r: Run): THREE.Vector3 | null;
 }
 
 const has = (w: Works, kind: WorkKind, level = 1) => w.plots.some((p, i) => p.kind === kind && w.levels[i]! >= level);
 /** The first spot of a kind with nothing on it yet that there's money for. */
-const free = (w: Works, kind: WorkKind) => w.plots.findIndex((p, i) => p.kind === kind && !w.levels[i] && (w.job(i)?.price ?? Infinity) <= w.money);
+const free = (w: Works, kind: WorkKind) => w.plots.findIndex((p, i) => p.kind === kind && !w.levels[i] && !w.job(i)?.wave && (w.job(i)?.price ?? Infinity) <= w.money);
 const up = (w: Works, kind: WorkKind) => w.plots.findIndex((p, i) => p.kind === kind && w.works(i));
 const worn = (w: Works) => w.plots.findIndex((_, i) => { const j = w.job(i); return j?.what === "repair" && j.price <= w.money && w.wards.list[i]!.hp < w.wards.list[i]!.full * 0.6; });
+/** Where to go to heal: a med bay, or the fire while there isn't one. */
+const mend = (w: Works) => at(w, up(w, "medbay")) ?? w.fire;
 /** Something that could be a step better than it is, for money there is. */
 const better = (w: Works) => w.plots.findIndex((p, i) => p.kind !== "flag" && w.works(i) && w.job(i)?.what === "upgrade" && w.job(i)!.price <= w.money);
 const flag = (w: Works) => { const i = w.plots.findIndex((p, n) => p.kind === "flag" && (w.job(n)?.price ?? Infinity) <= w.money); return i; };
@@ -45,6 +47,8 @@ export const ROPES: readonly Rope[] = [
   { id: "titan", meets: "titan", name: "Bring down the titan", ready: (r) => r.about.has("titan"), done: (r) => r.felled.has("titan"), say: () => "Shots bounce off its hide. Hit the parts that glow: its chest, its shoulders and the back of its neck." },
   { id: "behemoth", meets: "behemoth", name: "Bring down the behemoth", ready: (r) => r.about.has("behemoth"), done: (r) => r.felled.has("behemoth"), say: (k, r) => `Shoot its glowing knees and it falls on the crowd.${r.hooks ? ` Or grapple up with ${k("tool")} and cut the back of its neck with ${k("melee")}.` : ""} When a hand comes for you, move.` },
   { id: "bomber", meets: "bomber", name: "Blow up a bomber", ready: (r) => r.about.has("bomber"), done: (r) => r.felled.has("bomber"), spot: (r) => r.where("bomber"), say: () => "Shoot its red charge while others are right beside it." },
+  { id: "heal", urgent: true, name: "You don't heal by yourself", ready: (r) => r.hp < (r.quiet ? 70 : 30) && !!mend(r.works), done: (r) => r.mending, spot: (r) => mend(r.works), say: (_k, r) => (up(r.works, "medbay") >= 0 ? "Stand by the med bay until you're patched up." : "Stand by the campfire and it comes back, very slowly. A med bay heals you much faster.") },
+  { id: "set", name: "You're stuck with this set", ready: (r) => r.works.cleared < ARMORY_AFTER, reads: 9, say: (_k, r) => `The ${r.gun} and everything else you brought is all you get for now. Clear wave ${ARMORY_AFTER} and you can build an armory, which is the only place to change it.` },
   { id: "board", name: "Board up a gap", ready: (r) => free(r.works, "barricade") >= 0, done: (r) => has(r.works, "barricade"), spot: (r) => at(r.works, free(r.works, "barricade")), say: (k) => `They walk in through the gaps in the fence. Go to one and hold ${k("melee")} to board it up.` },
   { id: "shoot", name: "Shoot for money", ready: (r) => r.about.size > 0, done: (r) => r.kills >= 3, say: () => "Every kill pays, and a headshot pays more. The bar at the top fills up as the wave dies. Once it's full you get some quiet to build in." },
   { id: "bench", name: "Build an ammo bench", ready: (r) => r.quiet && free(r.works, "bench") >= 0, done: (r) => has(r.works, "bench"), spot: (r) => at(r.works, free(r.works, "bench")), say: (k) => `Hold ${k("melee")} at the marker to build it. After that, a tap there fills your magazine and grenades.` },
@@ -52,6 +56,9 @@ export const ROPES: readonly Rope[] = [
   { id: "take", name: "Take over the turret", ready: (r) => !r.quiet && up(r.works, "sentry") >= 0, done: (r) => r.seated, spot: (r) => at(r.works, up(r.works, "sentry")), say: (k) => `You can fire it yourself. Tap ${k("melee")} at the turret to climb on, and again to climb off.` },
   { id: "repair", name: "Patch it up", ready: (r) => r.quiet && worn(r.works) >= 0, done: () => false, spot: (r) => at(r.works, worn(r.works)), say: (k) => `Something you built is close to breaking. Hold ${k("melee")} there to repair it before the next wave.` },
   { id: "saved", name: "Your run is saved", ready: (r) => r.kept && r.quiet && r.wave > 0, reads: 9, say: () => "It's kept after every wave. Leave whenever you like, and pick Continue under Your runs to carry on." },
+  { id: "medbay", name: "Build a med bay", ready: (r) => r.quiet && r.hp < 100 && free(r.works, "medbay") >= 0, done: (r) => has(r.works, "medbay"), spot: (r) => at(r.works, free(r.works, "medbay")), say: (k) => `You're hurt, and the fire takes for ever. Hold ${k("melee")} at the marker to build a med bay, then stand by it.` },
+  { id: "armory", name: "Build the armory", ready: (r) => r.quiet && free(r.works, "armory") >= 0, done: (r) => has(r.works, "armory"), spot: (r) => at(r.works, free(r.works, "armory")), say: (k) => `You've lasted long enough to have one. Hold ${k("melee")} at the marker to build it, and you're no longer stuck with what you brought.` },
+  { id: "shop", name: "Change what you carry", ready: (r) => r.quiet && up(r.works, "armory") >= 0, done: (r) => r.shopped, spot: (r) => at(r.works, up(r.works, "armory")), say: (k) => `Tap ${k("melee")} at the armory to swap guns, buy attachments and make your guns hit harder.` },
   { id: "gun", name: "Build a mounted gun", ready: (r) => r.quiet && free(r.works, "gun") >= 0, done: (r) => has(r.works, "gun"), spot: (r) => at(r.works, free(r.works, "gun")), say: (k) => `This one needs you on it. Hold ${k("melee")} at the marker to build it, then tap ${k("melee")} to climb on.` },
   { id: "horn", name: "Buy the goat horn", ready: (r) => r.quiet && r.wave > 0 && has(r.works, "sentry") && free(r.works, "horn") >= 0, done: (r) => has(r.works, "horn"), spot: (r) => at(r.works, free(r.works, "horn")), say: (k) => `It calls the next wave early, for when you'd rather not wait. Hold ${k("melee")} at the marker to put it up.` },
   { id: "blow", name: "Call the next wave", ready: (r) => r.quiet && up(r.works, "horn") >= 0, done: (r) => r.blown, spot: (r) => at(r.works, up(r.works, "horn")), say: (k) => `Tap ${k("melee")} at the horn when you're ready. Everything it brings pays 15% more, and you can call a few at once.` },
@@ -79,12 +86,12 @@ export class Ropes {
     for (const [id, t] of this.put) if (t <= dt) this.put.delete(id); else this.put.set(id, t - dt);
     this.t += dt; const c = this.now; if (c?.look) return;
     if (c) {
-      if (c.reads) { if (this.t > c.reads) { this.learnt(c.id); this.drop(); } else { const n = this.next(r); if (n?.look) this.show(n); } return; }
+      if (c.reads) { if (this.t > c.reads) { this.learnt(c.id); this.drop(); } else { const n = this.next(r); if (n?.look || n?.urgent) this.show(n); } return; }
       if (this.passed) { if (this.t > CHEER) this.drop(); return; }
       if (c.done ? c.done(r) || (c.id === "repair" && r.quiet && worn(r.works) < 0) : !c.ready(r)) { this.pass(c); return; }
       if (c.done && !c.ready(r)) { this.drop(); return; }
       if (this.t > STAYS) { /* you've had time to read about it, and know it when you see it */ if (c.meets) { this.learnt(c.id); this.drop(); return; } const n = this.next(r); if (n) this.show(n); return; }
-      const met = this.next(r); if (met?.look || (met?.meets && !c.meets)) this.show(met); return;
+      const met = this.next(r); if (met?.look || ((met?.meets || met?.urgent) && !c.meets && !c.urgent)) this.show(met); return;
     }
     for (const q of ROPES) if (!this.known.has(q.id) && q.done?.(r)) this.learnt(q.id);
     if ((this.wait -= dt) > 0) return; const n = this.next(r); if (n) this.show(n);
@@ -94,7 +101,7 @@ export class Ropes {
   looked() { const c = this.now; if (!c?.look) return; this.learnt(c.id); this.drop(); }
   /** There's nowhere to look at it from just now, so it's for a little later. */
   later() { const c = this.now; if (!c?.look) return; this.now = null; this.shown.delete(c.id); this.put.set(c.id, AGAIN); }
-  private show(q: Rope) { this.now = q; this.t = 0; this.passed = false; this.shown.add(q.id); }
+  private show(q: Rope) { /* what it cuts short comes back after it */ if (q.urgent && this.now) this.shown.delete(this.now.id); this.now = q; this.t = 0; this.passed = false; this.shown.add(q.id); }
   private pass(q: Rope) { this.passed = true; this.t = 0; this.learnt(q.id); }
   private drop() { this.now = null; this.passed = false; this.wait = GAP; }
 }

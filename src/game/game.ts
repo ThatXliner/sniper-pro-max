@@ -14,7 +14,7 @@ import { Credit } from "./credit";
 import { Squad, tracer, tread, type Bot, type Cast, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { MOUNTED, aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw, type Difficulty } from "./config";
+import { MOUNTED, aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PARTS, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw, type Difficulty } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
@@ -30,6 +30,8 @@ import { Bottle, SWIG, Swing, blunt, canSwing, smashAfter, swigged } from "./mel
 import { Tracker } from "./tracker";
 import { aimMark, holdAt } from "./aimpoint";
 import { CHARACTERS, characterOf } from "./characters";
+import { ArmoryPanel } from "../ui/armory";
+import { attach, carrying, kitOf, type Pack } from "./pack";
 import { Gadgets, SIP } from "./gadgets";
 import { fly } from "./lob";
 import { SIDES, dressActor, heldModel, strip, loadGear, loadSoldier, type Kit } from "./models";
@@ -60,7 +62,7 @@ import { Closeup, vantage, type Subject } from "./closeup";
 import { Runs } from "./runs";
 import { Growth, type Next } from "./growth";
 import { Lull, settledAt, wanted } from "./settle";
-import { WORKS, Works, skyward } from "./works";
+import { ARMORY_AFTER, WORKS, Works, skyward } from "./works";
 import { Player, type MoveEvent } from "./player";
 import { AS_MADE, eased, rushFor, speedOf, widen } from "./rush";
 import { DIPS, DRILL, lend, Tutorial, type Cue as Told, type Lesson, type Seen } from "./tutorial";
@@ -163,7 +165,7 @@ export class Game {
   /** Gives one of them its kind's colours. */
   private attire(b: Bot, kind: ZombieKind) { if (this.looks.get(b.rig) === kind) return; this.looks.set(b.rig, kind); const big = !!BREEDS[kind].giant, glow = BREEDS[kind].glow, { cloth, build } = lookOf(kind, this.zrigs.indexOf(b.rig)); this.crowd?.dress(b.rig, big ? null : { cloth, glow, build }); if (big) { dressActor(b.rig.root, cloth, glow, "actor", undefined, build); wreck(b); } else strip(b.rig.root); wrecked(b, big); }
   /** Puts away what a run of zombies stood up: its defences come out of the map. */
-  private endRun() { this.gaze = null; this.hud.gaze(null); this.blew = false; this.felled.clear(); this.ropes = this.course = null; this.dusk?.remove(); this.dusk = null; if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.colossi) { this.scene.remove(this.colossi.group); unload(this.colossi.group); this.colossi = null; } if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
+  private endRun() { this.shutCounter(false); this.kit = null; this.shopped = false; this.gaze = null; this.hud.gaze(null); this.blew = false; this.felled.clear(); this.ropes = this.course = null; this.dusk?.remove(); this.dusk = null; if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.colossi) { this.scene.remove(this.colossi.group); unload(this.colossi.group); this.colossi = null; } if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
   /** the place a run goes to next, while it's being built, and what holds a wave back for it */ private growth: Growth; private quiet = new Lull(); /** what the way from one to the other is hidden behind, and seconds of it left before it's done */ private dusk: HTMLElement | null = null; private falling = 0;
   /** Has the next place built while there's time, and moves there once it's paid for and nobody is about. The server says when in a live run. */
   private grows(dt: number) {
@@ -188,7 +190,7 @@ export class Game {
   /** The runs you've put down, and which of them you're playing. */
   readonly runs = new Runs(); /** -1 for one that isn't kept */ file = -1;
   /** Puts the run down as it stands, in the quiet between waves. The middle of a wave is never kept: that goes back to how things were before it. */
-  private bookmark() { const h = this.horde, b = this.builder; if (!h?.wave || !b || h.phase.at !== "rest" || !this.self.alive) return; const { kills, heads, shots, hits, longest } = this.score; this.runs.put(this.file, { site: this.world!.def.id, wave: h.wave, clock: h.clock, killed: h.killed, works: b.works.kept, score: { kills, heads, shots, hits, longest }, at: Date.now() }); }
+  private bookmark() { const h = this.horde, b = this.builder; if (!h?.wave || !b || h.phase.at !== "rest" || !this.self.alive) return; const { kills, heads, shots, hits, longest } = this.score; this.runs.put(this.file, { site: this.world!.def.id, wave: h.wave, clock: h.clock, killed: h.killed, works: b.works.kept, kit: this.kit ?? undefined, score: { kills, heads, shots, hits, longest }, at: Date.now() }); }
   /** Takes up the run in the slot being played, if there's one on this ground. */
   private takeUp() { const r = this.runs.all[this.file]; if (!r || r.site !== this.world!.def.id) return; this.horde!.resume(r.wave, r.clock, r.killed); this.builder!.works.restore(r.works); Object.assign(this.score, r.score); this.self.kills = r.score.kills; }
   /** What the horde does that you see or hear. A live run is told the same things by the server. */
@@ -216,8 +218,8 @@ export class Game {
     // stopping the world in the middle of a shot would spoil it, but nobody aims for ever
     const busy = this.seated || this.gripped || this.down || this.drop > 0 || this.fly.busy || this.gadgets.going || this.player.airborne; this.patient = this.ads > 0.1 ? this.patient + dt : 0;
     const where = (k: ZombieKind) => { let best: Bot | null = null; for (const z of up) if (h.kindOf(z) === k && (!best || z.pos.distanceTo(this.player.pos) < best.pos.distanceTo(this.player.pos))) best = z; return best && best.pos.clone(); };
-    this.course = { works: b.works, wave: h.wave, quiet: h.phase.at === "rest", kills: this.self.kills, seated: this.seated, hooks: this.gadgets.kind === "grapple", about, felled: this.felled, blown: this.blew, kept: this.file >= 0, free: !busy && (this.ads <= 0.1 || this.patient > PATIENT), where };
-    this.ropes.tick(dt, this.course); const look = this.ropes.now?.look; if (look && !this.gaze) this.behold(look);
+    this.course = { works: b.works, wave: h.wave, quiet: h.phase.at === "rest", kills: this.self.kills, seated: this.seated, hooks: this.gadgets.kind === "grapple", about, felled: this.felled, blown: this.blew, gun: this.outfit.guns[0].gun.name, hp: this.self.hp, mending: this.self.hp < 100 && b.works.mending(this.player.pos) > 0, shopped: this.shopped, kept: this.file >= 0, free: !busy && (this.ads <= 0.1 || this.patient > PATIENT), where };
+    this.ropes.tick(dt, this.course); const look = this.ropes.now?.look; if (look && !this.gaze && !this.counter) this.behold(look);
   }
   /** Every zombie that's all the way out of the ground. */
   private standingUp() { const h = this.horde!; return h.bots.filter((z) => z.alive && h.risen(z)); }
@@ -255,11 +257,31 @@ export class Game {
     const q = this.ropes?.now, k = (a: Action) => `<kbd>${this.key(a)}</kbd>`; this.hud.gaze(q && this.course ? { name: q.name, lore: q.lore ?? "", say: q.say(k, this.course), on: `${k("jump")} to carry on`, there: g.shot.there, pins: g.shot.there ? g.pins : [], cam: this.cam } : null);
     if (done) { this.gaze = null; this.hud.gaze(null); this.ropes?.looked(); }
   }
+  /** What you carry in a run of zombies, which only changes at an armory. */
+  private kit: Pack | null = null;
+  /** The armory you've got open, and what you've just paid for there and want put on. */
+  private counter: { i: number; panel: ArmoryPanel; want: string | null } | null = null; private shopped = false;
+  /** Goes up to the armory's counter. On your own the world waits while you choose; with others it doesn't. */
+  private openArmory(i: number) {
+    const works = this.builder?.works; if (!works || !this.kit || this.counter) return; const buy = (item: string) => { if (this.live) this.live.buy(i, item); else if (!works.buy(i, this.self.id, item)) return; if (item !== "grade" && this.counter) this.counter.want = item; this.audio.play("ui_click", { bus: "ui" }); if (!this.live) this.bookmark(); };
+    const carry = (k: Pack) => { this.kit = k; this.audio.play("ui_click", { bus: "ui" }); this.refit(); this.bookmark(); };
+    this.shopped = true; this.hud.root.classList.add("shopping"); this.counter = { i, want: null, panel: new ArmoryPanel(this.hud.root.parentElement!, {
+      see: () => { const g = works.gear.get(this.self.id); return { kit: this.kit!, money: works.money, bought: g?.parts ?? new Set(), grade: g?.grade ?? 0, level: works.levels[i]! }; },
+      carry: (k) => { if (this.kit && Object.entries(k).some(([a, v]) => this.kit![a as keyof Pack] !== v)) carry({ ...this.kit, ...k }); }, fit: (id) => { if (this.kit) carry(attach(this.kit, id)); }, buy, close: () => this.shutCounter(),
+    }, keysFrom(this.settings.keys).melee) }; document.exitPointerLock();
+  }
+  /** Leaves the counter. @param back takes the mouse again, to play on */
+  private shutCounter(back = true) { const c = this.counter; if (!c) return; this.counter = null; c.panel.drop(); this.hud.root.classList.remove("shopping"); if (back) void this.input.lock(); }
+  /** Keeps the counter up to date, and closes it if you can't be at it any more. */
+  private tendCounter() {
+    const c = this.counter, works = this.builder?.works; if (!c) return; if (!works || !this.kit || !this.self.alive || this.down || this.phase !== "playing" || !works.levels[c.i] || works.plots[c.i]!.at.distanceTo(this.player.pos) > 6) { this.shutCounter(this.phase === "playing"); return; }
+    if (c.want && works.gear.get(this.self.id)?.parts.has(c.want)) { const id = c.want, slot = PARTS.find((q) => q.id === id)!.slot; c.want = null; if (this.kit.on[this.kit.rifle]?.[slot] !== id) { this.kit = attach(this.kit, id); this.refit(); this.bookmark(); } } c.panel.update();
+  }
   /** Your part in what gets built in a run. */
   private building(works: Works): Builder {
     const b = new Builder(works, {
       player: this.player, self: this.self, input: this.input, audio: this.audio, fx: this.fx, world: this.world!.collision, root: this.hud.root, live: this.live, key: (a) => this.key(a), say: (t) => this.hud.runText(t), aim: () => this.aimDir(), zombies: () => this.dead, who: (id) => this.squad.bots.find((q) => q.id === id), jolt: (k) => (this.shake += k),
-      refill: (heal) => { this.fill(); this.gadgets.refill(); if (heal) this.self.hp = 100; },
+      refill: () => { this.fill(); this.gadgets.refill(); }, armory: (i) => this.openArmory(i), hurt: () => this.self.hp < 100 && !this.down && this.now - this.self.hitAt > HEAL.after,
       shoot: (o, mz, d, r) => {
         this.shotAt = this.now; this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, slack: 0, tags: { ...noTags(), scoped: true }, color: 0xffc877, light: true }); this.live?.shot(o, d, r, 1); this.score.shot(r.name);
         this.shake += 0.09; this.fovKick = Math.max(this.fovKick, 0.35); screen.flash = Math.max(screen.flash, 0.05); this.fx.muzzle(mz, d, 0.5); this.audio.play(r.sound.shot, { rate: r.sound.pitch, vary: 0.02, ring: this.roomOf(r), crack: CRACK, over: "you" }); this.squad.heard(this.self, o, d, r.loud ?? 60, r.cycle);
@@ -280,7 +302,7 @@ export class Game {
   /** They've started piling up: you're told where, and hear them at it. */
   private heaped(ward: number, at: THREE.Vector3) { const w = this.horde?.wards.list[ward] ?? this.wards?.list[ward]; this.hud.runText(w ? `They're climbing over the ${w.plan.name.toLowerCase()}` : "They're climbing the wall"); this.audio.play("dead_moan", { at, gain: 3, rate: 1.15 }); }
   /** A wave is dealt with. */
-  private won() { this.hud.cleared(this.horde?.wave ?? this.live?.run?.wave ?? 0); this.audio.play("levelup", { bus: "ui", gain: 0.8 }); }
+  private won() { const n = this.horde?.wave ?? this.live?.run?.wave ?? 0; this.hud.cleared(n, n === ARMORY_AFTER && !this.armed ? ". You can build an armory now" : ""); this.audio.play("levelup", { bus: "ui", gain: 0.8 }); }
   private waved(n: number) { this.hud.runText(`Wave ${n}`); this.audio.play("finale", { bus: "ui" }); }
   private fx!: Fx; private vent!: Vent; private tethers!: Tethers; private punch!: Punch; private thump = new Thump(); private bite = new Bite(); /** when you last fired */ private shotAt = -9; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private tracker = new Tracker(); private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
@@ -305,7 +327,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, public settings: Settings) {
     this.outfit = outfit(settings); this.pipe = new Pipeline(canvas, settings.graphics); this.growth = new Growth(this.scene, this.cam, this.pipe, () => (this.live ? this.live.map !== this.world?.def.id || !!this.live.run?.rest : !this.horde || this.horde.calm)); this.killcam = new Killcam(this.pipe, this.scene); this.input = new Input(canvas, keysFrom(settings.keys)); this.reel = new Reel(this.audio, settings, () => this.rigs); this.reel.onSay = (t) => this.hud.runText(t);
     this.scene.add(this.vm.root); this.retune();
-    this.input.raw = !settings.systemMouse; this.input.wheelMode = settings.wheel; this.input.onLock = (l) => { if (!l) this.endTour(); if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
+    this.input.raw = !settings.systemMouse; this.input.wheelMode = settings.wheel; this.input.onLock = (l) => { if (!l) this.endTour(); if (!l && this.counter) return; if (!l && this.phase === "playing") { this.setPhase("paused"); this.live?.leaveField(); if (this.live) this.self.alive = false; } };
   }
   /** Whether anybody you can shoot here counts toward your level. Real people always do. */
   /** What a kill or assist on this one is worth toward your level, times its points. Real players always count once. */
@@ -325,14 +347,23 @@ export class Game {
     const lines = chain ? [...awards, { text: "Chain bonus", points: chain }] : [...awards], extra = earned - lines.reduce((n, a) => n + a.points, 0);
     return extra > 0 ? [...lines, { text: `${DIFFICULTY[this.level].name} ×${+rate.toFixed(2)}`, points: extra }] : lines;
   }
-  private setPhase(p: Phase, r?: Result) { if (p === "menu" || p === "over") this.killcam.stop(); if (p === "menu" || p === "over") this.land(); if (p === "menu") this.reel.leave(); else if (p !== "playing" && !this.coda) this.reel.rest(p === "over" || !!this.live); this.phase = p; if (p === "menu" && this.pipe.computer !== this.computer) this.retune(); if (p !== "playing") { this.offer(false); /* a key you were holding is let go of by the pause, which isn't asking for a wall */ if (this.gadgets?.mark?.to === "wall") this.gadgets.mark = null; } this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
+  private setPhase(p: Phase, r?: Result) { if (p === "menu" || p === "over") this.killcam.stop(); if (p === "menu" || p === "over") this.land(); if (p === "menu") this.reel.leave(); else if (p !== "playing" && !this.coda) this.reel.rest(p === "over" || !!this.live); this.phase = p; /* what you had in a run stays in it */ if (p === "over") { this.shutCounter(false); this.kit = null; } if (p === "menu" && this.pipe.computer !== this.computer) this.retune(); if (p !== "playing") { this.offer(false); /* a key you were holding is let go of by the pause, which isn't asking for a wall */ if (this.gadgets?.mark?.to === "wall") this.gadgets.mark = null; } this.hud.root.classList.toggle("on", p === "playing"); this.onPhase(p, r); }
   /** What you carry in this life. Everything about play reads this, and `loadout`, `base` and `primary` are for the menus, which show what's saved. */
   private outfit: Outfit;
   /** What you'd come back with if you spawned now. */
   get next() { return compare(this.outfit, outfit(this.kitted, this.live?.rules)); }
   /** Your settings, or, where the tutorial lends you a gun, them with that gun picked: as it comes, with a pistol and a frag. */
-  private get kitted(): Setup { return lend(this.settings, this.tutorial?.gun ?? null); }
-  get loadout(): Loadout { return picked(this.settings); }
+  private get kitted(): Setup { return lend(this.own, this.tutorial?.gun ?? null); }
+  /** Your settings, with what you took into the run in them if you're in one. */
+  private get own(): Settings { return this.kit ? carrying(this.settings, this.kit) : this.settings; }
+  /** You're in a run, with a set you can only change at an armory. */
+  get fixed() { return !!this.kit; }
+  get pack() { return this.kit; }
+  /** An armory is up in the run you're in. */
+  get armed() { const w = this.builder?.works; return !!w && w.plots.some((q, i) => q.kind === "armory" && w.levels[i]! > 0); }
+  get loadout(): Loadout { return picked(this.own); }
+  /** The gun in your second slot. */
+  get second() { return this.own.second; }
   get base(): Rifle { return rifleOf(this.loadout); }
   private get knife() { return this.outfit.knife; }
   /** The bottle in your hand if that's what you carry: whole until it kills. */
@@ -340,7 +371,7 @@ export class Game {
   /** Whether there's something in the gun to fire, or in the hand to swing. */
   private get chambered() { return this.slot === 2 ? this.bottle.whole : this.ammo[this.slot]! > 0; }
   get primary(): Rifle { return this.built(this.loadout); }
-  built(l: Loadout) { return built(this.settings, l); }
+  built(l: Loadout) { return built(this.own, l); }
   /** What's in your hands, looking through whichever sight is up. */
   get rifle(): Rifle { return sighted(this.gun, this.cant > 0.5); }
   private get gun(): Rifle { return this.slot === 2 ? inHand(this.knife) : this.outfit.guns[this.slot].gun; }
@@ -511,9 +542,9 @@ export class Game {
   leaveOther() { if (this.live && this.live.game !== this.wanted) { this.live.close(); this.live = null; } }
 
   start() {
-    this.kept?.(); this.wrap(); this.land(); const live = this.live, s = this.settings, w = this.world!, skill = this.warm ? DIFFICULTY.normal : seasoned(DIFFICULTY[this.level], levelFor(this.xp())); this.trained = this.level; this.killcam.ready(w); this.diedAt = null; this.endRun(); const zed = this.zombies ? baseOf(w.def.id) : undefined; /* bots that stand still for you aren't highlights, and no tape has room for a horde */ this.reel.begin(w.def.id, w.stamp, !practice(this.mode) && !zed); this.shutBox();
+    this.kept?.(); this.wrap(); this.land(); const live = this.live, s = this.settings, w = this.world!, skill = this.warm ? DIFFICULTY.normal : seasoned(DIFFICULTY[this.level], levelFor(this.xp())); this.trained = this.level; this.killcam.ready(w); this.diedAt = null; this.endRun(); const zed = this.zombies ? baseOf(w.def.id) : undefined, saved = live ? null : this.runs.all[this.file]; if (zed) this.kit = (saved?.site === w.def.id && saved.kit) || kitOf(s); /* bots that stand still for you aren't highlights, and no tape has room for a horde */ this.reel.begin(w.def.id, w.stamp, !practice(this.mode) && !zed); this.shutBox();
     this.score = new Score(practice(this.mode) || this.warm || !!zed); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.tethers.clear(); this.punch.clear(); this.thump.still(); this.bite.still(); this.powder.clear(); this.bells.clear(); this.panes.clear(); this.stirs.clear(); this.waders.clear(); this.fixtures.clear(); this.loose.clear(); this.cracks.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
-    this.scene.remove(this.gadgets.group); unload(this.gadgets.group); this.gadgets.still(); this.shades.off(); Object.assign(screen, { blink: 0, veil: null }); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, s.tool, this.shade); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;
+    this.scene.remove(this.gadgets.group); unload(this.gadgets.group); this.gadgets.still(); this.shades.off(); Object.assign(screen, { blink: 0, veil: null }); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.kitted.tool, this.shade); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;
     // a wall's parts all melt on the same frame, and that is one sound
     this.gadgets.onBroke = (key, i, at, shot) => { if (shot) { this.audio.play("wall_break", { at, gain: 1.5 }); this.reel.tape.note("crack", key, i); } else if (key !== this.thawed) { this.thawed = key; this.audio.play("wall_melt", { at, gain: 0.8 }); } };
     this.gadgets.bodies = () => [this.self, ...this.squad.bots];
@@ -545,8 +576,8 @@ export class Game {
     }
     this.fitLegs(); this.player.onEvent = (ev, p) => this.onMove(ev, p);
     this.spawn(true); const as = zed && live?.as; if (as) { this.self.hp = as.hp; if (as.out) { this.bled = true; this.self.alive = false; this.rise = 1.6; this.hud.deadBy("<b>You're out of this run</b><span>You can play the next one</span>"); } } this.setPhase("playing"); this.audio.playMusic(w.def.sound.music); this.outdoors();
-    const who = characterOf(s.tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
-    this.hud.tip(this.search || this.tutorial || this.ropes || this.bled ? [] : this.sandbox ? TIPS : [...this.told(), ...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), ...(unscopes(this.primary, true) ? [`Working the bolt knocks you out of the scope. Hold ${k("ads")} to come back in, or fit a straight-pull bolt in the loadout`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} drops you flat. Press it near the top of a jump to go higher`, ...(blastOf(this.primary) ? [`${k("barrels")} fires both barrels of the ${this.primary.name} at once. It kicks like a mule and leaves you reloading`] : []), ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
+    const { tool } = this.kitted, who = characterOf(tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
+    this.hud.tip(this.search || this.tutorial || this.ropes || this.bled ? [] : this.sandbox ? TIPS : [...this.told(), ...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), ...(unscopes(this.primary, true) ? [`Working the bolt knocks you out of the scope. Hold ${k("ads")} to come back in, or fit a straight-pull bolt in the loadout`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} drops you flat. Press it near the top of a jump to go higher`, ...(blastOf(this.primary) ? [`${k("barrels")} fires both barrels of the ${this.primary.name} at once. It kicks like a mule and leaves you reloading`] : []), ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), ...(zed ? [] : [`${k("loadout")} picks another gun for your next spawn`]), this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
   }
   /** Every round from now on flies through the map as it is, and rings and breaks what's on it. */
   private arms() {
@@ -705,7 +736,7 @@ export class Game {
   /** How fast time runs while you play, but for the tutorial: slowed only by the sandbox's switch. */
   private get played() { return this.phase === "playing" && this.sandbox?.slow ? SLOWMO : 1; }
   /** How fast time runs while you play: slowed by the sandbox's switch, and for a moment as a lesson's key lights, down to a stop. */
-  private get pace() { return this.phase === "playing" ? this.gaze ? 0 : this.played * (this.tutorial?.time ?? 1) : 1; }
+  private get pace() { return this.phase === "playing" ? this.gaze || (this.counter && !this.live) ? 0 : this.played * (this.tutorial?.time ?? 1) : 1; }
   /** This frame's seconds of real time, however fast time's running, as the tutorial's slow motion stops it. */
   private secs = 0;
   private hear(c: Told) { this.tutorial?.hear(c, this.seen(0)); }
@@ -724,6 +755,7 @@ export class Game {
   /** The row of guns is up, so number keys pick one for your next spawn. `row` is the loadouts in it, set when it comes up so nothing moves while you choose. */
   private picking = false; private shutAt = Infinity; private row: number[] = [];
   private offer(on: boolean) {
+    if (this.kit) on = false;
     const s = this.settings, uses = on ? this.uses() : {}; this.picking = on; this.shutAt = Infinity; if (on) this.row = favourites(s.loadouts, (l) => uses[rifleOf(l).name]?.kills ?? 0, s.pick);
     this.input.onGun = on ? (key) => { const i = this.row[key]; if (i !== undefined) { this.choose(i); this.aimed = key; } } : null; this.travel = 0; this.aimed = Math.max(0, this.row.indexOf(s.pick));
   }
@@ -1191,7 +1223,7 @@ export class Game {
     if (raw > 0 && raw < 0.5) { this.frames.push(raw); if (this.frames.length > 240) this.frames.shift(); }
     this.cam.aspect = innerWidth / innerHeight;
     if (this.bench) this.wrap(); if (this.show) { if (this.live && this.phase === "paused") this.squad.update(real); this.show(real); this.input.endFrame(); return; }
-    if (this.phase === "over" && this.coda > 0) this.codaFrame(real); else if (this.phase === "menu" || this.phase === "over" || (this.bench && this.phase === "paused")) this.menuFrame(real); else if (this.dismiss(), this.phase === "playing") { this.unshown = null; if (this.gaze) this.gazeFrame(this.secs); else this.playFrame(real); } else { if (this.live) this.squad.update(real); this.pausedFrame(real); }
+    if (this.phase === "over" && this.coda > 0) this.codaFrame(real); else if (this.phase === "menu" || this.phase === "over" || (this.bench && this.phase === "paused")) this.menuFrame(real); else if (this.dismiss(), this.phase === "playing") { this.unshown = null; this.tendCounter(); if (this.gaze) this.gazeFrame(this.secs); else this.playFrame(real); } else { if (this.live) this.squad.update(real); this.pausedFrame(real); }
     if (this.phase === "playing" || this.coda > 0) this.jot(); this.world!.belfry.show(this.bells); this.world!.glazing.show(this.panes); this.stirs.show(this.cam.position); this.world!.fittings.show(this.fixtures, this.loose); this.world!.looseDrawn.show(this.loose); this.world!.cracksDrawn.show(this.cracks); this.pipe.setFlash(this.fx.flash.position, this.fx.flash.intensity); if (this.watching) this.killcam.draw(this.cam.aspect, this.actors); else this.pipe.render(this.scene, this.cam, this.cam.position); this.hud.root.toggleAttribute("data-killcam", this.watching); this.input.endFrame();
   }
   private overKill(markers: Marker[]) { const you = this.watching && this.killcam.you; return you ? { markers: [{ pos: you.pos, alpha: 1, self: true }], markCam: you.cam } : { markers: this.watching ? [] : markers }; }
@@ -1293,7 +1325,7 @@ export class Game {
     const { input: i, player: p } = this, alive = this.self.alive, flying = this.fly.busy, live = alive && !flying && !this.down, { tool } = this.outfit; let r = this.rifle; this.clock += dt; if (this.settle()) return; this.score.seconds += dt; const rush = this.rush; p.stout = rush ? FINAL.stamina : 1; this.gadgets.quick = rush ? FINAL.refill : 1; if (this.squad instanceof Squad) { this.squad.rush = rush; }
     this.thump.update(dt); this.bite.update(dt, this.act.kind === "lunge" ? r.flint!.bayonet.swing : this.knife.swing);
     if (i.take("record")) this.reel.record(); if (i.take("keep")) this.reel.keep();
-    if (i.take("loadout")) this.offer(!this.picking); if (live && this.now > this.shutAt) this.offer(false);
+    if (i.take("loadout")) { if (this.kit) this.hud.runText(this.armed ? "Change your gear at the armory" : `Armory after wave ${ARMORY_AFTER}`); else this.offer(!this.picking); } if (live && this.now > this.shutAt) this.offer(false);
     if (live) this.choosing(); this.tinker();
     if (live && this.tutorial) for (const a of this.tutorial.keys) if (i.has(a)) this.tutorial.press(a, this.seen(0));
     this.builder?.hands(dt, live && /* held, the key only cuts you free */ !this.gripped && !this.lifting && !this.reach() && !this.gadgets.busy && this.act.kind !== "swing");
@@ -1303,7 +1335,8 @@ export class Game {
       if (this.live && this.zombies) this.helpUp(live && !this.gripped); if (this.down || this.lifting) { i.release("fire"); i.take("melee"); }
       p.update(dt, flying || this.gadgets.going || this.down || this.seated ? null : i, this.ads, r.move); this.squeezed(dt); this.dropped(); this.builder?.ride(dt); if (live) this.taught(dt); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
       if (p.pos.y < this.under) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
-      if (!this.down && this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
+      if (!this.down && this.now - this.self.hitAt > HEAL.after && this.self.hp < 100 && this.builder) { /* nobody heals by themselves in a run */ const rate = this.builder.works.mending(p.pos); this.self.hp = Math.min(100, this.self.hp + rate * dt); if (rate > 1) { screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); } }
+      else if (!this.down && this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
       p.update(dt, null, 0, 1); this.onKiller = this.killer ? found(this.wait.gone) : 0; this.killcam.tick(dt);
       // once you've fallen there's a little after the shot on the tape too, and the kill plays again through their eyes

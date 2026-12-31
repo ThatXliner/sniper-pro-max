@@ -3,6 +3,7 @@ import { DIFFICULTY, GUNS, LEVELS, STOCK, TUNE_RANGE, type Tune } from "../game/
 import type { Live } from "../net/live";
 import { ARMORY, GAMES, HITSCAN, LIVE, PRESETS, playable, preset, type Rules } from "../net/rules";
 import type { Seat, Team } from "../net/protocol";
+import { ARMORY_AFTER } from "../game/works";
 import { cardOf } from "../world/catalogue";
 import { button, h, slider } from "./dom";
 import { MapPicker } from "./maps";
@@ -77,7 +78,7 @@ export class Lounge {
   }
   private match() {
     const r = this.r, game = this.opts("Game", GAMES.map((g) => ({ label: g === "zombies" ? "Zombies" : "Teams", on: r.game === g, set: () => this.ask({ game: g }) })));
-    if (r.game === "zombies") { game.append(h("p", "note", `Everybody starts from the same camp on ${cardOf(r.map)?.name ?? "the map"} and builds it up together. Waves of the dead come faster every time. Somebody who goes down can be helped back up, and the run ends when nobody is left standing.`)); return [game]; }
+    if (r.game === "zombies") { game.append(h("p", "note", `Everybody starts from the same camp on ${cardOf(r.map)?.name ?? "the map"} and builds it up together. Waves of the dead come faster every time. Somebody who goes down can be helped back up, and the run ends when nobody is left standing.`), h("p", "note", `Everybody has the grapple. The set you bring is the one you're stuck with until wave ${ARMORY_AFTER} is cleared and there's an armory to change it at. Nobody heals by themselves: stand by the campfire, or build a med bay.`)); return [game]; }
     const out: HTMLElement[] = [game, this.maps.root]; this.maps.show(r.map); this.maps.lock(!this.owns);
     out.push(this.opts("Win at", [...GOALS.map((g) => ({ label: g ? String(g) : "No limit", on: r.goal === g, set: () => this.ask({ goal: g }) }))], { on: r.goal > 0 && !GOALS.includes(r.goal), value: r.goal || 50, unit: "kills", min: 1, max: 999, set: (v) => this.ask({ goal: v }) }));
     out.push(this.opts("Time", TIMES.map((t) => ({ label: t ? `${t / 60} min` : "No limit", on: r.limit === t, set: () => this.ask({ limit: t }) })), { on: r.limit > 0 && !TIMES.includes(r.limit), value: Math.round((r.limit || 300) / 6) / 10, unit: "min", min: 0.5, max: 120, step: 0.5, set: (v) => this.ask({ limit: Math.round(v * 60) }) }));

@@ -1,9 +1,10 @@
 import { baseOf, HOME, sitesOf } from "./bases";
+import { soundKit, type Pack } from "./pack";
 import type { Kept } from "./works";
 
 /** A run of your own, put down between two waves. */
 export interface Saved {
-  /** the map it stands on, and the last wave dealt with */ site: string; wave: number; clock: number; killed: number; works: Kept;
+  /** the map it stands on, and the last wave dealt with */ site: string; wave: number; clock: number; killed: number; works: Kept; /** what you were carrying */ kit?: Pack;
   /** what the end of a run shows of how you shot */ score: { kills: number; heads: number; shots: number; hits: number; longest: number }; /** when, in milliseconds */ at: number;
 }
 /** How many runs are kept side by side. */
@@ -12,7 +13,7 @@ const KEY = "sniper-pro-max-runs", number = (n: unknown): n is number => typeof 
 /** What was read, if it can still be played. */
 function sound(x: unknown): Saved | null {
   const r = x as Saved | null, w = r?.works, s = r?.score; if (!r || !w || !s || !sitesOf(HOME).includes(r.site) || !baseOf(r.site)) return null;
-  return [r.wave, r.clock, r.killed, r.at, w.money, s.kills, s.heads, s.shots, s.hits, s.longest].every(number) && Array.isArray(w.built) && w.built.every((b) => Array.isArray(b) && typeof b[0] === "string" && number(b[1]) && number(b[2])) ? r : null;
+  return [r.wave, r.clock, r.killed, r.at, w.money, s.kills, s.heads, s.shots, s.hits, s.longest].every(number) && Array.isArray(w.built) && w.built.every((b) => Array.isArray(b) && typeof b[0] === "string" && number(b[1]) && number(b[2])) ? { ...r, kit: soundKit(r.kit), works: { ...w, gear: Array.isArray(w.gear) ? w.gear.filter((g) => Array.isArray(g) && number(g[0]) && number(g[1]) && Array.isArray(g[2])) : [] } } : null;
 }
 /** The runs you've put down in this browser. */
 export class Runs {

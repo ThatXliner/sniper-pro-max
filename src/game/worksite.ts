@@ -37,6 +37,20 @@ const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; 
     foot: [...[-0.42, 0.42].flatMap((x) => [bar(0.05, WOOD, [x - Math.sign(x) * 0.06, 1.32, 0], [x, 0, -0.34]), bar(0.05, WOOD, [x - Math.sign(x) * 0.06, 1.32, 0], [x, 0, 0.34]), rod(0.06, 0.1, BRASS, [x - Math.sign(x) * 0.06, 1.32, 0], [0, 0, Math.PI / 2], 12)]), bar(0.035, WOOD, [-0.4, 0.45, -0.22], [0.4, 0.45, -0.22]), bar(0.035, WOOD, [-0.4, 0.45, 0.22], [0.4, 0.45, 0.22])],
     head: [rod(0.032, 0.8, WOOD, [0, 0, 0], [0, 0, Math.PI / 2]), bit(ram(), 0x6b4a33, [0, 0.1, 0]), ...[0.12, 0.42, 0.7].map((t) => { const [p, r] = along(t); return bit(new THREE.TorusGeometry(r + 0.008, 0.016, 8, 24).rotateX(Math.atan2(-tangent(t).y, tangent(t).z)), BRASS, [0, p.y + 0.1, p.z]); }), bit(new THREE.TorusGeometry(along(0)[1], 0.014, 8, 28).rotateX(Math.atan2(-tangent(0).y, tangent(0).z)), 0xe8dcc0, [0, along(0)[0].y + 0.1, along(0)[0].z])],
   }),
+  armory: (s) => ({
+    foot: [box(2.1, 0.08, 0.62, WOOD, [0, 0.92, 0.12]), box(2, 0.86, 0.05, WOOD, [0, 0.46, 0.36]), ...[-0.98, 0.98].flatMap((x) => [box(0.09, 0.9, 0.5, WOOD, [x, 0.45, 0.12]), box(0.1, 2.3, 0.1, WOOD, [x, 1.15, -0.42])]), box(1.9, 1.1, 0.05, 0x5a4632, [0, 1.52, -0.42]), ...[1.24, 1.86].map((y) => box(1.84, 0.05, 0.12, DARK, [0, y, -0.36])),
+      ...Array.from({ length: s + 3 }, (_, i) => { const x = ((i + 0.5) / (s + 3) - 0.5) * 1.7; return [box(0.055, 0.42, 0.05, WOOD, [x, 1.17, -0.31], [0, 0, 0.06]), rod(0.018, 0.72, DARK, [x, 1.68, -0.31]), box(0.05, 0.22, 0.06, DARK, [x, 1.44, -0.31]), ...(i % 2 ? [] : [rod(0.026, 0.24, STEEL, [x, 1.56, -0.25])])]; }).flat(),
+      box(0.46, 0.2, 0.3, OLIVE, [-0.66, 1.06, 0.1], [0, 0.15, 0]), ...Array.from({ length: 7 }, (_, i) => rod(0.02, 0.12, BRASS, [0.1 + (i % 4) * 0.07, 1.02, 0.05 + (i > 3 ? 0.09 : 0)])), box(0.34, 0.03, 0.24, DARK, [0.72, 0.98, 0.12], [0, -0.2, 0]),
+      ...(s > 1 ? [box(2.5, 0.05, 1.5, OLIVE, [0, 2.4, 0.05], [0.14, 0, 0]), ...[-1.1, 1.1].map((x) => bar(0.035, WOOD, [x, 0, 0.72], [x, 2.3, 0.74])), box(0.12, 0.16, 0.34, DARK, [0.45, 1.06, 0.14])] : []), ...(s > 2 ? [box(0.7, 0.62, 0.5, DARK, [-1.5, 0.31, 0]), box(0.72, 0.06, 0.52, BRASS, [-1.5, 0.64, 0]), ...bags(1.55, 1, 9)] : [])],
+    head: [],
+  }),
+  medbay: (s) => ({
+    foot: [...[-1.1, 1.1].flatMap((x) => [-0.8, 0.8].map((z) => bar(0.035, WOOD, [x, 0, z], [x, 1.9, z]))), bar(0.03, WOOD, [-1.15, 2.35, 0], [1.15, 2.35, 0]), ...[-1, 1].map((k) => box(2.4, 0.04, 1.02, 0xe8e2d4, [0, 2.12, k * 0.45], [k * 0.5, 0, 0])), box(2.2, 1.7, 0.03, 0xd8d0be, [0, 1, -0.84]),
+      box(0.72, 0.72, 0.04, 0xf4f0e6, [0, 2.2, 0.96]), box(0.5, 0.15, 0.05, RED, [0, 2.2, 0.99]), box(0.15, 0.5, 0.05, RED, [0, 2.2, 0.99]),
+      ...(s > 1 ? [-0.55, 0.55] : [-0.4]).flatMap((x) => [box(0.66, 0.07, 1.4, CLOTH, [x, 0.46, 0]), box(0.5, 0.1, 0.28, 0xf4f0e6, [x, 0.54, -0.5]), ...[-0.28, 0.28].flatMap((a) => [-0.6, 0.6].map((z) => box(0.05, 0.44, 0.05, WOOD, [x + a, 0.22, z])))]),
+      ...(s > 1 ? [] : [box(0.5, 0.5, 0.4, 0xe8e2d4, [0.72, 0.25, -0.4]), box(0.3, 0.09, 0.02, RED, [0.72, 0.28, -0.19]), box(0.09, 0.3, 0.02, RED, [0.72, 0.28, -0.19])]), ...(s > 2 ? [box(0.5, 1.5, 0.4, 0xe8e2d4, [1.5, 0.75, -0.3]), box(0.3, 0.09, 0.02, RED, [1.5, 1.1, -0.09]), box(0.09, 0.3, 0.02, RED, [1.5, 1.1, -0.09]), rod(0.02, 1.6, STEEL, [0, 0.8, -0.55]), box(0.16, 0.26, 0.06, 0xc94a4a, [0, 1.5, -0.55])] : [])],
+    head: [],
+  }),
   radio: (s) => ({
     foot: [box(0.9, 0.08, 0.6, WOOD, [0, 0.72, 0]), ...[-0.38, 0.38].flatMap((x) => [-0.22, 0.22].map((z) => box(0.07, 0.7, 0.07, WOOD, [x, 0.35, z]))), box(0.56, 0.36, 0.34, OLIVE, [-0.1, 0.94, 0]), box(0.5, 0.28, 0.02, DARK, [-0.1, 0.95, 0.175]), ...[-0.26, -0.1, 0.06].map((x) => rod(0.035, 0.03, BRASS, [x, 0.88, 0.19], LIE)), box(0.2, 0.09, 0.02, 0xd8c06a, [-0.1, 1.02, 0.187]), rod(0.04, 0.2, DARK, [0.32, 0.8, 0.06], [0, 0.4, Math.PI / 2]), rod(0.045, 3.2, STEEL, [0.36, 1.6, -0.24]), ...[2.2, 2.6, 3].map((y, i) => bar(0.014, STEEL, [0.36 - 0.34 + i * 0.07, y, -0.24], [0.36 + 0.34 - i * 0.07, y, -0.24], 6)),
       ...(s > 1 ? [rod(0.11, 1.5, STEEL, [1.05, 0.75, -0.1]), rod(0.4, 0.08, DARK, [1.05, 0.04, -0.1]), box(0.4, 0.5, 0.34, DARK, [1.05, 0.33, 0.3]), box(0.3, 0.04, 0.02, 0x7fd8ff, [1.05, 0.46, 0.48]), box(0.3, 0.04, 0.02, 0x7fd8ff, [1.05, 0.36, 0.48])] : [])],
@@ -66,7 +80,7 @@ const stand = () => [box(0.62, 0.05, 0.56, DARK, [0, 0, 0.9]), box(0.66, 0.07, 0
 const shapes = new Map<string, THREE.BufferGeometry | null>();
 const shape = (key: string, make: () => THREE.BufferGeometry[]) => { let g = shapes.get(key); if (g === undefined) { const all = make(); shapes.set(key, (g = all.length ? mergeGeometries(all) : null)); } return g; };
 /** Benches and radios are modelled with their fronts toward you, and stand with them the way they face. */
-const part = (kind: Machine, step: number, which: "foot" | "head") => shape(`${kind}${step}${which}`, () => { const g = SHAPES[kind](step)[which]; return kind === "radio" && which === "head" ? g.map((q, i) => (i ? q : q.rotateX(Math.PI))) : kind === "bench" || kind === "radio" ? g.map((q) => q.rotateY(Math.PI)) : g; });
+const part = (kind: Machine, step: number, which: "foot" | "head") => shape(`${kind}${step}${which}`, () => { const g = SHAPES[kind](step)[which]; return kind === "radio" && which === "head" ? g.map((q, i) => (i ? q : q.rotateX(Math.PI))) : kind === "bench" || kind === "radio" || kind === "armory" || kind === "medbay" ? g.map((q) => q.rotateY(Math.PI)) : g; });
 /** Where whoever fires a gun has their eyes, from what it turns on: metres over it and behind it. They swing with the gun, so looking down over a wall lifts you to see past the edge. */
 export const EYES = { over: 0.42, back: 0.85 }, EYE = 1.62;
 /** The same with the gun tipped by `pitch`. */
@@ -119,7 +133,7 @@ export class Worksite {
       } else if (p.kind === "horn") { const k = Math.max(0, 1 - (this.t - (this.blown.get(i) ?? -9)) / BLAST); s.head.rotation.x = 0.4 * Math.sin(Math.min(1, k * 1.6) * Math.PI * 0.5) + (k > 0 ? Math.sin(this.t * 60) * 0.012 : 0); } else if (p.kind === "radio" && up) s.head.rotation.y = this.t * 0.25; else if (p.kind === "flag") { s.head.position.y = 4.2 + level; s.head.rotation.y = 0.5 + Math.sin(this.t * 0.9) * 0.2; }
       const d = p.at.distanceTo(from), show = level === 0; if (show && d < nd) { nd = d; near = i; }
       const e = this.rings.instanceMatrix.array as Float32Array, size = show ? 1 : 0; if (e[i * 16] !== size) { e[i * 16] = e[i * 16 + 10] = size; this.rings.instanceMatrix.needsUpdate = true; }
-      this.rings.setColorAt(i, show && works.money >= (works.job(i)?.price ?? 1e9) ? C.setRGB(2.2, 1.5, 0.45) : C.setRGB(0.5, 0.48, 0.44));
+      this.rings.setColorAt(i, show && !works.job(i)?.wave && works.money >= (works.job(i)?.price ?? 1e9) ? C.setRGB(2.2, 1.5, 0.45) : C.setRGB(0.5, 0.48, 0.44));
     });
     this.rings.instanceColor!.needsUpdate = true;
     if (near !== this.shown) { this.shown = near; this.ghost.visible = near >= 0; if (near >= 0) { const s = this.stands[near]!, p = works.plots[near]!, w = works.wards.list[near]!; this.ghost.position.copy(s.root.position); this.ghost.rotation.copy(s.root.rotation); this.ghost.geometry = isMachine(p.kind) ? shape(`${p.kind}ghost`, () => { const g = part(p.kind as Machine, 1, "foot")!.clone(), h = part(p.kind as Machine, 1, "head")?.clone(); return h ? [g, h.translate(0, HEIGHT[p.kind === "gun" ? "gun" : "sentry"], 0)] : [g]; })! : shape(`ghost${near}`, () => [box(w.plan.wide * 2, w.plan.tall, 0.2, 0xffffff, [0, w.plan.tall / 2, 0])])!; } }

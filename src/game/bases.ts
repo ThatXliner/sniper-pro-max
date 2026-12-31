@@ -2,8 +2,8 @@
 type V3 = [number, number, number];
 /** A stretch of wall, gate or barricade that can be knocked down: the middle of its foot, the way across it, half its width and its height. */
 export interface WardPlan { id: string; name: string; at: V3; /** radians: the way along it */ yaw: number; wide: number; tall: number; hp: number }
-/** What can be put up besides a barricade: a turret that looks after itself, one you climb onto and fire, a bench that sees to your gun, the radio that calls strikes down, the horn that brings the next wave on, and the flag the whole place is worked up under. */
-export const MACHINES = ["sentry", "gun", "bench", "radio", "horn", "flag"] as const;
+/** What can be put up besides a barricade: a turret that looks after itself, one you climb onto and fire, a bench that sees to your gun, the radio that calls strikes down, the horn that brings the next wave on, the armory where you change what you carry, the med bay that heals you, and the flag the whole place is worked up under. */
+export const MACHINES = ["sentry", "gun", "bench", "radio", "horn", "armory", "medbay", "flag"] as const;
 export type Machine = (typeof MACHINES)[number];
 /** A spot where one of them can be built. `yaw` is the way it faces, counted like a player's. */
 export interface Fixture { id: string; kind: Machine; name: string; at: V3; yaw: number }
@@ -11,7 +11,7 @@ export interface Fixture { id: string; kind: Machine; name: string; at: V3; yaw:
 export interface Base {
   map: string; /** how far up its flag is when you get there, and what stands on the same ground once the flag goes up another step */ stage: number; next?: string; /** the middle of it, where zombies go with nobody left to go for */ core: V3; /** where the defenders start */ spawns: V3[];
   /** where zombies come from */ gates: V3[]; wards: WardPlan[]; /** the ways a behemoth can come, from where it rises to where it stops to batter the walls: it's too big for the ones the rest take */ lanes: V3[][]; /** and, for each of those, how near the middle the smaller sort of giant gets */ close: V3[]; /** the spots where turrets, benches and the radio can go up */ fixtures: Fixture[];
-  /** where one sniper sees the most of the ways in, and the giants at the wall */ perch: V3; /** the place to fall back to, out of a giant's reach, with the longest look at whoever follows */ keep: V3;
+  /** where one sniper sees the most of the ways in, and the giants at the wall */ perch: V3; /** the place to fall back to, out of a giant's reach, with the longest look at whoever follows */ keep: V3; /** the campfire, where that isn't `FIRE`, or null for a place with none */ fire?: V3 | null;
 }
 const WARD_HP = 1000, TURN = Math.PI / 2;
 /** Where they come out of the ground, the same for everything that stands here. */
@@ -19,7 +19,9 @@ const GATES: V3[] = [[-6, 0, -76], [6, 0, -76], [20, 0, -74], [34, 0, -66], [44,
 /** The ways the giants come, and how near the smaller ones get, before there's a moat or a siege tower to go round. */
 const LANES: V3[][] = [[[0, 0, -82], [0, 0, -62], [1, 0, -34], [0, 0, -15]], [[18, 0, -78], [20, 0, -58], [18, 0, -34], [14, 0, -15]], [[-20, 0, -76], [-13, 0, -52], [-12, 0, -30], [-13, 0, -15]]], CLOSE: V3[] = [[0, 0, -3.2], [13, 0, -3.4], [-12, 0, -3.4]];
 /** What's in the middle of all of them, in the same place each time, so it's still there when the place grows. */
-const YARD: Fixture[] = [{ id: "sentry-yard", kind: "sentry", name: "Yard turret", at: [3.3, 0, 17.3], yaw: 0 }, { id: "bench-yard", kind: "bench", name: "Yard bench", at: [-4.3, 0, 14.3], yaw: Math.PI }, { id: "horn", kind: "horn", name: "Goat horn", at: [5, 0, 11.8], yaw: 0 }], FLAG: Fixture = { id: "flag", kind: "flag", name: "Flag", at: [2.9, 0, 25.4], yaw: 0 }, RADIO: Fixture = { id: "radio", kind: "radio", name: "Radio", at: [-6.6, 0, 19.3], yaw: -TURN };
+const YARD: Fixture[] = [{ id: "sentry-yard", kind: "sentry", name: "Yard turret", at: [3.3, 0, 17.3], yaw: 0 }, { id: "bench-yard", kind: "bench", name: "Yard bench", at: [-4.3, 0, 14.3], yaw: Math.PI }, { id: "horn", kind: "horn", name: "Goat horn", at: [5, 0, 11.8], yaw: 0 }, { id: "armory", kind: "armory", name: "Armory", at: [6, 0, 15.4], yaw: TURN }, { id: "medbay", kind: "medbay", name: "Med bay", at: [-4, 0, 28], yaw: -TURN }], FLAG: Fixture = { id: "flag", kind: "flag", name: "Flag", at: [2.9, 0, 25.4], yaw: 0 }, RADIO: Fixture = { id: "radio", kind: "radio", name: "Radio", at: [-6.6, 0, 19.3], yaw: -TURN };
+/** Where the campfire burns. */
+export const FIRE: V3 = [0.2, 0, 30];
 /** Something with the same id in the next one along is the same thing: what was built there moves over with it. */
 export const BASES: Record<string, Base> = {
   "drawbridge-camp": {
@@ -70,7 +72,7 @@ export const BASES: Record<string, Base> = {
       ...YARD, { id: "bench-wall", kind: "bench", name: "Tower bench", at: [33, 7, 2.9], yaw: 0 }, { id: "bench-keep", kind: "bench", name: "Keep bench", at: [3, 0, 42], yaw: 0 },
       FLAG, RADIO,
     ],
-    perch: [23.25, 7, 0.25], keep: [-0.25, 0, 57],
+    perch: [23.25, 7, 0.25], keep: [-0.25, 0, 57], fire: null,
   },
 };
 export const baseOf = (map: string): Base | undefined => BASES[map];
