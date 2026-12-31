@@ -175,7 +175,7 @@ describe("a camper's spot", () => {
     expect(br.revenge?.at.toArray()).toEqual(nest.toArray());
     expect(br.path.at(-1)!.distanceTo(nest)).toBeLessThan(6);
     expect(mates.every((b) => !b.grudge && !m.coming().includes(b))).toBe(true);
-    m.squad["sights"][1].set(ME, { at: there, going: v(0, 0, 0), t: m.clock.t, seen: true });
+    victim!.sighting = { who: m.me, at: there, going: v(0, 0, 0), t: m.clock.t, seen: true };
     m.run(1 / 40);
     expect(victim!.grudge).toBeNull();
     expect(m.coming()).toHaveLength(0);
@@ -330,7 +330,7 @@ test("normal and sharp go easier on you until the cap, and a level never catches
   for (const s of LEVELS.map((l) => DIFFICULTY[l])) { expect(seasoned(s, 1)).toEqual(s); expect(seasoned(s, GROWN + 50)).toEqual(top(s)); }
   expect(top(normal).steady).toBeLessThan(normal.steady); expect(top(normal).steady).toBeGreaterThan(sharp.steady); expect(top(sharp).steady).toBeLessThan(sharp.steady); expect(top(sharp).steady).toBeGreaterThan(sweaty.steady); expect(DIFFICULTY.chill.steady).toBe(1); expect(top(normal).react).toBeLessThan(normal.react); expect(top(sharp).craft!.punish).toBeGreaterThan(sharp.craft!.punish); expect(seasoned(normal, 15).react).toBeLessThan(normal.react); expect(seasoned(normal, 15).react).toBeGreaterThan(top(normal).react);
   expect(top(normal).react).toBeGreaterThan(sharp.react); expect(top(normal).aim).toBeGreaterThan(sharp.aim); expect(top(normal).settle).toBeGreaterThan(sharp.settle); expect(top(normal).sure).toBeGreaterThan(sharp.sure); expect(top(normal).lag).toBeGreaterThan(sharp.lag); expect(top(normal).turn).toBeLessThan(sharp.turn); expect(top(normal).mixed!.high).toBeLessThan(sharp.fight);
-  const ts = top(sharp); expect(ts.react).toBeGreaterThan(sweaty.react); expect(ts.lag).toBeGreaterThan(sweaty.lag); expect(ts.turn).toBeLessThan(sweaty.turn); expect(ts.listen).toBeLessThan(sweaty.listen); for (const k of ["bait", "punish", "trade", "leap", "read", "hold", "track"] as const) expect(ts.craft![k]).toBeLessThan(sweaty.craft![k]); expect(ts.craft!.pairs).toBe(false);
+  const ts = top(sharp); expect(ts.react).toBeGreaterThan(sweaty.react); expect(ts.lag).toBeGreaterThan(sweaty.lag); expect(ts.turn).toBeLessThan(sweaty.turn); expect(ts.listen).toBeLessThan(sweaty.listen); for (const k of ["bait", "punish", "leap", "read", "hold", "track"] as const) expect(ts.craft![k]).toBeLessThan(sweaty.craft![k]); expect(LEVELS.filter((l) => DIFFICULTY[l].craft?.teamwork)).toEqual(["promax"]);
   for (const l of ["ducks", "braindead", "chill", "sweaty", "promax"] as const) expect(top(DIFFICULTY[l])).toEqual(DIFFICULTY[l]);
 });
 test("from Normal up each level is about one notch harder than the last, with no cliff between two of them", () => {
@@ -533,6 +533,9 @@ describe("playing clever", () => {
   test("the shoulder is all there is to see", () => { let shown = 0, head = 0; const m = match("promax", nest); m.run(150, () => { for (const b of m.squad.bots) if (b.alive && b.brain.do === "bait" && !b.brain.taken && m.clock.t > 0 && b.pos.distanceTo(b.brain.at) < 0.15) { shown++; if (m.world.clear(m.me.eye(v(0, 0, 0)), b.brain.at.clone().setY(b.pos.y + 1.35))) head++; } }); expect(shown).toBeGreaterThan(0); expect(head / shown).toBeLessThan(0.1); });
   test("drop one and somebody near and free comes straight for you", () => {
     const [n, came] = seeded(1, () => tradeTrials("promax", 50));
+    const [solo, followed] = seeded(1, () => tradeTrials("sweaty", 20));
+    expect(solo).toBeGreaterThan(4);
+    expect(followed).toBe(0);
     expect(n).toBeGreaterThan(20);
     expect(came / n).toBeGreaterThan(0.7);
   });
@@ -558,7 +561,7 @@ describe("playing clever", () => {
       }
       return most;
     };
-    expect(out("promax", 0.95, 2, 150)).toBeGreaterThan(1); expect(out("sweaty", 0.95, 1, 150)).toBeGreaterThan(0); expect(out("promax", 0.1)).toBe(0); expect(out("normal", 0.95)).toBe(0);
+    expect(out("promax", 0.95, 2, 150)).toBeGreaterThan(1); expect(out("sweaty", 0.95, 2, 25)).toBe(1); expect(out("promax", 0.1)).toBe(0); expect(out("normal", 0.95)).toBe(0);
   });
   test("reload where they can hear it and they push, and across the map they don't", () => {
     let near = 0, came = 0;
@@ -584,8 +587,8 @@ describe("playing clever", () => {
             const m = match(d, nest);
             if (until(m, 12, () => {
               const bots = m.squad.bots;
-              if (bots.some((b) => b.alive && b.seen && b.target === m.me) &&
-                  bots.some((b) => b.alive && !b.seen && b.brain.do === "travel" && b.brain.rush)) frames++;
+              const pair = m.squad["duo"][1];
+              if (pair?.pin.seen && pair.pin.target === m.me && bots.includes(pair.move) && pair.move.brain.do === "travel" && pair.move.brain.rush) frames++;
               return frames >= enough;
             })) return true;
           }
@@ -596,7 +599,7 @@ describe("playing clever", () => {
       return frames;
     };
     expect(pairs("promax", 21)).toBeGreaterThan(20);
-    expect(pairs("sweaty", 21)).toBeGreaterThan(20);
+    expect(pairs("sweaty", Infinity)).toBe(0);
     expect(pairs("normal", Infinity)).toBe(0);
   });
   test("step out where Pro Max was watching and it's half way to a good shot already, and Normal starts from nothing", () => {
@@ -782,9 +785,13 @@ describe("smoke", () => {
     test("one it saw drop out of the corner of its eye: a Chill bot misses it now and then, a sweat hardly ever", () => { const chill = often("chill", "aside"), sweaty = often("sweaty", "aside"); expect(1 - chill).toBeGreaterThan(0.35); expect(1 - chill).toBeLessThan(0.85); expect(1 - sweaty).toBeLessThan(0.15); });
     test("one that dropped behind its back it doesn't know of from the death alone", () => { expect(noticed("sweaty", "behind")).toBe(0); });
   });
-  test("what one sees go up it tells the others", () => {
-    const { m, at } = lone("sweaty"), o = m.squad.put(1, at.clone().add(v(0, 0, 15)), Math.PI), cloud = at.clone().add(v(0, 0, -9)); if (o.pos.distanceTo(cloud) < 21) return;
-    m.squad.fog(cloud, 0); expect(o.mind).toBe(null); m.run(1.3); expect(!!o.mind && o.mind.at.distanceTo(cloud) < 1).toBe(true);
+  test("only Pro Max calls out smoke to someone who missed it", () => {
+    for (const d of ["sweaty", "promax"] as const) {
+      const { m, at } = lone(d), o = m.squad.put(1, at.clone().add(v(0, 0, 15)), Math.PI), cloud = at.clone().add(v(0, 0, -9));
+      expect(o.pos.distanceTo(cloud)).toBeGreaterThan(21);
+      m.squad.fog(cloud, 0); expect(o.mind).toBe(null); m.run(1.3);
+      expect(!!o.mind && o.mind.at.distanceTo(cloud) < 1).toBe(d === "promax");
+    }
   });
   test("normal bots put smoke down now and then of their own accord, and never two too close together", () => {
     const smokes = (d: Difficulty) => { const m = match(d, nest, MAPS[0], [3, 5]); m.run(150, () => { if (Math.random() < 0.02) { const b = m.squad.enemies.find((x) => x.alive); if (b) m.kill(b); } }); for (const t of [0, 1]) { const ts = m.nades.filter((g) => g.b.team === t).map((g) => g.t); for (let i = 1; i < ts.length; i++) expect(ts[i]! - ts[i - 1]!).toBeGreaterThan(14.9); } return m.nades.filter((g) => g.kind === "smoke").length; };
