@@ -6,7 +6,7 @@ import { buildKit } from "../src/world/build";
 import { needsOf, type Needs } from "../src/world/needs";
 import { patchOf } from "../src/world/patches";
 import { SURFACES, type SurfaceId } from "../src/world/surfaces";
-import { SCORES } from "../src/engine/music";
+import { POOLS, SCORES } from "../src/engine/music";
 
 /** What every map is drawn with whatever it's built of: guns, clothes, sparks, and the sheets a map's own things are mixed from. */
 const ALWAYS: SurfaceId[] = ["concrete", "cloth", "woodLight", "leaves", "books", "winWarm"];
@@ -25,7 +25,7 @@ const paintOf = ({ surfaces, props }: Needs) => [...[...new Set([...ALWAYS, ...s
 const ruined = RUINS.map(patchOf).flatMap((id) => [...lightOf(id), ...paintOf((JSON.parse(readFileSync(`public/bake/${id}.json`, "utf8")) as { needs: Needs }).needs)]);
 for (const { id } of [...CATALOGUE, YARD]) {
   // with what a run of zombies on it goes through
-  const all = new Set((await Promise.all([id, ...sitesOf(id)].map(filesOf))).flat().concat(Object.hasOwn(BASES, id) ? ruined : []));
+  const all = new Set((await Promise.all([id, ...sitesOf(id)].map(filesOf))).flat().concat(Object.hasOwn(BASES, id) ? [...ruined, /* the first of a run's own music */ POOLS.zombies[0]!.url] : []));
   maps[id] = [...all].filter((f) => existsSync(`public${f}`)).map(place);
 }
 console.log(JSON.stringify({ files, maps }));

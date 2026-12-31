@@ -169,6 +169,8 @@ export class Audio {
   private stream({ name, url }: Track, bus: GainNode, fade: number, level = 1, loop = true): Stream { const c = this.ctx!, el = new window.Audio(file(url)); el.loop = loop; const g = gain(c, 0); g.gain.setTargetAtTime(level, c.currentTime, fade); c.createMediaElementSource(el).connect(g).connect(bus); void el.play().catch(() => {}); return { el, gain: g, name }; }
   private drop(t: Stream | null, fade: number) { if (!t || !this.ctx) return; t.gain.gain.cancelScheduledValues(this.ctx.currentTime); t.gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade); setTimeout(() => { t.el.pause(); t.el.removeAttribute("src"); t.gain.disconnect(); }, fade * 5000); }
   /** Plays the music for a place or the menu: the player's own songs when they're on, or else a shuffle through the place's pool (`POOLS` in `./music`). Asking for what's already on carries on with it. */
+  /** The music last asked for. */
+  get musicOn(): MusicId | undefined { return this.wanted.music; }
   playMusic(id: MusicId) {
     this.wanted.music = id; if (!this.deck) return;
     if (this.mine.active) { this.mine.aim(id); this.deck.serve(this.mine.dealer); } else this.deck.serve(dealer(POOLS[id]));

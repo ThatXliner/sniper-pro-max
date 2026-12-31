@@ -26,7 +26,8 @@ describe("music shuffle", () => {
 describe("music pools", () => {
   const pools = Object.values(POOLS), names = new Set(pools.flat().map((t) => t.name));
   test("every place has a few tracks to shuffle through, none listed twice", () => {
-    for (const pool of pools) { expect(pool.length).toBeGreaterThanOrEqual(3); expect(new Set(pool.map((t) => t.name)).size).toBe(pool.length); }
+    // the armory's counter is a short stop, and one track is its sound
+    for (const [id, pool] of Object.entries(POOLS)) { expect(pool.length).toBeGreaterThanOrEqual(id === "armory" ? 1 : 3); expect(new Set(pool.map((t) => t.name)).size).toBe(pool.length); }
   });
   test("every track has its file and a pinned, credited source, and every music file is played somewhere", () => {
     for (const name of names) { expect(existsSync(`public/audio/${name}.webm`)).toBe(true); expect(name in sources).toBe(true); }

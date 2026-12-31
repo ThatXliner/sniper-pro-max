@@ -52,6 +52,7 @@ import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
 import { canShoot, chambered, EARLY, loads, pour, POUR, SEAT, type Start } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { Alarm, CROWD, FRESH, PEAL, QUIET, PRESS } from "./alarm";
+import type { MusicId } from "../engine/music";
 import { BREEDS, ZOMBIES, DIRECTOR, Defenses, Horde, REVIVE, baseOf, chargeOf, ground, kindOf, spotsOf, watchFrom, turn, type HordeHooks, type ZombieKind, wearOf } from "./zombies";
 import { Undead, lookOf } from "./undead";
 import { Colossi, wreck, wrecked } from "./colossi";
@@ -296,10 +297,12 @@ export class Game {
     this.shopped = true; this.hud.root.classList.add("shopping"); this.counter = { i, want: null, panel: new ArmoryPanel(this.hud.root.parentElement!, {
       see: () => { const g = works.gear.get(this.self.id); return { kit: this.kit!, money: works.money, bought: g?.bought ?? new Set(), grade: g?.grade ?? 0, level: works.levels[i]! }; },
       carry: (k) => { if (this.kit && Object.entries(k).some(([a, v]) => this.kit![a as keyof Pack] !== v)) carry({ ...this.kit, ...k }); }, fit: (id) => { if (this.kit) carry(attach(this.kit, id)); }, buy, close: () => this.shutCounter(),
-    }, keysFrom(this.settings.keys).melee) }; document.exitPointerLock();
+    }, keysFrom(this.settings.keys).melee) }; document.exitPointerLock(); this.runMusic();
   }
   /** Leaves the counter. @param back takes the mouse again, to play on */
-  private shutCounter(back = true) { const c = this.counter; if (!c) return; this.counter = null; c.panel.drop(); this.hud.root.classList.remove("shopping"); if (back) void this.input.lock(); }
+  private shutCounter(back = true) { const c = this.counter; if (!c) return; this.counter = null; c.panel.drop(); this.hud.root.classList.remove("shopping"); if (back) { void this.input.lock(); this.runMusic(); } }
+  /** A run's music: the armory's at its counter, and the darker pool once the waves come as fast as they get. */
+  private runMusic() { if (!this.builder) return; const wave = this.horde?.wave ?? this.live?.run?.wave ?? 0, id: MusicId = this.counter ? "armory" : wave >= DIRECTOR.quick ? "zombiesLate" : "zombies"; if (this.audio.musicOn !== id) this.audio.playMusic(id); }
   /** Keeps the counter up to date, and closes it if you can't be at it any more. */
   private tendCounter() {
     const c = this.counter, works = this.builder?.works; if (!c) return; if (!works || !this.kit || !this.self.alive || this.down || this.phase !== "playing" || !works.levels[c.i] || works.plots[c.i]!.at.distanceTo(this.player.pos) > 6) { this.shutCounter(this.phase === "playing"); return; }
@@ -616,7 +619,7 @@ export class Game {
       if (box) { this.sandbox = new Sandbox(box, w.collision, this.nav, squad, this.spots, w.def.id, (b) => { b.rig.setVisible(false); spare[1].push(b.rig); }); this.scene.add(this.sandbox.group); this.hud.root.classList.add("sandbox"); if (this.mode === "tutorial") this.guide(); }
     }
     this.fitLegs(); this.player.onEvent = (ev, p) => this.onMove(ev, p);
-    this.spawn(true); const as = zed && live?.as; if (as) { this.self.hp = as.hp; if (as.out) { this.bled = true; this.self.alive = false; this.rise = 1.6; this.hud.deadBy("<b>You're out of this run</b><span>You can play the next one</span>"); } } this.setPhase("playing"); this.audio.playMusic(w.def.sound.music); this.outdoors();
+    this.spawn(true); const as = zed && live?.as; if (as) { this.self.hp = as.hp; if (as.out) { this.bled = true; this.self.alive = false; this.rise = 1.6; this.hud.deadBy("<b>You're out of this run</b><span>You can play the next one</span>"); } } this.setPhase("playing"); if (zed) this.runMusic(); else this.audio.playMusic(w.def.sound.music); this.outdoors();
     const { tool } = this.kitted, who = characterOf(tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
     this.hud.tip(this.search || this.tutorial || this.ropes || this.bled ? [] : this.sandbox ? TIPS : [...this.told(), ...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), ...(unscopes(this.primary, true) ? [`Working the bolt knocks you out of the scope. Hold ${k("ads")} to come back in, or fit a straight-pull bolt in the loadout`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} drops you flat. Press it near the top of a jump to go higher`, ...(blastOf(this.primary) ? [`${k("barrels")} fires both barrels of the ${this.primary.name} at once. It kicks like a mule and leaves you reloading`] : []), ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), ...(zed ? [] : [`${k("loadout")} picks another gun for your next spawn`]), this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
   }
@@ -1374,7 +1377,7 @@ export class Game {
     if (alive) {
       if (live && i.take("tool")) this.gadgets.useTool(p); p.tireless = !!this.sandbox?.set.stamina; p.fresh = tool === "none" ? 2 : 1;
       if (this.live && this.zombies) this.helpUp(live && !this.gripped); if (this.down || this.lifting) { i.release("fire"); i.take("melee"); }
-      p.update(dt, flying || this.gadgets.going || this.down || this.seated ? null : i, this.ads, r.move); this.squeezed(dt); this.dropped(); this.builder?.ride(dt); if (live) this.taught(dt); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
+      p.update(dt, flying || this.gadgets.going || this.down || this.seated ? null : i, this.ads, r.move); this.squeezed(dt); this.dropped(); this.builder?.ride(dt); this.runMusic(); if (live) this.taught(dt); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
       if (p.pos.y < this.under) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
       if (!this.down && this.now - this.self.hitAt > HEAL.after && this.self.hp < 100 && this.builder) { /* nobody heals by themselves in a run */ const rate = this.builder.works.mending(p.pos); this.self.hp = Math.min(100, this.self.hp + rate * dt); if (rate > 1) { screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); } }
       else if (!this.down && this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }

@@ -393,5 +393,85 @@
     "author": "London Symphony Orchestra, conducted by Gustav Holst (1923)",
     "license": "Public domain",
     "page": "https://commons.wikimedia.org/wiki/File:Holst_-_Neptune.ogg"
+  },
+  "music_simulacra": {
+    "url": "https://www.scottbuckley.com.au/library/wp-content/uploads/2025/03/Simulacra.mp3",
+    "sha256": "f65439c7685594e63a9e1d586dc9487b5ac231b3e210e0f5c39c7ee7ddd1a794",
+    "title": "Simulacra",
+    "author": "Scott Buckley",
+    "license": "CC BY 4.0",
+    "page": "https://www.scottbuckley.com.au/library/simulacra/"
+  },
+  "music_terminus": {
+    "url": "https://www.scottbuckley.com.au/library/wp-content/uploads/2021/05/sb_terminus.mp3",
+    "sha256": "33ca786940809d29171d559b9d3f0d4c62e6cd1b977fd6f92c4c8c75ac09913e",
+    "title": "Terminus",
+    "author": "Scott Buckley",
+    "license": "CC BY 4.0",
+    "page": "https://www.scottbuckley.com.au/library/terminus/"
+  },
+  "music_vanguard": {
+    "url": "https://www.scottbuckley.com.au/library/wp-content/uploads/2023/07/Vanguard.mp3",
+    "sha256": "e3eaf7e0e8727f06db9ceb6b93324bee73cf37f44370a1228da516800bffadff",
+    "title": "Vanguard",
+    "author": "Scott Buckley",
+    "license": "CC BY 4.0",
+    "page": "https://www.scottbuckley.com.au/library/vanguard/"
+  },
+  "music_goliath": {
+    "url": "https://www.scottbuckley.com.au/library/wp-content/uploads/2021/08/sb_goliath.mp3",
+    "sha256": "a74f3890ad21d54f125c6caafbeac5efc51fbb8002bc3f23f5a9a23aab41bafe",
+    "title": "Goliath",
+    "author": "Scott Buckley",
+    "license": "CC BY 4.0",
+    "page": "https://www.scottbuckley.com.au/library/goliath/"
+  },
+  "music_escape_velocity": {
+    "url": "https://www.scottbuckley.com.au/library/wp-content/uploads/2023/04/EscapeVelocity.mp3",
+    "sha256": "ce152c6a16b1ea8e12342783966df3be9b332ab713170b4e5c18f0245c609235",
+    "title": "Escape Velocity",
+    "author": "Scott Buckley",
+    "license": "CC BY 4.0",
+    "page": "https://www.scottbuckley.com.au/library/escape-velocity/"
+  },
+  "music_eyes_in_the_void": {
+    "url": "https://www.scottbuckley.com.au/library/wp-content/uploads/2025/06/EyesInTheVoid.mp3",
+    "sha256": "285e9aea3e24698fda179eba56d2f6c7d6ecd92f0ddc78932633e0641f769335",
+    "title": "Eyes in the Void",
+    "author": "Scott Buckley",
+    "license": "CC BY 4.0",
+    "page": "https://www.scottbuckley.com.au/library/eyes-in-the-void/"
+  },
+  "music_juggernaut": {
+    "url": "https://www.scottbuckley.com.au/library/wp-content/uploads/2022/07/Juggernaut.mp3",
+    "sha256": "50be286d170f5a08791f1540b110fbbb4c0aa26e841084fceff0c908379e76f6",
+    "title": "Juggernaut",
+    "author": "Scott Buckley",
+    "license": "CC BY 4.0",
+    "page": "https://www.scottbuckley.com.au/library/juggernaut/"
+  },
+  "music_uprising": {
+    "url": "https://www.scottbuckley.com.au/library/wp-content/uploads/2024/07/Uprising.mp3",
+    "sha256": "c9b82e7f836c37fdf02899e31c46163f6f20a0a965a7a49c695d2c78f2a60517",
+    "title": "Uprising",
+    "author": "Scott Buckley",
+    "license": "CC BY 4.0",
+    "page": "https://www.scottbuckley.com.au/library/uprising/"
+  },
+  "music_symmetry": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Symmetry.mp3",
+    "sha256": "b87ec5f401416826506858b0a6c585976535abdc7b2056c79ca48c8ec07f9a3d",
+    "title": "Symmetry",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1900006"
+  },
+  "music_robobozo": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Robobozo.mp3",
+    "sha256": "e8c36bf7b2250a43b46000993cb415033d2990a2f4b48612cfbb9408abfcf6de",
+    "title": "Robobozo",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700061"
   }
 }
