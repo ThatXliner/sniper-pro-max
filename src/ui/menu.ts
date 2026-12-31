@@ -406,7 +406,7 @@ export class Menu {
         this.choice("Mouse wheel", [{ v: "kinetic", label: "Kinetic" }, { v: "discrete", label: "Discrete" }], s.wheel, (v) => { s.wheel = v; g.input.wheelMode = v; }, "Kinetic: one roll of the wheel swaps guns once, however many clicks it has. Let it rest a moment to swap back.\nDiscrete: every click of the wheel is a swap."),
         this.toggle("Toggle scope", s.toggleAds, (v) => (s.toggleAds = v), "Right click scopes in and out, so you don't have to hold it."), this.toggle("System pointer speed", s.systemMouse, (v) => { s.systemMouse = v; g.input.raw = !v; }, "Uses the pointer speed and acceleration set in your computer's settings. Off, the game reads your mouse directly."), this.toggle("Invert vertical look", s.invertY, (v) => (s.invertY = v)), this.keys()],
       graphics: () => [this.graphics(), this.toggle("FPS counter", s.fps, (v) => (s.fps = v))],
-      sound: () => [this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; vol(); }, pct), this.songs(), this.sounds()],
+      sound: () => [this.slider("Sound", s.volume, 0, 1, 0.01, (v) => { s.volume = v; vol(); }, pct), this.tune(), this.songs(), this.sounds()],
     };
     d.append(...parts[this.part]()); return d;
   }

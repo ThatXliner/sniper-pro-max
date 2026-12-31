@@ -42,6 +42,7 @@ kbd { font: 700 .82em/1 Archivo; border: 1.5px solid currentColor; border-radius
 .play { background: var(--bone); color: var(--ink); font-size: clamp(20px, 2vw, 27px); font-weight: 800; font-stretch: 110%; letter-spacing: -.02em; padding: 0 24px; border-radius: 4px; transition: background .15s, scale .12s; white-space: nowrap; } .play:hover { background: var(--gold); } .play:active { scale: .97; } .bar .play { font-size: 17px; padding: 7px 20px 8px; margin-left: 4px; }
 .halt { display: grid; justify-items: start; gap: 12px; } .halt p { font-size: 17px; } .halt b { font-weight: 800; color: var(--gold); }
 .tune { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; max-width: 440px; margin-top: 18px; padding: 12px 14px; border-radius: 4px; background: #120e0a99; }
+.settings .tune { max-width: none; margin-top: 10px; }
 .tune .label { grid-column: 1 / -1; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .tune p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; transition: opacity .2s; } .tune p b { font-weight: 750; } .tune p span { color: var(--dim); } .tune.held p { opacity: .55; }
 .tune .keys { display: flex; gap: 2px; } .tune .keys button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--bone); transition: background .15s, color .15s, scale .1s; }
