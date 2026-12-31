@@ -51,7 +51,7 @@ describe("what they are", () => {
   });
   test("a round through a weak spot counts there, and one through its belly doesn't", () => {
     const h = new Horde(base, f.world.apart(), f.nav, () => [], () => new Rig(soldier), quiet, () => 0.5), z = h.raise("titan", V(0, 0, 12))!, spots = spotsOf(z, BREEDS.titan);
-    expect(spots.length).toBe(4); for (const s of spots) expect(z.trace(s.clone().add(V(0, 0, 10)), s.clone().add(V(0, 0, -10)), 0)?.zone).toBe("head");
+    expect(spots.length).toBe(4); spots.forEach((s, i) => { const way = z.rig.fwd.clone().setY(0).normalize().multiplyScalar(BREEDS.titan.spots![i]!.part === "nape" ? -10 : 10); expect(z.trace(s.clone().add(way), s.clone().sub(way), 0)?.zone).toBe("head"); });
     const belly = z.rig.j.pelvis; expect(z.trace(belly.clone().add(V(0, 0, 10)), belly.clone().add(V(0, 0, -10)), 0)?.zone).toBe("limb");
   });
   test("one far off is hit just where it's drawn, though it only moves its limbs now and then", () => {

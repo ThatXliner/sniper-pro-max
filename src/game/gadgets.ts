@@ -178,7 +178,7 @@ export class Gadgets {
     });
     this.smoke.update(dt); this.walls.update(dt); for (const w of this.walls.list) growing(this.fx, w.parts, w.t - dt, w.t); this.ice.draw(this.walls.list, this.mark?.to === "wall" ? this.mark.plan : null, this.glow, { team: 0, eye: p.eyePos(), bodies: this.bodies() });
     let end: THREE.Vector3 | null = null; if (this.held) { if (this.flying?.to === this.held.to || (p.move.at === "hook" && p.move.to === this.held.to)) this.held.carry(this.held.to); else this.held = null; }
-    if (this.flying) { const f = this.flying, D = f.from.distanceTo(f.to); f.t += (dt * 130) / D; if (f.t >= 1) { this.flying = null; end = f.to; p.hook(f.to); this.onEvent("bite", f.to); this.fx.puff(f.to, 0xd9c4a5, 6, 1.4); } else end = f.from.clone().lerp(f.to, f.t); } else if (p.move.at === "hook") end = p.move.to;
+    if (this.flying) { const f = this.flying, D = f.from.distanceTo(f.to); f.t += (dt * 130) / D; if (f.t >= 1) { this.flying = null; end = f.to; p.hook(f.to, this.held?.to === f.to); this.onEvent("bite", f.to); this.fx.puff(f.to, 0xd9c4a5, 6, 1.4); } else end = f.from.clone().lerp(f.to, f.t); } else if (p.move.at === "hook") end = p.move.to;
     this.end = end; this.rope.put(hand, end);
   }
   /** Where you're about to step out, while you choose. */

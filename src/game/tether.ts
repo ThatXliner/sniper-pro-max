@@ -5,7 +5,7 @@ import { Rope } from "./gadgets";
 import { Vent } from "./vent";
 
 /** Seconds a rope can run before it's let go whether or not anybody said so: a hook never holds longer, so a lost message can't leave one hanging. */
-const LONGEST = 3.5;
+const LONGEST = 3.5, HUNG = 7;
 interface Line { /** moves its far end, when that's in somebody */ carry: ((out: THREE.Vector3) => void) | null; b: Bot; rope: Rope; vent: Vent; to: THREE.Vector3; on: boolean; age: number }
 
 /** What somebody else's grapple looks like: the rope from their hand to what it bit, and the gas when they let go early. One of each per body, made when it's first needed and kept, so a frame costs nothing new. */
@@ -29,7 +29,7 @@ export class Tethers {
   /** Draws every rope from where its hand is now, and keeps the gas going. */
   update(dt: number) {
     for (const l of this.lines) {
-      if (l.on) { l.age += dt; if (!l.b.alive || l.age > LONGEST) this.stop(l); else { l.carry?.(l.to); l.rope.put(l.b.rig.j.wrL, l.to); } }
+      if (l.on) { l.age += dt; if (!l.b.alive || l.age > (l.carry ? HUNG : LONGEST)) this.stop(l); else { l.carry?.(l.to); l.rope.put(l.b.rig.j.wrL, l.to); } }
       l.vent.update(dt, l.b.pos);
     }
   }

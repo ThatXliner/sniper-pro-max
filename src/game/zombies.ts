@@ -6,7 +6,7 @@ import { Bot, animate, collapse, type Cast, type Guise } from "./bots";
 import { Flow } from "./flow";
 import { Giants, arms, bare, dealt, leanOf, mark, placeOf, stand, standOf, topple, type Giant, type Part } from "./giants";
 import type { Nav } from "./nav";
-import { HITBOX, JOINTS, type Joint, type Rig, type Zone } from "./rig";
+import { HITBOX, JOINTS, type Joint, type Rig } from "./rig";
 import type { Base, WardPlan } from "./bases";
 import { Climbs } from "./climbs";
 import { Wits } from "./wits";
@@ -137,6 +137,9 @@ export type Phase = { at: "rest"; left: number } | { at: "wave"; queue: ZombieKi
 
 /** Where each weak spot of a body is just now. */
 export function spotsOf(b: Bot, breed: Breed, out: THREE.Vector3[] = []): THREE.Vector3[] { breed.spots?.forEach((_, i) => { placeOf(b, breed, i, (out[i] ??= new THREE.Vector3())); }); out.length = breed.spots?.length ?? 0; return out; }
+type Met = NonNullable<ReturnType<Bot["trace"]>>;
+/** Whether something going from `a` to `c` comes at it from the front, with its whole neck in the way of the back of it. */
+const faced = (b: Bot, a: THREE.Vector3, c: THREE.Vector3) => { const x = c.x - a.x, y = c.y - a.y, z = c.z - a.z; return -x * Math.sin(b.yaw) - z * Math.cos(b.yaw) < -0.35 * Math.hypot(x, y, z); };
 const Q3 = new THREE.Vector3(), P = new THREE.Vector3(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), AXIS = new THREE.Vector3(), spots: THREE.Vector3[] = [];
 /** where whoever is looking stands, what they can see, and how many dots tall something a metre high is a metre away. Nothing with nobody looking */ const view = { at: new THREE.Vector3(), of: new THREE.Frustum(), per: 0 }, BALL = new THREE.Sphere(new THREE.Vector3(), 1.5), VP = new THREE.Matrix4();
 export function watchFrom(cam: THREE.PerspectiveCamera, high: number) { view.at.copy(cam.position); view.of.setFromProjectionMatrix(VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); view.per = high / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))); }
@@ -159,9 +162,9 @@ function guiseOf(kind: ZombieKind): Guise {
     },
     trace(b, a, c, slack) {
       const j = b.rig.j; if (segSeg(a, c, j.pelvis, j.head)[0] > 1.3 * s) return null;
-      if (breed.spots) { spotsOf(b, breed, spots); let best: { zone: Zone; t: number; point: THREE.Vector3 } | null = null; breed.spots.forEach((p, i) => { if (!bare(b, breed, i)) return; const [d, t] = segSeg(a, c, spots[i]!, spots[i]!); if (d <= p.r * s + slack && (!best || t < best.t)) best = { zone: "head", t, point: a.clone().lerp(c, t) }; }); if (best) return best; }
-      let hit: { zone: Zone; t: number; point: THREE.Vector3 } | null = null, rank = 9;
-      for (const [p, q, r, zone] of HITBOX) { const [d, t] = segSeg(a, c, j[p], j[q]); if (d > r * s * (zone === "head" ? 1 : breed.bulk ?? 1) + (zone === "head" ? slack : slack * 0.5)) continue; const k = breed.spots ? 2 : zone === "head" ? 0 : zone === "torso" ? 1 : 2; if (k < rank) { rank = k; hit = { zone: breed.spots ? "limb" : zone, t, point: a.clone().lerp(c, t) }; } }
+      if (breed.spots) { spotsOf(b, breed, spots); let best: Met | null = null; breed.spots.forEach((p, i) => { if (!bare(b, breed, i) || (p.part === "nape" && faced(b, a, c))) return; const [d, t] = segSeg(a, c, spots[i]!, spots[i]!), R = p.r * s + slack; if (d <= R && (!best || t < best.t)) best = { zone: "head", t, point: a.clone().lerp(c, t), deep: Math.sqrt(R * R - d * d) }; }); if (best) return best; }
+      let hit: Met | null = null, rank = 9;
+      for (const [p, q, r, zone] of HITBOX) { const [d, t] = segSeg(a, c, j[p], j[q]); const R = r * s * (zone === "head" ? 1 : breed.bulk ?? 1) + (zone === "head" ? slack : slack * 0.5); if (d > R) continue; const k = breed.spots ? 2 : zone === "head" ? 0 : zone === "torso" ? 1 : 2; if (k < rank || (breed.giant && hit && t < hit.t)) { rank = k; hit = { zone: breed.spots ? "limb" : zone, t, point: a.clone().lerp(c, t), deep: Math.sqrt(R * R - d * d) }; } }
       return hit;
     },
     fall(b, h) { down.set(b, 0); b.vel.set(0, 0, 0); if (breed.giant) topple(b, breed, h, grounds.get(b) ?? null); else b.rig.startRagdoll(new THREE.Vector3().addScaledVector(h.dir, h.zone === "head" ? 3 : 2).setY(h.zone === "head" ? 1.5 : 0.8), h.point, h.dir.clone().multiplyScalar(h.zone === "head" ? 12 : 8).setY(h.zone === "head" ? 2.4 : 1.3)); },
@@ -267,7 +270,7 @@ export class Horde implements Cast {
     // with nobody on their feet, before the first of you is in or while the only one has paused, they all wait
     if (!up.length) { for (const z of this.bots) z.vel.set(0, 0, 0); if (this.draws) this.show(dt); return; }
     this.clock += dt; this.frame++; this.wits.update(dt); this.climbs.update(dt, up); const key = this.wards.version + this.wits.version; this.route(key); this.direct(dt);
-    let alive = 0; for (const z of this.bots) { const m = this.minds.get(z); if (!m) continue; if (z.alive) { alive++; this.think(z, m, up, dt); } else { if (!m.done) this.died(z, m); if (m.breed.giant) this.giants.fall(z, m.breed, dt); } }
+    this.giants.tick(dt); let alive = 0; for (const z of this.bots) { const m = this.minds.get(z); if (!m) continue; if (z.alive) { alive++; this.think(z, m, up, dt); } else { if (!m.done) this.died(z, m); if (m.breed.giant) this.giants.fall(z, m.breed, dt); } }
     this.most = Math.max(this.most, alive); this.apart();
     // one a step, the one that's waited longest: a lot of them caught together go off one after another
     for (const b of this.blasts) b.t -= dt; const b = this.blasts[0]; if (b && b.t <= 0) { this.blasts.shift(); this.blast(b.at, b.breed.blast!.radius, b.breed.blast!.damage, b.by, b.breed.blast!.breach, b.breed); }

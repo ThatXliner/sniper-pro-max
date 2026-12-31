@@ -33,6 +33,17 @@ test("smoke hides you across a street but not from someone beside you in it", ()
   expect(g.blocks(eye.clone().add(v(0, 0, 14)), eye.clone().add(v(0, 0, -14)))).toBe(true); expect(g.blocks(eye.clone().add(v(12, 0, 14)), eye.clone().add(v(12, 0, -14)))).toBe(false);
   expect(g.blocks(eye, eye.clone().add(v(0, 0, 3)))).toBe(false); expect(g.blocks(eye, eye.clone().add(v(0, 0, 9)))).toBe(true); step(17); expect(g.blocks(eye.clone().add(v(0, 0, 14)), eye.clone().add(v(0, 0, -14)))).toBe(false);
 });
+/** Rides a rope to something high up that walks, and says how long you hung there and how far from the hook. */
+const hang = (jump = Infinity) => {
+  const at = v(0, 14, -25); let far = 0, held = 0; g.become("grapple"); g.grips = () => ({ point: at.clone(), on: 7, carry: (o) => o.copy(at) }); p.pitch = 0.5; g.useTool(p);
+  for (let t = 0; t < 7; t += 1 / 60) {
+    at.x += 2.3 / 60; g.update(1 / 60, p, hand); const { move } = p; if (move.at === "hook" && move.hung !== undefined) { held = move.hung; if (held > 0.4) far = Math.max(far, p.eyePos().distanceTo(at)); if (held > jump) p.releaseHook(true); }
+    p.update(1 / 60, null, 0, 1); if (held && p.move.at !== "hook") break;
+  }
+  return { far, held };
+};
+test("with the rope in on something that walks you hang there, near enough to cut, for a few seconds", () => { const { far, held } = hang(); expect(far).toBeLessThan(2.2); expect(held).toBeGreaterThan(2.5); expect(held).toBeLessThan(3.5); });
+test("a jump throws you off it sooner", () => { expect(hang(1).held).toBeLessThan(1.2); expect(p.vel.y).toBeGreaterThan(5); });
 test("a hook in something that walks goes with it, and pulls you to where it has got to", () => {
   const at = v(0, 14, -25); let moved = 0; g.become("grapple"); g.grips = () => ({ point: at.clone(), on: 7, carry: (o) => o.copy(at) }); p.pitch = 0.5; g.useTool(p); expect(g.held?.on).toBe(7);
   for (let t = 0; t < 1.6; t += 1 / 60) { at.x += 4 / 60; moved += 4 / 60; g.update(1 / 60, p, hand); p.update(1 / 60, null, 0, 1); if (p.move.at === "hook") expect(p.move.to.distanceTo(at)).toBeLessThan(0.2); }

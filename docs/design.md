@@ -106,6 +106,8 @@ Co-op base defense with endless waves that speed up.
 - You start as a camp in the open and slowly build it up: walls first, then a castle, then a fortress. The early waves are easy enough to hold with next to nothing.
 - There's a long quiet between waves, and the next one waits for this one to be dealt with, for two and a half minutes at most.
 - Titans are big (about 6 m, the behemoth about 26 m, taller than the castle) with clearly marked weak spots: grapple on and cut the neck, or wear down the legs so it falls and crushes zombies. Colossal titans reach to grab you; dodge or cut the hand off. Our own design, nothing copied.
+- The neck is only there from behind, so from the wall you hook its face, jump over and hook again. With the rope in, you hang off a giant for 3 s (a rope to the map still lets go at once), and `HANG` keeps that near enough for the shortest knife.
+- Giants take turns at one person: a blow, then 5 s to breathe (`SPARES`), and they only throw at somebody they can see. Several at once from different sides can't be dodged, and even a perfect Scout got hit.
 - Hordes grow massive by around wave 30. From about wave 9 zombies pile on each other against walls and barricades until some get over. A pile holds itself up: kill the bottom and it comes down, and a blast scatters it.
 - Nowhere is out of reach. Zombies climb by hand after anybody they can't walk to, in every wave, and a hit knocks a climber down. After changing the castle, run `bun tools/perches.ts`.
 - Somebody who bled out or left while down stays out of that run; somebody who only lost the connection comes back with the health they had.

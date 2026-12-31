@@ -53,6 +53,10 @@ const STEP = 2.15;
 const HOOK_TOP = 5, HOOKED = 3.5;
 /** The hop off the end of a rope: up, on top of what you had. Jump off a rope and you're thrown where you're looking instead, by how far away the hook bit: SLING m/s for each metre of rope it had then, up to FLING, and lifted by up to LOFT more. The hop grows with it, from SHORT_POP on a hook right in front of you to POP on one REACH m off. Set once at the bite, so it's the same whenever in the reel you jump. Never faster than LAUNCH. */
 const POP = 8.5, SHORT_POP = 5.5, LOFT = 10, SLING = 0.8, FLING = 22, LAUNCH = 34, REACH = 2.1 + FLING / SLING;
+/** With the rope all the way in on something that walks, you hang off it this near the hook (m), for this long (s): time for the knife, and to jump off by yourself. */
+const HANG = 1.6, HANGS = 3;
+/** Seconds before a rope gives up on getting you there. Something that walks away from you is worth a little longer. */
+const GIVES_UP = 2.6, CHASES = 3.2;
 const up = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
 /** How a mantle goes. `out` is how far it backs off first, along `ox, oz`, to get round a lip overhead, and `over` how much higher than the top it goes, to clear a rail there. */
@@ -78,7 +82,7 @@ export type Move =
   | { at: "slide"; since: number }
   | { at: "wall"; since: number; n: THREE.Vector3; side: 1 | -1 }
   | ({ at: "mantle"; since: number; exit: THREE.Vector3; /** tucked up small, to go through a window */ low?: boolean } & Climb)
-  | { at: "hook"; since: number; to: THREE.Vector3; len: number; /** the rope when it bit */ from: number };
+  | { at: "hook"; since: number; to: THREE.Vector3; len: number; /** the rope when it bit */ from: number; /** in a body rather than the map: how fast that carries the hook along, and where the hook was last frame */ body?: { vel: THREE.Vector3; was: THREE.Vector3 }; /** seconds you have hung there, once the rope is in */ hung?: number };
 
 export type MoveEvent = "jump" | "land" | "slide" | "tuck" | "dive" | "step" | "mantle" | "wall" | /** off a wall: 1, or 0 when it's the one you just used */ "walljump" | "hook" | /** you let go of the rope: how hard it threw you, 0 to 1 */ "unhook" | "double" | "blink";
 
@@ -154,6 +158,7 @@ export class Player {
     if (this.tireless) this.stamina = 1; else if ((this.rest -= dt) <= 0) this.stamina = Math.min(1, this.stamina + REFILL * this.fresh * dt);
     if (inp?.take("slide")) this.lowTap(wish, mobility);
     if (inp?.take("dive")) this.dive(wish);
+    const on = this.move.at === "hook" ? this.move.body : undefined; if (on && dt > 0) { const { to } = this.move as { to: THREE.Vector3 }; on.vel.subVectors(to, on.was).divideScalar(dt).clampLength(0, 12); on.was.copy(to); }
     for (let i = 0; i < steps; i++) this.step(h, wish, fwd, side, sprint, aiming, mobility, !!inp?.down.has("jump"));
     this.dig(dt); this.present(dt, side, aiming);
   }
@@ -198,15 +203,19 @@ export class Player {
       if (this.buffered > 0) {
         this.lastWall.copy(m.n); vel.x += m.n.x * 7.5; vel.z += m.n.z * 7.5; this.aimOff(m.n); this.wallLock = 0.22; this.jumps = 1; this.jump(JUMP * 1.05); this.onEvent("walljump", 1);
       } else if (m.since > 1.6 || fwd <= 0) { this.wallLock = 0.35; this.move = { at: "air", since: 0.3, dived: false }; }
+    } else if (m.hung !== undefined && m.body) {
+      m.hung += dt; if (this.buffered > 0 || m.hung > HANGS) { this.releaseHook(this.buffered > 0); return; }
+      const to = new THREE.Vector3().subVectors(m.to, this.eyePos()), L = m.len = to.length(); to.multiplyScalar((L - HANG) / Math.max(L, 0.01) * 7).add(m.body.vel).addScaledVector(wish, 2);
+      vel.lerp(to, 1 - Math.exp(-14 * dt));
     } else {
       const to = new THREE.Vector3().subVectors(m.to, this.eyePos()), L = to.length(); to.divideScalar(L);
       vel.addScaledVector(to, 46 * dt); vel.addScaledVector(wish, 12 * dt); vel.y -= 7 * dt;
       const inward = vel.dot(to); if (inward < 0) vel.addScaledVector(to, -inward * Math.min(1, 6 * dt));
       vel.multiplyScalar(1 - 0.55 * dt); if (vel.length() > 21) vel.setLength(21);
-      m.len = L;
-      if (this.buffered > 0 || L < 2.1 || m.since > 2.6) { this.releaseHook(this.buffered > 0 || L < 2.1, this.buffered <= 0 && L < 2.1); if (this.move.at === "mantle") return; }
+      m.len = L; if (m.body && L < 2.1 && this.buffered <= 0) { m.hung = 0; return; }
+      if (this.buffered > 0 || L < 2.1 || m.since > (m.body ? CHASES : GIVES_UP)) { this.releaseHook(this.buffered > 0 || L < 2.1, this.buffered <= 0 && L < 2.1); if (this.move.at === "mantle") return; }
       // hooked on top of the wall you're dragged against, so the lip is between you and the hook: grab it and climb over, rather than hang there till the rope gives up
-      else if (this.hookTop(m.to, true)) { this.jumps = 1; this.onEvent("unhook", 0); return; }
+      else if (!m.body && this.hookTop(m.to, true)) { this.jumps = 1; this.onEvent("unhook", 0); return; }
     }
 
     // you go down to how tall your stance is, and come up as far as there's room
@@ -538,7 +547,8 @@ export class Player {
 
   /** Something heavy landed next to you. It takes you off your feet, or the floor would stop you at once. */
   knock(push: THREE.Vector3, up: number) { this.vel.add(push); if (!this.grounded) return; this.vel.y = up; this.move = { at: "air", since: 0.05, dived: false }; }
-  hook(to: THREE.Vector3) { this.flat = false; this.move = { at: "hook", since: 0, to, len: 0, from: this.eyePos().distanceTo(to) }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
+  /** `walks` when what it bit is somebody, who may take it along. */
+  hook(to: THREE.Vector3, walks = false) { this.flat = false; this.move = { at: "hook", since: 0, to, len: 0, from: this.eyePos().distanceTo(to), ...(walks ? { body: { vel: new THREE.Vector3(), was: to.clone() } } : {}) }; this.vel.y = Math.max(this.vel.y, 3); this.onEvent("hook", 1); }
   /** How much of the release boost you keep, at `x` of the way to LAUNCH: all of it. tools/grapple-sweep.ts tried tapering it by speed, and every taper only left more releases short of the roof: an overshoot you can steer back out of in the air, and a shortfall you can't. Swappable so the sweep can try others. */
   static kept = (_x: number) => 1;
   /** Whether the throw is held back to land on the floor you're looking at. Swappable so tools/grapple-sweep.ts can compare. */
@@ -583,7 +593,7 @@ export class Player {
   /** `end`: the rope ran out rather than you jumping off, so only the full hop, which puts you down on the hook. */
   releaseHook(boost: boolean, end = false) {
     if (this.move.at !== "hook") return; this.jumps = 1; const reach = Math.min(1, Math.max(0, this.move.from - 2.1) / (REACH - 2.1)), share = boost && !end ? reach : 0;
-    if (boost && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; }
+    if (boost && !this.move.body && this.hookTop(this.move.to)) { this.onEvent("unhook", 0); return; }
     if (boost) { const pop = end ? POP : THREE.MathUtils.lerp(SHORT_POP, POP, Math.sqrt(reach)), k = this.aimed(share * Player.kept(Math.min(1, this.vel.length() / LAUNCH)), pop); Player.thrown(this.vel, this.dir(), k, this.keep, pop); this.keep = 1; if (end) this.arrive(this.move.to); }
     this.buffered = 0; this.move = { at: "air", since: 0.2, dived: false, flung: this.floats }; this.floats = true; this.onEvent("unhook", share);
   }

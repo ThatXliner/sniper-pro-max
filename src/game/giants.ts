@@ -58,6 +58,8 @@ const HACK = 900;
 /** What a blast by its feet does to its knees, for each point of what it does to the rest. */
 const ROCKED = 3;
 const LETHAL = 1e5;
+/** Seconds somebody gets to themselves after a blow meant for them, and how near the path of one coming down (m) they're left alone. */
+const SPARES = 5, BESIDE = 6;
 /** What one of them coming down on you does. */
 const CRUSH = 400;
 /** What a hit takes off the whole of one, once its parts have had their say. */
@@ -116,17 +118,25 @@ export class Giants {
   think(b: Bot, breed: Breed, speed: number, dt: number) {
     const g = breed.giant!, st = stands.get(b)!, near = this.g.people(); st.cool -= dt; st.clutch -= dt; this.trample(b, breed);
     if (st.act) { b.vel.set(0, 0, 0); this.work(b, breed, st, st.act, near, dt); return; }
-    const end = this.move(b, breed, st, speed, dt); if (st.cool > 0) return;
+    const end = this.move(b, breed, st, speed, dt); if (st.cool > 0) return; const free = near.filter((p) => !this.beset(p));
     // somebody in reach first, then what's in the way, and somebody far off only once it has nowhere left to go
-    let who: Person | null = null, bd = g.reach; for (const p of near) { const d = flat(p.pos, b.pos); if (d < bd && Math.abs(p.pos.y - b.pos.y) < g.high && this.reaches(b, breed, p)) { bd = d; who = p; } }
-    if (who) { if (g.grab && st.wrists[0] > 0 && st.clutch <= 0) { this.begin(st, "grab", who.pos, 0, who.id); return; } const hand = st.wrists[1] > 0 ? 1 : 0; if (st.wrists[hand]! > 0) { this.begin(st, "slam", who.pos, hand, 0); return; } }
+    let who: Person | null = null, bd = g.reach; for (const p of free) { const d = flat(p.pos, b.pos); if (d < bd && Math.abs(p.pos.y - b.pos.y) < g.high && this.reaches(b, breed, p)) { bd = d; who = p; } }
+    if (who) { if (g.grab && st.wrists[0] > 0 && st.clutch <= 0) { this.aim(st, g, "grab", who, 0); return; } const hand = st.wrists[1] > 0 ? 1 : 0; if (st.wrists[hand]! > 0) { this.aim(st, g, "slam", who, hand); return; } }
     if (!end) return; const hand = st.wrists[1] > 0 ? 1 : 0;
     let at = -1, wd = g.reach; this.g.wards.list.forEach((w, i) => { const d = this.g.wards.standing(i) ? flat(w.at, b.pos) : Infinity; if (d < wd) { wd = d; at = i; } }); if (at >= 0) { this.begin(st, "slam", this.g.wards.list[at]!.at, hand, 0); return; }
-    if (!st.wrists[hand]) return; let far: Person | null = null; bd = 90; for (const p of near) { const d = flat(p.pos, b.pos); if (d < bd && this.open(p.pos)) { bd = d; far = p; } } if (far) this.begin(st, "rock", far.pos, hand, 0);
+    if (!st.wrists[hand]) return; let far: Person | null = null; bd = 90; for (const p of free) { const d = flat(p.pos, b.pos); if (d < bd && this.open(p.pos) && this.spies(b, breed, p)) { bd = d; far = p; } } if (far) this.aim(st, g, "rock", far, hand);
   }
+  private now = 0; tick(dt: number) { this.now += dt; }
+  /** when each person may next have something aimed at them */ private spared = new Map<number, number>();
+  /** Whether somebody is still getting out of the way of the last blow meant for them, or has only just. They take turns, however many of them there are: a blow is there to be dodged, and two at once from different sides, or one straight after another, can't be. */
+  private beset(p: Person) { if ((this.spared.get(p.id) ?? 0) > this.now) return true; for (const z of this.g.bots) { const f = z.alive ? null : stands.get(z)?.fall; if (f && !f.landed && this.under(z, BREED.get(z)!, f, p.pos, BESIDE)) return true; } return false; }
+  /** Starts a blow meant for somebody. */
+  private aim(st: Stand, g: Giant, kind: "slam" | "rock" | "grab", p: Person, side: 0 | 1) { const w = kind === "slam" ? g.slam : kind === "rock" ? g.rock : g.grab!; this.spared.set(p.id, this.now + w.wind + ("flight" in w ? w.flight : 0) + SPARES); this.begin(st, kind, p.pos, side, kind === "grab" ? p.id : 0); }
   private begin(st: Stand, kind: Act["kind"], at: THREE.Vector3, side: 0 | 1, who: number) { st.act = { kind, t: 0, at: at.clone(), side, who }; }
   /** Nothing over their head, so something can come down on them. */
   private open(p: THREE.Vector3) { return this.g.world.clear(A.copy(p).setY(p.y + 1.7), B.copy(p).setY(p.y + 24), -1, 0); }
+  /** Whether it can see somebody over whatever is between them, so anybody it throws at can see it too. */
+  private spies(b: Bot, breed: Breed, p: Person) { return this.g.world.clear(A.copy(b.pos).setY(b.pos.y + breed.scale * 1.6), p.head(B), -1, 0); }
   private reaches(b: Bot, breed: Breed, p: Person) { return this.open(p.pos) || this.g.world.clear(A.copy(b.pos).setY(b.pos.y + breed.scale * 0.8), p.chest(B), -1, 0); }
   private move(b: Bot, breed: Breed, st: Stand, speed: number, dt: number) {
     const way = this.way(st, breed); let to = way[st.leg]; if (!to) { b.vel.set(0, 0, 0); return true; }

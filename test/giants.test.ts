@@ -76,9 +76,21 @@ describe("its hands", () => {
   test("somebody held is up in the fist, near the wrist", () => { const { h, b, st } = reach(); play(h, 5, () => st.act?.kind === "hold"); play(h, 1.5); const at = fist(b, 0, big, V(0, 0, 0)); expect(at.y).toBeGreaterThan(8); expect(at.distanceTo(spotOf(b, "wristL"))).toBeLessThan(4); h.close(); });
 });
 
+describe("more than one of them", () => {
+  test("they take turns at somebody: one blow, then a few seconds to breathe", () => {
+    const me = stander(V(3, 10.6, 1.5)), h = open([me]), all = [V(0, 0, -15), V(22, 0, -16), V(-12, 0, -15)].map((at) => giant(h, "behemoth", at).st), began: number[] = []; let t = 0; const were = all.map(() => null as unknown);
+    for (const st of all) st.cool = 0; play(h, 40, () => { t += STEP; all.forEach((st, i) => { if (st.act && st.act !== were[i] && st.act.kind !== "hold" && st.act.at.distanceTo(me.pos) < 1) began.push(t); were[i] = st.act; }); return false; });
+    expect(began.length).toBeGreaterThan(2); for (let i = 1; i < began.length; i++) expect(began[i]! - began[i - 1]!).toBeGreaterThan(G.slam.wind + 4); h.close();
+  });
+});
+
 describe("a hook in one", () => {
   test("it stays in the same place on a body that walks and turns", () => {
     const h = open([stander(V(0, 0, 40))]), { b } = giant(h, "behemoth", V(0, 0, -60)), start = b.pos.clone(), nape = spotOf(b, "nape"), end = V(0, 0, 0), carry = cling(b, big, nape); let off = 0; play(h, 8, () => { carry(end); off = Math.max(off, end.distanceTo(spotOf(b, "nape"))); return false; }); expect(b.pos.distanceTo(start)).toBeGreaterThan(8); expect(off).toBeLessThan(2.2); h.close();
+  });
+  test("the back of its neck is only there from behind", () => {
+    const h = open([stander(V(0, 0, 40))]), { b } = giant(h, "behemoth", V(0, 0, -45)), nape = spotOf(b, "nape"), { fwd } = b.rig, from = (k: number) => { const a = nape.clone().addScaledVector(fwd, k), m = b.trace(a, nape.clone().addScaledVector(fwd, -k * 0.2), 0.1); return m && partHit(b, { zone: m.zone, point: m.point } as Hit); };
+    expect(from(-12)).toBe("nape"); expect(from(12)).not.toBe("nape");
   });
   test("it comes down with it", () => { const me = stander(V(0, 0, 40)), h = open([me]), { b } = giant(h, "behemoth", V(0, 0, -45)), end = V(0, 0, 0), carry = cling(b, big, spotOf(b, "nape")); carry(end); const high = end.y; hit(b, "nape", me, blade.front, blade.name); play(h, 5); carry(end); expect(end.y).toBeLessThan(high * 0.7); h.close(); });
 });

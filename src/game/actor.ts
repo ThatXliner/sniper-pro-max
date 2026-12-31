@@ -18,7 +18,7 @@ export interface Actor {
   head(out: THREE.Vector3): THREE.Vector3;
   chest(out: THREE.Vector3): THREE.Vector3;
   /** first body part a segment crosses, or null */
-  trace(a: THREE.Vector3, b: THREE.Vector3, slack: number): { zone: Zone; t: number; point: THREE.Vector3; /** it is a head, and right in the eye */ eye?: boolean } | null;
+  trace(a: THREE.Vector3, b: THREE.Vector3, slack: number): { zone: Zone; t: number; point: THREE.Vector3; /** metres under the skin `point` is, for whoever wants the outside of it */ deep?: number; /** it is a head, and right in the eye */ eye?: boolean } | null;
   hurt(h: Hit): boolean;
 }
 
