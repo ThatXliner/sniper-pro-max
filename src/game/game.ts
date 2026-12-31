@@ -60,6 +60,7 @@ import { BLADES, cling, fist, placeOf, standOf, unpack } from "./giants";
 import { Builder } from "./builder";
 import type { Mark, MarkKind } from "./controller";
 import { photograph, type Overhead } from "../engine/overhead";
+import { hurtOf } from "./facts";
 import { ROPES, Ropes, type Look, type Neck, type Run, type Sight } from "./ropes";
 import { Closeup, vantage, type Subject } from "./closeup";
 import { MINE, Runs, type Saved } from "./runs";
@@ -245,6 +246,7 @@ export class Game {
     const far = at.distanceTo(eye), behind = (at.x - eye.x) * -Math.sin(big.yaw) + (at.z - eye.z) * -Math.cos(big.yaw) > 0, roped = p.move.at === "hook" && this.gadgets.held?.on === big.id;
     return { at, step: behind ? (roped || far < 2.5 ? "cut" : "behind") : roped ? "roped" : far > 30 ? "far" : "front", grabs: !!breed.giant!.grab };
   }
+  /** which damaged things have nothing between them and you. A few are looked at each frame, in turn */ private plainly = new Map<number, boolean>(); private turnOf = 0;
   /** Every zombie that's all the way out of the ground. */
   private standingUp() { const h = this.horde!; return h.bots.filter((z) => z.alive && h.risen(z)); }
 
@@ -1447,6 +1449,7 @@ export class Game {
     const seen = 2.5 - (this.now - this.pinged); if (seen > 0 && !sonar) for (const b of this.squad.enemies) if (b.alive) markers.push({ pos: b.chest(new THREE.Vector3()), alpha: Math.min(1, seen * 2), body: 0.86 / eye.distanceTo(b.pos) / tan });
     const k = this.killer; if (!this.watching && !this.self.alive && k && this.onKiller > 0 && !this.fly.busy) markers.push({ pos: k.chest(new THREE.Vector3()), alpha: this.onKiller, body: 0.86 / eye.distanceTo(k.pos) / tan, killer: true });
     const go = this.ropes?.now && !this.ropes.passed && !this.seated && this.self.alive ? this.ropes.now.spot?.(this.course!) : null; if (go && eye.distanceTo(go) > 2.5) markers.push({ pos: go.clone().setY(go.y + 1.9), alpha: 1 - e, here: `${Math.round(eye.distanceTo(go))} m` });
+    if (this.builder && !this.watching && !this.gaze) { this.turnOf++; for (const { i, at, left, plain } of hurtOf(this.builder.works, eye)) { if (!this.plainly.has(i) || (this.turnOf + i) % 8 === 0) this.plainly.set(i, this.world!.collision.clear(eye, at, -1, 0)); markers.push({ pos: at, alpha: plain * (1 - 0.6 * e) * (this.plainly.get(i) ? 1 : 0.5), left, far: eye.distanceTo(at) }); } }
     for (const [w, age] of this.alarm.open) markers.push({ pos: w.at.clone().setY(w.at.y + w.plan.tall + 0.5), alpha: Math.min(1, FRESH - age) * (1 - 0.6 * e), here: w.plan.name, hole: true });
     this.hud.threats(this.watching || this.gaze || !this.self.alive ? [] : this.alarm.threats, this.player.yaw, Math.atan(tan * this.cam.aspect), p.pos, e);
     if (!sonar) for (const [who, { until, ours }] of this.lit) if (ours && who.team === 1) markers.push({ pos: who.chest(new THREE.Vector3()), alpha: Math.min(1, (until - this.now) * 2), body: 0.86 / eye.distanceTo(who.pos) / tan, spark: true });

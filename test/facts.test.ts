@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import * as THREE from "three";
 import { baseOf } from "../src/game/bases";
-import { closer, faced } from "../src/game/facts";
+import { closer, faced, hurtOf } from "../src/game/facts";
 import { BENCH, WORKS, Works } from "../src/game/works";
 import { Defenses } from "../src/game/zombies";
 
@@ -20,4 +20,9 @@ test("what's damaged says so", () => { const { w, plot } = camp(), i = plot("sen
 test("you have to be looking at it, near enough, with nothing in between", () => {
   const { w, plot } = camp(), i = plot("medbay"), at = w.plots[i]!.at, eye = V(at.x, at.y + 1.6, at.z + 6), to = V(0, -0.1, -1).normalize(); put(w, i, 1);
   expect(faced(w, open, eye, to)).toBe(i); expect(faced(w, open, eye, V(0, 1, 0))).toBe(-1); expect(faced(w, { clear: () => false }, eye, to)).toBe(-1); expect(faced(w, open, eye.clone().setZ(at.z + 30), V(0, 0, -1))).not.toBe(i);
+});
+test("only what has lost health has a bar, over the top of it, until it's whole again", () => {
+  const { w, plot } = camp(), eye = V(0, 1.6, 20), all = ["sentry", "bench", "barricade", "stone"].map(plot); for (const i of all) put(w, i, 1); expect(hurtOf(w, eye)).toEqual([]);
+  for (const i of all) { const { full } = w.wards.list[i]!, q = w.plots[i]!, by = q.at.clone().add(V(0, 1.6, 4)); w.wards.set(i, full / 4); const [h, ...more] = hurtOf(w, by); expect(more).toEqual([]); expect(h!.left).toBeCloseTo(0.25); expect(h!.at.y).toBeGreaterThan(q.at.y + 1); expect(hurtOf(w, by.clone().setX(200))).toEqual([]); w.wards.set(i, 0); expect(hurtOf(w, by)[0]!.left).toBe(0); w.wards.set(i, full); }
+  expect(hurtOf(w, eye)).toEqual([]);
 });

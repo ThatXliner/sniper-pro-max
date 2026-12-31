@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import { segSeg } from "./actor";
 import { MOUNTED } from "./config";
-import { BENCH, BENCH_REST, CALLED, GRADES, MEDBAY, MOUNT, SENTRY, STRIKE, WORKS, isRuin, isWall, reaching, type WorkKind, type Works } from "./works";
+import { ARM, BENCH, BENCH_REST, CALLED, GRADES, MEDBAY, MOUNT, SENTRY, STRIKE, WORKS, isRuin, isWall, pivotOf, reaching, type WorkKind, type Works } from "./works";
 
 /** One line of what something does at a step. `now` is null for what only the next step has, and `next` where it stays as it is. */
 export interface Fact { name: string; now: string | null; next: string | null }
@@ -45,6 +45,20 @@ export function closer(w: Works, i: number): Closer {
   const state = !l || kind === "flag" || isRuin(kind) || left >= 100 ? null : left <= 0 ? "Broken" : `Damaged, ${left}% left`;
   const first = job && !fixing ? (job.wave ? `Once you've cleared wave ${job.wave}` : job.needs ? `After ${reaching(job.needs).name.toLowerCase()}` : null) : null;
   return { name: kind === "flag" ? "Flag" : kind === "barricade" || isWall(kind) ? name : (here ?? to)!.name, about: ABOUT[kind], state, facts, next: to && (kind !== "flag" || job) ? { name: to.name, gain: to.gain, price: to.price, first } : null };
+}
+
+/** How far off (m) the health of something damaged starts to fade, and where it's gone. */
+const PLAIN = 28, LOST = 48;
+/** Something damaged: where its health goes, just over it, the share it has left and how plain to show it from here. */
+export interface Hurt { /** its plot */ i: number; at: THREE.Vector3; left: number; plain: number }
+/** Everything that has lost some of its health and is near enough to `eye` to say so. Something broken stays, with nothing left, until it's repaired. */
+export function hurtOf(w: Works, eye: THREE.Vector3): Hurt[] {
+  const out: Hurt[] = []; w.plots.forEach((q, i) => {
+    const { hp, full, safe, slight, plan, block: b } = w.wards.list[i]!; if (safe || !w.levels[i] || full <= 0 || hp > full * 0.995 || q.kind === "flag" || isRuin(q.kind)) return; const far = q.at.distanceTo(eye); if (far >= LOST) return;
+    const at = q.over ? pivotOf(q, new THREE.Vector3()) : q.at.clone(); at.y += slight ? (q.over ? ARM.up : WORKS[q.kind].size[1] + 0.6) : plan.tall + 0.35;
+    /* the middle of a wall is stone, so it goes out to whichever face you're on */ if (!slight) { const clear = plan.wall ? plan.wall.deep + 0.3 : 1.7, side = Math.sign((eye.z - at.z) * b.ux - (eye.x - at.x) * b.uz) || 1; at.x -= b.uz * clear * side; at.z += b.ux * clear * side; }
+    out.push({ i, at, left: Math.max(0, hp / full), plain: Math.min(1, (LOST - far) / (LOST - PLAIN)) });
+  }); return out;
 }
 
 /** Metres off that something can be looked into: what stands, and a spot where something could. */
