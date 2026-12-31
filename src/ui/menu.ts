@@ -95,7 +95,12 @@ const PLAYER = {
   pause: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>`,
   next: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12l8.5-6zM16 6h2.5v12H16z"/></svg>`,
   previous: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6v12l-8.5-6zM5.5 6H8v12H5.5z"/></svg>`,
+  speaker: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="waves" d="M15 9a4 4 0 0 1 0 6M17.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`,
 };
+/** Minutes and seconds, like 3:07. */
+const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+/** Fills a range input's track up to its thumb. */
+const paint = (i: HTMLInputElement) => i.style.setProperty("--p", `${((+i.value - +i.min) / (+i.max - +i.min || 1)) * 100}%`);
 
 export class Menu {
   readonly root = h("div", "menu");
@@ -351,7 +356,19 @@ export class Menu {
       for (const b of [back, toggle, next]) b.disabled = !on; d.classList.toggle("held", held);
     };
     tell(); a.onPlayback.add(tell);
-    d.append(keys, this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; a.setVolume(s.volume, v); }, (v) => `${Math.round(v * 100)}%`)); return d;
+    // how far into the song, which you can drag to move through it
+    const bar = h("div", "progress", `<span>0:00</span><input type="range" min="0" max="1" step="0.1" value="0" aria-label="Song position"/><span></span>`), [at, end] = bar.querySelectorAll("span"), pos = bar.querySelector("input")!;
+    let dragging = false; pos.onpointerdown = () => (dragging = true); pos.onchange = () => { dragging = false; a.seek(+pos.value); };
+    pos.oninput = () => { at!.textContent = clock(+pos.value); paint(pos); };
+    const move = () => {
+      if (!d.isConnected) return; requestAnimationFrame(move); if (dragging) return; const t = a.songTime;
+      pos.disabled = !t; pos.max = String(t?.length ?? 1); pos.value = String(t?.at ?? 0); at!.textContent = clock(t?.at ?? 0); end!.textContent = t ? clock(t.length) : "–:––"; paint(pos);
+    };
+    // the music's loudness, apart from the song
+    const vol = h("label", "volume", `${PLAYER.speaker}<input type="range" min="0" max="1" step="0.01" value="${s.music}" aria-label="Music volume"/><output></output>`), lvl = vol.querySelector("input")!, out = vol.querySelector("output")!;
+    const loud = () => { out.textContent = `${Math.round(+lvl.value * 100)}%`; paint(lvl); vol.classList.toggle("mute", +lvl.value === 0); }; loud(); vol.title = "Music volume";
+    lvl.oninput = () => { s.music = +lvl.value; a.setVolume(s.volume, s.music); loud(); }; lvl.onchange = () => this.save();
+    d.append(keys, bar, vol); requestAnimationFrame(move); return d;
   }
   /** What to give a friend to get into your room. */
   private get code() { return roomCode({ kind: "live", map: this.s.map, code: this.s.code }); }

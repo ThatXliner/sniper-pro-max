@@ -80,6 +80,9 @@ export class Audio {
   get playback(): Playback { return this.deck?.state ?? { kind: "silent" }; }
   /** Hear every change to `playback`. Return false to stop hearing. */
   readonly onPlayback = new Set<() => boolean | void>();
+  /** How far into the song it is and how long it is, in seconds, once that's known. */
+  get songTime() { return this.deck?.time ?? null; }
+  seek(at: number) { this.deck?.seek(at); }
   /** The music player's buttons. */
   control(c: "toggle" | "next" | "previous") { const d = this.deck; if (!d) return; if (c === "toggle") d.toggle(); else if (c === "next") d.next(); else d.previous(); }
   private told() {

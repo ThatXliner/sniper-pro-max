@@ -52,6 +52,10 @@ export class Deck {
     this.set({ kind: "loading", tune: n.tune }); if (!s) { this.start(n.tune, QUICK, QUICK, false); return; }
     if (s.src) { this.fadeTo(s, 1, 0.2); void s.el.play().catch(() => {}); } // a song still opening plays when it's open
   }
+  /** How far into the song it is and how long the song is, in seconds, once that's known. */
+  get time(): { at: number; length: number } | null { const s = this.spin; return s?.src && Number.isFinite(s.el.duration) ? { at: s.el.currentTime, length: s.el.duration } : null; }
+  /** Jumps to `at` seconds into the song, short of where the next one would come in. */
+  seek(at: number) { const s = this.spin, t = this.time; if (s && t) s.el.currentTime = Math.max(0, Math.min(at, t.length - OVERLAP - 1)); }
   /** The next song, now. */
   next() { if (this.now.kind !== "silent") this.deal(QUICK, QUICK); }
   /** Back to the start of this song, or to the one before it if this one has only just begun. */

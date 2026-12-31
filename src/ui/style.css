@@ -46,7 +46,17 @@ kbd { font: 700 .82em/1 Archivo; border: 1.5px solid currentColor; border-radius
 .tune p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; transition: opacity .2s; } .tune p b { font-weight: 750; } .tune p span { color: var(--dim); } .tune.held p { opacity: .55; }
 .tune .keys { display: flex; gap: 2px; } .tune .keys button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--bone); transition: background .15s, color .15s, scale .1s; }
 .tune .keys button:hover:not(:disabled) { background: #f6eee01f; color: var(--gold); } .tune .keys button:active:not(:disabled) { scale: .92; } .tune .keys button:disabled { opacity: .35; cursor: default; }
-.tune .keys svg { width: 20px; height: 20px; fill: currentColor; } .tune .slider { grid-column: 1 / -1; margin-top: 8px; }
+.tune .keys svg { width: 20px; height: 20px; fill: currentColor; }
+.tune .progress, .tune .volume { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--dim); }
+.tune .progress { margin-top: 6px; } .tune .progress span { min-width: 30px; } .tune .progress span:last-child { text-align: right; }
+.tune input[type="range"] { flex: 1; min-width: 0; appearance: none; height: 16px; background: none; cursor: pointer; } .tune input:disabled { cursor: default; opacity: .4; }
+.tune input::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--bone) var(--p), #f6eee033 var(--p)); }
+.tune input::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--bone) var(--p), #f6eee033 var(--p)); }
+.tune input::-webkit-slider-thumb { appearance: none; width: 11px; height: 11px; margin-top: -4px; border-radius: 50%; background: var(--bone); opacity: 0; transition: opacity .15s; }
+.tune input::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: var(--bone); opacity: 0; transition: opacity .15s; }
+.tune input:hover::-webkit-slider-thumb, .tune input:focus-visible::-webkit-slider-thumb { opacity: 1; } .tune input:hover::-moz-range-thumb, .tune input:focus-visible::-moz-range-thumb { opacity: 1; }
+.tune .volume { justify-self: end; width: 170px; margin-top: 4px; } .tune .volume svg { flex: none; width: 18px; height: 18px; fill: currentColor; } .tune .volume.mute .waves { opacity: .2; }
+.tune .volume input::-webkit-slider-thumb { opacity: 1; } .tune .volume input::-moz-range-thumb { opacity: 1; } .tune .volume output { min-width: 32px; text-align: right; }
 .asks { display: grid; justify-items: start; gap: 6px; max-width: 34ch; } .asks .link { color: var(--bone); text-decoration: underline; text-underline-offset: 3px; }
 .halt.off { gap: 14px; } .off h1 { font-size: clamp(38px, 4.4vw, 64px); text-wrap: balance; } .off h1 kbd { display: inline-block; padding: .02em .32em .08em; margin: 0 .04em; border: 0; border-radius: 8px; background: var(--gold); color: var(--ink); font: inherit; font-size: .78em; letter-spacing: -.01em; vertical-align: .06em; } .off .how { font-size: 19px; }
 .off .going { display: flex; align-items: baseline; gap: 14px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; } .off .going b { font-size: 26px; } .off .going .us { color: var(--pal); } .off .going .them { color: var(--foe); } .off .going span { color: #f6eee0c4; }
