@@ -27,6 +27,7 @@ export interface Breed {
   /** how much wider than a soldier's its body is to hit */ bulk?: number; /** what its hands do to somebody in reach, and how often */ swipe?: { damage: number; every: number; reach: number };
   /** what it takes off a defence it's stopped at, each second */ pound: number;
   /** what it carries: it goes off at the first defence in its way, or beside one of you once nothing is, or when it dies, `fuse` seconds later. `breach` is what a defence right beside it loses */ blast?: { radius: number; /** metres from it at which somebody is safe, nearer than a zombie is, so shooting one well short of you never hurts you */ close: number; damage: number; breach: number; fuse: number };
+  /** what it carries can be shot as well as its head, from the front, and counts the same */ charge?: Spot;
   /** what it's called when it kills you */ weapon: string; cloth: number; glow: number;
   /** too big for the gates, with ways of its own, see giants.ts */ giant?: Giant;
 }
@@ -34,7 +35,7 @@ export interface Breed {
 export const BREEDS: Record<ZombieKind, Breed> = {
   walker: { name: "Walker", hp: 100, speed: [1.7, 2.9], scale: 1, hide: 1, swipe: { damage: 34, every: 1.1, reach: 1.7 }, pound: 4, weapon: "Claws", cloth: 0x55604a, glow: 0x9dff6a },
   runner: { name: "Runner", hp: 60, speed: [3.6, 5.2], scale: 0.94, hide: 1, swipe: { damage: 22, every: 0.8, reach: 1.6 }, pound: 3, weapon: "Claws", cloth: 0x6a5a48, glow: 0xffe14a },
-  bomber: { name: "Bomber", hp: 100, speed: [2.5, 3.7], scale: 1.05, hide: 1, pound: 0, blast: { radius: 7, close: 5, damage: 170, breach: 360, fuse: 0.7 }, weapon: "Bomber", cloth: 0x5a3c34, glow: 0xff3b1f },
+  bomber: { name: "Bomber", hp: 100, speed: [2.5, 3.7], scale: 1.05, hide: 1, pound: 0, blast: { radius: 7, close: 5, damage: 170, breach: 360, fuse: 0.7 }, charge: { joint: "chest", out: 0.16, up: -0.06, r: 0.16 }, weapon: "Bomber", cloth: 0x5a3c34, glow: 0xff3b1f },
   titan: {
     name: "Titan", hp: 1800, speed: [1.9, 2.5], scale: 3.4, hide: 0.06, bulk: 1.5, spots: [{ joint: "chest", out: 0.19, up: 0.02, r: 0.14 }, { joint: "shL", out: 0.03, up: 0.13, r: 0.11 }, { joint: "shR", out: 0.03, up: 0.13, r: 0.11 }, { joint: "neck", out: -0.13, up: 0.02, r: 0.12, part: "nape" }], pound: 0, weapon: "Titan", cloth: 0x2e3230, glow: 0xff7a1a,
     giant: { reach: 6, high: 7, slam: { wind: 1, radius: 2.1, damage: 70, breach: 150, every: 2 }, rock: { wind: 1.1, flight: 1.5, radius: 2.2, damage: 45, every: 5 }, sway: 0.8, drop: 0.8, wide: 1.5, rise: 2.2 },
@@ -152,6 +153,8 @@ export type Phase = { at: "rest"; left: number } | { at: "wave"; queue: ZombieKi
 
 /** Where each weak spot of a body is just now. */
 export function spotsOf(b: Bot, breed: Breed, out: THREE.Vector3[] = []): THREE.Vector3[] { breed.spots?.forEach((_, i) => { placeOf(b, breed, i, (out[i] ??= new THREE.Vector3())); }); out.length = breed.spots?.length ?? 0; return out; }
+/** Where what it carries is. */
+export function chargeOf(b: Bot, breed: Breed, out: THREE.Vector3) { const q = breed.charge!, { j, fwd } = b.rig, s = breed.scale; return out.copy(j[q.joint]).addScaledVector(fwd, q.out * s).setY(j[q.joint].y + q.up * s); }
 type Met = NonNullable<ReturnType<Bot["trace"]>>;
 /** Whether something going from `a` to `c` comes at it from the front, with its whole neck in the way of the back of it. */
 const faced = (b: Bot, a: THREE.Vector3, c: THREE.Vector3) => { const x = c.x - a.x, y = c.y - a.y, z = c.z - a.z; return -x * Math.sin(b.yaw) - z * Math.cos(b.yaw) < -0.35 * Math.hypot(x, y, z); };
@@ -178,6 +181,7 @@ function guiseOf(kind: ZombieKind): Guise {
     trace(b, a, c, slack) {
       const j = b.rig.j; if (segSeg(a, c, j.pelvis, j.head)[0] > 1.3 * s) return null;
       if (breed.spots) { spotsOf(b, breed, spots); let best: Met | null = null; breed.spots.forEach((p, i) => { if (!bare(b, breed, i) || (p.part === "nape" && faced(b, a, c))) return; const [d, t] = segSeg(a, c, spots[i]!, spots[i]!), R = p.r * s + slack; if (d <= R && (!best || t < best.t)) best = { zone: "head", t, point: a.clone().lerp(c, t), deep: Math.sqrt(R * R - d * d) }; }); if (best) return best; }
+      if (breed.charge && faced(b, a, c)) { const q = breed.charge, at = chargeOf(b, breed, Q3), [d, t] = segSeg(a, c, at, at), R = q.r * s + slack * 0.5; if (d <= R) return { zone: "head", t, point: a.clone().lerp(c, t), deep: Math.sqrt(R * R - d * d) }; }
       let hit: Met | null = null, rank = 9;
       for (const [p, q, r, zone] of HITBOX) { const [d, t] = segSeg(a, c, j[p], j[q]); const R = r * s * (zone === "head" ? 1 : breed.bulk ?? 1) + (zone === "head" ? slack : slack * 0.5); if (d > R) continue; const k = breed.spots ? 2 : zone === "head" ? 0 : zone === "torso" ? 1 : 2; if (k < rank || (breed.giant && hit && t < hit.t)) { rank = k; hit = { zone: breed.spots ? "limb" : zone, t, point: a.clone().lerp(c, t), deep: Math.sqrt(R * R - d * d) }; } }
       return hit;
@@ -417,6 +421,8 @@ export class Horde implements Cast {
     this.climbs.blast(at, radius); if (breach) this.wards.blast(at, radius, breach);
     if (by.team === 1) for (const p of this.people()) { if (!p.alive || p.down) continue; const c = p.chest(new THREE.Vector3()), d = Math.min(c.distanceTo(at), p.pos.distanceTo(at)), hit = damage * (1 - (d / breed.blast!.close) ** 2); if (d > breed.blast!.close || hit < 1 || !(this.world.clear(at, c, -1, 0) || this.world.clear(at, p.head(new THREE.Vector3()), -1, 0))) continue; const h: Hit = { zone: "torso", point: c, dir: c.clone().sub(at).normalize(), damage: hit, from: by, weapon: breed.weapon, distance: d, tags: { ...noTags(), by: "blast" } }; this.hooks.mauled(by as Bot, p, h, p.hurt(h)); }
   }
+  /** It's well up something, on its own hands or on the others'. */ climbing(z: Bot) { const m = this.minds.get(z); return !!m && this.climbs.busy(z) && z.pos.y - m.floor > 0.9; }
+  /** It's all the way out of the ground. */ risen(z: Bot) { return (this.minds.get(z)?.rise ?? 0) <= 0; }
   /** The middle of one, whether or not anybody has posed it. */
   mid(z: Bot, out: THREE.Vector3) { return this.draws ? z.chest(out) : out.copy(z.pos).setY(z.pos.y + 1.25 * BREEDS[this.kindOf(z)].scale); }
   /** Whether there's nothing but air between `from` and the middle of one. */

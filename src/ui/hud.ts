@@ -36,6 +36,13 @@ export class Hud {
     const t = Math.floor(z.clock), clock = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
     this.set("horde", this.hordeEl, `<p><b>${z.wave ? `Wave ${z.wave}` : "Get ready"}</b><time>${clock}</time></p>${z.rest > 0 ? `<small>Next wave in ${Math.ceil(z.rest)}</small>` : z.tally.of ? `<div class="culled"><i style="--k:${((z.tally.of - z.tally.left) / z.tally.of).toFixed(3)}"></i><span><b>${z.tally.of - z.tally.left}</b> of ${z.tally.of} killed</span></div>` : ""}<ul>${z.wards.map((w) => `<li class="${w.k <= 0 ? "gone" : w.k < 0.34 ? "low" : ""}" title="${esc(w.name)}"><i style="--k:${w.k.toFixed(2)}"></i><span>${esc(w.name)}</span></li>`).join("")}</ul>${z.downs.map((d) => `<div class="downed ${d.you ? "you" : ""}"><b>${d.you ? "You're down" : `${esc(d.name)} is down`}</b><i style="--k:${(d.lift > 0 ? d.lift : d.left).toFixed(3)}" class="${d.lift > 0 ? "lift" : ""}"></i></div>`).join("")}${z.lift ? `<em>${z.lift}</em>` : ""}`);
   }
+  private gazeEl = el("gaze", `<div class="pins"></div><div class="told"></div>`); private gazing = false;
+  /** Something shown close up: what it is, what there is to know about it, what to do about it, and where to aim. The rest of the screen's clutter is away meanwhile. */
+  gaze(g: { name: string; lore: string; say: string; on: string; there: boolean; pins: { at: THREE.Vector3; say: string }[]; cam: THREE.Camera } | null) {
+    if (!g && !this.gazing) return; if (!this.gazeEl.isConnected) this.root.append(this.gazeEl); const [pins, told] = this.gazeEl.children as unknown as [HTMLElement, HTMLElement]; this.gazing = !!g; this.root.classList.toggle("gazing", !!g); this.gazeEl.classList.toggle("there", !!g?.there); if (!g) { this.set("gaze", told, ""); this.set("pins", pins, ""); return; }
+    this.set("gaze", told, `<b>${g.name}</b><i>${g.lore}</i><p>${g.say}</p><small>${g.on}</small>`); const v = new THREE.Vector3();
+    this.set("pins", pins, g.pins.map((p) => { v.copy(p.at).project(g.cam); return `<span style="left:${((v.x + 1) * 50).toFixed(2)}%;top:${((1 - v.y) * 50).toFixed(2)}%"><em>${p.say}</em></span>`; }).join(""));
+  }
   private wonEl = el("cleared");
   /** A wave is over, in letters nobody misses. */
   cleared(wave: number) { if (!this.wonEl.isConnected) this.root.append(this.wonEl); this.wonEl.innerHTML = `<b>Wave cleared</b>${wave ? `<span>Wave ${wave} survived</span>` : ""}`; this.replay(this.wonEl, "go"); }

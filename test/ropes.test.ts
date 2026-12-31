@@ -1,15 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import * as THREE from "three";
-import { ROPES, Ropes, type Run } from "../src/game/ropes";
+import { ROPES, Ropes, type Run, type Sight } from "../src/game/ropes";
 import { baseOf } from "../src/game/bases";
 import { Works } from "../src/game/works";
 import { Defenses, type ZombieKind } from "../src/game/zombies";
 
 const STEP = 1 / 20;
 /** A camp nobody has touched, a pupil who knows `known`, and time to pass. */
-const camp = (known: string[] = []) => {
+const LOOKS = ROPES.filter((q) => q.look).map((q) => q.id);
+const camp = (had: string[] = [], known = [...LOOKS, ...had]) => {
   const base = baseOf("drawbridge-camp")!, works = new Works(base, new Defenses(base.wards)), knows = new Set(known), learnt: string[] = [], said: string[] = [];
-  const run = { works, wave: 0, quiet: true, kills: 0, seated: false, hooks: true, about: new Set<ZombieKind>() }, ropes = new Ropes(knows, (id) => { knows.add(id); learnt.push(id); });
+  const run = { works, wave: 0, quiet: true, kills: 0, seated: false, hooks: true, about: new Set<Sight>(), felled: new Set<ZombieKind>(), blown: false, kept: true, free: true, where: () => null }, ropes = new Ropes(knows, (id) => { knows.add(id); learnt.push(id); });
   const play = (s: number) => { for (let t = 0; t < s; t += STEP) { ropes.tick(STEP, run); const id = ropes.now?.id; if (id && said.at(-1) !== id) said.push(id); } };
   const build = (kind: string) => { const i = works.plots.findIndex((p) => p.kind === kind); works.money = 1e5; expect(works.build(i, works.levels[i]!, works.job(i)!.what, 1)).toBe(true); works.money = 0; };
   return { works, run, ropes, learnt, said, play, build };
@@ -28,7 +29,7 @@ describe("a first run of zombies teaches itself", () => {
     c.works.money = 600; c.play(1); expect(c.ropes.now?.id).toBe("flag");
   });
   test("a giant goes ahead of whatever else was up", () => {
-    const c = camp(); c.play(3); c.run.about.add("titan"); c.play(0.1); expect(c.ropes.now?.id).toBe("titan"); c.run.about.clear(); c.play(0.1); expect(c.learnt).toEqual(["titan"]);
+    const c = camp(); c.play(3); c.run.about.add("titan"); c.play(0.1); expect(c.ropes.now?.id).toBe("titan"); c.run.about.clear(); c.run.felled.add("titan"); c.play(0.1); expect(c.learnt).toEqual(["titan"]);
   });
   test("one you leave alone stays, and only makes way for another there's a use for", () => {
     const c = camp(); c.play(120); expect(c.ropes.now?.id).toBe("board"); expect(c.learnt).toEqual([]);
@@ -37,5 +38,21 @@ describe("a first run of zombies teaches itself", () => {
   test("what you do before you're told isn't taught, and nothing is taught twice", () => {
     const c = camp(); c.build("sentry"); c.play(3); expect(c.learnt).toContain("turret");
     const d = camp(ROPES.map((q) => q.id)); d.works.money = 1e5; d.run.about.add("behemoth"); d.play(60); expect(d.said).toEqual([]);
+  });
+  test("the first of a kind is shown close up, once, and nothing moves on until you do", () => {
+    const c = camp([], ["see-camp", "see-gates"]); c.play(3); expect(c.ropes.now?.id).toBe("board"); c.run.about.add("bomber"); c.play(0.1); expect(c.ropes.now?.look).toBe("bomber"); expect(c.ropes.now?.lore).toBeTruthy();
+    c.play(90); expect(c.ropes.now?.look).toBe("bomber"); c.ropes.looked(); expect(c.learnt).toEqual(["see-bomber"]); c.play(2); expect(c.ropes.now?.id).toBe("bomber");
+    c.run.felled.add("bomber"); c.play(0.1); expect(c.ropes.passed).toBe(true); c.play(60); expect(c.said.filter((x) => x === "see-bomber")).toHaveLength(1);
+  });
+  test("a close-up waits until your hands are free, and comes again when there was nowhere to look from", () => {
+    const c = camp([], ["see-camp", "see-gates", "board", "shoot"]); c.run.free = false; c.run.about.add("walker"); c.play(5); expect(c.ropes.now).toBeNull();
+    c.run.free = true; c.play(0.1); expect(c.ropes.now?.look).toBe("walker"); c.ropes.later(); expect(c.learnt).toEqual([]); c.play(3); expect(c.ropes.now?.look).toBe("walker");
+  });
+  test("it opens on the camp and where they come from", () => {
+    const c = camp([], []); c.play(2); expect(c.ropes.now?.look).toBe("camp"); c.ropes.looked(); c.play(2); expect(c.ropes.now?.look).toBe("gates"); c.ropes.looked(); c.play(2); expect(c.ropes.now?.id).toBe("board");
+  });
+  test("the horn is taught once there's a turret to lean on, then blowing it, and that your run is kept", () => {
+    const c = camp(["board", "shoot", "bench", "turret", "take"]); c.build("sentry"); c.works.money = 300; c.run.wave = 1; c.play(2); expect(c.ropes.now?.id).toBe("saved"); c.play(13); expect(c.learnt).toContain("saved");
+    expect(c.ropes.now?.id).toBe("horn"); c.build("horn"); c.play(5); expect(c.ropes.now?.id).toBe("blow"); c.run.blown = true; c.play(0.1); expect(c.learnt).toContain("blow");
   });
 });

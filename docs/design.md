@@ -61,7 +61,7 @@ Measure with `tools/grapple-sweep.ts`, `tools/grapple-aim.ts` and `tools/grapple
 
 **Tutorial.** Every timed step in a sequence lesson slows time and lights its key, including mouse turns. If slow-mo breaks a step, fix the step (scale mouse look by the time factor); never turn slow-mo off. Check every beat has a `soon` that fires.
 
-**Zombie tutorial.** A run on your own teaches itself (`src/game/ropes.ts`): one card at a time, only when there's a use for it, up until you've done it, and gone for good after that or once you press Skip tutorial. Never in co-op. The Tutorial page plays it again. A new thing to build or a new kind of zombie gets a card there.
+**Zombie tutorial.** A run on your own teaches itself (`src/game/ropes.ts`). The first time you meet something (your camp, where they come from, each kind of zombie, one climbing) the world stops and the camera goes right up to it (`src/game/closeup.ts`): its name, a line of flavour, what to do about it, and a ring on where to shoot. You move on when you press a key, and it never starts while you're aiming or in the air. Everything else is one card at a time on the left, only when there's a use for it, up until you've done it. All of it is gone for good once you've had it, or once you press Skip tutorial. Never in co-op. The Tutorial page plays it again. A new thing to build gets a card, and a new kind of zombie gets a close-up. The flavour is about the zombies and the camp only.
 
 ## Maps
 
@@ -114,6 +114,7 @@ Co-op base defense with endless waves that speed up.
 - Waves stop growing sooner while the place is small (`HOLDS` in `src/game/zombies.ts`), so a perfect Scout player lasts for ever at the bare camp too. The biggest hordes are for a place that has been built up: a bare castle gets about a third of a stronghold's. Check every place as a start: `bun tools/zombies.ts 60 scout 1 drawbridge-walls`.
 - There's a long quiet between waves, and the next one waits for this one to be dealt with. A big one gets more time, up to eight minutes, so waves don't run into each other. A giant still standing after two and a half minutes doesn't cost you the quiet, and a little before that the last few small ones start tearing through whatever holds them up.
 - Turrets help but don't hold a stronghold by themselves. Somebody who only lands body shots falls within about an hour however much they build, and a good shot who builds can go on.
+- Whatever glows on a zombie counts as a headshot: a giant's weak spots, and the red charge on a bomber's chest from the front.
 - Titans are big (about 6 m, the behemoth about 26 m, taller than the castle) with clearly marked weak spots: grapple on and cut the neck, or wear down the legs so it falls and crushes zombies. Colossal titans reach to grab you; dodge or cut the hand off. Our own design, nothing copied.
 - The neck is only there from behind, so from the wall you hook its face, jump over and hook again. With the rope in, you hang off a giant for 3 s (a rope to the map still lets go at once), and `HANG` keeps that near enough for the shortest knife.
 - Giants take turns at one person: a blow, then 5 s to breathe (`SPARES`), and they only throw at somebody they can see. Several at once from different sides can't be dodged, and even a perfect Scout got hit. They leave alone somebody the small ones have already reached.

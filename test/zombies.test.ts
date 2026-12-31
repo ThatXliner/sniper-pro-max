@@ -7,7 +7,7 @@ import { noTags } from "../src/game/actor";
 import type { Bot } from "../src/game/bots";
 import { RIFLES } from "../src/game/config";
 import { Rig } from "../src/game/rig";
-import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, lineup, sizeAt, spotsOf, watchFrom, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
+import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, lineup, sizeAt, chargeOf, spotsOf, watchFrom, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
 import { BREAK, TICKS, type Down } from "../src/net/protocol";
 import { STAGE } from "../src/game/works";
 import { fresh } from "../src/net/rules";
@@ -55,6 +55,10 @@ describe("what they are", () => {
     const h = new Horde(base, f.world.apart(), f.nav, () => [], () => new Rig(soldier), quiet, () => 0.5), z = h.raise("titan", V(0, 0, 12))!, spots = spotsOf(z, BREEDS.titan);
     expect(spots.length).toBe(4); spots.forEach((s, i) => { const way = z.rig.fwd.clone().setY(0).normalize().multiplyScalar(BREEDS.titan.spots![i]!.part === "nape" ? -10 : 10); expect(z.trace(s.clone().add(way), s.clone().sub(way), 0)?.zone).toBe("head"); });
     const belly = z.rig.j.pelvis; expect(z.trace(belly.clone().add(V(0, 0, 10)), belly.clone().add(V(0, 0, -10)), 0)?.zone).toBe("limb");
+  });
+  test("a bomber's red charge counts as its head does from the front, and not through its back", () => {
+    const h = new Horde(base, f.world.apart(), f.nav, () => [], () => new Rig(soldier), quiet, () => 0.5), z = h.raise("bomber", V(0, 0, 12))!, at = chargeOf(z, BREEDS.bomber, V(0, 0, 0)), way = z.rig.fwd.clone().setY(0).normalize().multiplyScalar(10);
+    expect(z.trace(at.clone().add(way), at.clone().sub(way), 0)?.zone).toBe("head"); expect(z.trace(at.clone().sub(way), at.clone().add(way), 0)?.zone).not.toBe("head");
   });
   test("one far off is hit just where it's drawn, though it only moves its limbs now and then", () => {
     const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.06, 1500); cam.position.set(0, 1.6, 20); cam.updateMatrixWorld(); watchFrom(cam, 1440); const far = V(0, 1, -50), wide = sizeAt(far); expect(wide).toBeGreaterThan(0); expect(sizeAt(V(0, 1, 60))).toBe(0);
