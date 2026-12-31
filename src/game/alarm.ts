@@ -13,6 +13,12 @@ const EVERY = 0.12;
 /** Seconds a gap stays marked after the last one came through it. */
 export const FRESH = 6;
 
+/** What a breach sounds like: somebody hammering the camp's bell, and the crowd pushing in, heard from where they got in. No roar, since that means a titan. */
+export const PEAL = { cue: "bell_chapel", strokes: 6, apart: 0.27, gain: 0.34 } as const;
+export const CROWD = [{ cue: "dead_moan", gain: 4.5, delay: 0.1, rate: 1.12 }, { cue: "dead_grunt", gain: 3.5, delay: 0.45, rate: 1 }, { cue: "dead_moan", gain: 4, delay: 0.75, rate: 0.95 }, { cue: "dead_grunt", gain: 3.5, delay: 1.15, rate: 0.9 }] as const;
+/** Seconds before the bell is rung again, for two gaps that go together, and between two grunts from a gap they keep coming through. */
+export const QUIET = 5, PRESS = 1.1;
+
 const turned = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** How far round from where you look something is, clockwise in radians: 0 is dead ahead. */
 export const bearing = (yaw: number, from: THREE.Vector3, to: THREE.Vector3) => turned(yaw - Math.atan2(from.x - to.x, from.z - to.z));

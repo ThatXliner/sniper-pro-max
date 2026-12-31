@@ -51,7 +51,7 @@ import { clatter, type Play } from "./clatter";
 import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
 import { canShoot, chambered, EARLY, loads, pour, POUR, SEAT, type Start } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
-import { Alarm, FRESH } from "./alarm";
+import { Alarm, CROWD, FRESH, PEAL, QUIET, PRESS } from "./alarm";
 import { BREEDS, ZOMBIES, DIRECTOR, Defenses, Horde, REVIVE, baseOf, chargeOf, ground, kindOf, spotsOf, watchFrom, turn, type HordeHooks, type ZombieKind } from "./zombies";
 import { Undead, lookOf } from "./undead";
 import { Colossi, wreck, wrecked } from "./colossi";
@@ -205,7 +205,7 @@ export class Game {
       boom: (at, _breed, by) => this.boomed(at, by), armed: (z) => this.fused(z), fell: (z, at, dir, by, weapon) => { this.bleed(z, z.chest(new THREE.Vector3()), dir, false, true); this.fell(z); if (by === this.self) { this.self.kills++; this.point(0, this.self, z, weapon, false, at.distanceTo(this.player.pos)); } },
       paid: (z, kind, by, soft, called) => this.builder?.works.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1, called),
       mauled: (z) => this.clawed(z), wave: (n) => this.waved(n), lull: () => { this.won(); this.bookmark(); }, heaped: (i, at) => this.heaped(i, at),
-      over: () => this.breached("Over the wall"), ward: (i, w, was) => { if (was > 0 && w.hp <= 0) { this.audio.play("wall_break", { at: w.at, gain: 1.6 }); this.hud.runText(`The ${w.plan.name.toLowerCase()} is down`); } else if (was <= 0 && w.hp > 0) this.hud.runText(`The ${w.plan.name.toLowerCase()} is up`); },
+      over: (at) => this.breached("Over the wall", at), ward: (i, w, was) => { if (was > 0 && w.hp <= 0) { this.audio.play("wall_break", { at: w.at, gain: 1.6 }); this.hud.runText(`The ${w.plan.name.toLowerCase()} is down`); } else if (was <= 0 && w.hp > 0) this.hud.runText(`The ${w.plan.name.toLowerCase()} is up`); },
     };
   }
   /** what a run of your own teaches you as it goes, until you know it all */ private ropes: Ropes | null = null;
@@ -308,14 +308,20 @@ export class Game {
   private heaped(ward: number, at: THREE.Vector3) { const w = this.horde?.wards.list[ward] ?? this.wards?.list[ward]; this.hud.runText(w ? `They're climbing over the ${w.plan.name.toLowerCase()}` : "They're climbing the wall"); this.audio.play("dead_moan", { at, gain: 3, rate: 1.15 }); }
   /** A wave is dealt with. */
   private won() { const n = this.horde?.wave ?? this.live?.run?.wave ?? 0; this.hud.cleared(n, n === ARMORY_AFTER && !this.armed ? ". You can build an armory now" : ""); this.audio.play("levelup", { bus: "ui", gain: 0.8 }); }
-  private breached(how: string) { this.hud.breached(how); this.audio.play("finale", { bus: "ui", gain: 0.7, rate: 0.8 }); }
+  /** when the bell was last rung for a breach, and when a gap was last heard */ private pealed = -99; private shoved = 0;
+  /** They're in: you're told how, the bell goes, and you hear them where they got in. */
+  private breached(how: string, at: THREE.Vector3) {
+    this.hud.breached(how); if (this.now - this.pealed > QUIET) { this.pealed = this.now; for (let i = 0; i < PEAL.strokes; i++) this.audio.play(PEAL.cue, { bus: "ui", gain: PEAL.gain * (i % 2 ? 0.8 : 1), delay: i * PEAL.apart, vary: 0.004 }); }
+    for (const { cue, ...how } of CROWD) this.audio.play(cue, { at, ...how, vary: 0.06 }); this.shoved = this.now + 2;
+  }
   private alarm = new Alarm();
   /** Who has got in, and which way to look for the ones you can't see. */
   private lookout(dt: number) {
     const wards = this.horde?.wards ?? this.wards, base = baseOf(this.world!.def.id); if (!wards || !base) return;
-    this.alarm.update(dt, this.dead, wards, base.core, this.player.pos, (z) => !!breedOf(z)?.giant, (w) => this.breached(`Through the ${w.plan.name.toLowerCase()}${w.full ? "" : ". Nothing is blocking it"}`));
+    this.alarm.update(dt, this.dead, wards, base.core, this.player.pos, (z) => !!breedOf(z)?.giant, (w) => this.breached(`Through the ${w.plan.name.toLowerCase()}${w.full ? "" : ". Nothing is blocking it"}`, w.at));
+    if (this.now > this.shoved) for (const [w, age] of this.alarm.open) if (age < 0.15) { this.shoved = this.now + PRESS; this.audio.play("dead_grunt", { at: w.at, gain: 2.6, vary: 0.12 }); break; }
   }
-  private waved(n: number) { this.alarm.reset(); this.hud.runText(`Wave ${n}`); this.audio.play("finale", { bus: "ui" }); }
+  private waved(n: number) { this.alarm.reset(); this.shoved = 0; this.pealed = -99; this.hud.runText(`Wave ${n}`); this.audio.play("finale", { bus: "ui" }); }
   private fx!: Fx; private vent!: Vent; private tethers!: Tethers; private punch!: Punch; private thump = new Thump(); private bite = new Bite(); /** when you last fired */ private shotAt = -9; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private tracker = new Tracker(); private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
   /** how much Extra speed effects are on just now, eased */ private haste = 0; /** until when they're shown off, while you set them */ private showing = 0;
@@ -653,7 +659,7 @@ export class Game {
       breed: (b, kind) => { turn(b, kind); ground(b, this.world!.collision); this.attire(b, kind); this.rises(b, kind); },
       work: (e) => this.builder?.event(e),
       zed: (e) => {
-        if (e.t === "boom") this.boomed(e.at, e.by); else if (e.t === "armed") this.fused(e.b); else if (e.t === "wave") this.waved(e.n); else if (e.t === "heap") this.heaped(e.w, e.at); else if (e.t === "breached") this.breached("They're over the wall"); else if (e.t === "lull") this.won();
+        if (e.t === "boom") this.boomed(e.at, e.by); else if (e.t === "armed") this.fused(e.b); else if (e.t === "wave") this.waved(e.n); else if (e.t === "heap") this.heaped(e.w, e.at); else if (e.t === "breached") this.breached("They're over the wall", e.at); else if (e.t === "lull") this.won();
         else if (e.t === "down") { if (e.you) { this.down = true; this.hud.runText(""); this.player.lay(true); this.lifting = false; this.self.hp = 0; this.gadgets.rest(); this.player.releaseHook(false); this.input.release("fire"); this.audio.play("die"); } else this.hud.runText(`${e.name} is down`); }
         else if (e.t === "up") { if (e.you) { this.down = false; this.player.lay(false); this.self.hp = REVIVE.hp; this.self.hitAt = this.now; this.audio.play("ready", { bus: "ui" }); } else this.hud.runText(`${e.name} is back up`); }
         else if (e.you) { this.down = false; this.bled = true; this.player.lay(false); this.rise = 2.4; this.self.alive = false; this.self.deaths++; this.hud.deadBy("<b>You bled out</b><span>Nobody reached you in time</span>"); this.audio.clarity(0.25); } else this.hud.runText(`${e.name} bled out`);
