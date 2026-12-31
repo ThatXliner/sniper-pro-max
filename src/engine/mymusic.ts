@@ -1,12 +1,14 @@
 import { Ear, measure, prompts } from "./ear";
 import { EAR_ID } from "./earmodel";
 import { fits, type Heard, type Mood, type Prompts, type VibeId } from "./vibe";
+import type { Dealer, Tune } from "./deck";
 
 /** Songs a player loads from their own computer, played in place of the built-in score. They live in this browser and are never sent anywhere. */
 export interface Song extends Heard { name: string }
 /** A song as it's kept, with what's been worked out about it. `heard` names the model that made `sound`. `deaf` marks a file that couldn't be measured, so it isn't tried on every visit. */
 interface Saved { name: string; blob: Blob; intensity?: number; mood?: Mood; sound?: Float32Array; heard?: string; deaf?: boolean }
 
+const key = (id: number) => `mine:${id}`;
 const AUDIO = /\.(mp3|ogg|oga|opus|webm|m4a|aac|wav|flac)$/i;
 export const isSong = (f: { name: string; type: string }) => f.type.startsWith("audio/") || AUDIO.test(f.name);
 
@@ -43,7 +45,8 @@ const flag = (k: string) => { try { return localStorage.getItem(k) === "1"; } ca
 
 /** The player's library and the one continuous shuffle that plays from it, leaning toward songs that fit the map. */
 export class MyMusic {
-  songs: Song[] = []; private enabled = flag(ON); private smarter = flag(SMART); private shuffle = new Lean(); private now: { el: HTMLAudioElement; gain: GainNode; url: string } | null = null; private ctx: AudioContext | null = null; private bus: GainNode | null = null; private failed = 0;
+  songs: Song[] = []; private enabled = flag(ON); private smarter = flag(SMART); private shuffle = new Lean();
+  /** hears the keys of songs that are gone, so one that's playing can stop */ onGone: ((keys: string[]) => void) | null = null;
   /** the map whose music is asked for; the next song leans toward it */ private vibe: VibeId = "menu";
   private deaf = new Set<number>(); private ear: Ear | null = null; private words: Prompts | null = null; private earFailed = false; private studying = false;
   /** what the listening is up to, for the menu; `onStatus` hears every change */ status = ""; onStatus: ((s: string) => void) | null = null; /** hears each song as it's measured */ onMeasured: ((s: Song) => void) | null = null;
@@ -95,36 +98,19 @@ export class MyMusic {
     for (const f of files) if (isSong(f)) made.push({ id: (await done(s.add({ name: f.name, blob: f } satisfies Saved))) as number, name: f.name });
     this.songs.push(...made); void this.study(); return made.length;
   }
-  async remove(id: number) { await done((await store("readwrite")).delete(id)); this.songs = this.songs.filter((s) => s.id !== id); if (this.playing === id) this.fade(0.6); }
-  async clear() { await done((await store("readwrite")).clear()); this.songs = []; this.fade(0.6); }
+  async remove(id: number) { await done((await store("readwrite")).delete(id)); this.songs = this.songs.filter((s) => s.id !== id); this.onGone?.([key(id)]); }
+  async clear() { const gone = this.songs.map((s) => key(s.id)); await done((await store("readwrite")).clear()); this.songs = []; this.onGone?.(gone); }
 
-  private playing: number | null = null;
-  /** Starts the shuffle on this bus if it isn't playing already. A phase change that asks again leaves the song alone. */
-  play(ctx: AudioContext, bus: GainNode, vibe: VibeId) {
-    this.vibe = vibe; if (vibe === "menu") void this.study();
-    if (this.ctx !== ctx || this.bus !== bus) { this.fade(0.2); this.ctx = ctx; this.bus = bus; }
-    if (!this.now) void this.next();
-  }
-  /** The name of the song playing, without its file ending. */
-  get current() { const s = this.playing === null ? null : this.songs.find((x) => x.id === this.playing); return s ? s.name.replace(AUDIO, "") : null; }
-  /** Fades out this song and starts the next. */
-  skip() { if (!this.now) return; this.fade(0.4); void this.next(); }
-  /** Fades out whatever is playing. */
-  stop() { this.bus = null; this.fade(0.6); }
-  private fade(t: number) {
-    const n = this.now; this.now = null; this.playing = null; if (!n || !this.ctx) return;
-    n.el.onended = null; n.el.onerror = null; n.gain.gain.cancelScheduledValues(this.ctx.currentTime); n.gain.gain.setTargetAtTime(0, this.ctx.currentTime, t);
-    setTimeout(() => { n.el.pause(); n.el.removeAttribute("src"); n.gain.disconnect(); URL.revokeObjectURL(n.url); }, t * 5000);
-  }
-  private async next() {
-    const c = this.ctx, bus = this.bus, fit = fits(this.songs, this.vibe, this.smarter ? this.words : null), id = this.shuffle.take(this.songs.map((s) => s.id), (i) => fit.get(i) ?? 0.5); if (!c || !bus || id === null) return;
-    const saved = (await done((await store("readonly")).get(id))) as Saved | undefined;
-    if (this.now || this.bus !== bus) return; // stopped or restarted while the file was read
-    if (!saved) { this.songs = this.songs.filter((s) => s.id !== id); return void this.next(); }
-    const url = URL.createObjectURL(saved.blob), el = new Audio(url), g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(1, c.currentTime, 1.2);
-    c.createMediaElementSource(el).connect(g).connect(bus); this.now = { el, gain: g, url }; this.playing = id;
-    el.onended = () => { this.failed = 0; this.fade(0.05); void this.next(); };
-    el.onerror = () => { this.fade(0.05); if (++this.failed < this.songs.length) void this.next(); };
-    void el.play().catch(() => { this.fade(0.05); });
+  /** Leans the shuffle toward the music asked for: a map's, or the menu's. */
+  aim(vibe: VibeId) { this.vibe = vibe; if (vibe === "menu") void this.study(); }
+  /** The one continuous shuffle through your songs, for the music player. */
+  readonly dealer: Dealer = { id: "mine", size: () => this.songs.length, next: () => this.deal() };
+  private deal(): Tune | null {
+    const fit = fits(this.songs, this.vibe, this.smarter ? this.words : null), id = this.shuffle.take(this.songs.map((s) => s.id), (i) => fit.get(i) ?? 0.5), s = this.songs.find((x) => x.id === id);
+    if (id === null || !s) return null;
+    return {
+      key: key(id), title: s.name.replace(AUDIO, ""), shut: (url) => URL.revokeObjectURL(url),
+      open: async () => { const r = (await done((await store("readonly")).get(id))) as Saved | undefined; return r ? URL.createObjectURL(r.blob) : null; },
+    };
   }
 }

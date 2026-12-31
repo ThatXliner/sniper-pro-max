@@ -24,8 +24,6 @@ export type MusicId = ScoreId | "menu";
 /** Every place's pool, and the menu's, whose first track is fetched with the game so the menu has music offline. */
 export const POOLS: Record<MusicId, Pool> = { ...SCORES, menu: pool("desert_city", "floating_cities", "cipher", "gymnopedie", "goldberg_aria") };
 
-/** Two pools are the same music when they hold the same tracks in the same order. */
-export const samePool = (a: Pool, b: Pool) => a.length === b.length && a.every((t, i) => t.name === b[i]!.name);
 
 /** Deals a pool's tracks out in a shuffled run, then shuffles again, so each is heard before any comes round twice, and never the same one twice in a row. */
 export class Shuffle {

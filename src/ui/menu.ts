@@ -91,6 +91,14 @@ const CREDITS = `
 <p>People run the way real ones were recorded: walking and running from the <a href="https://accad.osu.edu/research/motion-lab/mocap-system-and-data" target="_blank" rel="noopener">Open Motion Project</a> by ACCAD, The Ohio State University, under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>, going sideways from <a href="https://www.ianxmason.com/100style/" target="_blank" rel="noopener">The 100STYLE Dataset</a> by Ian Mason under CC BY 4.0, and sprinting from Quaternius (CC0). All of it is adapted.</p>
 <p>Built with three.js and three-mesh-bvh. Type is Archivo.</p>`;
 
+/** The music player's buttons. */
+const PLAYER = {
+  play: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>`,
+  pause: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>`,
+  next: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12l8.5-6zM16 6h2.5v12H16z"/></svg>`,
+  previous: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6v12l-8.5-6zM5.5 6H8v12H5.5z"/></svg>`,
+};
+
 export class Menu {
   readonly root = h("div", "menu");
   private panel: Page = "none"; /** tutorial lessons ticked to play together */ private picked = new Set<string>(); /** the key slot waiting to be told its new key */ private asking: { action: Action; slot: number } | null = null; private said = ""; private stale = false; /** which page of How to play is open */ private lesson: Tab = "match";
@@ -317,13 +325,21 @@ export class Menu {
     const timer = setInterval(() => { if (d.isConnected) tell(); else clearInterval(timer); }, 500);
     if (n && !this.watching) d.append(button("edit", `Watch your highlights so far (${n})`, () => { this.click(); this.watching = true; this.render(); })); return d;
   }
-  /** The song that's on, a way past it, and how loud the music is. */
+  /** The music player: what's on, its buttons, and how loud it is. */
   private tune() {
-    const d = h("section", "tune", `<span class="label">Now playing</span><p><b></b><span></span></p>`), title = d.querySelector("b")!, by = d.querySelector("p span")!, a = this.game.audio, s = this.s;
-    const next = button("link", "Next song", () => { this.click(); a.skip(); setTimeout(tell, 60); });
-    const tell = () => { const t = a.song; title.textContent = t?.title ?? "Nothing yet"; by.textContent = t?.by ? ` · ${t.by}` : ""; next.disabled = !t; }; tell();
-    const timer = setInterval(() => { if (d.isConnected) tell(); else clearInterval(timer); }, 500);
-    d.append(next, this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; a.setVolume(s.volume, v); }, (v) => `${Math.round(v * 100)}%`)); return d;
+    const d = h("section", "tune", `<span class="label"></span><p><b></b><span></span></p>`), label = d.querySelector(".label")!, title = d.querySelector("b")!, by = d.querySelector("p span")!, a = this.game.audio, s = this.s, keys = h("div", "keys");
+    const key = (name: string, icon: string, c: "toggle" | "next" | "previous") => { const b = button("", icon, () => { this.click(); a.control(c); }); b.ariaLabel = name; b.title = name; keys.append(b); return b; };
+    const back = key("Previous song", PLAYER.previous, "previous"), toggle = key("Pause music", PLAYER.pause, "toggle"), next = key("Next song", PLAYER.next, "next");
+    const tell = () => {
+      if (!d.isConnected && d.dataset.shown) return false; d.dataset.shown = "1";
+      const p = a.playback, on = p.kind !== "silent", held = p.kind === "paused";
+      label.textContent = p.kind === "playing" ? "Now playing" : p.kind === "loading" ? "Starting" : held ? "Music paused" : "No music";
+      title.textContent = on ? p.tune.title : "Nothing yet"; by.textContent = on && p.tune.by ? ` · ${p.tune.by}` : "";
+      toggle.innerHTML = held ? PLAYER.play : PLAYER.pause; toggle.ariaLabel = toggle.title = held ? "Play music" : "Pause music";
+      for (const b of [back, toggle, next]) b.disabled = !on; d.classList.toggle("held", held);
+    };
+    tell(); a.onPlayback.add(tell);
+    d.append(keys, this.slider("Music", s.music, 0, 1, 0.01, (v) => { s.music = v; a.setVolume(s.volume, v); }, (v) => `${Math.round(v * 100)}%`)); return d;
   }
   /** What a paused match says first: whether you'll come back with something else, and a way to start over from anywhere. */
   private halt() {
