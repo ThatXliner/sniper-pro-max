@@ -7,7 +7,7 @@ import { settledAt } from "../src/game/settle";
 import type { Hit, Person } from "../src/game/actor";
 import { MOUNTED, RIFLES } from "../src/game/config";
 import type { Rig } from "../src/game/rig";
-import { ARMORY_AFTER, GRADES, BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, STRIKE_REACH, WORKS, Works, newOn, payFor, isWall, shellsOf, type WorkEvent } from "../src/game/works";
+import { ARMORY_AFTER, GRADES, GUN_PRICE, BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, STRIKE_REACH, WORKS, Works, newOn, payFor, isWall, shellsOf, type WorkEvent } from "../src/game/works";
 import { HOME, RUINS, siteOf, sitesOf } from "../src/game/bases";
 import { BREATH, BREEDS, Defenses, Horde, STACK, baseOf, waveOf, type HordeHooks } from "../src/game/zombies";
 import { MINE } from "../src/game/runs";
@@ -178,7 +178,7 @@ describe("in a room", () => {
   test("the armory is the room's to open and to sell from, each buying for themselves", async () => {
     const { room, people: [a, b], put, plot, wait } = await start(2, "drawbridge-camp"), w = room.works!, i = plot("armory"); w.money = 1e4; put(a!.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); expect(w.levels[i]).toBe(0);
     room.horde!.wave = ARMORY_AFTER; room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); expect(w.levels[i]).toBe(1); room.hear(a!.g, { t: "buy", i, item: "grade" }); room.hear(a!.g, { t: "buy", i, item: "nonsense" }); expect(w.times(a!.g.id)).toBe(GRADES[1].times); expect(w.times(b!.g.id)).toBe(1);
-    wait(0.2); expect(b!.of("snap").at(-1)!.z!.works.gear).toEqual([[a!.g.id, 1, []]]);
+    wait(0.2); expect(b!.of("snap").at(-1)!.z!.works.gear).toEqual([[a!.g.id, 1, []]]); const had = w.money; put(b!.g, i); room.hear(b!.g, { t: "buy", i, item: "scout" }); room.hear(b!.g, { t: "buy", i, item: "scout" }); expect(w.money).toBe(had - GUN_PRICE.scout!); expect(w.gear.get(b!.g.id)!.bought.has("scout")).toBe(true); expect(w.gear.get(a!.g.id)!.bought.has("scout")).toBe(false);
   });
   test("somebody hurt only gets better at a med bay or by the fire", async () => {
     const { room, people: [a], put, plot, wait } = await start(1, "drawbridge-camp"), w = room.works!, i = plot("medbay"), g = a!.g; w.money = 1e4; put(g, plot("horn")); g.hp = 40; g.hitAt = -99; wait(3); expect(g.hp).toBe(40);
@@ -235,7 +235,7 @@ describe("in a room", () => {
   });
   test("a run you were playing alone goes on with friends in it, and what you bought is yours in both", async () => {
     const { room, people: [a, b], go, wait } = await lobby(["a", "b"]); room.hear(a!.g, { t: "keep", on: true, run: { ...saved, works: { ...saved.works, gear: [[MINE, 1, ["suppressor"]]] } } }); await go(); const w = room.works!, h = room.horde!;
-    expect([w.times(a!.g.id), w.times(b!.g.id)]).toEqual([GRADES[1].times, 1]); expect(w.gear.get(a!.g.id)!.parts.has("suppressor")).toBe(true);
+    expect([w.times(a!.g.id), w.times(b!.g.id)]).toEqual([GRADES[1].times, 1]); expect(w.gear.get(a!.g.id)!.bought.has("suppressor")).toBe(true);
     // the whole crew brings more of them, and the wave they clear together is saved for the owner alone
     h.phase = { at: "rest", left: 0.01 }; wait(0.1); expect(h.wave).toBe(10); expect(h.bars.at(-1)!.of).toBeGreaterThan(Object.values(waveOf(10, 1, h.place).pack).reduce((n, k) => n + k, 0));
     h.phase = { at: "wave", queue: [], next: 0, age: 0 }; wait(2); for (const z of h.bots) z.alive = false; wait(0.5); expect(h.phase.at as string).toBe("rest"); expect(a!.runs().at(-1)).toMatchObject({ wave: 10, works: { gear: [[MINE, 1, ["suppressor"]]] } }); expect(b!.runs()).toEqual([]);

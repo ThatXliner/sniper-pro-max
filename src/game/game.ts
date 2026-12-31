@@ -14,7 +14,7 @@ import { Credit } from "./credit";
 import { Squad, tracer, tread, type Bot, type Cast, type SquadHooks } from "./bots";
 import { Bullets, fan, needed, type Thrown } from "./bullets";
 import { levelFor } from "./level";
-import { MOUNTED, aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PARTS, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw, type Difficulty } from "./config";
+import { MOUNTED, aims, seasoned, xpRateAt, unscopes, blastOf, shotOf, DIFFICULTY, DRINK, FINAL, KNIVES, PACKS, XP_RATE, FIELD, GUNS, HEAL, NADES, PISTOL, RAMROD, TURN, blastAt, drawTime, earshot, forgiven, healed, inHand, levelOf, manual, picture, sighted, rapid, rifleOf, untimed, weaponOf, shatters, type Flight, type Held, type Knife, type Loadout, type NadeId, type Rifle, type Settings, type Throw, type Difficulty } from "./config";
 import { Flintlock, stepAt } from "./flintlock";
 import { Entrance, arrival } from "./entrance";
 import { Freecam, flies } from "./freecam";
@@ -31,7 +31,7 @@ import { Tracker } from "./tracker";
 import { aimMark, holdAt } from "./aimpoint";
 import { CHARACTERS, characterOf } from "./characters";
 import { ArmoryPanel } from "../ui/armory";
-import { attach, carrying, kitOf, type Pack } from "./pack";
+import { attach, carrying, kitOf, using, type Pack } from "./pack";
 import { Gadgets, SIP } from "./gadgets";
 import { fly } from "./lob";
 import { SIDES, dressActor, heldModel, strip, loadGear, loadSoldier, type Kit } from "./models";
@@ -284,7 +284,7 @@ export class Game {
     const works = this.builder?.works; if (!works || !this.kit || this.counter) return; const buy = (item: string) => { if (this.live) this.live.buy(i, item); else if (!works.buy(i, this.self.id, item)) return; if (item !== "grade" && this.counter) this.counter.want = item; this.audio.play("ui_click", { bus: "ui" }); if (!this.live) this.bookmark(); };
     const carry = (k: Pack) => { this.kit = k; this.audio.play("ui_click", { bus: "ui" }); this.refit(); this.bookmark(); };
     this.shopped = true; this.hud.root.classList.add("shopping"); this.counter = { i, want: null, panel: new ArmoryPanel(this.hud.root.parentElement!, {
-      see: () => { const g = works.gear.get(this.self.id); return { kit: this.kit!, money: works.money, bought: g?.parts ?? new Set(), grade: g?.grade ?? 0, level: works.levels[i]! }; },
+      see: () => { const g = works.gear.get(this.self.id); return { kit: this.kit!, money: works.money, bought: g?.bought ?? new Set(), grade: g?.grade ?? 0, level: works.levels[i]! }; },
       carry: (k) => { if (this.kit && Object.entries(k).some(([a, v]) => this.kit![a as keyof Pack] !== v)) carry({ ...this.kit, ...k }); }, fit: (id) => { if (this.kit) carry(attach(this.kit, id)); }, buy, close: () => this.shutCounter(),
     }, keysFrom(this.settings.keys).melee) }; document.exitPointerLock();
   }
@@ -293,7 +293,7 @@ export class Game {
   /** Keeps the counter up to date, and closes it if you can't be at it any more. */
   private tendCounter() {
     const c = this.counter, works = this.builder?.works; if (!c) return; if (!works || !this.kit || !this.self.alive || this.down || this.phase !== "playing" || !works.levels[c.i] || works.plots[c.i]!.at.distanceTo(this.player.pos) > 6) { this.shutCounter(this.phase === "playing"); return; }
-    if (c.want && works.gear.get(this.self.id)?.parts.has(c.want)) { const id = c.want, slot = PARTS.find((q) => q.id === id)!.slot; c.want = null; if (this.kit.on[this.kit.rifle]?.[slot] !== id) { this.kit = attach(this.kit, id); this.refit(); this.bookmark(); } } c.panel.update();
+    if (c.want && works.gear.get(this.self.id)?.bought.has(c.want)) { const now = using(this.kit, c.want); c.want = null; if (now !== this.kit) { this.kit = now; this.refit(); this.bookmark(); } } c.panel.update();
   }
   /** Your part in what gets built in a run. */
   private building(works: Works): Builder {

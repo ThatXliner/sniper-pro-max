@@ -24,7 +24,7 @@ export const WORKS: Record<WorkKind, Work> = {
   gun: { size: [0.7, 2.4], tiers: [{ name: "Mounted gun", price: 400, hp: 900, gain: "Climb up and fire it" }, { name: "Heavy mounted gun", price: 1000, hp: 1700, gain: "Hits harder, runs cooler" }] },
   bench: { size: [0.9, 1.2], tiers: [{ name: "Ammo bench", price: 150, hp: 500, gain: "Full magazine, grenades and power" }, { name: "Hot loads", price: 450, hp: 800, gain: "Your rounds hit harder for a while" }, { name: "Powder store", price: 1000, hp: 1300, gain: "Harder still, and for longer" }] },
   horn: { size: [0.6, 1.6], tiers: [{ name: "Goat horn", price: 250, hp: 500, gain: "Call the next wave early. It pays 15% more" }] },
-  armory: { size: [1.1, 2], tiers: [{ name: "Armory", price: 500, after: 5, hp: 700, gain: "Change your weapons, buy attachments and make your guns hit harder" }, { name: "Gunsmith", price: 1200, hp: 1100, gain: "Your guns can be made to hit harder still" }, { name: "Master gunsmith", price: 2500, hp: 1600, gain: "The best your guns can get" }] },
+  armory: { size: [1.1, 2], tiers: [{ name: "Armory", price: 500, after: 5, hp: 700, gain: "Buy guns and attachments, and make your guns hit harder" }, { name: "Gunsmith", price: 1200, hp: 1100, gain: "Your guns can be made to hit harder still" }, { name: "Master gunsmith", price: 2500, hp: 1600, gain: "The best your guns can get" }] },
   medbay: { size: [1.2, 2.1], tiers: [{ name: "Med bay", price: 300, hp: 500, gain: "Stand by it to heal" }, { name: "Field hospital", price: 900, hp: 900, gain: "Heals you twice as fast, from farther off" }, { name: "Infirmary", price: 2200, hp: 1400, gain: "Heals you slowly wherever you are, and fastest up close" }] },
   flag: { size: [0.4, 6], tiers: [
     { name: "Log front", price: 300, after: 3, hp: 1, stage: 1, ask: "Put up logs across the front", gain: "A wall of logs to shoot over, and a gun at the gate" },
@@ -56,6 +56,11 @@ export const NEEDS = [STAGE.camp, STAGE.walls, STAGE.fortified] as const;
 export const ARMORY_AFTER = WORKS.armory.tiers[0]!.after!;
 /** What an attachment costs at the armory, by where it goes. */
 export const PART_PRICE: Record<Slot, number> = { optic: 150, muzzle: 200, under: 200, mag: 300 };
+/** What a gun costs at the armory, for somebody who didn't come with it: more the better it is at thinning out a crowd or getting through a giant. */
+export const GUN_PRICE: Record<string, number> = {
+  musket: 200, potato: 300, sharps: 400, mosin: 400, ppsh: 500, dragunov: 600, intervention: 600, awp: 600, scout: 800, ak47: 900, m16: 900, barrett: 1200, bfg50: 1500,
+  bb: 100, paintball: 100, pistol: 150, coach: 250, firework: 250, r870: 300, deagle: 400,
+};
 /** What making your guns hit harder costs, once for each step of the armory, and how many times harder they hit from then on. */
 export const GRADES = [{ times: 1, price: 0 }, { times: 1.2, price: 600 }, { times: 1.4, price: 1500 }, { times: 1.7, price: 3500 }] as const;
 /** What a med bay does at each step: health a second to anybody this near, and to anybody anywhere. */
@@ -112,7 +117,7 @@ export interface Plot { kind: WorkKind; name: string; at: THREE.Vector3; yaw: nu
 /** What the key would do at a plot just now. */
 export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: number; /** it has to be this sort of place first */ needs?: number; /** this wave has to be behind you first */ wave?: number };
 /** How a base stands, as the server sends it. */
-export interface WorksNow { /** the map it stands on, whose spots these are */ site: string; money: number; levels: number[]; /** plot, then who's on it */ seats: [number, number][]; /** seconds until another strike, or 0 */ rest: number; /** plot, then what it's shooting at */ aims: [number, number][]; /** who, then seconds their rounds stay hot, and at which step of a bench */ hot: [number, number, number][]; /** who, then how hard their guns have been made to hit, and the attachments they've bought */ gear: [number, number, string[]][] }
+export interface WorksNow { /** the map it stands on, whose spots these are */ site: string; money: number; levels: number[]; /** plot, then who's on it */ seats: [number, number][]; /** seconds until another strike, or 0 */ rest: number; /** plot, then what it's shooting at */ aims: [number, number][]; /** who, then seconds their rounds stay hot, and at which step of a bench */ hot: [number, number, number][]; /** who, then how hard their guns have been made to hit, and the guns and attachments they've bought */ gear: [number, number, string[]][] }
 /** What stands and what's in the pot, to be put back another day: each thing by its spot, how far up it is and the share of its health it has. */
 export interface Kept { money: number; built: [id: string, level: number, share: number][]; gear?: WorksNow["gear"] }
 export type WorkEvent = { e: "built" | "upgraded" | "repaired" | "bench" | "horn"; i: number; by: number } | { e: "strike"; at: THREE.Vector3; by: number } | { e: "shell"; at: THREE.Vector3; by: number };
@@ -132,7 +137,7 @@ export function shellsOf(at: THREE.Vector3, level: number): THREE.Vector3[] {
 export class Works {
   money = POT; readonly plots: Plot[]; readonly levels: number[]; readonly seats = new Map<number, number>(); /** what each turret is shooting at, by plot */ readonly aims = new Map<number, number>(); /** whose rounds are hot, for how much longer and from which step */ readonly hot = new Map<number, { left: number; level: number }>(); rest = 0;
   /** seconds until each may use a bench again */ private benched = new Map<number, number>(); private falling: { at: THREE.Vector3; t: number; by: Actor }[] = []; private guns = new Map<number, { z: Bot | null; look: number; cool: number }>();
-  /** what each has bought at the armory */ readonly gear = new Map<number, { grade: number; parts: Set<string> }>(); /** waves dealt with, where the run is owned somewhere else */ past = 0;
+  /** what each has bought at the armory */ readonly gear = new Map<number, { grade: number; bought: Set<string> }>(); /** waves dealt with, where the run is owned somewhere else */ past = 0;
   /** who a turret's kills are down to */ private crew: Actor; private flag = -1; private ruined: [ruin: Ruin, plot: number][] = [];
   constructor(private base: Base, readonly wards: Defenses, private horde: Horde | null = null, private tell: (e: WorkEvent) => void = () => {}, /** makes good the ground a strike is called on */ private roof: (p: THREE.Vector3) => THREE.Vector3 = (p) => p) {
     this.plots = []; this.levels = []; this.lay(base);
@@ -165,8 +170,8 @@ export class Works {
   }
   /** Everything as it stands, and the same put back on a place nothing has been done to. */
   get kept(): Kept { return { money: this.money, built: this.plots.flatMap((_, i): Kept["built"] => { const w = this.wards.list[i]!; return this.levels[i] ? [[w.plan.id, this.levels[i]!, w.full ? w.hp / w.full : 0]] : []; }), gear: this.geared }; }
-  private get geared(): WorksNow["gear"] { return [...this.gear].map(([id, g]) => [id, g.grade, [...g.parts]]); }
-  private regear(all: WorksNow["gear"]) { this.gear.clear(); for (const [id, grade, parts] of all) this.gear.set(id, { grade, parts: new Set(parts) }); }
+  private get geared(): WorksNow["gear"] { return [...this.gear].map(([id, g]) => [id, g.grade, [...g.bought]]); }
+  private regear(all: WorksNow["gear"]) { this.gear.clear(); for (const [id, grade, bought] of all) this.gear.set(id, { grade, bought: new Set(bought) }); }
   restore(k: Kept) {
     this.money = k.money; this.regear(k.gear ?? []); for (const [id, level, share] of k.built) { const i = this.wards.list.findIndex((w) => w.plan.id === id); if (i < 0) continue; this.levels[i] = Math.max(this.levels[i]!, Math.min(level, WORKS[this.plots[i]!.kind].tiers.length)); this.wards.build(i, this.tier(i)?.hp ?? 0); this.wards.set(i, this.wards.list[i]!.full * share); } this.flown();
   }
@@ -210,14 +215,14 @@ export class Works {
   blow(i: number, id: number) { if (this.plots[i]?.kind !== "horn" || !this.works(i) || !this.callable || !this.horde?.call()) return false; this.tell({ e: "horn", i, by: id }); return true; }
   /** How many times harder somebody's rounds hit just now. */
   times(id: number) { const h = this.hot.get(id); return (h ? BENCH[h.level - 1]!.times : 1) * GRADES[this.gear.get(id)?.grade ?? 0]!.times; }
-  /** What something at an armory costs somebody, or null when it isn't for sale to them. @param item an attachment's id, or "grade" for guns that hit harder */
+  /** What something at an armory costs somebody, or null when it isn't for sale to them. @param item a gun's or an attachment's id, or "grade" for guns that hit harder */
   priceOf(i: number, id: number, item: string): number | null {
     if (this.plots[i]?.kind !== "armory" || !this.works(i)) return null; const had = this.gear.get(id), grade = (had?.grade ?? 0) + 1;
-    if (item === "grade") return grade <= this.levels[i]! ? GRADES[grade]?.price ?? null : null; const p = PARTS.find((q) => q.id === item); return p && !had?.parts.has(item) ? PART_PRICE[p.slot] : null;
+    if (item === "grade") return grade <= this.levels[i]! ? GRADES[grade]?.price ?? null : null; if (had?.bought.has(item)) return null; const p = PARTS.find((q) => q.id === item); return p ? PART_PRICE[p.slot] : Object.hasOwn(GUN_PRICE, item) ? GUN_PRICE[item]! : null;
   }
   /** Buys it, for good. */
   buy(i: number, id: number, item: string) {
-    const price = this.priceOf(i, id, item); if (price === null || price > this.money) return false; this.money -= price; let g = this.gear.get(id); if (!g) this.gear.set(id, (g = { grade: 0, parts: new Set() })); if (item === "grade") g.grade++; else g.parts.add(item); return true;
+    const price = this.priceOf(i, id, item); if (price === null || price > this.money) return false; this.money -= price; let g = this.gear.get(id); if (!g) this.gear.set(id, (g = { grade: 0, bought: new Set() })); if (item === "grade") g.grade++; else g.bought.add(item); return true;
   }
   /** Where the campfire is, if this place has one. */
   get fire(): THREE.Vector3 | null { const f = this.base.fire === undefined ? FIRE : this.base.fire; return f && new THREE.Vector3(...f); }

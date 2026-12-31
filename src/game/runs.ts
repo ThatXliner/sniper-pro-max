@@ -1,5 +1,5 @@
 import { baseOf, HOME, partsOf, sitesOf } from "./bases";
-import { PARTS } from "./config";
+import { GUNS, PARTS } from "./config";
 import { soundKit, type Pack } from "./pack";
 import { GRADES as STEPS, type Kept } from "./works";
 
@@ -20,7 +20,7 @@ export function readRun(x: unknown): Saved | null {
   const r = x as Saved | null, w = r?.works, s = r?.score; if (!r || !w || !s || typeof r.site !== "string" || !sitesOf(HOME).includes(partsOf(r.site).map) || !baseOf(r.site)) return null;
   if (![r.wave, r.clock, r.killed, r.at, w.money, s.kills, s.heads, s.shots, s.hits, s.longest].every(number) || !Number.isInteger(r.wave) || r.wave > 1e5 || !Array.isArray(w.built) || w.built.length > 100) return null;
   if (!w.built.every((b) => Array.isArray(b) && typeof b[0] === "string" && b[0].length < 32 && Number.isInteger(b[1]) && b[1] > 0 && number(b[2]) && b[2] <= 1)) return null;
-  const gear = (Array.isArray(w.gear) ? w.gear : []).filter((g) => Array.isArray(g) && number(g[0]) && Number.isInteger(g[1]) && g[1] >= 0 && g[1] < GRADES && Array.isArray(g[2]) && g[2].length < 100 && g[2].every((p) => PARTS.some((q) => q.id === p))).slice(0, 64), kit = soundKit(r.kit);
+  const gear = (Array.isArray(w.gear) ? w.gear : []).filter((g) => Array.isArray(g) && number(g[0]) && Number.isInteger(g[1]) && g[1] >= 0 && g[1] < GRADES && Array.isArray(g[2]) && g[2].length < 100 && g[2].every((p) => PARTS.some((q) => q.id === p) || GUNS.some((q) => q.id === p))).slice(0, 64), kit = soundKit(r.kit);
   // only what a run is made of, since other people's computers are sent it
   return { site: r.site, wave: r.wave, clock: r.clock, killed: r.killed, works: { money: w.money, built: w.built.map(([id, level, share]) => [id, level, share]), gear: gear.map(([id, grade, parts]) => [id, grade, [...parts]]) }, ...(kit && { kit }), score: { kills: s.kills, heads: s.heads, shots: s.shots, hits: s.hits, longest: s.longest }, at: r.at };
 }

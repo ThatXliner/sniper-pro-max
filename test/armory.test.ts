@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import * as THREE from "three";
 import { baseOf } from "../src/game/bases";
-import { PARTS, partsFor, rifleOf, takes, loadSettings } from "../src/game/config";
+import { GUNS, PARTS, partsFor, rifleOf, takes, loadSettings } from "../src/game/config";
 import { outfit, picked } from "../src/game/outfit";
-import { attach, carrying, kitOf, soundKit } from "../src/game/pack";
-import { ARMORY_AFTER, FIRESIDE, GRADES, MEDBAY, PART_PRICE, Works } from "../src/game/works";
+import { attach, carrying, kitOf, soundKit, using } from "../src/game/pack";
+import { ARMORY_AFTER, FIRESIDE, GRADES, GUN_PRICE, MEDBAY, PART_PRICE, Works } from "../src/game/works";
 import { Defenses } from "../src/game/zombies";
 
 const was = globalThis.localStorage; globalThis.localStorage = { getItem: () => null } as unknown as Storage; const DEFAULTS = loadSettings(); globalThis.localStorage = was;
@@ -26,10 +26,19 @@ describe("the armory", () => {
     const { works, at, build } = camp(), i = at("armory"), p = PARTS[0]!; works.past = ARMORY_AFTER; expect(works.buy(i, 1, p.id)).toBe(false); build(i); const had = works.money; expect(works.buy(i, 1, p.id)).toBe(true); expect(works.money).toBe(had - PART_PRICE[p.slot]);
     expect(works.buy(i, 1, p.id)).toBe(false); expect(works.gear.get(2)).toBeUndefined(); expect(works.buy(i, 2, p.id)).toBe(true); expect(works.buy(i, 1, "spoon")).toBe(false); works.money = 0; expect(works.buy(i, 1, "grade")).toBe(false);
   });
+  test("sells every gun, once, and what you came with is yours", () => {
+    const { works, at, build } = camp(), i = at("armory"); works.past = ARMORY_AFTER; build(i); expect(Object.keys(GUN_PRICE).sort()).toEqual(GUNS.map((g) => g.id).sort());
+    for (const g of GUNS) { works.money = 5000; expect(works.buy(i, 1, g.id)).toBe(true); expect(works.money).toBe(5000 - GUN_PRICE[g.id]!); expect(works.money).toBeLessThan(5000); expect(works.buy(i, 1, g.id)).toBe(false); }
+    const kit = kitOf(DEFAULTS); expect(kit.own).toContain(kit.rifle); expect(kit.own).toContain(kit.second); expect(works.buy(i, 2, "toString")).toBe(false); works.money = GUN_PRICE.scout! - 1; expect(works.buy(i, 2, "scout")).toBe(false);
+  });
+  test("puts what you've bought to use, and keeps the rest of the set", () => {
+    const kit = kitOf(DEFAULTS), part = PARTS.find((p) => takes(rifleOf(picked(DEFAULTS)), p) && !kit.own.includes(p.id))!, on = using(kit, part.id); expect(using(kit, "barrett")).toEqual({ ...kit, rifle: "barrett" }); expect(using(kit, "deagle")).toEqual({ ...kit, second: "deagle" });
+    expect(on.on[kit.rifle]![part.slot]).toBe(part.id); expect(using(on, part.id)).toBe(on);
+  });
   test("makes your guns hit harder a step at a time, no further than it's been built", () => {
     const { works, at, build } = camp(), i = at("armory"); works.past = ARMORY_AFTER; build(i); expect(works.buy(i, 1, "grade")).toBe(true); expect(works.times(1)).toBe(GRADES[1].times); expect(works.times(2)).toBe(1); expect(works.buy(i, 1, "grade")).toBe(false); works.levels[i] = 2; expect(works.buy(i, 1, "grade")).toBe(true); expect(works.times(1)).toBe(GRADES[2].times);
   });
-  test("what you bought is still yours when the run is taken up again", () => { const { works, at, build } = camp(); works.past = ARMORY_AFTER; build(at("armory")); works.buy(at("armory"), 1, "grade"); works.buy(at("armory"), 1, PARTS[0]!.id); const next = camp().works; next.restore(JSON.parse(JSON.stringify(works.kept))); expect(next.times(1)).toBe(GRADES[1].times); expect(next.gear.get(1)!.parts.has(PARTS[0]!.id)).toBe(true); });
+  test("what you bought is still yours when the run is taken up again", () => { const { works, at, build } = camp(); works.past = ARMORY_AFTER; build(at("armory")); works.buy(at("armory"), 1, "grade"); works.buy(at("armory"), 1, PARTS[0]!.id); const next = camp().works; next.restore(JSON.parse(JSON.stringify(works.kept))); expect(next.times(1)).toBe(GRADES[1].times); expect(next.gear.get(1)!.bought.has(PARTS[0]!.id)).toBe(true); });
 });
 
 describe("healing in a run", () => {
