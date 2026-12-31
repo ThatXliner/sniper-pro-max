@@ -105,6 +105,10 @@ export class MyMusic {
     if (this.ctx !== ctx || this.bus !== bus) { this.fade(0.2); this.ctx = ctx; this.bus = bus; }
     if (!this.now) void this.next();
   }
+  /** The name of the song playing, without its file ending. */
+  get current() { const s = this.playing === null ? null : this.songs.find((x) => x.id === this.playing); return s ? s.name.replace(AUDIO, "") : null; }
+  /** Fades out this song and starts the next. */
+  skip() { if (!this.now) return; this.fade(0.4); void this.next(); }
   /** Fades out whatever is playing. */
   stop() { this.bus = null; this.fade(0.6); }
   private fade(t: number) {

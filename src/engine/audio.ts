@@ -4,6 +4,7 @@ import cues from "./cues.json";
 import { NEAR, OCCLUDE_FROM, bend, ringBeside, shade, travel } from "./acoustics";
 import { Places, type Emitter } from "./ambience";
 import { MyMusic } from "./mymusic";
+import credits from "../../tools/audio/music.json";
 import { POOLS, samePool, Shuffle, type MusicId, type Pool, type Track } from "./music";
 import { forget, keep, kept, level, measureBuffer, SLOTS, type Own, type Slot } from "./own";
 import type { Leg } from "../game/bells";
@@ -67,6 +68,13 @@ export class Audio {
   /** the player's own songs, which take the place of the built-in score while they're on */ readonly mine = new MyMusic();
   /** Applies a change to the player's music at once, whatever the score was playing. */
   remix() { if (this.wanted.music) this.playMusic(this.wanted.music); }
+  /** What's playing now, and who made it when the game knows; null before the first click or while nothing plays. */
+  get song(): { title: string; by?: string } | null {
+    if (!this.ctx) return null; if (this.mine.active) { const n = this.mine.current; return n === null ? null : { title: n }; }
+    const c = this.track && (credits as Record<string, { title: string; author: string }>)[this.track.name]; return c ? { title: c.title, by: c.author } : null;
+  }
+  /** Moves on to the next song now. */
+  skip() { if (!this.ctx) return; if (this.mine.active) { this.mine.skip(); return; } if (!this.list || !this.track) return; this.drop(this.track, 0.4); this.track = null; this.deal(0.4); }
 
   private loaded: Promise<void> | null = null;
   start() { void this.ctx?.resume(); return (this.loaded ??= this.open()); }
