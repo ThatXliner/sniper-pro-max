@@ -36,8 +36,10 @@ export class Builder {
   }
   /** A bit has come out of a wall: dust, and a knock you can hear from inside. */
   private crumbled = ({ at, plan }: Ward) => { const wood = plan.wall?.of === "logs"; this.g.fx.puff(at.clone().setY(at.y + 1.2), wood ? 0xc9a777 : 0xd6cdbd, 16, 1.8, 0.9); this.g.audio.play(wood ? "hit_wood" : "hit_stone", { at, gain: 2, rate: 0.7, vary: 0.1 }); };
+  /** What the last place was drawn with. It's let go once the new one has been on screen: they share their shaders, and with nobody holding those they'd be built again in the middle of a run. */ private old: { site: Worksite; frames: number } | null = null;
+  private letGo() { this.old?.site.drop(); this.old = null; }
   /** The place is another one, with the spots it has. */
-  resite() { this.site.drop(); this.site = new Worksite(this.works, this.crumbled); this.was = -1; this.off = this.held = 0; this.busy = false; this.offer = this.called = null; this.spotting.stow(); this.shots.clear(); this.told = null; }
+  resite() { this.letGo(); this.old = { site: this.site, frames: 3 }; this.site = new Worksite(this.works, this.crumbled); this.was = -1; this.off = this.held = 0; this.busy = false; this.offer = this.called = null; this.spotting.stow(); this.shots.clear(); this.told = null; }
   /** The mounted gun you're at, or -1. */
   get seat() { return this.off > 0 ? -1 : this.works.seatOf(this.g.self.id); }
   /** `r` as it hits with hot rounds in it. */
@@ -84,6 +86,7 @@ export class Builder {
   update(dt: number) {
     const { works, g } = this, run = g.live?.run; if (run && run !== this.told) { this.told = run; works.past = run.rest > 0 ? run.wave : run.wave - 1; works.adopt(run.works, run.wards); } else if (!g.live) works.step(dt, [{ id: g.self.id, pos: g.player.pos, up: g.self.alive, actor: g.self }]);
     if (this.called && (this.called.left -= dt) <= 0) this.called = null; this.site.mark(this.called?.at ?? null, this.called?.wide);
+    if (this.old && --this.old.frames < 0) this.letGo();
     this.site.update(dt, g.player.pos, (i) => { const id = works.aims.get(i), z = id === undefined ? undefined : g.who(id); if (z) return z.chest(A).clone(); const at = works.seats.get(i); if (at === undefined) return null; if (at === g.self.id) return this.off > 0 ? null : g.player; const b = g.who(at); return b ? { yaw: b.yaw, pitch: b.pitch } : null; });
     // the owner of the run decides what a turret hits; this is only the sight and sound of it
     for (const [i, id] of works.aims) {
@@ -112,5 +115,5 @@ export class Builder {
     this.hud.show({ money: works.money, key: g.key("melee"), hot: hot?.left ?? 0, mending: g.hurt() ? works.mending(g.player.pos) : 0, strike: radio ? { rest: works.rest, key: g.key("strike"), fire: this.spotting.up && !this.spotting.sent ? g.key("fire") : null } : null, gun: seat >= 0 ? { heat: this.heat, over: this.over, key: this.since < 4 ? g.key("melee") : null } : null,
       offer: o ? { tap: this.use(o.i), act: job ? (job.wave ? `${job.tier.name}, once you've cleared wave ${job.wave}` : job.needs ? `${job.tier.name}, after ${reaching(job.needs).name.toLowerCase()}` : job.tier.ask && !o.short ? job.tier.ask : o.short ? `${job.what === "repair" ? "Repair" : job.tier.name}, not enough money` : job.what === "repair" ? `Repair the ${called || job.tier.name.toLowerCase()}` : job.what === "build" && called ? `Board up the ${called}` : `${verb[job.what]} ${job.tier.name.toLowerCase()}`) : "", gain: job && job.what !== "repair" ? job.tier.gain : "", price: job && !job.needs && !job.wave ? job.price : null, short: o.short || !!job?.needs || !!job?.wave, held: /* a tap isn't the start of anything */ job && !o.short ? THREE.MathUtils.clamp((this.held - TAP) / (HOLD - TAP), 0, 1) : 0 } : null });
   }
-  close() { this.hud.drop(); this.site.drop(); }
+  close() { this.hud.drop(); this.letGo(); this.site.drop(); }
 }
