@@ -1,7 +1,7 @@
 """Cuts the music (public/audio/music_*.webm) out of the tracks pinned in music.json. Which track plays where is src/engine/music.ts.
 Run: uv run --with numpy python tools/audio/music.py [names]
 Each track is downloaded once into assets-src/music and checked against its sha256 (filled in on the first fetch).
-Every file is cut the same way: leading silence off, anything past CAP ended at its quietest moment with a fade, one gain to TARGET, and a limiter only when that gain would push the true peak over CEIL."""
+Every file is cut the same way: leading silence off, anything past a track's `end` (seconds, for a live recording's applause) dropped, anything past CAP ended at its quietest moment with a fade, one gain to TARGET, and a limiter only when that gain would push the true peak over CEIL."""
 import subprocess, os, sys, json, hashlib, urllib.request, numpy as np
 SR = 48000; RAW = "assets-src/music/"; OUT = "public/audio/"; TARGET = -20.0; CEIL = -1.5; CAP = 200; FADE = 3.0; KBPS = 96
 MANIFEST = os.path.join(os.path.dirname(__file__), "music.json")
@@ -59,7 +59,9 @@ for name, m in man.items():
     path = fetch(name, m); out = f"{OUT}{name}.webm"
     if only and name not in only:
         total += os.path.getsize(out) if os.path.exists(out) else 0; continue
-    y, limited = level(cut(load(path)))
+    x = load(path)
+    if "end" in m: x = x[:int(m["end"] * SR)]
+    y, limited = level(cut(x))
     # measured again as it'll be heard, and made up if Opus moved it
     for _ in range(3):
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "-", "-c:a", "libopus", "-b:a", f"{KBPS}k", out], input=y.astype(np.float32).tobytes(), check=True)

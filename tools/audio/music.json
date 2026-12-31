@@ -269,5 +269,87 @@
     "author": "Kimiko Ishizaka",
     "license": "CC0 1.0",
     "page": "https://welltemperedclavier.org/"
+  },
+  "music_scriabin_etude_8_12": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/92/20091104_Awadagin_Pratt_-_Scriabin%2C_%C3%89tude_Op._8_No._12_edit1.ogg",
+    "sha256": "444d735c9bdd1d1f277881cbcb08484197f1fe1bef6c0efda426163b6d0a77f9",
+    "title": "Étude Op. 8 No. 12",
+    "composer": "Alexander Scriabin",
+    "author": "Awadagin Pratt",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:20091104_Awadagin_Pratt_-_Scriabin,_Étude_Op._8_No._12_edit1.ogg",
+    "end": 116.4
+  },
+  "music_scriabin_prelude_67_1": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/e/e5/Alexander_Scriabin_-_prelude_no._1%2C_op._67.ogg",
+    "sha256": "8151a52299770202a1b4d001837808529d4e6c49c78786feac1bda3d4519587b",
+    "title": "Prelude Op. 67 No. 1",
+    "composer": "Alexander Scriabin",
+    "author": "Musopen",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Alexander_Scriabin_-_prelude_no._1,_op._67.ogg"
+  },
+  "music_scriabin_etude_2_1": {
+    "url": "https://archive.org/download/jamendo-074559/01-643832-Lena%20Selyanina-A.%20Scriabin%20-%20Etude%20Op.%202%20No.%201.mp3",
+    "sha256": "5a70f5b3d8fa874a5e9a41bff49534bd22ddf98b3f79b5b3adacdb9d0e78df4b",
+    "title": "Étude Op. 2 No. 1",
+    "composer": "Alexander Scriabin",
+    "author": "Lena Selyanina",
+    "license": "CC BY 3.0",
+    "page": "https://archive.org/details/jamendo-074559"
+  },
+  "music_fifth_symphony": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/e/e6/Ludwig_van_Beethoven_-_symphony_no._5_in_c_minor%2C_op._67_-_i._allegro_con_brio.ogg",
+    "sha256": "663cfa62707be850a51ec8cd7b51b95595a9ee010f3eefea16e1dd46d54a9d95",
+    "title": "Symphony No. 5, I. Allegro con brio",
+    "composer": "Ludwig van Beethoven",
+    "author": "Skidmore College Orchestra",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_symphony_no._5_in_c_minor,_op._67_-_i._allegro_con_brio.ogg"
+  },
+  "music_symphony_40": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/a/a8/Mozart_-_Symphony_No._40_in_G_minor%2C_K550_-_I._Molto_allegro_%28Musopen_Symphony%29.flac",
+    "sha256": "e291748465d6a8972b79ea60e075bab56dc845eca48d6abcdc3d49f87144f005",
+    "title": "Symphony No. 40, I. Molto allegro",
+    "composer": "Wolfgang Amadeus Mozart",
+    "author": "Musopen Symphony",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Mozart_-_Symphony_No._40_in_G_minor,_K550_-_I._Molto_allegro_(Musopen_Symphony).flac"
+  },
+  "music_pathetique": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/2/2f/Tchaikovsky_-_Symphony_No._6_in_B_minor%2C_Op._74_%27Path%C3%A9tique%27_-_III._Allegro_molto_vivace_%28Musopen_Symphony%29.flac",
+    "sha256": "20c62b1d6a98c8821887532b53ba42dcddc0d2fe2b131c350acef6dd7f083b8d",
+    "title": "Symphony No. 6, III. Allegro molto vivace",
+    "composer": "Pyotr Ilyich Tchaikovsky",
+    "author": "Musopen Symphony",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Tchaikovsky_-_Symphony_No._6_in_B_minor,_Op._74_'Pathétique'_-_III._Allegro_molto_vivace_(Musopen_Symphony).flac"
+  },
+  "music_moonlight": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/4/48/Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_%27moonlight%27%2C_op._27_no._2_-_i._adagio_sostenuto.ogg",
+    "sha256": "035a31b8d67de4b0574110592a6f8ce2f6e51dfc7f884e16f918e47e327d7d66",
+    "title": "Moonlight Sonata, I. Adagio sostenuto",
+    "composer": "Ludwig van Beethoven",
+    "author": "Paul Pitman",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_'moonlight',_op._27_no._2_-_i._adagio_sostenuto.ogg"
+  },
+  "music_summer": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/1/17/The_Modena_Chamber_Orchestra_-_Vivaldi%27s_Summer%2C_RV_315_-_III._Presto.ogg",
+    "sha256": "f1d3694252229da0316158c174e1dd17ebc0b5927c0ec594ef3ba37bb073fcee",
+    "title": "Summer, III. Presto",
+    "composer": "Antonio Vivaldi",
+    "author": "The Modena Chamber Orchestra",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:The_Modena_Chamber_Orchestra_-_Vivaldi's_Summer,_RV_315_-_III._Presto.ogg"
+  },
+  "music_clair_de_lune": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/be/Clair_de_lune_%28Claude_Debussy%29_Suite_bergamasque.ogg",
+    "sha256": "2f7a1e833f4e2408d9d1b893131863d790ba75cd5fbcf81292dc5ed6f25918fe",
+    "title": "Clair de lune",
+    "composer": "Claude Debussy",
+    "author": "Laurens Goedhart",
+    "license": "CC BY 3.0",
+    "page": "https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg"
   }
 }
