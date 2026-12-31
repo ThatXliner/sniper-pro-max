@@ -22,6 +22,8 @@ beforeAll(async () => { f = await field(); soldier = (await new GLTFLoader().par
 const nobody = { setVisible() {}, startRagdoll() {}, root: { visible: false }, falling: false } as unknown as Rig;
 const someone = (id: number, pos: THREE.Vector3) => ({ id, name: `p${id}`, team: 0, human: true, alive: true, down: false, pos, vel: V(0, 0, 0), head: (o: THREE.Vector3) => o.copy(pos).setY(pos.y + 1.62), chest: (o: THREE.Vector3) => o.copy(pos).setY(pos.y + 1.2), trace: () => null, hurt: () => false }) as unknown as Person;
 
+/** How many there are to kill in every wave that's on. */
+const due = (h: Horde) => h.bars.reduce((n, b) => n + b.of, 0);
 /** A bare base with nothing coming, and somebody standing in it. */
 const open = (money = POT) => {
   const me = someone(1, V(0, 0, 24)), told: WorkEvent[] = [], hooks: HordeHooks = { came() {}, heaped() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {}, paid: (z, kind, by, soft, called) => w.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1, called) };
@@ -56,13 +58,13 @@ describe("building", () => {
   test("a broken one is mended before it's made any better, for less than it cost", () => { const { h, w, up } = open(1000), i = up("sentry-yard"); h.wards.hurt(i, 1e5); const j = w.job(i)!; expect(j.what).toBe("repair"); expect(j.price).toBeLessThan(WORKS.sentry.tiers[0]!.price); expect(w.build(i, 1, "repair", 1)).toBe(true); expect(h.wards.standing(i)).toBe(true); expect(w.levels[i]).toBe(1); });
   test("a barricade is solid once it's up and never before, and machines are in nobody's way", () => { const { h, up, plot } = open(), walled = () => h.wards.toll(0, 1.2); expect(walled()).toBe(1); up("gate"); expect(walled()).toBeGreaterThan(1); const n = f.world.blocks.length; up("radio"); expect(f.world.blocks.length).toBe(n); expect(h.wards.list[plot("radio")]!.slight).toBe(true); });
   test("the horn brings the next wave at once, on top of the one that's on, and what it brings pays more", () => {
-    const { h, w, up, play } = open(), i = up("horn"), pot = () => w.money; h.phase = { at: "rest", left: 40 }; expect(w.blow(i, 1)).toBe(true); expect(h.phase.at).toBe("wave" as never); expect(h.wave).toBe(1); const first = h.tally.of; expect(first).toBeGreaterThan(0);
-    expect(w.blow(i, 1)).toBe(false); play(BREATH + 0.1); expect(w.blow(i, 1)).toBe(true); expect(h.wave).toBe(2); expect(h.tally.of).toBeGreaterThan(first); play(3);
+    const { h, w, up, play } = open(), i = up("horn"), pot = () => w.money; h.phase = { at: "rest", left: 40 }; expect(w.blow(i, 1)).toBe(true); expect(h.phase.at).toBe("wave" as never); expect(h.wave).toBe(1); const first = due(h); expect(first).toBeGreaterThan(0);
+    expect(w.blow(i, 1)).toBe(false); play(BREATH + 0.1); expect(w.blow(i, 1)).toBe(true); expect(h.wave).toBe(2); expect(due(h)).toBeGreaterThan(first); play(3);
     const z = h.bots.find((b) => b.alive && h.kindOf(b) === "walker")!; expect(h.summoned(z)).toBe(true); const had = pot(); z.hurt({ zone: "torso", point: z.pos.clone(), dir: V(0, 0, -1), damage: 1e5, from: someone(1, V(0, 0, 24)) as never, weapon: "Scout", distance: 5, tags: noTags() }); play(0.1); expect(pot() - had).toBe(payFor("walker", BREEDS.walker.hp, false, false, true)); expect(payFor("walker", 100, false, false, true)).toBeGreaterThan(payFor("walker", 100, false, false));
     for (let n = 0; n < STACK + 3; n++) { play(BREATH + 0.1); w.blow(i, 1); } expect(h.waves).toBe(STACK); expect(w.blow(i, 1)).toBe(false); expect(h.wave).toBe(STACK);
   });
   test("a wave that comes by itself pays the usual, and one called on top of it doesn't change that", () => {
-    const { h, w, up, play } = open(), i = up("horn"); h.phase = { at: "rest", left: 0.01 }; play(0.1); const first = h.tally.of; w.blow(i, 1); expect(h.tally.of).toBeGreaterThan(first); for (let t = 0; t < 60 && h.bots.filter((b) => b.alive).length <= first; t++) play(1); const list = h.bots.filter((b) => b.alive); expect(list.filter((z) => !h.summoned(z)).length).toBe(first); expect(list.some((z) => h.summoned(z))).toBe(true);
+    const { h, w, up, play } = open(), i = up("horn"); h.phase = { at: "rest", left: 0.01 }; play(0.1); const first = due(h); w.blow(i, 1); expect(due(h)).toBeGreaterThan(first); for (let t = 0; t < 60 && h.bots.filter((b) => b.alive).length <= first; t++) play(1); const list = h.bots.filter((b) => b.alive); expect(list.filter((z) => !h.summoned(z)).length).toBe(first); expect(list.some((z) => h.summoned(z))).toBe(true);
   });
   test("the horn is quiet while the place is about to grow", () => { const { h, w, up } = open(); const i = up("horn"); h.phase = { at: "rest", left: 40 }; Object.defineProperty(w, "due", { get: () => "drawbridge" }); expect(w.blow(i, 1)).toBe(false); expect(h.phase.at).toBe("rest"); });
   test("the lull doesn't put up what nobody has paid for", () => { const { h } = open(); h.wards.mend(1); expect(h.wards.list.every((q) => q.plan.id === "flag" || q.hp === 0)).toBe(true); });

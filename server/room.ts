@@ -431,7 +431,7 @@ export class Room {
     // whoever is up moves themselves, and says where to
     for (const g of this.people) if (g.down) g.pos.copy(settledAt(this.world, ground.nav, g.pos, base.core)); this.tell({ t: "site", map: ground.def.id }); this.keep();
   }
-  private runNow(h: Horde): Run { const p = h.phase; return { wave: h.wave, rest: p.at === "rest" ? r2(p.left) : 0, clock: r2(h.clock), tally: h.tally, wards: h.wards.list.map((w) => Math.round(w.hp)), down: [...this.downs.list].map(([id, f]) => [id, r2(f.left), r2(f.lift), f.by ?? 0]), gone: [...this.downs.gone], big: h.bots.flatMap((b) => { const st = b.alive ? standOf(b) : undefined; return st ? [pack(b.id, st)] : []; }), works: this.works!.now }; }
+  private runNow(h: Horde): Run { const p = h.phase; return { wave: h.wave, rest: p.at === "rest" ? r2(p.left) : 0, clock: r2(h.clock), bars: h.bars, wards: h.wards.list.map((w) => Math.round(w.hp)), down: [...this.downs.list].map(([id, f]) => [id, r2(f.left), r2(f.lift), f.by ?? 0]), gone: [...this.downs.gone], big: h.bots.flatMap((b) => { const st = b.alive ? standOf(b) : undefined; return st ? [pack(b.id, st)] : []; }), works: this.works!.now }; }
   /** Somebody spends, climbs up, loads up or calls a strike. */
   private work(g: Guest, m: Extract<Up, { t: "build" | "sit" | "bench" | "call" | "buy" }>) {
     const w = this.works; if (!w || this.rest || !g.alive || g.down) return; if (m.t === "call") { w.call(vec(m.p), g); return; }

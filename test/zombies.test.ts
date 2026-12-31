@@ -7,7 +7,7 @@ import { noTags } from "../src/game/actor";
 import type { Bot } from "../src/game/bots";
 import { RIFLES } from "../src/game/config";
 import { Rig } from "../src/game/rig";
-import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, lineup, sizeAt, chargeOf, powder, spotsOf, watchFrom, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
+import { BREEDS, DIRECTOR, Defenses, Downs, Horde, LEAVES, LULL, MEND, REVIVE, STACK, baseOf, lineup, sizeAt, chargeOf, powder, spotsOf, watchFrom, waveOf, type WaveBar, type HordeHooks, type ZombieKind } from "../src/game/zombies";
 import { BREAK, TICKS, type Down } from "../src/net/protocol";
 import { STAGE } from "../src/game/works";
 import { fresh } from "../src/net/rules";
@@ -90,9 +90,40 @@ const h0 = () => horde([]);
 
 describe("the defences", () => {
   test("how much of a wave is left counts the ones still in the ground, and goes to nothing as they die", () => {
-    const h = horde([stander(f.nav.footing(V(0, 0, 20), 6))]); expect(h.tally).toEqual({ of: 0, left: 0 }); h.wave = 5; h.phase = { at: "rest", left: 0 }; play(h, 0.1); const { of } = h.tally; expect(of).toBe(lineup(waveOf(6, 1, h.place), () => 0.5).length); expect(h.tally.left).toBe(of);
-    play(h, 3); const up = h.bots.filter((z) => z.alive); expect(up.length).toBeGreaterThan(0); expect(up.length).toBeLessThan(of); up[0]!.alive = false; expect(h.tally).toEqual({ of, left: of - 1 });
-    let last = of; for (let s = 0; s < 200 && h.tally.of; s++) { for (const z of h.bots) z.alive = false; expect(h.tally.left).toBeLessThanOrEqual(last); last = h.tally.left; play(h, 1); } expect(h.phase.at).toBe("rest"); expect(h.tally).toEqual({ of: 0, left: 0 });
+    const h = horde([stander(f.nav.footing(V(0, 0, 20), 6))]); expect(h.bars).toEqual([]); h.wave = 5; h.phase = { at: "rest", left: 0 }; play(h, STEP); const { of } = h.bars[0]!; expect(of).toBe(lineup(waveOf(6, 1, h.place), () => 0.5).length); expect(h.bars[0]).toMatchObject({ n: 6, up: 0, dead: 0 });
+    play(h, 3); const up = h.bots.filter((z) => z.alive); expect(up.length).toBeGreaterThan(0); expect(up.length).toBeLessThan(of); up[0]!.alive = false; expect(h.bars).toMatchObject([{ of, up: up.length, dead: 1 }]);
+    for (let s = 0, last = 1; s < 200 && busy(h); s++) { for (const z of h.bots) z.alive = false; const { dead } = h.bars[0]!; expect(dead).toBeGreaterThanOrEqual(last); last = dead; play(h, 1); } expect(h.phase.at).toBe("rest"); play(h, LEAVES + 0.1); expect(h.bars).toEqual([]);
+  });
+  /** Whether a wave is on. */
+  const busy = (h: Horde) => h.phase.at === "wave";
+  /** Plays stacked waves to the end, killing `share` of whoever is up every second, and gives back each wave's bar as it was each step. */
+  const watched = (from: number, calls: number, crew = 1, share = 1) => {
+    const h = horde(Array.from({ length: crew }, () => stander(f.nav.footing(V(0, 0, 20), 6)))), seen = new Map<number, WaveBar[]>(); h.wave = from - 1; h.phase = { at: "rest", left: 0 }; play(h, STEP);
+    for (let i = 0; i < calls; i++) { while (!h.callable) play(h, STEP); expect(h.call()).toBe(true); }
+    for (let t = 0; t < 900 / STEP && (busy(h) || h.bars.length); t++) { play(h, STEP); if (t % 40 === 0) { const up = h.bots.filter((z) => z.alive); for (const z of up.slice(0, Math.ceil(up.length * share))) z.alive = false; } for (const b of h.bars) seen.set(b.n, [...(seen.get(b.n) ?? []), { ...b }]); }
+    return { h, seen };
+  };
+  test("every wave's bar ends exactly full, whatever the crew and however crowded it gets, and its heads never move", () => {
+    for (const [from, calls, crew] of [[1, 0, 1], [6, 2, 3], [28, STACK - 1, 1], [30, STACK - 1, 4]] as const) {
+      const { h, seen } = watched(from, calls, crew, 0.5); expect(h.phase.at).toBe("rest"); expect([...seen.keys()].sort((a, b) => a - b)).toEqual(Array.from({ length: calls + 1 }, (_, i) => from + i));
+      for (const [n, all] of seen) {
+        const { of, heads } = all[0]!; expect(of).toBe(Object.values(waveOf(n, crew, h.place).pack).reduce((a, b) => a + b, 0)); expect(all.at(-1)).toMatchObject({ of, up: of, dead: of }); expect(heads[0]).toEqual([0, 0]);
+        for (const [i, b] of all.entries()) { const was = all[i - 1] ?? b; if (b.of !== of || b.up < was.up || b.dead < was.dead || b.dead > b.up || b.heads.some((x) => !heads.some((y) => y[0] === x[0] && y[1] === x[1]))) throw new Error(`wave ${n} went wrong: ${JSON.stringify([was, b])}`); }
+      }
+    }
+  });
+  test("a finished bar goes and the ones stacked on it stay", () => {
+    const h = horde([stander(f.nav.footing(V(0, 0, 20), 6))]); h.phase = { at: "rest", left: 0 }; play(h, 2.5); expect(h.call()).toBe(true); const [one, two] = h.bars; expect([one!.n, two!.n]).toEqual([1, 2]); expect(one!.up).toBe(one!.of); expect(two!.up).toBe(0);
+    for (const z of h.bots) z.alive = false; play(h, STEP); expect(h.bars[0]).toMatchObject({ n: 1, dead: one!.of }); play(h, LEAVES + 0.1); expect(h.bars.map((b) => b.n)).toEqual([2]); expect(h.bars[0]!.of).toBe(two!.of);
+  });
+  test("a giant has a head of its own, and one there was no room for has it taken off", () => {
+    const h = horde([stander(f.nav.footing(V(0, 0, 20), 6))]); for (let i = 0; i < DIRECTOR.giants; i++) h.raise("titan"); h.wave = 28; h.phase = { at: "rest", left: 0 }; play(h, STEP); const bar = h.bars[0]!, big = (b = h.bars[0]!) => b.heads.filter((x) => x[1]); expect(big(bar).slice(0, DIRECTOR.giants)).toEqual(Array.from({ length: DIRECTOR.giants }, (_, i) => [i, 1])); expect(big(bar).length).toBeGreaterThan(DIRECTOR.giants);
+    for (let s = 0; s < 400 && h.bars[0]!.up < bar.of; s++) { for (const z of h.bots) if (z.alive && h.kindOf(z) !== "titan") z.alive = false; play(h, 1); } expect(h.bars[0]!.up).toBe(bar.of); for (const z of h.bots) if (h.kindOf(z) !== "titan") z.alive = false; expect(big().length).toBe(DIRECTOR.giants); expect(h.bars[0]!.dead).toBe(bar.of - DIRECTOR.giants);
+  });
+  test("a giant that outlasts its wave leaves a full bar behind and goes on the next one's", () => {
+    const h = horde([stander(f.nav.footing(V(0, 0, 20), 6))]); h.wave = 7; h.phase = { at: "rest", left: 0 }; play(h, STEP); for (let s = 0; s < 400 && busy(h); s++) { for (const z of h.bots) if (z.alive && h.kindOf(z) !== "titan") z.alive = false; play(h, 1); }
+    const [old] = h.bars; expect(old).toMatchObject({ n: 8, dead: old!.of }); expect(h.bots.filter((z) => z.alive).length).toBe(1); play(h, LEAVES + 0.1); expect(h.bars).toEqual([]);
+    play(h, LULL); const [bar] = h.bars; expect(bar!.n).toBe(9); expect(bar!.heads[0]).toEqual([0, 1]); expect(bar!.of).toBe(1 + Object.values(waveOf(9, 1, h.place).pack).reduce((a, b) => a + b, 0));
   });
   test("a bomber goes off at the one in its way, not at you", () => {
     const me = stander(f.nav.footing(V(0, 0, 20), 6)), h = horde([me]), gate = h.wards.list[0]!, b = h.raise("bomber", outside(h, 0))!;
@@ -180,6 +211,10 @@ describe("a room of zombies", () => {
   test("pausing holds them off when you're alone, and is no way to get well", () => {
     const { room, people: [a] } = open(1); at(room, a!.g); calm(room); wait(room, 1); room.hear(a!.g, { t: "ouch", from: a!.g.id, damage: 60, gun: "Frag", head: false, dead: false }); expect(a!.g.hp).toBe(40);
     room.hear(a!.g, { t: "away" }); const { clock } = room.horde!; wait(room, 5); expect(room.horde!.clock).toBe(clock); expect(a!.of("over").length).toBe(0); at(room, a!.g); expect(a!.g).toMatchObject({ alive: true, hp: 40 });
+  });
+  test("everybody in the room is told how each stacked wave is going", () => {
+    const { room, people: [a, b] } = open(2), h = room.horde!; at(room, a!.g); at(room, b!.g, 2); h.phase = { at: "rest", left: 0 }; wait(room, 2.5); expect(h.call()).toBe(true); wait(room, 0.2);
+    for (const p of [a!, b!]) { const { bars } = p.of("snap").at(-1)!.z!; expect(bars.map((w) => w.n)).toEqual([1, 2]); expect(bars.map((w) => w.of)).toEqual([1, 2].map((n) => lineup(waveOf(n, 2, h.place), () => 0.5).length)); expect(bars[0]).toMatchObject({ dead: 0, up: bars[0]!.of }); }
   });
   test("the horde itself brings people down", () => { const { room, people: [a] } = open(1); at(room, a!.g); const z: Bot = room.horde!.raise("walker" as ZombieKind, V(1, 0, 21))!; expect(z.alive).toBe(true); wait(room, 5); expect(a!.of("hurt").length).toBeGreaterThan(1); expect(a!.of("over").length).toBe(1); });
   test("a match in the same room goes back to two sides", () => { const { room, people: [a, b] } = open(2); expect(fresh("souk").game).toBe("match"); at(room, a!.g); at(room, b!.g, 1); calm(room); wait(room, 0.5); floor(room, a!.g); floor(room, b!.g); wait(room, BREAK + 1); room.hear(a!.g, { t: "rules", p: { game: "match" } }); expect([a!.g.team, b!.g.team]).toEqual([0, 1]); });

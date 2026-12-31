@@ -1,4 +1,5 @@
 import type { WorksNow } from "../game/works";
+import type { WaveBar } from "../game/zombies";
 import { KNIVES, LEVELS, NADES, PAINTS, RAMROD, RIFLES, SIDEARMS, fade, partsFor, weaponOf, type Difficulty, type Fitted, type Held, type NadeId, type Tool } from "../game/config";
 import { CHARACTERS } from "../game/characters";
 import { DEEDS, OWN, type Cue, type Deed, type Own } from "../game/manner";
@@ -50,7 +51,7 @@ export function unherd(text: string, was: ReadonlyMap<number, Body> | undefined,
   return out;
 }
 /** How a zombies run stands: the wave, seconds until the next one (0 while one is on), seconds survived, what each defence has left, and everybody on the floor with the share of their time left, the share of a hand up done and whose hand it is. */
-export interface Run { wave: number; rest: number; clock: number; /** how many this wave has, and how many of them are left */ tally: { of: number; left: number }; wards: number[]; down: [id: number, left: number, lift: number, by: number][]; /** bled out, and out of the run */ gone: number[]; /** every giant there is: whose body, what its knees and wrists have left, and what its arms are doing, 0 for nothing, how far into it, with which hand, to whom and where */ big: Big[]; /** what's been built and what there is to spend */ works: WorksNow }
+export interface Run { wave: number; rest: number; clock: number; /** how each wave that's on is going, oldest first */ bars: WaveBar[]; wards: number[]; down: [id: number, left: number, lift: number, by: number][]; /** bled out, and out of the run */ gone: number[]; /** every giant there is: whose body, what its knees and wrists have left, and what its arms are doing, 0 for nothing, how far into it, with which hand, to whom and where */ big: Big[]; /** what's been built and what there is to spend */ works: WorksNow }
 export type Big = [id: number, kneeL: number, kneeR: number, wristL: number, wristR: number, act: number, t: number, side: number, who: number, x: number, y: number, z: number];
 export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; assists: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
 
