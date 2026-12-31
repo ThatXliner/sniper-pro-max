@@ -56,6 +56,7 @@ import { Crowd } from "./crowd";
 import { cling, fist, standOf, unpack } from "./giants";
 import { Builder } from "./builder";
 import { ROPES, Ropes, type Run } from "./ropes";
+import { Runs } from "./runs";
 import { Growth, type Next } from "./growth";
 import { Lull, settledAt, wanted } from "./settle";
 import { WORKS, Works, skyward } from "./works";
@@ -177,15 +178,21 @@ export class Game {
     works.resite(base); this.horde?.resite(base, nav); this.scene.remove(this.undead!.group); unload(this.undead!.group); this.undead = new Undead((this.horde?.wards ?? this.wards)!, DIRECTOR.pool); this.scene.add(this.undead.group);
     this.scene.remove(this.builder!.site.group); this.builder!.resite(); this.scene.add(this.builder!.site.group);
     const at = settledAt(walls, nav, p.pos, base.core); if (at.distanceTo(p.pos) > 0.05 || p.move.at === "hook") p.place(at, p.yaw, p.pitch);
-    this.outdoors(); this.hud.runText(WORKS.flag.tiers[base.stage - 1]!.name); this.audio.play("levelup", { bus: "ui", gain: 0.7 });
+    this.bookmark(); this.outdoors(); this.hud.runText(WORKS.flag.tiers[base.stage - 1]!.name); this.audio.play("levelup", { bus: "ui", gain: 0.7 });
   }
+  /** The runs you've put down, and which of them you're playing. */
+  readonly runs = new Runs(); /** -1 for one that isn't kept */ file = -1;
+  /** Puts the run down as it stands, in the quiet between waves. The middle of a wave is never kept: that goes back to how things were before it. */
+  private bookmark() { const h = this.horde, b = this.builder; if (!h?.wave || !b || h.phase.at !== "rest" || !this.self.alive) return; const { kills, heads, shots, hits, longest } = this.score; this.runs.put(this.file, { site: this.world!.def.id, wave: h.wave, clock: h.clock, killed: h.killed, works: b.works.kept, score: { kills, heads, shots, hits, longest }, at: Date.now() }); }
+  /** Takes up the run in the slot being played, if there's one on this ground. */
+  private takeUp() { const r = this.runs.all[this.file]; if (!r || r.site !== this.world!.def.id) return; this.horde!.resume(r.wave, r.clock, r.killed); this.builder!.works.restore(r.works); Object.assign(this.score, r.score); this.self.kills = r.score.kills; }
   /** What the horde does that you see or hear. A live run is told the same things by the server. */
   private runHooks(): HordeHooks {
     return {
       came: (z, kind) => { this.attire(z, kind); this.rises(z, kind); }, step: (z) => { const breed = breedOf(z); if (breed?.giant) this.colossi?.tread(z, breed); else if (z.pos.distanceTo(this.ear) < 14) this.audio.play("step", { at: z.pos, gain: 1.2, vary: 0.12 }); },
       boom: (at, _breed, by) => this.boomed(at, by), armed: (z) => this.fused(z), fell: (z, at, dir, by, weapon) => { this.bleed(z, z.chest(new THREE.Vector3()), dir, false, true); this.fell(z); if (by === this.self) { this.self.kills++; this.point(0, this.self, z, weapon, false, at.distanceTo(this.player.pos)); } },
       paid: (z, kind, by, soft) => this.builder?.works.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1),
-      mauled: (z) => this.clawed(z), wave: (n) => this.waved(n), lull: () => this.hud.runText("Wave cleared"), heaped: (i, at) => this.heaped(i, at),
+      mauled: (z) => this.clawed(z), wave: (n) => this.waved(n), lull: () => { this.won(); this.bookmark(); }, heaped: (i, at) => this.heaped(i, at),
       ward: (_i, w, was) => { if (was > 0 && w.hp <= 0) { this.audio.play("wall_break", { at: w.at, gain: 1.6 }); this.hud.runText(`The ${w.plan.name.toLowerCase()} is down`); } else if (was <= 0 && w.hp > 0) this.hud.runText(`The ${w.plan.name.toLowerCase()} is up`); },
     };
   }
@@ -221,6 +228,8 @@ export class Game {
   }
   /** They've started piling up: you're told where, and hear them at it. */
   private heaped(ward: number, at: THREE.Vector3) { const w = this.horde?.wards.list[ward] ?? this.wards?.list[ward]; this.hud.runText(w ? `They're climbing over the ${w.plan.name.toLowerCase()}` : "They're climbing the wall"); this.audio.play("dead_moan", { at, gain: 3, rate: 1.15 }); }
+  /** A wave is dealt with. */
+  private won() { this.hud.cleared(this.horde?.wave ?? this.live?.run?.wave ?? 0); this.audio.play("levelup", { bus: "ui", gain: 0.8 }); }
   private waved(n: number) { this.hud.runText(`Wave ${n}`); this.audio.play("finale", { bus: "ui" }); }
   private fx!: Fx; private vent!: Vent; private tethers!: Tethers; private punch!: Punch; private thump = new Thump(); private bite = new Bite(); /** when you last fired */ private shotAt = -9; private mess!: Mess; private powder!: Powder; private bullets!: Bullets; private tracker = new Tracker(); private gadgets!: Gadgets; private nav!: Nav; private rigs: Rig[] = []; private shade: Shade | null = null; private shades!: Shades; private soldier: Awaited<ReturnType<typeof loadSoldier>> | null = null;
   private slot: 0 | 1 | 2 = 0; private ammo: [number, number, number] = [0, 0, 1]; /** what to go back to after a quick cut */ private back: 0 | 1 | null = null; /** what the knife key goes back to */ private lastGun: 0 | 1 = 0; private cuts = 0; private cookKey: "nade" | "smoke" = "nade"; private deaf = 0; private act: GunAct = { kind: "idle" }; private cool = 0; private pendingBolt = 0; /** the insides of a musket, for each slot that might hold one */ private locks = [0, 1, 2].map(() => new Flintlock());
@@ -476,7 +485,7 @@ export class Game {
     for (const r of this.zrigs) r.setVisible(false);
     if (zed) { this.undead = new Undead(live ? (this.wards = new Defenses(zed.wards, w.collision, (i, x, was) => this.runHooks().ward(i, x, was))) : (this.horde = new Horde(zed, w.collision, this.nav, () => [this.self], () => rig(1), this.runHooks())).wards, DIRECTOR.pool); this.colossi = new Colossi({ fx: this.fx, world: w.collision, play: (cue, o) => this.audio.play(cue, o), shake: (at, k, far) => { const d = at.distanceTo(this.ear); if (d < far) this.shake += k * (1 - d / far) ** 2; } }); this.scene.add(this.undead.group, this.colossi.group);
       this.gadgets.grips = (o, d, far) => { const end = o.clone().addScaledVector(d, far); let best: { point: THREE.Vector3; t: number; on: number; carry(out: THREE.Vector3): void } | null = null; for (const b of this.squad.bots) { const breed = b.alive ? breedOf(b) : undefined; if (!breed?.giant) continue; const h = b.trace(o, end, 0.2); if (h && (!best || h.t < best.t)) { /* it bites the skin, or you'd be reeled in under it */ h.point.addScaledVector(d, -Math.min(h.deep ?? 0, h.t * far)); best = { point: h.point, t: h.t, on: b.id, carry: cling(b, breed, h.point) }; } } return best; }; }
-    if (zed) this.builder = this.building(new Works(zed, (this.horde?.wards ?? this.wards)!, this.horde, (e) => this.builder?.event(e), skyward(w.collision))); if (this.horde) this.teach();
+    if (zed) this.builder = this.building(new Works(zed, (this.horde?.wards ?? this.wards)!, this.horde, (e) => { this.builder?.event(e); if (e.e === "built" || e.e === "upgraded" || e.e === "repaired") this.bookmark(); }, skyward(w.collision))); if (this.horde) { this.takeUp(); this.teach(); }
     if (live) { this.squad = live; live.enter(this.stage(hooks, rig, free), this.self); }
     else if (this.horde) this.squad = this.horde;
     else {
@@ -550,7 +559,7 @@ export class Game {
       breed: (b, kind) => { turn(b, kind); ground(b, this.world!.collision); this.attire(b, kind); this.rises(b, kind); },
       work: (e) => this.builder?.event(e),
       zed: (e) => {
-        if (e.t === "boom") this.boomed(e.at, e.by); else if (e.t === "armed") this.fused(e.b); else if (e.t === "wave") this.waved(e.n); else if (e.t === "heap") this.heaped(e.w, e.at); else if (e.t === "lull") this.hud.runText("Wave cleared");
+        if (e.t === "boom") this.boomed(e.at, e.by); else if (e.t === "armed") this.fused(e.b); else if (e.t === "wave") this.waved(e.n); else if (e.t === "heap") this.heaped(e.w, e.at); else if (e.t === "lull") this.won();
         else if (e.t === "down") { if (e.you) { this.down = true; this.hud.runText(""); this.player.lay(true); this.lifting = false; this.self.hp = 0; this.gadgets.rest(); this.player.releaseHook(false); this.input.release("fire"); this.audio.play("die"); } else this.hud.runText(`${e.name} is down`); }
         else if (e.t === "up") { if (e.you) { this.down = false; this.player.lay(false); this.self.hp = REVIVE.hp; this.self.hitAt = this.now; this.audio.play("ready", { bus: "ui" }); } else this.hud.runText(`${e.name} is back up`); }
         else if (e.you) { this.down = false; this.bled = true; this.player.lay(false); this.rise = 2.4; this.self.alive = false; this.self.deaths++; this.hud.deadBy("<b>You bled out</b><span>Nobody reached you in time</span>"); this.audio.clarity(0.25); } else this.hud.runText(`${e.name} bled out`);
@@ -659,7 +668,7 @@ export class Game {
     return { head: [of, ...more].join(" · "), name: l.name, say: `${l.flow ? "Your legs are on Flow for this one. " : ""}${t.say(k)}`, state: t.passed ? ("done" as const) : ("doing" as const), beats, stages: t.stages, note: t.note, slow: t.stopped ? { say: `Press ${this.key(t.stopped.keys[0]!)}`, stopped: true } : t.time < 0.85 ? { say: "Slow motion", stopped: false } : null };
   }
   /** `keep` leaves you in the private room you're in, in its lobby. */
-  toMenu(keep = false) { this.coda = 0; this.endRun(); this.run = null; this.search?.close(); this.search = null; if (keep) this.live?.leaveStage(); else { this.live?.close(); this.live = null; } this.shutBox(); this.setPhase("menu"); this.slot = 0; this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, rush: 0, veil: null, slow: 0 }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.indoors(); this.audio.playMusic("menu"); this.hold(); }
+  toMenu(keep = false) { this.coda = 0; this.bookmark(); this.endRun(); this.run = null; this.search?.close(); this.search = null; if (keep) this.live?.leaveStage(); else { this.live?.close(); this.live = null; } this.shutBox(); this.setPhase("menu"); this.slot = 0; this.vm.pin(null); this.squad?.bots.forEach((b) => b.rig.setVisible(false)); this.powder?.clear(); this.pipe.smoke.forEach((s) => (s.w = 0)); Object.assign(screen, { scope: 0, hurt: 0, heal: 0, dead: 0, blink: 0, speed: 0, rush: 0, veil: null, slow: 0 }); this.gadgets?.still(); this.shades?.off(); this.audio.clarity(1); this.indoors(); this.audio.playMusic("menu"); this.hold(); }
 
   /** The row of guns is up, so number keys pick one for your next spawn. `row` is the loadouts in it, set when it comes up so nothing moves while you choose. */
   private picking = false; private shutAt = Infinity; private row: number[] = [];
@@ -773,7 +782,7 @@ export class Game {
     this.gadgets.toss(this.player, true); this.gadgets.rest();
     const own = by === this.self; this.self.alive = false; this.self.deaths++; if (!own) by.kills++; this.score.died(); if (!own && !this.live) this.helped(this.self, by); this.killer = own ? null : by; this.diedAt = own ? null : this.reel.tape.now; if (!own) this.nemesis = by; this.wait.die(this.picking); this.offer(!this.fly.on); this.player.releaseHook(false); this.audio.play("die"); this.audio.clarity(0.25); this.input.release("fire");
     this.hud.deadBy(say); this.point(1, by, this.self, weapon, head, distance);
-    if (this.horde) this.fallen = LAST_LOOK;
+    if (this.horde) { this.fallen = LAST_LOOK; /* a run is one life */ this.runs.put(this.file, null); }
   }
   /** Pays whoever hurt `v` before `killer` finished them: an assist, or a kill of their own when they did most of it. The feed and the match score stay the killer's. */
   private helped(v: Actor, killer: Actor) {
@@ -1332,7 +1341,7 @@ export class Game {
   private runShown(): Parameters<Hud["zombies"]>[0] {
     const h = this.horde, run = this.live?.run, wards = (h?.wards ?? this.wards)?.list.filter((w) => !w.slight && w.full > 0).map((w) => ({ name: w.plan.name, k: w.hp / w.full })); if (!wards || (!h && !run)) return null;
     const name = (id: number) => this.live?.roster.find((x) => x.id === id)?.name ?? "", downs = (run?.down ?? []).map(([id, left, lift]) => ({ name: name(id), left, lift, you: id === this.self.id })), near = this.reach();
-    return { wave: h ? h.wave : run!.wave, clock: h ? h.clock : run!.clock, rest: h ? (h.phase.at === "rest" ? h.phase.left : 0) : run!.rest, wards, downs, lift: near && !this.gripped && !this.down && this.self.alive ? (this.lifting ? `Helping ${name(near.id)} up` : `Hold <kbd>${this.key("melee")}</kbd> to help ${name(near.id)} up`) : null };
+    return { wave: h ? h.wave : run!.wave, clock: h ? h.clock : run!.clock, rest: h ? (h.phase.at === "rest" ? h.phase.left : 0) : run!.rest, tally: h ? h.tally : run!.tally, wards, downs, lift: near && !this.gripped && !this.down && this.self.alive ? (this.lifting ? `Helping ${name(near.id)} up` : `Hold <kbd>${this.key("melee")}</kbd> to help ${name(near.id)} up`) : null };
   }
   /** Whether you're sitting at a mounted gun. */
   private get seated() { return !!this.builder && this.builder.seat >= 0; }

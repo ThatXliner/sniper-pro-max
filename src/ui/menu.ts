@@ -23,6 +23,8 @@ import { RULES } from "../net/protocol";
 import type { Found } from "../net/search";
 import { CATALOGUE, YARD, cardOf } from "../world/catalogue";
 import { HOME, openingOf } from "../game/bases";
+import type { Saved } from "../game/runs";
+import { WORKS } from "../game/works";
 import { startsOn } from "../net/rules";
 import { accountPanel } from "./account";
 import { CharacterScreen, powerIcon } from "./character";
@@ -63,6 +65,9 @@ type Page = "none" | "settings" | "credits" | "howto" | "stats" | "account" | "h
 const DRAWERS = ["bots", "ranked", "friends", "rooms"] as const; type Drawer = (typeof DRAWERS)[number];
 const drawn = (p: Page): p is Drawer => (DRAWERS as readonly string[]).includes(p);
 /** The matches against bots the home screen offers, each with a line on what it is. */
+/** How far a run you put down had come. */
+const placeOf = (r: Saved) => { const up = r.works.built.find(([id]) => id === "flag")?.[1] ?? 0; return up ? WORKS.flag.tiers[up - 1]!.name : "Camp"; };
+const ago = (at: number) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)), of = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`; return m < 1 ? "just now" : m < 60 ? of(m, "minute") : m < 1440 ? of(Math.round(m / 60), "hour") : of(Math.round(m / 1440), "day"); };
 const AGAINST = { skirmish: `First to ${RULES.live.goal}`, endless: "Endless", zombies: "Zombies" } as const; type Against = keyof typeof AGAINST;
 /** The run of lessons a newcomer plays before the home screen offers live matches. */
 const BASICS = RUNS.find((p) => p.id === "basics")!;
@@ -184,7 +189,7 @@ export class Menu {
   private goLive(room?: { map: string; id?: string }) { const s = this.s; s.mode = "live"; s.map = room?.map ?? this.status.rooms[0]?.map ?? this.fresh(); this.seat = room?.id; this.save(); void this.play(); }
   /** A match against bots on a downloaded map: the one picked, or any but the last. */
   private goBots(map?: string) { const all = this.downloaded.map((m) => m.id), others = all.filter((id) => id !== this.s.map); this.against = "skirmish"; this.s.map = map ?? others[Math.floor(Math.random() * others.length)] ?? all[0] ?? this.s.map; this.startBots(); }
-  private startBots() { this.s.mode = this.against; if (this.against === "zombies") this.s.map = HOME; this.save(); void this.play(); }
+  private startBots(file = this.berth) { this.s.mode = this.against; if (this.against === "zombies") { this.s.map = HOME; this.game.file = file; this.slot = null; } this.save(); void this.play(); }
   private findMatch() { this.s.mode = "ranked"; this.save(); void this.play(); }
   /** Makes your private room and opens its lobby, where you pick the map and the rules. From the zombies page it's already set to zombies. */
   private async host(zombies = false) { const s = this.s; s.mode = "private"; if (!s.code) s.code = freshCode(); this.save(); this.click(); this.panel = "none"; await this.room(); if (zombies && this.lobbying) this.game.live?.ask({ t: "rules", p: { game: "zombies" } }); }
@@ -195,7 +200,7 @@ export class Menu {
   /** Moves a paused sandbox to another map. */
   private resettle(id: string) { if (id === this.s.sandboxMap) return; this.s.sandboxMap = id; this.save(); this.click(); this.game.toMenu(); void this.play(); }
   /** The map the mode you've picked plays on. */
-  private get ground() { return this.game.run ? YARD.id : this.s.mode === "sandbox" ? this.s.sandboxMap : this.s.mode === "zombies" ? openingOf(this.s.map) : this.s.map; }
+  private get ground() { return this.game.run ? YARD.id : this.s.mode === "sandbox" ? this.s.sandboxMap : this.s.mode === "zombies" ? this.game.runs.all[this.game.file]?.site ?? openingOf(this.s.map) : this.s.map; }
   private pick(i: number) { takeFirst(this.s, i); this.click(); this.game.hold(); this.render(); }
 
   /** `fresh` gives up the life you paused in for a new one, with whatever you've picked. */
@@ -223,7 +228,7 @@ export class Menu {
   }
 
   /** A run of zombies that teaches you from the start. */
-  private learnZombies() { if (this.busy) return; this.click(); if (this.phase !== "menu") this.game.toMenu(); this.game.run = null; this.s.ropes = []; this.against = "zombies"; this.picked.clear(); this.panel = "none"; this.startBots(); }
+  private learnZombies() { if (this.busy) return; this.click(); if (this.phase !== "menu") this.game.toMenu(); this.game.run = null; this.s.ropes = []; this.against = "zombies"; this.picked.clear(); this.panel = "none"; this.startBots(this.game.runs.empty); }
   /** Plays these tutorial lessons back to back, leaving whatever you're in for them. */
   private learn(ids: string[]) { if (this.busy) return; this.click(); if (this.phase !== "menu") this.game.toMenu(); this.game.run = runOf(ids); this.picked.clear(); this.panel = "none"; void this.play(); }
 
@@ -486,15 +491,27 @@ export class Menu {
     const d = h("section", p === "bots" ? "drawer picking" : "drawer"), back = button("drawer-back", "← Back", () => { this.click(); this.go("none"); }), [title, body, foot] = p === "bots" ? this.bots() : p === "ranked" ? this.ranked() : p === "friends" ? this.friends() : (["All rooms", [h("p", "lede", "Pick one to join it mid-match."), this.rooms(true)], null] as const);
     d.append(back, h("h2", "", title), ...body); if (this.trouble) d.append(h("p", "trouble", this.trouble)); if (foot) { foot.classList.add("sticky"); d.append(foot); } return d;
   }
+  /** the slot picked for a run of zombies, once you've picked one, and the one you're asked about before it's emptied */ private slot: number | null = null; private wiping = -1;
+  private get berth() { return this.slot ?? this.game.runs.latest; }
+  /** The runs you can go on with, and room for new ones. */
+  private berths() {
+    const box = h("fieldset", "choice berths", "<legend>Your runs</legend>"), row = h("div", "opts"), all = this.game.runs.all, at = this.berth, redraw = () => { this.click(); this.render(); this.root.querySelector<HTMLElement>(`[data-pick="run/${this.berth}"]`)?.focus({ preventScroll: true }); };
+    all.forEach((r, i) => { const b = button(`berth${i === at ? " on" : ""}`, r ? `<b>${placeOf(r)}</b><span>Wave ${r.wave} cleared · $${Math.round(r.works.money).toLocaleString("en")}</span>` : "<b>New run</b><span>Start from a camp</span>", () => { this.slot = i; this.wiping = -1; redraw(); }); b.setAttribute("aria-pressed", String(i === at)); b.dataset.pick = `run/${i}`; row.append(b); });
+    const r = all[at], note = h("p");
+    if (!r) note.append("Saves after every wave, so you can leave and come back.");
+    else if (this.wiping === at) note.append("Delete this run for good? ", button("link", "Delete it", () => { this.game.runs.put(at, null); this.slot = at; this.wiping = -1; redraw(); }), " ", button("link", "Keep it", () => { this.wiping = -1; redraw(); }));
+    else note.append(`Saved ${ago(r.at)}. `, button("link", "Delete", () => { this.slot = this.wiping = at; redraw(); }));
+    box.append(row, note); return box;
+  }
   /** What a match against bots will be, in a line. */
-  private summary() { const s = this.s; if (this.against === "zombies") return `Zombies · ${cardOf(HOME)?.name ?? ""}`; return `${AGAINST[this.against]} · ${DIFFICULTY[s.difficulty].name} · ${cardOf(s.map)?.name ?? ""}`; }
+  private summary() { const s = this.s; if (this.against === "zombies") { const r = this.game.runs.all[this.berth]; return r ? `${placeOf(r)} · Wave ${r.wave + 1} is next` : `Zombies · ${cardOf(HOME)?.name ?? ""}`; } return `${AGAINST[this.against]} · ${DIFFICULTY[s.difficulty].name} · ${cardOf(s.map)?.name ?? ""}`; }
   private bots(): [string, HTMLElement[], HTMLElement] {
     const s = this.s, rated = this.account.user && this.account.rating && this.account.rating.rd <= PLACED ? this.account.rating : null, mine = rated ? levelForRating(rated.r) : null, sum = h("span", "sum", this.summary());
     const notes: Record<Against, string> = { skirmish: `You and seven bots against theirs. If nobody gets there in ${RULES.live.limit / 60} minutes, whoever's ahead wins.`, endless: "No score limit. Stay as long as you like.", zombies: "Hold out against wave after wave of the dead, and turn a camp into a castle. See how long you last." };
     const mode = this.choice("Match", (Object.keys(AGAINST) as Against[]).map((v) => ({ v, label: AGAINST[v], note: notes[v] })), this.against, (v) => { const was = this.against; this.against = v; if ((v === "zombies") !== (was === "zombies")) this.render(); }); mode.classList.add("kinds");
     if (this.against === "zombies") {
       const siege = h("div", "siege", `<img src="${file("/ui/zombies.webp")}" alt="" decoding="async" draggable="false"/><ul><li><b>Build it up</b>Start with a few tents. Every kill pays for walls, turrets and, one day, a castle.</li><li><b>Pick your shots</b>Bombers take the crowd with them. Titans only feel it where they glow.</li><li><b>Stay up</b>When they get you, it's over. With friends, somebody can help you back up.</li></ul>`);
-      const foot = h("div"); foot.append(button("play cta", "Start", () => this.startBots()), sum, button("link", "Play with friends", () => void this.host(true))); return ["Against bots", [mode, siege], foot];
+      const foot = h("div"); foot.append(button("play cta", this.game.runs.all[this.berth] ? "Continue" : "Start", () => this.startBots()), sum, button("link", "Play with friends", () => void this.host(true))); return ["Against bots", [mode, this.berths(), siege], foot];
     }
     const bots = levelPicker("How good they are", s.difficulty, mine, (v) => { s.difficulty = v; this.save(); this.notch(v); sum.textContent = this.summary(); });
     this.maps.show(s.map); if (connected()) this.maps.away(null); else void kept(CATALOGUE.map((m) => m.id)).then((r) => { if (this.game.world) r.add(this.game.world.def.id); this.maps.away(r); });

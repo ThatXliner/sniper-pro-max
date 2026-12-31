@@ -7,7 +7,7 @@ import { noTags } from "../src/game/actor";
 import type { Bot } from "../src/game/bots";
 import { RIFLES } from "../src/game/config";
 import { Rig } from "../src/game/rig";
-import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, sizeAt, spotsOf, watchFrom, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
+import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, lineup, sizeAt, spotsOf, watchFrom, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
 import { BREAK, TICKS, type Down } from "../src/net/protocol";
 import { STAGE } from "../src/game/works";
 import { fresh } from "../src/net/rules";
@@ -77,6 +77,11 @@ describe("what they are", () => {
 const h0 = () => horde([]);
 
 describe("the defences", () => {
+  test("how much of a wave is left counts the ones still in the ground, and goes to nothing as they die", () => {
+    const h = horde([stander(f.nav.footing(V(0, 0, 20), 6))]); expect(h.tally).toEqual({ of: 0, left: 0 }); h.wave = 5; h.phase = { at: "rest", left: 0 }; play(h, 0.1); const { of } = h.tally; expect(of).toBe(lineup(waveOf(6, 1, h.place), () => 0.5).length); expect(h.tally.left).toBe(of);
+    play(h, 3); const up = h.bots.filter((z) => z.alive); expect(up.length).toBeGreaterThan(0); expect(up.length).toBeLessThan(of); up[0]!.alive = false; expect(h.tally).toEqual({ of, left: of - 1 });
+    let last = of; for (let s = 0; s < 200 && h.phase.at === "wave"; s++) { for (const z of h.bots) z.alive = false; expect(h.tally.left).toBeLessThanOrEqual(last); last = h.tally.left; play(h, 1); } expect(h.phase.at).toBe("rest"); expect(h.tally).toEqual({ of: 0, left: 0 });
+  });
   test("a bomber goes off at the one in its way, not at you", () => {
     const me = stander(f.nav.footing(V(0, 0, 20), 6)), h = horde([me]), gate = h.wards.list[0]!, b = h.raise("bomber", outside(h, 0))!;
     expect(play(h, 20, () => !b.alive)).toBeLessThan(20); play(h, 0.5); expect(gate.hp).toBeLessThan(gate.plan.hp * 0.8); expect(gate.hp).toBeGreaterThan(0); expect(me.took).toBe(0);

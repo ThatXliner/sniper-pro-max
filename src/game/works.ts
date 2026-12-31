@@ -67,6 +67,8 @@ export interface Plot { kind: WorkKind; name: string; at: THREE.Vector3; yaw: nu
 export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: number; /** the flag has to be this far up first */ needs?: number };
 /** How a base stands, as the server sends it. */
 export interface WorksNow { /** the map it stands on, whose spots these are */ site: string; money: number; levels: number[]; /** plot, then who's on it */ seats: [number, number][]; /** seconds until another strike, or 0 */ rest: number; /** plot, then what it's shooting at */ aims: [number, number][]; /** who, then seconds their rounds stay hot, and at which step of a bench */ hot: [number, number, number][] }
+/** What stands and what's in the pot, to be put back another day: each thing by its spot, how far up it is and the share of its health it has. */
+export interface Kept { money: number; built: [id: string, level: number, share: number][] }
 export type WorkEvent = { e: "built" | "upgraded" | "repaired" | "bench"; i: number; by: number } | { e: "strike"; at: THREE.Vector3; by: number } | { e: "shell"; at: THREE.Vector3; by: number };
 /** Somebody who can build, sit and call. */
 export interface Hand { id: number; pos: THREE.Vector3; up: boolean; actor: Actor }
@@ -109,6 +111,13 @@ export class Works {
     for (const h of had) { if (!h.level) continue; const i = wards.list.findIndex((w) => w.plan.id === h.id); if (i >= 0) { this.levels[i] = h.level; wards.build(i, this.tier(i)!.hp); wards.set(i, wards.list[i]!.full * h.share); } else for (const t of WORKS[h.kind].tiers.slice(0, h.level)) this.money += t.price; }
     this.seats.clear(); this.aims.clear(); this.guns.clear(); this.falling.length = 0;
   }
+  /** Everything as it stands, and the same put back on a place nothing has been done to. */
+  get kept(): Kept { return { money: this.money, built: this.plots.flatMap((_, i): Kept["built"] => { const w = this.wards.list[i]!; return this.levels[i] ? [[w.plan.id, this.levels[i]!, w.full ? w.hp / w.full : 0]] : []; }) }; }
+  restore(k: Kept) {
+    this.money = k.money; for (const [id, level, share] of k.built) { const i = this.wards.list.findIndex((w) => w.plan.id === id); if (i < 0) continue; this.levels[i] = Math.min(level, WORKS[this.plots[i]!.kind].tiers.length); this.wards.build(i, this.tier(i)?.hp ?? 0); this.wards.set(i, this.wards.list[i]!.full * share); } this.flown();
+  }
+  /** The flag is somewhere else, and what goes by it is told. */
+  private flown() { this.wards.stout = this.stage >= STAGE.stronghold ? STOUT : 1; if (this.horde) this.horde.flag = this.stage; }
   tier(i: number): Tier | undefined { return WORKS[this.plots[i]!.kind].tiers[this.levels[i]! - 1]; }
   /** How far the whole place has come, 0 for the camp it starts as. */
   get stage() { return this.levels[this.flag] ?? 0; }
@@ -126,7 +135,7 @@ export class Works {
   /** Spends it. `level` is what whoever asked saw there, so asking twice never pays twice. */
   build(i: number, level: number, what: Job["what"], by: number): boolean {
     const plot = this.plots[i]; if (!plot || this.levels[i] !== level) return false; const j = this.job(i); if (!j || j.needs || j.what !== what || j.price > this.money) return false;
-    this.money -= j.price; if (what !== "repair") this.levels[i]!++; if (i === this.flag) { this.wards.stout = this.stage >= STAGE.stronghold ? STOUT : 1; if (this.horde) this.horde.flag = this.stage; } this.wards.build(i, j.tier.hp); this.wards.set(i, j.tier.hp); this.tell({ e: what === "build" ? "built" : what === "upgrade" ? "upgraded" : "repaired", i, by }); return true;
+    this.money -= j.price; if (what !== "repair") this.levels[i]!++; if (i === this.flag) this.flown(); this.wards.build(i, j.tier.hp); this.wards.set(i, j.tier.hp); this.tell({ e: what === "build" ? "built" : what === "upgrade" ? "upgraded" : "repaired", i, by }); return true;
   }
   /** The plot nearest to somebody that's in reach, or -1. */
   near(p: THREE.Vector3, spare = 0) { let best = -1, bd = REACH + spare; this.plots.forEach((q, i) => { if (Math.abs(q.at.y - p.y) > 2.2) return; const d = Math.min(Math.hypot(q.at.x - p.x, q.at.z - p.z), this.wards.gap(i, p)); if (d < bd) { bd = d; best = i; } }); return best; }

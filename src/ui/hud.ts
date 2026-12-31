@@ -31,11 +31,14 @@ export class Hud {
   constructor() { /* paint hides whatever would help you aim, and nothing you need to stay in the game */ this.root.append(this.tape, this.marks, this.scope, this.red, this.cross, this.brace, this.aims, this.hit, this.name, this.face, this.white, this.cook, this.stamina, this.arcs, this.pops, this.finale, this.multi, this.runEl, this.streak, this.feed, this.score, this.ammo, this.kit, this.buzz, this.hp, this.speedo, this.hint, this.coachEl, this.show, this.meter, this.dead, this.back, this.picker, this.board); this.picker.inert = true; }
   private hordeEl = el("horde");
   /** A zombies run: the wave, how long you've lasted, how each defence stands, and who is down. Null for any other match. */
-  zombies(z: { wave: number; clock: number; /** seconds until the next wave, 0 while one is on */ rest: number; wards: { name: string; k: number }[]; downs: { name: string; left: number; lift: number; you: boolean }[]; /** what to press to help somebody up, when you can */ lift: string | null } | null) {
+  zombies(z: { wave: number; clock: number; /** seconds until the next wave, 0 while one is on */ rest: number; /** how many this one has, and how many are left */ tally: { of: number; left: number }; wards: { name: string; k: number }[]; downs: { name: string; left: number; lift: number; you: boolean }[]; /** what to press to help somebody up, when you can */ lift: string | null } | null) {
     this.root.classList.toggle("zombies", !!z); if (!z) { this.set("horde", this.hordeEl, ""); return; } if (!this.hordeEl.isConnected) this.root.append(this.hordeEl);
     const t = Math.floor(z.clock), clock = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
-    this.set("horde", this.hordeEl, `<p><b>${z.wave ? `Wave ${z.wave}` : "Get ready"}</b><time>${clock}</time></p>${z.rest > 0 ? `<small>Next wave in ${Math.ceil(z.rest)}</small>` : ""}<ul>${z.wards.map((w) => `<li class="${w.k <= 0 ? "gone" : w.k < 0.34 ? "low" : ""}" title="${esc(w.name)}"><i style="--k:${w.k.toFixed(2)}"></i><span>${esc(w.name)}</span></li>`).join("")}</ul>${z.downs.map((d) => `<div class="downed ${d.you ? "you" : ""}"><b>${d.you ? "You're down" : `${esc(d.name)} is down`}</b><i style="--k:${(d.lift > 0 ? d.lift : d.left).toFixed(3)}" class="${d.lift > 0 ? "lift" : ""}"></i></div>`).join("")}${z.lift ? `<em>${z.lift}</em>` : ""}`);
+    this.set("horde", this.hordeEl, `<p><b>${z.wave ? `Wave ${z.wave}` : "Get ready"}</b><time>${clock}</time></p>${z.rest > 0 ? `<small>Next wave in ${Math.ceil(z.rest)}</small>` : z.tally.of ? `<div class="culled"><i style="--k:${((z.tally.of - z.tally.left) / z.tally.of).toFixed(3)}"></i><span><b>${z.tally.of - z.tally.left}</b> of ${z.tally.of} killed</span></div>` : ""}<ul>${z.wards.map((w) => `<li class="${w.k <= 0 ? "gone" : w.k < 0.34 ? "low" : ""}" title="${esc(w.name)}"><i style="--k:${w.k.toFixed(2)}"></i><span>${esc(w.name)}</span></li>`).join("")}</ul>${z.downs.map((d) => `<div class="downed ${d.you ? "you" : ""}"><b>${d.you ? "You're down" : `${esc(d.name)} is down`}</b><i style="--k:${(d.lift > 0 ? d.lift : d.left).toFixed(3)}" class="${d.lift > 0 ? "lift" : ""}"></i></div>`).join("")}${z.lift ? `<em>${z.lift}</em>` : ""}`);
   }
+  private wonEl = el("cleared");
+  /** A wave is over, in letters nobody misses. */
+  cleared(wave: number) { if (!this.wonEl.isConnected) this.root.append(this.wonEl); this.wonEl.innerHTML = `<b>Wave cleared</b>${wave ? `<span>Wave ${wave} survived</span>` : ""}`; this.replay(this.wonEl, "go"); }
   private tunedEl = el("tuned");
   /** What Auto changed about the graphics. */
   tuned(t: string) { this.tunedEl.textContent = t; if (!this.tunedEl.isConnected) this.root.append(this.tunedEl); this.replay(this.tunedEl, "go"); }
@@ -50,7 +53,7 @@ export class Hud {
   }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
-  reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.finale.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
+  reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.finale.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.wonEl.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
 
   /** A small diamond at each of `at`, the spot on screen to put the crosshair. Pooled, and any spare is put away. */
   aim(at: THREE.Vector3[], cam: THREE.Camera) {

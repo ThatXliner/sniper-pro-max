@@ -1,0 +1,41 @@
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
+import * as THREE from "three";
+import type { Person } from "../src/game/actor";
+import { baseOf } from "../src/game/bases";
+import type { Rig } from "../src/game/rig";
+import { Runs, SLOTS, type Saved } from "../src/game/runs";
+import { STAGE, WORKS, Works } from "../src/game/works";
+import { Horde, LULL } from "../src/game/zombies";
+import { field } from "../tools/zombies";
+
+setDefaultTimeout(120_000);
+const shelf = (text: string | null = null) => ({ getItem: () => text, setItem: (_: string, v: string) => { text = v; } });
+const score = { kills: 40, heads: 30, shots: 60, hits: 44, longest: 120 }, run = (o: Partial<Saved> = {}): Saved => ({ site: "drawbridge-camp", wave: 3, clock: 300, killed: 40, works: { money: 250, built: [["gate", 1, 0.5]] }, score, at: 1000, ...o });
+const nobody = () => ({ setVisible() {}, startRagdoll() {}, root: { visible: false }, falling: false }) as unknown as Rig;
+/** A bare place with somebody standing in it. */
+const open = async (map: string) => {
+  const f = await field(map), base = baseOf(map)!, me = { id: 1, team: 0, human: true, alive: true, down: false, pos: new THREE.Vector3(0, 0, 24), vel: new THREE.Vector3(), head: (o: THREE.Vector3) => o.set(0, 1.6, 24), chest: (o: THREE.Vector3) => o.set(0, 1.2, 24), hurt: () => false } as unknown as Person;
+  const h = new Horde(base, f.world.apart(), f.nav, () => [me], nobody, undefined, () => 0.5, false); return { h, w: new Works(base, h.wards, h) };
+};
+
+describe("runs you put down", () => {
+  test("each slot keeps its own, and emptying one leaves the others", () => {
+    const store = shelf(), r = new Runs(store); expect(r.all).toEqual(Array(SLOTS).fill(null)); expect(r.latest).toBe(0); expect(r.empty).toBe(0);
+    r.put(0, run()); r.put(2, run({ at: 2000, wave: 9 })); const later = new Runs(store); expect(later.all[0]!.wave).toBe(3); expect(later.latest).toBe(2); expect(later.empty).toBe(1);
+    later.put(2, null); expect(later.all).toEqual([run(), null, null]); later.put(1, run()); later.put(2, run()); expect(later.empty).toBe(-1); later.put(-1, run({ wave: 50 })); expect(later.all.map((x) => x!.wave)).toEqual([3, 3, 3]);
+  });
+  test("what can't be read is an empty slot", () => {
+    for (const text of ["", "{", "7", "null", JSON.stringify([{ site: "souk" }, { ...run(), site: "souk" }, { ...run(), wave: "x" }]), JSON.stringify([{ ...run(), works: { money: 1, built: [[1]] } }])]) expect(new Runs(shelf(text)).all).toEqual([null, null, null]);
+    const blocked = new Runs({ getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } }); blocked.put(0, run()); expect(blocked.all[0]).toBeNull();
+  });
+  test("a place comes back as it was left, with the next wave the one after", async () => {
+    const a = await open("drawbridge"), up = (id: string, to: number) => { const i = a.h.wards.list.findIndex((q) => q.plan.id === id); a.w.money = 1e6; while (a.w.levels[i]! < to) expect(a.w.build(i, a.w.levels[i]!, a.w.job(i)!.what, 1)).toBe(true); return i; };
+    up("flag", STAGE.stronghold); const gate = up("gate", 2); up("sentry-yard", 3); a.h.wards.set(gate, a.h.wards.list[gate]!.full * 0.4); a.w.money = 777;
+    const b = await open("drawbridge"); b.w.restore(JSON.parse(JSON.stringify(a.w.kept))); b.h.resume(12, 900, 500);
+    expect(b.w.money).toBe(777); expect(b.w.levels).toEqual(a.w.levels); expect(b.h.wards.list.map((w) => [w.hp, w.full])).toEqual(a.h.wards.list.map((w) => [w.hp, w.full])); expect(b.h.wards.stout).toBe(a.h.wards.stout); expect(b.h.place).toBe(STAGE.stronghold);
+    b.h.update(LULL - 1); expect(b.h.wave).toBe(12); for (let t = 0; t < 2; t += 0.05) b.h.update(0.05); expect(b.h.wave).toBe(13);
+  });
+  test("a palisade that was paid for but isn't up yet still goes up", async () => {
+    const { w } = await open("drawbridge-camp"); w.restore({ money: 0, built: [["flag", 1, 1], ["gone", 2, 1]] }); expect(w.due).toBe("drawbridge-fort"); expect(WORKS.flag.tiers[w.stage - 1]!.name).toBe("Palisade");
+  });
+});

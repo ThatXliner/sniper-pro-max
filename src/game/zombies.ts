@@ -308,9 +308,14 @@ export class Horde implements Cast {
   /** Works on one of the two ways a step: the walls' every fifth, and whenever the other has nothing left to do. */
   private route(key: number) { const main = () => this.flow.aim(this.climbs.goals, this.core, key), walls = () => this.climbs.walls.length > 0 && this.walls.aim(this.climbs.walls, this.core, key, true); if (this.frame % 5) main() || walls(); else walls() || main(); }
   private show(dt: number) { for (const z of this.bots) { if (z.alive) animate(z, dt, this.hooks.step); else if (z.rig.root.visible) collapse(z, dt, this.world); } }
+  /** Goes on from the quiet after a wave of a run that was put down. */
+  resume(wave: number, clock: number, killed: number) { this.wave = wave; this.clock = clock; this.killed = killed; this.phase = { at: "rest", left: LULL }; }
   /** Brings the waves on. */
   /** the wave that's on, for as many of you as there were when it began */ private on = waveOf(1);
-  private next() { this.on = waveOf(++this.wave, Math.max(1, this.people().length), this.place); this.frantic = false; this.phase = { at: "wave", queue: lineup(this.on, this.roll), next: 0, age: 0 }; this.hooks.wave(this.wave); }
+  /** how many there were to kill when it began, any still about from the last one with them */ private due = 0;
+  /** How many of this wave there are, and how many of those are still to be dealt with, in the ground or out of it. Nothing between two waves. */
+  get tally(): { of: number; left: number } { const p = this.phase; if (p.at === "rest") return { of: 0, left: 0 }; let left = p.queue.length + this.coming.length; for (const z of this.bots) if (z.alive) left++; return { of: this.due, left: Math.min(left, this.due) }; }
+  private next() { this.on = waveOf(++this.wave, Math.max(1, this.people().length), this.place); this.frantic = false; const queue = lineup(this.on, this.roll); this.phase = { at: "wave", queue, next: 0, age: 0 }; this.due = queue.length + this.coming.length + this.bots.reduce((n, z) => n + +z.alive, 0); this.hooks.wave(this.wave); }
   /** only the last few of a wave are left, and they've been about too long */ private frantic = false;
   private direct(dt: number) {
     for (const up of this.coming.splice(0, AT_ONCE)) up();
