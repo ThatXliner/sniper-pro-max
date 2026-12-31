@@ -13,18 +13,21 @@ import { Spotting } from "./spotting";
 import { FALL, MOUNT, SENTRY, STRIKE, WORKS, isRuin, isWall, reaching, shellsOf, type Mount, type Works, type WorkEvent, pivotOf } from "./works";
 import type { Ward } from "./zombies";
 import { EYE, Worksite, perched } from "./worksite";
+import { closer, faced } from "./facts";
 
 /** Seconds the key is held to spend, and under which a press is a tap. */
 const HOLD = 0.5, TAP = 0.22;
 /** Metres a zombie has to be away for the key to build rather than stab. */
 const ELBOWS = 3;
+/** Seconds you look at something before there's more about it, seconds that stays once you look away, and metres one of them has to be off for you to have the time. */
+const STARE = 0.3, LINGER = 0.25, CALM = 12;
 /** How far up and down a mounted gun points. */
 const TILT = [-1.4, 0.8] as const;
 const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
 
 /** What the works need of the game they're played in. */
 export interface Ground {
-  player: Player; self: Actor; input: Input; audio: Audio; fx: Fx; world: Collision; root: HTMLElement; live: Live | null; key(a: Action): string; say(text: string): void; /** the way you're looking */ aim(): THREE.Vector3; /** how far the map goes */ bounds(): THREE.Box3; /** how fast the mouse is set */ sens(): number;
+  player: Player; self: Actor; input: Input; audio: Audio; fx: Fx; world: Collision; root: HTMLElement; live: Live | null; key(a: Action): string; say(text: string): void; /** the way you're looking */ aim(): THREE.Vector3; /** you're looking down your sight */ aiming(): boolean; /** how far the map goes */ bounds(): THREE.Box3; /** how fast the mouse is set */ sens(): number;
   zombies(): readonly Bot[]; /** anybody by id, but you */ who(id: number): Bot | undefined; shoot(from: THREE.Vector3, muzzle: THREE.Vector3, dir: THREE.Vector3, gun: Rifle): void; /** everything you carry is full again */ refill(): void; /** opens the armory at a plot */ armory(i: number): void; /** you're hurt, and left alone for long enough to heal */ hurt(): boolean; jolt(k: number): void;
 }
 /** Your side of what gets built: the key you build, climb and load up with, the gun you sit at, the strikes you call, and what all of it looks and sounds like. In a live run the server owns the works, and this asks. */
@@ -39,7 +42,7 @@ export class Builder {
   /** What the last place was drawn with. It's let go once the new one has been on screen: they share their shaders, and with nobody holding those they'd be built again in the middle of a run. */ private old: { site: Worksite; frames: number } | null = null;
   private letGo() { this.old?.site.drop(); this.old = null; }
   /** The place is another one, with the spots it has. */
-  resite() { this.letGo(); this.old = { site: this.site, frames: 3 }; this.site = new Worksite(this.works, this.crumbled); this.was = -1; this.off = this.held = 0; this.busy = false; this.offer = this.called = null; this.spotting.stow(); this.shots.clear(); this.told = null; }
+  resite() { this.letGo(); this.old = { site: this.site, frames: 3 }; this.site = new Worksite(this.works, this.crumbled); this.was = -1; this.off = this.held = 0; this.busy = false; this.offer = this.called = null; this.eyed = this.about = -1; this.spotting.stow(); this.shots.clear(); this.told = null; }
   /** The mounted gun you're at, or -1. */
   get seat() { return this.off > 0 ? -1 : this.works.seatOf(this.g.self.id); }
   /** `r` as it hits with hot rounds in it. */
@@ -63,8 +66,14 @@ export class Builder {
     if (this.busy && down && !this.spent) { this.held += dt; if (job && this.held >= HOLD) { this.spent = true; this.held = 0; if (short || job.needs || job.wave) this.g.audio.play("dry", { bus: "ui" }); else if (this.g.live) this.g.live.build(n, works.levels[n]!, job.what); else works.build(n, works.levels[n]!, job.what, self.id); } }
     else if (!down) { if (this.busy && this.held > 0 && this.held < TAP && use) { if (works.plots[n]!.kind === "armory") this.g.armory(n); else if (works.mount(n)) { if (this.g.live) this.g.live.sit(n, true); else works.sit(n, self.id); } else if (this.g.live) this.g.live.bench(n); else if (works.plots[n]!.kind === "horn") works.blow(n, self.id); else works.bench(n, self.id); } this.held = 0; this.busy = false; }
   }
+  /** what you're looking at, for how long, and what there's more about on screen just now */ private eyed = -1; private stared = 0; private away = 0; private about = -1;
+  /** Works out what you're having a good look at. */
+  private gazing(dt: number) {
+    const { g, works } = this, p = g.player, able = g.self.alive && this.seat < 0 && !this.spotting.up && !g.aiming() && !g.zombies().some((z) => z.alive && z.pos.distanceTo(p.pos) < CALM), i = able ? faced(works, g.world, p.eyePos(), g.aim()) : -1;
+    this.stared = i === this.eyed ? this.stared + dt : 0; this.eyed = i; if (!able) this.about = -1; else if (i >= 0 && this.stared >= STARE) { this.about = i; this.away = 0; } else if (i !== this.about && (this.away += dt) > LINGER) this.about = -1;
+  }
   /** What a tap does here, if anything. */
-  private use(n: number): string | null { const { kind } = this.works.plots[n]!; if (!this.works.works(n)) return null; return this.works.mount(n) ? (this.works.seats.has(n) ? null : kind === "gun" ? "to climb on" : "to take it over") : kind === "bench" ? "to load up" : kind === "armory" ? "to change what you carry" : kind === "horn" && this.works.callable ? "to call the next wave, which pays 15% more" : null; }
+  private use(n: number): string | null { const { kind } = this.works.plots[n]!; if (!this.works.works(n)) return null; return this.works.mount(n) ? (this.works.seats.has(n) ? null : kind === "gun" ? "to climb on" : "to take it over") : kind === "bench" ? (this.works.levels[n]! > 1 ? "for full ammo and rounds that hit harder" : "to fill your ammo and grenades") : kind === "armory" ? "to change what you carry" : kind === "horn" && this.works.callable ? "to call the next wave, which pays 15% more" : null; }
   /** Whether one of them is close enough that the key had better be a knife. */
   private crowded() { return this.g.zombies().some((z) => z.alive && z.pos.distanceTo(this.g.player.pos) < ELBOWS); }
   private leave() { if (this.g.live) { this.g.live.sit(0, false); this.off = 0.6; } this.works.leave(this.g.self.id); this.step(); }
@@ -93,7 +102,7 @@ export class Builder {
       const z = g.who(id), s = SENTRY[(works.levels[i] ?? 1) - 1]; if (!z?.alive || !s || !works.works(i)) continue; let t = (this.shots.get(i) ?? 0) - dt;
       if (t <= 0) { t = Math.max(t, -0.05) + 1 / s.rate; const from = this.site.muzzle(i, A, D, 1.05), to = z.chest(new THREE.Vector3()), near = from.distanceTo(g.player.eyePos(B)); g.fx.trail(from.clone(), to, 0xffc877, 0.02, 0.06, false, 5); if (near < 60) g.fx.muzzle(from.clone(), D.clone(), 0.55); g.audio.play("shot_burst", { at: from.clone(), gain: 0.45, over: `turret${i}`, vary: 0.05 }); } this.shots.set(i, t);
     }
-    this.draw();
+    this.gazing(dt); this.draw();
   }
   /** Metres from the middle of a strike to where the farthest of it lands. */
   get wide() { return STRIKE[Math.max(1, this.works.radio) - 1]!.spread; }
@@ -112,6 +121,7 @@ export class Builder {
   }
   private draw() {
     /* one thing asked of you at a time */ const { works, g } = this, o = this.spotting.up || this.called ? null : this.offer, job = o ? works.job(o.i) : null, seat = this.seat, radio = works.radio, hot = works.hot.get(g.self.id), verb = { build: "Build", upgrade: "Upgrade to", repair: "Repair" } as const, called = o && (works.plots[o.i]!.kind === "barricade" || isWall(works.plots[o.i]!.kind)) ? works.plots[o.i]!.name.toLowerCase() : "";
+    this.hud.closer(this.about < 0 ? null : closer(works, this.about));
     this.hud.show({ money: works.money, key: g.key("melee"), hot: hot?.left ?? 0, mending: g.hurt() ? works.mending(g.player.pos) : 0, strike: radio ? { rest: works.rest, key: g.key("strike"), fire: this.spotting.up && !this.spotting.sent ? g.key("fire") : null } : null, gun: seat >= 0 ? { heat: this.heat, over: this.over, key: this.since < 4 ? g.key("melee") : null } : null,
       offer: o ? { tap: this.use(o.i), act: job ? (job.wave ? `${job.tier.name}, once you've cleared wave ${job.wave}` : job.needs ? `${job.tier.name}, after ${reaching(job.needs).name.toLowerCase()}` : job.tier.ask && !o.short ? job.tier.ask : o.short ? `${job.what === "repair" ? "Repair" : job.tier.name}, not enough money` : job.what === "repair" ? `Repair the ${called || job.tier.name.toLowerCase()}` : job.what === "build" && called ? `Board up the ${called}` : `${verb[job.what]} ${job.tier.name.toLowerCase()}`) : "", gain: job && job.what !== "repair" ? job.tier.gain : "", price: job && !job.needs && !job.wave ? job.price : null, short: o.short || !!job?.needs || !!job?.wave, held: /* a tap isn't the start of anything */ job && !o.short ? THREE.MathUtils.clamp((this.held - TAP) / (HOLD - TAP), 0, 1) : 0 } : null });
   }

@@ -306,7 +306,7 @@ export class Game {
   /** Your part in what gets built in a run. */
   private building(works: Works): Builder {
     const b = new Builder(works, {
-      player: this.player, self: this.self, input: this.input, audio: this.audio, fx: this.fx, world: this.world!.collision, root: this.hud.root, live: this.live, key: (a) => this.key(a), say: (t) => this.hud.runText(t), aim: () => this.aimDir(), bounds: () => this.world!.bounds, sens: () => this.settings.sens, zombies: () => this.dead, who: (id) => this.squad.bots.find((q) => q.id === id), jolt: (k) => (this.shake += k),
+      player: this.player, self: this.self, input: this.input, audio: this.audio, fx: this.fx, world: this.world!.collision, root: this.hud.root, live: this.live, key: (a) => this.key(a), say: (t) => this.hud.runText(t), aim: () => this.aimDir(), aiming: () => this.ads > 0.1, bounds: () => this.world!.bounds, sens: () => this.settings.sens, zombies: () => this.dead, who: (id) => this.squad.bots.find((q) => q.id === id), jolt: (k) => (this.shake += k),
       refill: () => { this.fill(); this.gadgets.refill(); }, armory: (i) => this.openArmory(i), hurt: () => this.self.hp < 100 && !this.down && this.now - this.self.hitAt > HEAL.after,
       shoot: (o, mz, d, r) => {
         this.shotAt = this.now; this.bullets.fire({ origin: o, muzzle: mz, dir: d, speed: r.velocity, drop: r.drop, power: r.power, from: this.self, gun: r, slack: 0, tags: { ...noTags(), scoped: true }, color: 0xffc877, light: true }); this.live?.shot(o, d, r, 1); this.score.shot(r.name);
