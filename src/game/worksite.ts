@@ -4,6 +4,7 @@ import { LAYER, lit } from "../engine/lighting";
 import { baseOf, type Machine } from "./bases";
 import { DARK, BRASS, CLOTH, IRON, LIE, OLIVE, RED, STEEL, WOOD, bags, bar, barrel, bit, box, rod } from "./pieces";
 import { STAGED, blaze } from "./stages";
+import { Campfire } from "./campfire";
 import { WeakPlaces } from "./weak";
 import type { Ward } from "./zombies";
 import { HEIGHT, STAGE, isMachine, isRuin, isWall, type Works } from "./works";
@@ -103,10 +104,10 @@ interface Stand { root: THREE.Group; foot: THREE.Mesh; head: THREE.Mesh; /** wha
 export class Worksite {
   readonly group = new THREE.Group(); private stands: Stand[]; private rings: THREE.InstancedMesh; private ring: THREE.Mesh; private beam: THREE.Mesh; private t = 0; private shown = -1; private stages: THREE.Group[] = []; private fire: THREE.MeshBasicMaterial;
   private ghost: THREE.Mesh; private made: THREE.Material[];
-  private weak: WeakPlaces;
+  private weak: WeakPlaces; private camp: Campfire | null = null;
   /** @param crumbled a bit has come out of a wall */
   constructor(private works: Works, crumbled: (w: Ward) => void = () => {}) {
-    this.weak = new WeakPlaces(works.wards.list.filter((w) => w.plan.wall), new THREE.Vector3(...baseOf(works.site)!.core), crumbled); this.group.add(this.weak.group);
+    this.weak = new WeakPlaces(works.wards.list.filter((w) => w.plan.wall), new THREE.Vector3(...baseOf(works.site)!.core), crumbled); this.group.add(this.weak.group); if (works.fire) this.group.add((this.camp = new Campfire(works.fire)).mesh);
     const metal = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.25, side: THREE.DoubleSide }), "prop"), glow = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...o }), paint = glow({ color: 0xffffff, opacity: 0.8 }), hot = glow({ color: 0xff5a2a, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }), ghost = glow({ color: 0xffd27a, opacity: 0.2 }); this.fire = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.made = [metal, paint, hot, ghost, this.fire];
     // what a castle puts on hangs off its own walls, so nothing before it wears any
     for (const [n, make] of works.grown ? STAGED.entries() : []) { const { solid, lit: burning } = make(), g = new THREE.Group(); [[solid, metal], [burning, this.fire]].forEach(([parts, mat]) => { const all = parts as THREE.BufferGeometry[]; if (!all.length) return; const m = new THREE.Mesh(shape(`stage${n}:${(mat as THREE.Material).id}`, () => all)!, mat as THREE.Material); // the last step is plates flat on walls and thin wire, whose shadows nobody would miss and every frame would pay for
@@ -129,7 +130,7 @@ export class Worksite {
   mark(at: THREE.Vector3 | null, wide = 0) { for (const m of [this.ring, this.beam]) { m.visible = !!at; if (at) m.position.copy(at).setY(at.y + 0.12); } this.ring.scale.setScalar(wide || 1); }
   /** @param from where you are @param look the way each gun with somebody on it points, by plot, and where each turret's mark is */
   update(dt: number, from: THREE.Vector3, look: (i: number) => { yaw: number; pitch: number } | THREE.Vector3 | null) {
-    this.t += dt; const { works } = this; this.stages.forEach((g, i) => (g.visible = works.stage >= STAGE.castle + i)); this.fire.color.setScalar(blaze(this.t)); let near = -1, nd = HINT; this.weak.update();
+    this.t += dt; const { works } = this; this.stages.forEach((g, i) => (g.visible = works.stage >= STAGE.castle + i)); this.fire.color.setScalar(blaze(this.t)); let near = -1, nd = HINT; this.weak.update(); this.camp?.update(this.t);
     this.stands.forEach((s, i) => {
       const p = works.plots[i]!; if (isWall(p.kind)) return; const w = works.wards.list[i]!, /* a flag is as grand as the place is, and there from the first time it goes up */ level = p.kind === "flag" && works.raised ? Math.max(1, works.stage) : works.levels[i]!, up = w.hp > 0;
       if (level !== s.level) { s.level = level; s.grew = 0; const g = isMachine(p.kind) ? [part(p.kind, level || 1, "foot"), part(p.kind, level || 1, "head")] : [shape(`ward${i}:${level}`, () => armour(w.plan.wide, w.plan.tall, level)), null]; [s.foot, s.head].forEach((m, k) => { m.visible = !!g[k]; if (g[k]) m.geometry = g[k]!; }); }
@@ -147,5 +148,5 @@ export class Worksite {
     if (near !== this.shown) { this.shown = near; this.ghost.visible = near >= 0; if (near >= 0) { const s = this.stands[near]!, p = works.plots[near]!, w = works.wards.list[near]!; this.ghost.position.copy(s.root.position); this.ghost.rotation.copy(s.root.rotation); this.ghost.geometry = isMachine(p.kind) ? shape(`${p.kind}ghost`, () => { const g = part(p.kind as Machine, 1, "foot")!.clone(), h = part(p.kind as Machine, 1, "head")?.clone(); return h ? [g, h.translate(0, HEIGHT[p.kind === "gun" ? "gun" : "sentry"], 0)] : [g]; })! : shape(`ghost${near}`, () => [box(w.plan.wide * 2, w.plan.tall, 0.2, 0xffffff, [0, w.plan.tall / 2, 0])])!; } }
     if (near >= 0) (this.ghost.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.07 * Math.sin(this.t * 3);
   }
-  drop() { this.weak.drop(); this.rings.dispose(); for (const m of this.made) m.dispose(); for (const m of [this.rings, this.ring, this.beam]) m.geometry.dispose(); }
+  drop() { this.weak.drop(); this.camp?.drop(); this.rings.dispose(); for (const m of this.made) m.dispose(); for (const m of [this.rings, this.ring, this.beam]) m.geometry.dispose(); }
 }

@@ -4,7 +4,7 @@ import { crates, stall } from "../../parts/yard";
 import { cart, stakes } from "./camp";
 import { banner, hanging, wall, drum, BED } from "./stone";
 import { LOG_REST, STONE_ROUND, along } from "./seams";
-import { fieldOf, GOLD, hearth, lookout, pale, posts, site, stores, tents } from "./early";
+import { fieldOf, GOLD, hearth, lookout, OFF_GROUND, pale, posts, site, stores, tents } from "./early";
 import type { Kit } from "../../kit";
 import type { V3 } from "../../parts/forms";
 import type { Land } from "../../parts/ground";
@@ -22,8 +22,8 @@ function rest(k: Kit) {
 }
 /** The round towers either side of the gate, and at these corners. */
 function rounds(k: Kit, corners: readonly (readonly [number, number])[]) { for (const s of [-1, 1]) { drum(k, s * 4.7, F - 0.9, 2.3, BED - 0.4, 10, [[180, 360]]); hanging({ k, side: "z-", at: F - 3.2 }, s * 4.7, 8.4, 1.5, 3.8, GOLD); for (const [z, d] of corners) { const x = s * (X + 1.1); drum(k, x, z + d * 1.1, 2.7, BED - 0.4, 8.6, [s > 0 ? (d < 0 ? [-140, 50] : [-50, 140]) : d < 0 ? [130, 320] : [40, 230]]); banner(k, [x, 8.6, z + d * 1.1], GOLD, 3.2); } } }
-export function hall(k: Kit) { building(k, { x0: -21, x1: -9.6, z0: 13, z1: 24, floors: 1, style: LOGS, ridge: "x", doors: [["x+", 20, 0, { w: 2.2 }], ["z+", -15, 0, { w: 2 }]], windows: [["z-", -13]], dress: ["barn"] }); }
-export function house(k: Kit) { building(k, { x0: 9.6, x1: 19.6, z0: 13, z1: 23.4, floors: 2, style: { ...HOUSE, roof: { ...HOUSE.roof, over: 0.25 } }, ridge: "z", doors: [["x-", 16], ["z+", 12.6]], windows: [["x-", 20, 1], ["z-", 16.6, 1]], stairs: [{ side: "x+", from: 14.4, toward: "+" }], dress: ["shop", "home"] }); }
+export function hall(k: Kit) { building(k, { x0: -21, x1: -9.6, z0: 13, z1: 24, y: OFF_GROUND, floors: 1, style: LOGS, ridge: "x", doors: [["x+", 20, 0, { w: 2.2 }], ["z+", -15, 0, { w: 2 }]], windows: [["z-", -13]], dress: ["barn"] }); }
+export function house(k: Kit) { building(k, { x0: 9.6, x1: 19.6, z0: 13, z1: 23.4, y: OFF_GROUND, floors: 2, style: { ...HOUSE, roof: { ...HOUSE.roof, over: 0.25 } }, ridge: "z", doors: [["x-", 16], ["z+", 12.6]], windows: [["x-", 20, 1], ["z-", 16.6, 1]], stairs: [{ side: "x+", from: 14.4, toward: "+" }], dress: ["shop", "home"] }); }
 export function quarters(k: Kit) { tents(k, [[-14, 34, 2, "army"], [14, 31, -Math.PI / 2, "army"], [-9.4, 42, 2.4, "bell"], [11, 41.6, -2.4, "bell"]]); stall(k, [-7, 0, 27.6], Math.PI / 2, { tints: [0xc08a2e, 0xf2e8d4], wares: "pots" }); }
 /** Masons are still at it. */
 export function masons(k: Kit) { cart(k, [22, 0, 30], 0.4, "stones"); cart(k, [-22, 0, 42], 1.2, "stones"); for (let i = 0; i < 9; i++) k.box("castle", -19 + (i % 3) * 1.05 + (i > 5 ? 0.5 : 0), i > 5 ? 0.6 : 0, 46 + (i > 5 ? 0.4 : Math.floor(i / 3) * 0.75), 0.98, 0.58, 0.66, { tint: 0xf0e4d4, bevel: 0.05, yaw: k.rand(-0.05, 0.05) }); crates(k, [20, 0, 46], 1.2, 5); }

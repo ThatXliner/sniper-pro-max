@@ -3,8 +3,6 @@ import type { Kit, MapPlan } from "../../kit";
 import { beam, paint, pole, prism, type V3 } from "../../parts/forms";
 import { broadleaf } from "../../parts/green";
 import { clamp, noise, type Land } from "../../parts/ground";
-import { aglow, seen } from "../../parts/hand";
-import { limb } from "../../parts/mesh";
 import { place } from "../../parts/plan";
 import { landing, rail, stairs } from "../../parts/ways";
 import { barrels, campfire, crates, tent } from "../../parts/yard";
@@ -34,12 +32,13 @@ export function pale(k: Kit, a: [number, number], b: [number, number], ramps: [n
 }
 /** The two posts of a gate and what's across the top, `half` wide either side of the middle. `turned` for one that's gone through along x. */
 export function posts(k: Kit, x: number, z: number, half: number, high: number, turned = false) { place(k, { x, y: 0, z, yaw: turned ? Math.PI / 2 : 0 }, () => { for (const s of [-1, 1]) k.box("wood", s * (half + 0.26), -0.3, 0, 0.5, high + 1.1, 0.5, { tint: 0xa88868 }); k.box("wood", 0, high + 0.2, 0, half * 2 + 2, 0.36, 0.34, { tint: 0xa88868 }); }); }
-/** Where they sleep and eat: a fire with logs round it, tents and stores. */
+/** Where they sleep and eat: a fire with logs round it, tents and stores. The flames move, so `src/game/campfire.ts` draws them. */
 export function hearth(k: Kit) {
-  campfire(k, [0.2, 0, 30]);
-  for (const [x, z, r, h, lean] of [[0.2, 30, 0.17, 1.05, 0.05], [0.05, 30.08, 0.12, 0.74, -0.1], [0.36, 30.06, 0.12, 0.82, 0.12], [0.24, 29.85, 0.11, 0.62, -0.04]] as const) seen(k, (g) => aglow(g, () => limb(g, "lampAmber", [[x, 0.04, z], [x + lean * 0.9, h * 0.34, z], [x + lean * 0.2, h * 0.68, z + lean * 0.4], [x + lean, h, z]], (t) => r * (t < 0.3 ? 0.7 + t : (1 - t) * 1.43) + 0.004, 7, { solid: false, cap: true })));
+  campfire(k, [0.2, 0, 30], false); k.lamp([0.2, 0.8, 30], 0xff8a3a, 7, 8); k.cyl("greyRock", 0.2, 0, 30, 0.42, 0.3, 0.07, 9, { solid: false, tint: 0x2a2420 });
   for (const [x, z, y] of [[2.2, 31.2, 2.2], [-1.8, 31.4, -2.4], [0.4, 27.7, 1.5]] as const) k.box("bark", x, -0.05, z, 0.42, 0.42, 1.8, { yaw: y, bevel: 0.1, tint: 0xd8c0a4 });
 }
+/** How far the floors indoors are off the ground, or the grass and mud under them come up through the boards. */
+export const OFF_GROUND = 0.05;
 export function tents(k: Kit, list: readonly (readonly [number, number, number, "army" | "bell"])[]) { for (const [x, z, yaw, kind] of list) tent(k, [x, 0, z], yaw, { kind, tint: kind === "bell" ? 0xe8dcc0 : k.pick(CANVAS), tint2: 0xc08a2e }); }
 export function stores(k: Kit) { crates(k, [7.2, 0, 21.6], 0.3, 5); barrels(k, [-7.4, 0, 22.4], 4, true); for (let i = 0; i < 6; i++) pole(k, paint("bark", 0xd8c0a8), [-7.6 + (i % 3) * 0.42 + (i > 2 ? 0.2 : 0), 0.2 + (i > 2 ? 0.36 : 0), 33.4], [-7.6 + (i % 3) * 0.42 + (i > 2 ? 0.2 : 0), 0.2 + (i > 2 ? 0.36 : 0), 36], 0.2, true, 8); }
 
