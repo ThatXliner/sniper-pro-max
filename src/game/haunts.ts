@@ -18,10 +18,11 @@ export class Haunts {
   private all = new Map<number, Haunt>();
   /** kills each one has had since they last died, as the kill feed tells everybody */ private streaks = new Map<number, number>();
   /** @param patience kills from one spot before anyone acts on it */
-  constructor(private patience: number) {}
+  constructor(private patience: number, private byStreak = true) {}
   /** Someone fell at `victim` to a shot from `from`. A quiet gun gives less away. */
   killed(id: number, from: THREE.Vector3, victim: THREE.Vector3, weight = 1) {
-    this.streaks.set(id, (this.streaks.get(id) ?? 0) + weight); const dir = new THREE.Vector3().subVectors(victim, from).setY(0).normalize(), h = this.all.get(id);
+    if (this.byStreak) this.streaks.set(id, (this.streaks.get(id) ?? 0) + weight);
+    const dir = new THREE.Vector3().subVectors(victim, from).setY(0).normalize(), h = this.all.get(id);
     if (!h || h.at.distanceTo(from) > SPOT) { this.all.set(id, { at: from.clone(), watch: dir, kills: weight, shots: 0, fixes: 1, quiet: 0 }); return; }
     h.kills += weight; h.quiet = 0; h.fixes = Math.min(FIXES, h.fixes + 1); h.at.lerp(from, 0.35); turn(h.watch, dir, 0.4);
   }

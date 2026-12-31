@@ -7,12 +7,13 @@ import type { Bullets } from "./bullets";
 import { choose, drillOf, scoped, type Drill } from "./arsenal";
 import { allows, ruled, strike, type Rules } from "../net/rules";
 import { beckon, haul } from "./wall";
-import { DIFFICULTY, FINAL, NADES, aims, earshot, blastAt, drawTime, fitted, own, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
+import { DIFFICULTY, FINAL, HEAL, NADES, aims, earshot, blastAt, drawTime, fitted, healed, own, holdover, manual, picture, rapid, unscopes, weaponOf, RIFLES, VIEW, type BotSkill, type Held, type Legs, type NadeId, type Rifle } from "./config";
 import { Focus, Past } from "./focus";
 import { AIMED, Recoil, aimed, bracing, kickOf, ledged, scatter, spreadOf, swayOf, swayed, zeroed, type Gait } from "./recoil";
 import { SPRINT, WALK } from "./player";
 import { Feet, Ground, SWAYS, TURN, type Exit, type MoveName, type Order } from "./footwork";
-import { Haunts, type Haunt } from "./haunts";
+import { GRUDGE_TIME, resent, type Grudge } from "./grudge";
+import { Haunts, SPOT, type Haunt } from "./haunts";
 import { aimLob, fly } from "./lob";
 import type { Way } from "./links";
 import { Manner, grip, type Cue, type Deed } from "./manner";
@@ -28,7 +29,7 @@ const NAMES = [
 ];
 
 type Brain =
-  | { do: "travel"; path: Way[]; i: number; post: Post | null; stuck: number; /** the person whose spot this is a way round to */ after?: number; /** running for cover, so nothing slows it down */ bolt?: boolean; /** and in a panic, so nobody it sees stops it */ scared?: boolean; /** going to look where it last saw somebody */ hunt?: THREE.Vector3; /** and flat out, because now is the time */ rush?: boolean; /** waits until then for its smoke to open */ hold?: number; /** nothing it knows of says hurry, so it walks */ walk?: boolean; /** would put smoke down to get across somewhere it could be seen */ screen?: boolean; /** the closest it has come to the next stop on its way, which one that is, and since when */ best?: { i: number; far: number; since: number } }
+  | { do: "travel"; path: Way[]; i: number; post: Post | null; stuck: number; /** the person whose spot this is a way round to */ after?: number; revenge?: Grudge; /** running for cover, so nothing slows it down */ bolt?: boolean; /** and in a panic, so nobody it sees stops it */ scared?: boolean; /** going to look where it last saw somebody */ hunt?: THREE.Vector3; /** and flat out, because now is the time */ rush?: boolean; /** waits until then for its smoke to open */ hold?: number; /** nothing it knows of says hurry, so it walks */ walk?: boolean; /** would put smoke down to get across somewhere it could be seen */ screen?: boolean; /** the closest it has come to the next stop on its way, which one that is, and since when */ best?: { i: number; far: number; since: number } }
   | { do: "duel"; until: number; /** which way it's dodging, and when it turns back */ side: 1 | -1; flip: number; low: boolean; /** stands still until then, between one way and the other */ still?: number }
   | { do: "hide"; post: Post; until: number }
   | { do: "peek"; post: Post; until: number; /** where to lean out to, and whether it crouches there */ at: THREE.Vector3; low: boolean; /** steps out fast */ keen?: boolean; /** how its legs mean to get it there */ how?: Exit }
@@ -71,6 +72,8 @@ export class Bot implements Actor {
   /** what it carries, with the parts on, and how it works it */ held: Held = { id: RIFLES[0]!.id, parts: {}, paint: RIFLES[0]!.paint }; gun: Rifle = RIFLES[0]!; drill: Drill = drillOf(RIFLES[0]!.id); mag = 0; /** seconds until it's loaded again */ reload = 0;
   /** who last hurt it, and from where */ wound: { by: Actor; from: THREE.Vector3; weapon: string } | null = null; /** the last wound it did something about */ felt: Bot["wound"] = null; /** an enemy came into view and it hasn't decided what to do yet */ fresh = false; /** lost sight of someone and means to go after them */ chase = false; /** rounds that came close since it last moved on */ shy = 0; /** a place worth watching for a while */ mind: { at: THREE.Vector3; until: number } | null = null; /** a spot it was shot out of */ burnt: Post | null = null; /** who it saw last */ quarry: number | undefined = undefined; /** where it last saw someone, and until when that matters */ lost: { at: THREE.Vector3; until: number } | null = null; /** it jumped at a shot, and won't again until then */ jumped = -9; /** rounds that have gone past it lately, and when the last did */ rattle = 0; rattled = -9; /** whoever it last made up its mind about, close up, whether to fight or run */ nerved: Actor | null = null; /** seconds of somebody's running feet it has had close behind it lately, and when it last heard them */ dogged = 0; doggedAt = -9; /** whoever it last heard coming after it, and made up its mind about, run or fight */ hunted: Actor | null = null; /** whoever it last saw coming at it with a blade, and made up its mind about */ steeled: Actor | null = null; /** a look round it has yet to start, or is partway through: when it starts, how long it takes, and from where to where */ flick: { at: number; dur: number; from: [number, number] | null; to: [number, number] | null } | null = null; /** smoke it saw or heard go up: whether it means to put rounds into it, and how many it has left to */ fog: { at: THREE.Vector3; until: number; fire: boolean; left: number } | null = null;
   /** holding a frag with the pin out */ cook: { to: THREE.Vector3; who?: number; from: number; until: number } | null = null; /** when it last tried a bait */ baited = -99; /** where somebody stood it. It holds that spot and comes back to it */ home: { at: THREE.Vector3; yaw: number } | null = null;
+  grudge: Grudge | null = null;
+  /** Seconds since taking damage. */ quiet = 0;
   /** legs like yours, the same at every level. A puppet has none: somebody else's move it */ feet: Feet | null = null;
   /** nobody is playing, so it stands in for a person: another bot's rounds hit it as hard as they would you */ stands = false;
   /** what this room does to a gun, and to a hit on whoever's holding it */ ruled: (g: Rifle) => Rifle = (g) => g; strike: (h: Hit) => number = (h) => h.damage; /** told of every hit it takes, for a body that keeps count of its parts */ marked: ((h: Hit) => void) | null = null;
@@ -113,7 +116,7 @@ export class Bot implements Actor {
   }
   hurt(h: Hit) {
     if (!this.alive) return false;
-    const full = h.from.human || this.stands, dealt = this.strike(h) * (full ? 1 : 0.34); this.marked?.(h); this.hp -= dealt; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
+    const full = h.from.human || this.stands, dealt = this.strike(h) * (full ? 1 : 0.34); this.marked?.(h); this.hp -= dealt; if (dealt > 0) this.quiet = 0; this.credit.hurt(this, h.from, dealt, h.weapon); this.flinch = 1; this.wound = { by: h.from, from: h.from.pos.clone(), weapon: h.weapon };
     if (this.hp > 0) return false;
     this.alive = false; this.deaths++; this.hang = 0; if (this.guise) { this.guise.fall(this, h); return true; } const blunt = h.tags?.by === "blunt";
     this.rig.startRagdoll(full ? this.vel.clone().addScaledVector(h.dir, blunt ? 4.2 : h.zone === "head" ? 3.2 : 2.2).add(new THREE.Vector3(0, blunt ? 1.8 : h.zone === "head" ? 1.6 : 0.8, 0)) : this.vel, h.point, h.dir.clone().multiplyScalar(full ? (h.zone === "head" ? 13 : blunt ? 12 : 9) : 3).add(new THREE.Vector3(0, !full ? 0.8 : h.zone === "head" || blunt ? 2.6 : 1.4, 0)));
@@ -239,7 +242,7 @@ export class Squad implements Cast {
   private skills: [BotSkill, BotSkill];
   constructor(private def: MapDef, private world: Collision, private nav: Nav, skill: BotSkill | [BotSkill, BotSkill], private people: () => Person[], private bullets: Bullets, private hooks: SquadHooks, private makeRig: (team: 0 | 1) => Rig, sizes: [number, number], private playing: Playing = "one side", /** levels other than `skill` that a share of them are, as in a lobby of people */ private lobby: readonly { skill: BotSkill; share: number }[] = []) {
     this.skills = Array.isArray(skill) ? skill : [skill, skill];
-    this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(this.skills[0].camp), new Haunts(this.skills[1].camp)]; this.ground = new Ground(world, nav, def, below(def));
+    this.reach = def.wide?.reach ?? 1; this.near = Math.sqrt(this.reach); this.haunts = [new Haunts(this.skills[0].camp, !this.skills[0].spite), new Haunts(this.skills[1].camp, !this.skills[1].spite)]; this.ground = new Ground(world, nav, def, below(def));
     for (let i = 0; i < sizes[1]; i++) this.add(1); for (let i = 0; i < sizes[0]; i++) this.add(0);
   }
   /** Neither side's bots go easy. */
@@ -263,7 +266,17 @@ export class Squad implements Cast {
   /** Stands one here, facing this way. */
   put(team: 0 | 1, at: THREE.Vector3, yaw: number) { const b = this.add(team); b.home = { at: at.clone(), yaw }; this.spawn(b); animate(b, 0, () => {}); return b; }
   /** Makes them all this good from now on. What they'd worked out about anyone is forgotten. */
-  train(skill: BotSkill) { this.skills = [skill, skill]; this.lobby = []; for (const b of this.bots) b.skill = this.deal(b.nerve, b.team); this.haunts[0] = new Haunts(skill.camp); this.haunts[1] = new Haunts(skill.camp); this.duo = [null, null]; for (const b of this.bots) if (b.brain.do === "bait") b.brain = { do: "think" }; }
+  train(skill: BotSkill) {
+    this.skills = [skill, skill]; this.lobby = [];
+    for (const b of this.bots) {
+      b.skill = this.deal(b.nerve, b.team);
+      b.grudge = null;
+      if (b.brain.do === "bait") b.brain = { do: "think" };
+    }
+    this.haunts[0] = new Haunts(skill.camp, !skill.spite);
+    this.haunts[1] = new Haunts(skill.camp, !skill.spite);
+    this.duo = [null, null];
+  }
   /** Makes them this good from their next life, so nobody changes in the middle of a fight. Who they are and what they know stays. */
   season(skill: BotSkill) { this.skills = [skill, skill]; for (const b of this.bots) this.stale.add(b); }
   private stale = new WeakSet<Bot>();
@@ -318,16 +331,16 @@ export class Squad implements Cast {
   }
   private foes(team: 0 | 1): Actor[] { return [...this.people(), ...this.bots].filter((a) => a.alive && a.team !== team); }
   /** Every bot finds its own way: the same trip costs each of them a little differently, block by block, so they don't walk in line. */
-  private ways(b: Bot) {
-    const k = b.id * 7 + b.life, hot = this.hot(b), shy = hot && this.wary(b, hot.heat) ? hot.h : null;
+  private ways(b: Bot, avoid?: Pick<Haunt, "at" | "watch">) {
+    const k = b.id * 7 + b.life, hot = avoid ? null : this.hot(b), shy = avoid ?? (hot && this.wary(b, hot.heat) ? hot.h : null);
     // one that has taken in where the camper is keeps out of its sight on the way, through cover, as far round as that takes
     return (x: number, z: number) => { const s = Math.sin(Math.floor(x / 5) * 12.9 + Math.floor(z / 5) * 78.2 + k) * 43758.5; return (1 + (s - Math.floor(s)) * 0.5) * (shy && this.exposed(shy, x, z) ? 6 : 1); };
   }
   /** Whether this one, this life, acts on a spot that hot. The hotter it gets the more of them do, and the sharper they are the likelier, though never all of them. */
   private wary(b: Bot, heat: number) { const s = Math.sin(b.id * 91.7 + b.life * 13.1) * 43758.5; return s - Math.floor(s) < heat * (0.4 + 0.5 * b.skill.wits); }
-  private sightlines = new WeakMap<Haunt, { at: THREE.Vector3; seen: Map<number, boolean> }>();
+  private sightlines = new WeakMap<Pick<Haunt, "at" | "watch">, { at: THREE.Vector3; seen: Map<number, boolean> }>();
   /** Whether the ground at x, z is in the view from where somebody keeps killing, out the way they've been shooting. Worked out a block at a time and kept. */
-  private exposed(h: Haunt, x: number, z: number) {
+  private exposed(h: Pick<Haunt, "at" | "watch">, x: number, z: number) {
     let m = this.sightlines.get(h); if (!m || m.at.distanceTo(h.at) > 2) this.sightlines.set(h, m = { at: h.at.clone(), seen: new Map() });
     const bx = Math.floor(x / 5), bz = Math.floor(z / 5), key = bx * 4096 + bz, known = m.seen.get(key); if (known !== undefined) return known;
     const cx = bx * 5 + 2.5, cz = bz * 5 + 2.5, dx = cx - h.at.x, dz = cz - h.at.z, L = Math.hypot(dx, dz); let out = false;
@@ -335,19 +348,31 @@ export class Squad implements Cast {
     m.seen.set(key, out); return out;
   }
   /** A way round to someone's spot that keeps out of the direction they've been shooting. */
-  private flank(b: Bot, { h, id }: { h: Haunt; id: number }) {
-    const own = this.ways(b), path = this.way(b, h.at, (x, z) => own(x, z) * (this.exposed(h, x, z) ? 5 : 1));
+  private flank(b: Bot, h: Pick<Haunt, "at" | "watch">, id: number, revenge?: Grudge) {
+    // Share the cached sightlines when the team also knows the same perch.
+    const shared = revenge && this.haunts[b.team].of(id), danger = shared && shared.at.distanceTo(h.at) < 3 ? shared : h;
+    const own = this.ways(b, revenge ? danger : undefined);
+    const path = this.way(b, h.at, revenge
+      ? (x, z) => own(x, z) * (revenge.fell.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 < 49) ? 3 : 1)
+      : (x, z) => own(x, z) * (this.exposed(h, x, z) ? 5 : 1));
     if (!path?.length || path.at(-1)!.distanceTo(h.at) > 6) return false;
-    b.brain = { do: "travel", path, i: 0, post: null, stuck: 0, after: id }; this.rallied[b.team] = this.now; return true;
+    b.brain = { do: "travel", path, i: 0, post: null, stuck: 0, after: id, revenge, screen: !!revenge }; this.rallied[b.team] = this.now; return true;
   }
 
   private plan(b: Bot) {
     this.release(b);
     if (b.home) { const path = b.home.at.distanceTo(b.pos) < 1 ? null : this.way(b, b.home.at, this.ways(b)); b.brain = path?.length ? { do: "travel", path, i: 0, post: null, stuck: 0 } : { do: "stand" }; return; }
+    const g = b.grudge, ready = this.now - this.rallied[b.team]! > b.skill.rally, hot = this.hot(b), mates = this.bots.filter((o) => o !== b && o.alive && o.team === b.team);
+    const flankers = ready && (g?.goes || hot) ? mates.filter((o) => o.brain.do === "travel" && o.brain.after !== undefined).length : 0;
+    if (ready && g?.goes && !b.seen && this.free(b) && flankers < b.skill.push && g.at.distanceTo(b.pos) < 80 * this.reach) {
+      g.goes = false;
+      this.flank(b, g, g.killer.id, g);
+      return;
+    }
     // it plans on what its side knows. Nobody has word of the enemy, and it plays the map: down a lane, or a spot that holds its half
-    const who = this.focus(b), foe = !!who && who.team !== b.team, known = !who ? null : foe ? this.intel(b.team, who.id) : { at: who.pos, t: this.now }, pp = known?.at, side = b.team === 1 ? -1 : 1, urgent = foe && !!who?.alive && !!known && this.now - known.t > 2.5, fresh = foe && !!known && this.now - known.t < 5, walk = !urgent && Math.random() >= (fresh ? b.skill.hurry + (1 - b.skill.hurry) * 0.3 : b.skill.hurry), screen = Math.random() < b.skill.smokes, sniper = b.drill.charge > 0, hot = this.hot(b), mates = this.bots.filter((o) => o !== b && o.alive && o.team === b.team);
+    const who = this.focus(b), foe = !!who && who.team !== b.team, known = !who ? null : foe ? this.intel(b.team, who.id) : { at: who.pos, t: this.now }, pp = known?.at, side = b.team === 1 ? -1 : 1, urgent = foe && !!who?.alive && !!known && this.now - known.t > 2.5, fresh = foe && !!known && this.now - known.t < 5, walk = !urgent && Math.random() >= (fresh ? b.skill.hurry + (1 - b.skill.hurry) * 0.3 : b.skill.hurry), screen = Math.random() < b.skill.smokes, sniper = b.drill.charge > 0;
     // one at a time, a few seconds apart: a camper gets a steady trickle, never the whole side at once. Whatever it carries, a scope included
-    if (hot && this.now - this.rallied[b.team]! > b.skill.rally && mates.filter((o) => o.brain.do === "travel" && o.brain.after !== undefined).length < Math.ceil(hot.heat * b.skill.push) && this.flank(b, hot)) return;
+    if (hot && ready && flankers < Math.ceil(hot.heat * b.skill.push) && this.flank(b, hot.h, hot.id)) return;
     const watching = hot ? mates.filter((o) => "post" in o.brain && o.brain.post && o.mind?.at === hot.h.at).length < 1 + Math.round(hot.heat * b.skill.push) : false;
     if (Math.random() < (!pp ? 0.5 : foe ? 0.22 : 0.3) && !urgent && !watching) {
       const lane = this.def.lanes[Math.floor(Math.random() * this.def.lanes.length)]!, fwd = b.team === 1 ? [...lane].reverse() : lane;
@@ -385,12 +410,20 @@ export class Squad implements Cast {
         if (since > (b.team === 1 || this.even ? 2.4 : 3.2)) this.spawn(b);
         continue;
       }
+      if (b.skill.shoots && !b.home && b.hp < 100 && (b.quiet += dt) > HEAL.after) b.hp = healed(b.hp, dt, b.quiet);
       this.look(b, dt); this.wake(b); this.act(b, dt); this.shoot(b, dt); animate(b, dt, this.hooks.step, this.world);
     }
   }
   /** Forgets whoever died, and lets a pair split up once it's over. */
   private keep() {
-    for (const a of [...this.people(), ...this.bots]) if (!a.alive) for (const t of [0, 1] as const) { this.sights[t].delete(a.id); this.haunts[t].died(a.id); }
+    const actors: Actor[] = [...this.people(), ...this.bots];
+    for (const a of actors) if (!a.alive) for (const t of [0, 1] as const) { this.sights[t].delete(a.id); this.haunts[t].died(a.id); }
+    for (const b of this.bots) {
+      const g = b.grudge;
+      if (!g) continue;
+      const sight = this.sights[b.team].get(g.killer.id);
+      if (!g.killer.alive || !actors.includes(g.killer) || this.now - g.t >= GRUDGE_TIME || (sight?.seen && sight.t > g.t && sight.at.distanceTo(g.at) > SPOT)) b.grudge = null;
+    }
     this.duo.forEach((d, i) => { if (d && (this.now > d.until || !d.pin.alive || !d.move.alive || !(d.move.seen || (d.move.brain.do === "travel" && d.move.brain.rush)))) this.duo[i] = null; });
   }
   /** Somebody sprinting close by is loud, and the longer they keep at it the surer it is to hear them. Whoever notices turns to about where it came from, unless they are coming after it: then it most often runs for cover first, and the more fight it has the likelier it turns to fight instead. */
@@ -416,7 +449,11 @@ export class Squad implements Cast {
   }
   /** A bot went down. Its side learns where from, and whoever is nearest looks that way. */
   private mourn(b: Bot) {
-    const s = b.wound; if (!s || Object.values(NADES).some((n) => n.name === s.weapon)) return;
+    const s = b.wound; if (!s || s.by.team === b.team || Object.values(NADES).some((n) => n.name === s.weapon)) return;
+    if (!b.home && b.skill.spite && (b.team === 1 || this.even) && this.rival(s.by)) {
+      const spite = b.skill.spite * (0.8 + 0.2 * b.skill.fight);
+      b.grudge = resent(b.grudge, s.by, s.from, b.pos, this.now, spite, Math.random());
+    }
     if (this.rival(s.by)) this.haunts[b.team].killed(s.by.id, s.from, b.pos, s.by.human && (s.by as Person).notice > 0.3 ? 0.6 : 1); else if (this.craft(b)) this.haunts[b.team].killed(s.by.id, s.from, b.pos);
     for (const o of this.bots) if (o !== b && o.alive && o.team === b.team && !o.target && this.sawDrop(o, b, s.from)) this.startle(o, s.from);
     // it saw where that came from as it went down, as you would, and says so
@@ -544,8 +581,8 @@ export class Squad implements Cast {
   /** On its way somewhere, it's about to cross ground that somebody its side saw lately can see, so smoke goes down first. */
   private dash(b: Bot) {
     const br = b.brain; if (br.do !== "travel" || !br.screen || br.bolt || br.hold) return false;
-    const hot = this.hot(b), seen = [...this.sights[b.team].values()].filter((s) => this.now - s.t <= 8).map((s) => ({ at: s.at, watch: null as THREE.Vector3 | null }));
-    for (const s of hot ? [...seen, { at: hot.h.at, watch: hot.h.watch }] : seen) {
+    const hot = br.revenge ?? this.hot(b)?.h, seen = [...this.sights[b.team].values()].filter((s) => this.now - s.t <= 8).map((s) => ({ at: s.at, watch: null as THREE.Vector3 | null }));
+    for (const s of hot ? [...seen, hot] : seen) {
       const watch = s.watch ?? new THREE.Vector3().subVectors(b.pos, s.at).setY(0).normalize(), p = crossing(this.world, b.pos, br.path.slice(br.i), { at: s.at, watch }, this.reach); if (!p) continue;
       if (this.hooks.smoked(s.at.clone().setY(s.at.y + 1.5), p.clone().setY(p.y + 1.2))) continue;
       for (const near of [4, 6, 9]) { const to = p.clone().lerp(s.at, Math.min(0.5, near / p.distanceTo(s.at))), D = to.distanceTo(b.pos); if (D > 4 && D < 28 && this.lob(b, { kind: "smoke", to })) { br.hold = this.now + 2.5; br.screen = false; return true; } }
@@ -589,7 +626,7 @@ export class Squad implements Cast {
   private flush(b: Bot): Throw | null {
     // people before bots
     for (const { id } of this.foes(b.team)) {
-      const s = this.sights[b.team].get(id); if (!s) continue; const age = this.now - s.t, L = s.at.distanceTo(b.pos); if (age < 0.6 || age > 5 || L < 9 || L > 32) continue;
+      const s = this.sights[b.team].get(id); if (!s?.seen) continue; const age = this.now - s.t, L = s.at.distanceTo(b.pos); if (age < 0.6 || age > 5 || L < 9 || L > 32) continue;
       const t: Throw = { kind: "frag", who: id, to: s.at.clone().addScaledVector(s.going, 0.3).add(new THREE.Vector3(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(1.6)) };
       if (this.sole(b.team, t) && !this.bots.some((o) => o.alive && o.team === b.team && o.pos.distanceTo(t.to) < 7)) return t;
     } return null;
@@ -657,7 +694,7 @@ export class Squad implements Cast {
       if (t && (t !== b.target || b.react > 0) && t.pos.distanceTo(b.pos) < UPON) this.panic(b, t, t.pos);
       if (t && !(b.brain.do === "travel" && b.brain.scared) && this.charging(b, t)) this.brace(b, t);
       // a glance this soon is as fast as anybody reacts, and coming back into view starts it again
-      if (t && (t !== b.target || this.now - b.lastSeen > 0.25)) b.since = this.now;
+      if (t && (t !== b.target || this.now - b.lastSeen > 0.25)) { b.since = this.now; b.burst = 0; }
       if (t && t !== b.target) { b.react = b.skill.react * b.pace + Math.random() * Math.min(0.35, b.skill.react * 1.3) + (t.human ? (t as Person).notice : 0); b.focus.reset(this.wide(b)); b.fresh = true; b.chase = false;
         if (!b.flick) this.flickTo(b, t.pos, this.beat(b));
         // already looking down the right line with the gun up, so it's quicker
@@ -666,9 +703,9 @@ export class Squad implements Cast {
       }
       const c = b.skill.craft; if (t) {
         const seat = t.human ? (t as Person).decoy : null;
-        this.sights[b.team].set(t.id, { at: (seat?.pos ?? t.pos).clone(), going: seat ? new THREE.Vector3() : t.vel.clone().setY(0), t: this.now }); if (!t.human && c) this.haunts[b.team].sign(t.id, t.pos);
+        this.sights[b.team].set(t.id, { at: (seat?.pos ?? t.pos).clone(), going: seat ? new THREE.Vector3() : t.vel.clone().setY(0), t: this.now, seen: true }); if (!t.human && c) this.haunts[b.team].sign(t.id, t.pos);
       }
-      const met = t !== b.target; b.seen = !!t; if (t) { b.target = t; b.quarry = t.id; b.lastSeen = this.now; b.lost = { at: (t.human && (t as Person).decoy?.pos || t.pos).clone(), until: this.now + 10 }; if (this.rival(t) && !(t as Person).decoy) this.haunts[b.team].sign(t.id, t.pos); if (met && this.rival(t) && c?.pairs) this.say(() => { if (b.alive && b.target === t && b.lost) this.pair(b, t); }); } else if (this.now - b.lastSeen > (this.pins(b) ? 3 : 1.2)) { if (b.target && this.rival(b.target) && b.target.alive && b.drill.charge === 0 && Math.random() < b.skill.fight) b.chase = true; b.target = null; }
+      const met = t !== b.target; b.seen = !!t; if (t) { b.target = t; b.quarry = t.id; b.lastSeen = this.now; b.lost = { at: (t.human && (t as Person).decoy?.pos || t.pos).clone(), until: this.now + 10 }; if (this.rival(t) && !(t as Person).decoy) this.haunts[b.team].sign(t.id, t.pos); if (met && this.rival(t) && c?.pairs) this.say(() => { if (b.alive && b.seen && b.target === t && b.lost) this.pair(b, t); }); } else if (this.now - b.lastSeen > (this.pins(b) ? 3 : 1.2)) { if (b.target && this.rival(b.target) && b.target.alive && b.drill.charge === 0 && Math.random() < b.skill.fight) b.chase = true; b.target = null; }
     }
   }
   /** How fast, as a share a second, `b` picks out `a` somewhere in view. A runner, a gun going off or somebody close stands out; somebody still and low far off hardly does, and at the `edge` of its eye only movement shows at all. */
@@ -739,6 +776,8 @@ export class Squad implements Cast {
   private out(b: Bot, post: Post, keen = false) {
     // sometimes a quick look, sometimes a long one, not always as far out or as tall
     const br = b.brain = { do: "peek" as const, post, until: this.now + (Math.random() < b.skill.wits * 0.3 ? 0.9 : 1.5 + Math.random() * 1.5) * b.skill.peek + b.drill.charge * 0.6, at: new THREE.Vector3(...post.cover).lerp(this.d.set(...post.peek), 0.8 + Math.random() * 0.2), low: !!post.crouch || Math.random() < b.skill.wits * 0.25, keen };
+    // A marksman watching a known perch sticks with the angle until there is a reason to duck.
+    if (b.skill.spite && b.drill.charge > 0 && b.mind && b.mind.until - this.now > 5 && this.hot(b)?.h.at === b.mind.at) br.until = Math.max(br.until, this.now + 4);
     if (keen) { br.at.set(...post.peek); br.until = Math.max(br.until, this.now + 1.6); } const how = b.feet!.exit(br.at, keen, keen ? 0.85 : b.skill.craft?.leap ?? 0); b.brain = { ...br, how }; if (how) b.brain.low = false;
   }
   /** Shows a shoulder to somebody who was watching a moment ago. Not twice in a row, or nobody would fall for it. */
@@ -748,14 +787,14 @@ export class Squad implements Cast {
   }
   private act(b: Bot, dt: number) {
     if (b.chase && !b.home && !b.target && b.brain.do !== "think" && b.brain.do !== "bait" && b.reload <= 0 && this.pathBudget > 0 && !(b.brain.do === "travel" && b.brain.bolt)) this.hunt(b);
-    const br = b.brain, after = br.do === "travel" && br.after !== undefined ? this.haunts[b.team].of(br.after) : undefined, want = new THREE.Vector3(); let go = false, run = false, low = false;
+    const br = b.brain, after = br.do === "travel" && br.after !== undefined ? br.revenge ?? this.haunts[b.team].of(br.after) : undefined, want = new THREE.Vector3(); let go = false, run = false, low = false;
     if (br.do === "bait") {
       const g = br.taken || this.now > br.back ? this.d.set(...br.post.cover) : br.at; go = want.subVectors(g, b.pos).setY(0).length() > 0.12;
       if (this.now > br.until) { if (br.taken) this.out(b, br.post, true); else b.brain = { do: "hide", post: br.post, until: this.now + 0.2 + Math.random() * 0.6 }; }
     }
     else if (br.do === "think") { if (this.pathBudget-- > 0) this.plan(b); }
     else if (br.do === "stand") { if (b.home!.at.distanceTo(b.pos) > 1.5) b.brain = { do: "think" }; }
-    else if (br.do === "travel" && br.after !== undefined && (!after || this.swept(b, after, br.after))) b.brain = { do: "think" };
+    else if (br.do === "travel" && br.after !== undefined && (!after || (br.revenge && b.grudge !== br.revenge) || this.swept(b, after, br.after, !br.revenge))) b.brain = { do: "think" };
     else if (br.do === "travel" && br.hunt && !b.seen && br.hunt.distanceTo(b.pos) < 6 && this.world.clear(b.rig.j.head, this.h.set(br.hunt.x, br.hunt.y + 1.2, br.hunt.z), -1, b.team)) { b.lost = null; b.brain = { do: "think" }; }
     else if (br.do === "duel") {
       const t = b.target; if (!t || !b.seen || b.reload > 0 || this.now > br.until) { if (!t || !b.lost || !this.bolt(b, b.lost.at)) b.brain = { do: "think" }; }
@@ -771,7 +810,7 @@ export class Squad implements Cast {
       else {
         const L = want.subVectors(p, b.pos).setY(0).length(); go = true;
         // the gun comes up for a fight, and for the last few metres to where it last saw somebody
-        run = !!br.scared || !br.walk && !(b.seen && b.reload <= 0 && (b.react <= 0 || /* somebody right there stops it short, before it has decided anything */ b.target!.pos.distanceTo(b.pos) < STOMP)) && !(br.hunt && !br.rush && br.hunt.distanceTo(b.pos) < 12);
+        run = !!br.scared || !br.walk && !(b.seen && b.reload <= 0 && (b.react <= 0 || /* somebody right there stops it short, before it has decided anything */ b.target!.pos.distanceTo(b.pos) < STOMP)) && !(br.hunt && !br.rush && br.hunt.distanceTo(b.pos) < 12) && !(br.revenge && br.revenge.at.distanceTo(b.pos) < 15);
         if (br.hold && this.now < br.hold) { go = false; low = true; }
         // a sitting duck stops where it is when it sees you
         const duck = !b.skill.shoots && b.seen && !!b.target && this.rival(b.target); if (duck) go = false;
@@ -806,14 +845,21 @@ export class Squad implements Cast {
   }
 
   /** Close enough to see the spot for itself. If nobody's there, word gets round. */
-  private swept(b: Bot, h: Haunt, id: number) { if (b.seen || h.at.distanceTo(b.pos) > 7 || !this.world.clear(b.rig.j.head, this.h.set(h.at.x, h.at.y + 1.2, h.at.z), -1, b.team)) return false; this.haunts[b.team].forget(id); return true; }
+  private swept(b: Bot, h: Pick<Haunt, "at">, id: number, share: boolean) {
+    if (b.seen || h.at.distanceTo(b.pos) > 7) return false;
+    const eye = b.rig.j.head, at = this.h.set(h.at.x, h.at.y + 1.2, h.at.z);
+    if (!share && Math.abs(turn(Math.atan2(eye.x - at.x, eye.z - at.z) - b.yaw)) > FOVEA) return false;
+    if (!this.world.clear(eye, at, -1, b.team) || this.hooks.smoked(eye, at)) return false;
+    if (share) this.haunts[b.team].forget(id);
+    return true;
+  }
 
   private shoot(b: Bot, dt: number) {
     const t = b.target, sk = b.skill, sp = Math.hypot(b.vel.x, b.vel.z), up = b.aim; let ty: number, tp = 0, far = 0, on = false, fog: Bot["fog"] = null; b.react -= dt; b.nextShot -= dt; b.cool -= dt; b.draw -= dt; b.kick.cool(dt); b.kick.settle(dt);
     const { gun, drill } = b, marks = drill.charge > 0, pins = this.pins(b), busy = !!b.cook || (!!b.feet && b.feet.heading !== null) || b.brain.do === "bait";
     if (b.reload > 0) { b.reload -= dt; if (b.reload <= 0) b.mag = gun.mag; } else if (b.mag <= 0 || (!t && b.mag < gun.mag * 0.4 && this.now - b.lastSeen > 2)) { b.reload = gun.reload; b.burst = 0; if (this.unmanned) this.reloading(b); }
     if (t && (b.seen || this.now - b.lastSeen < (pins ? 2.5 : 0.8))) {
-      const decoy = t.human ? (t as Person).decoy : null, eye = b.rig.j.head, going = this.u.set(0, 0, 0);
+      const decoy = b.seen && t.human ? (t as Person).decoy : null, eye = b.rig.j.head, going = this.u.set(0, 0, 0);
       const c = decoy ? this.h.copy(decoy.pos).setY(decoy.pos.y + 1.2) : b.seen ? /* where they were a reaction ago, and which way they were going, but never from before it caught sight of them: it can't aim at what it didn't see */ this.past.get(t)?.when(Math.max(this.now - sk.lag, b.since),this.h, going) ?? t.chest(this.h) : b.lost ? /* out of sight: the corner they went behind, not where they are now */ this.h.copy(b.lost.at).setY(b.lost.at.y + 1.2) : null;
       // it follows somebody moving steadily as you would, and only a change of direction catches it out. With nothing it saw to go on it holds its view
       if (!c) { ty = b.yaw; tp = b.pitch; } else {
@@ -822,11 +868,16 @@ export class Squad implements Cast {
       }
       b.aim += ((b.reload > 0 ? 0.3 : 1) - b.aim) * (1 - Math.exp(-10 * dt));
     } else {
-      const m = b.mind && this.now < b.mind.until ? b.mind.at : null, last = m ?? (b.lost && this.now < b.lost.until ? b.lost.at : null) ?? this.hot(b)?.h.at;
-      const wary = sk.fight && last && (b.brain.do === "peek" || b.brain.do === "hide" || (b.brain.do === "travel" && b.brain.hunt && last.distanceTo(b.pos) < 14));
+      const br = b.brain, goal = br.do === "travel" ? br.revenge?.at : undefined, closing = goal && goal.distanceTo(b.pos) < 17 ? goal : null;
+      const m = b.mind && this.now < b.mind.until ? b.mind.at : null, last = m ?? closing ?? (b.lost && this.now < b.lost.until ? b.lost.at : null) ?? this.hot(b)?.h.at;
+      const wary = last && (last === closing || sk.fight && (br.do === "peek" || br.do === "hide" || (br.do === "travel" && br.hunt && last.distanceTo(b.pos) < 14)));
       b.focus.shake(1); ty = wary ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : m && (sp < 3.5 || b.mind!.until - this.now < 3) ? Math.atan2(-(m.x - b.pos.x), -(m.z - b.pos.z)) : sp > 0.8 ? Math.atan2(-b.vel.x, -b.vel.z) + (b.brain.do === "travel" && b.brain.walk ? /* a stroll is for looking about */ Math.sin(this.now * 0.9 + b.id) * 0.6 : 0)
         // it never knows where you really are: it watches the last place it has word of, or sweeps the far end of the map
         : last ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : (b.home?.yaw ?? (b.team === 1 ? Math.PI : 0)) + Math.sin(this.now * 0.6 + b.id) * 0.8;
+      if (wary && last) {
+        const eye = b.rig.j.head;
+        tp = Math.atan2(last.y + 1.2 - eye.y, Math.hypot(last.x - eye.x, last.z - eye.z));
+      }
       b.aim += ((b.reload > 0 ? 0 : b.brain.do === "peek" || m || wary ? 0.85 : 0) - b.aim) * (1 - Math.exp(-6 * dt));
       // a fresh cloud it means to shoot into gets its sight and its rounds, which go as wide as its aim does
       if (b.fog && this.now < b.fog.until && b.fog.fire && b.fog.left > 0 && b.reload <= 0) { fog = b.fog; const v = this.d.copy(fog.at).setY(fog.at.y + 1.2).sub(b.rig.j.head); far = v.length(); ty = Math.atan2(-v.x, -v.z); tp = Math.atan2(v.y, Math.hypot(v.x, v.z)); on = true; b.aim = Math.max(b.aim, 0.9); }

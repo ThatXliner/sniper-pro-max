@@ -3,7 +3,7 @@ import type { Collision } from "../engine/world";
 import type { Haunt } from "./haunts";
 
 /** Where one side last had its eyes or ears on somebody, and which way they were going. */
-export interface Sight { at: THREE.Vector3; going: THREE.Vector3; t: number }
+export interface Sight { at: THREE.Vector3; going: THREE.Vector3; t: number; seen?: boolean }
 const tall = (p: THREE.Vector3, y: number) => new THREE.Vector3(p.x, p.y + y, p.z), EYE = 1.62;
 
 /** How far out of cover to lean so somebody at `foe` sees a shoulder and no more. Null when there's no such place. */

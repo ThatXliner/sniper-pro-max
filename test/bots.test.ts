@@ -44,6 +44,13 @@ describe("what they remember of your spot", () => {
   test("it cools off once nobody hears from you", () => { const h = farm(6), was = h.heat(ME); wait(h, 15); expect(h.heat(ME)).toBe(was); wait(h, 15); expect(h.heat(ME)).toBeLessThan(was); wait(h, 90); expect(h.of(ME)).toBeUndefined(); });
   test("shots heard from the spot keep it fresh", () => { const h = farm(6); for (let i = 0; i < 10; i++) { wait(h, 5); h.sign(ME, v(2, 0, 1)); } expect(h.heat(ME)).toBe(farm(6).heat(ME)); });
   test("being noticed somewhere else ends it; killing from somewhere else moves it there, streak and all", () => { const a = farm(9), b = farm(9), there = v(0, 0, SPOT + 5); a.sign(ME, v(SPOT + 1, 0, 0)); expect(a.heat(ME)).toBe(0); b.killed(ME, there, victim); expect(b.of(ME)!.at.distanceTo(there)).toBe(0); expect(b.of(ME)!.kills).toBe(1); expect(b.heat(ME)).toBe(farm(10).heat(ME)); });
+  test("with personal revenge, several kills from different spots don't make one spot hot", () => {
+    const h = new Haunts(2, false);
+    for (let i = 0; i < 6; i++) h.killed(ME, v(i * (SPOT + 1), 0, 0), victim);
+    expect(h.heat(ME)).toBe(0);
+    h.killed(ME, v(5 * (SPOT + 1), 0, 0), victim);
+    expect(h.heat(ME)).toBeGreaterThan(0);
+  });
   test("a shot heard from far off, a few metres out, is still you on the spot", () => { const h = farm(6), was = h.heat(ME); h.sign(ME, v(SPOT + 4, 0, 0), 6); expect(h.heat(ME)).toBe(was); });
   test("dying ends your streak, but they remember the spot in case you come back to it", () => { const h = new Haunts(4); for (let i = 0; i < 3; i++) h.killed(ME, nest, victim); for (let i = 0; i < 6; i++) h.killed(ME, v(200, 0, 0), victim); h.died(ME); expect(h.of(ME)!.kills).toBe(6); const back = new Haunts(4); for (let i = 0; i < 6; i++) back.killed(ME, nest, victim); back.died(ME); expect(back.heat(ME)).toBe(farm(6).heat(ME)); });
   test("every shot more heard from the spot makes them surer of it, and surer where", () => {
@@ -152,6 +159,27 @@ function match(difficulty: Difficulty, at: THREE.Vector3, map = MAPS[0]!, sizes:
 }
 const nest = v(...MAPS[0]!.lanes[0]![1]!);
 describe("a camper's spot", () => {
+  test("only the victim goes back after one death, until there's word the camper moved", () => {
+    const skill = { ...DIFFICULTY.normal, spite: 1, fight: 1, mixed: undefined };
+    const m = match("normal", nest, MAPS[0], [0, 4], skill);
+    m.there.seen = false;
+    m.run(3);
+    const [victim, ...mates] = m.squad.enemies;
+    m.kill(victim!);
+    const there = nest.clone().add(v(25, 0, 0));
+    m.me.pos.copy(there);
+    expect(m.run(6, () => m.coming().includes(victim!))).toBe(true);
+    const br = victim!.brain;
+    expect(br.do).toBe("travel");
+    if (br.do !== "travel") return;
+    expect(br.revenge?.at.toArray()).toEqual(nest.toArray());
+    expect(br.path.at(-1)!.distanceTo(nest)).toBeLessThan(6);
+    expect(mates.every((b) => !b.grudge && !m.coming().includes(b))).toBe(true);
+    m.squad["sights"][1].set(ME, { at: there, going: v(0, 0, 0), t: m.clock.t, seen: true });
+    m.run(1 / 40);
+    expect(victim!.grudge).toBeNull();
+    expect(m.coming()).toHaveLength(0);
+  });
   for (const d of ["chill", "normal", "sharp"] as const) test(`${d}: they come round to it, but only ${DIFFICULTY[d].push} at a time`, () => seeded(1, () => {
     // seeded, and over eight matches. Now and then all of them are trading shots with you from their posts the whole time, and nobody leaves to come round: one match in about seventy
     let came = 0; for (let k = 0; k < 8; k++) {
@@ -166,6 +194,20 @@ describe("a camper's spot", () => {
   test("dying ends the streak, but they still know the spot until it goes quiet", () => { const m = match("sharp", nest); m.run(3); m.farm(9); m.me.alive = false; m.run(0.1); expect(m.squad.haunts[1].of(ME)).toBeDefined(); expect(until(m, 120, () => !m.squad.haunts[1].of(ME))).toBe(true); });
   test("someone killed by a grenade doesn't know where it came from", () => { const m = match("normal", nest); m.run(3); for (let i = 0; i < 8; i++) { m.run(0.6); m.squad.bots.find((x) => x.alive)?.hurt({ zone: "torso", point: nest, dir: v(0, 1, 0), damage: 999, from: m.me, weapon: NADES.frag.name, distance: 9, tags: null! }); } expect(m.squad.haunts[1].of(ME)).toBeUndefined(); });
   test("braindead bots only ever throw smoke", () => { const m = match("braindead", nest); m.run(3); m.farm(12); m.run(60, () => m.squad.haunts[1].sign(ME, nest)); expect(m.thrown.every((k) => k === "smoke")).toBe(true); });
+});
+test("a roaming bot recovers on the player's heal schedule, starting over after another hit", () => {
+  const m = match("normal", away, MAPS[0], [0, 1]);
+  m.there.seen = false;
+  m.run(1);
+  const b = m.squad.enemies[0]!, hit = () => b.hurt({ zone: "torso", point: b.pos, dir: v(0, 0, -1), damage: 20, from: m.me, weapon: "Intervention", distance: 30, tags: null! });
+  hit(); m.run(4);
+  expect(b.hp).toBe(80);
+  hit(); m.run(4);
+  expect(b.hp).toBe(60);
+  m.run(2);
+  expect(b.hp).toBeGreaterThan(60);
+  m.run(10);
+  expect(b.hp).toBe(100);
 });
 test("a bot that loses you watches where you were, not where you are", () => {
   const m = match("sharp", nest, MAPS[0], [0, 4]); let looked = 0, right = 0, cheated = 0; const off = (b: Bot, p: THREE.Vector3) => { const a = Math.atan2(-(p.x - b.pos.x), -(p.z - b.pos.z)) - b.yaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
@@ -263,15 +305,25 @@ test("chill bots take their scoped shots standing still", () => {
   let shots = 0, ran = 0; for (let i = 1; i <= 6; i++) { const r = seeded(i, () => moving("chill")); shots += r.shots; ran += r.ran; } expect(shots).toBeGreaterThan(300); expect(ran / shots).toBeLessThan(0.01);
 });
 test("a calm bot strafes to its own beat, and a sweaty one breaks it", () => {
-  // seeded, so the result is the same every run, and a match that has no bot calm and dueling long enough to measure is followed by another
-  seeded(1, () => {
-    // how far each bot's gaps between turns wander from its own average: 0 is a metronome
-    const once = (d: Difficulty, calm: (b: Bot) => boolean) => { const m = match(d, nest), gaps = new Map<Bot, number[]>(), last = new Map<Bot, number>(); m.run(75, () => { for (const b of m.squad.bots) { const br = b.brain; if (!b.alive || br.do !== "duel" || !calm(b)) { last.delete(b); continue; } const was = last.get(b); if (was !== undefined && br.flip !== was) { const g = gaps.get(b) ?? []; g.push(br.flip - m.clock.t); gaps.set(b, g); } last.set(b, br.flip); } if (Math.random() < 0.02) { const b = m.squad.bots.find((x) => x.alive); if (b) m.kill(b); } });
-      const all = [...gaps.values()].filter((g) => g.length >= 2).flatMap((g) => { const mean = g.reduce((a, x) => a + x, 0) / g.length; return g.map((x) => Math.abs(x / mean - 1)); }); return all.length ? Math.max(...all) : null; };
-    const wander = (d: Difficulty, calm: (b: Bot) => boolean) => { for (let i = 0; i < 6; i++) { const r = once(d, calm); if (r !== null) return r; } return null; };
-    const calm = wander("normal", (b) => b.skill.fight < 0.8), sweaty = wander("sweaty", () => true);
-    expect(calm).not.toBeNull(); expect(calm!).toBeLessThan(0.1); expect(sweaty).not.toBeNull(); expect(sweaty!).toBeGreaterThan(0.15);
+  const wander = (d: Difficulty, fight: number) => seeded(1, () => {
+    const m = match(d, nest, MAPS[0], [0, 0]);
+    const b = m.squad.put(1, nest.clone().add(v(0, 0, 10)), 0);
+    b.skill = { ...b.skill, fight };
+    b.target = m.me;
+    b.seen = true;
+    const duel = { do: "duel" as const, until: 30, side: 1 as 1 | -1, flip: 0, low: false };
+    b.brain = duel;
+    const gaps: number[] = [];
+    for (let i = 0; i < 12; i++) {
+      m.squad["now"] = duel.flip + 1 / 40;
+      m.squad["act"](b, 1 / 40);
+      gaps.push(duel.flip - m.squad["now"]);
+    }
+    const mean = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+    return Math.max(...gaps.map((gap) => Math.abs(gap / mean - 1)));
   });
+  expect(wander("normal", 0.5)).toBeLessThan(0.1);
+  expect(wander("sweaty", DIFFICULTY.sweaty.fight)).toBeGreaterThan(0.15);
 });
 test("normal and sharp go easier on you until the cap, and a level never catches the one above it", () => {
   const { normal, sharp, sweaty } = DIFFICULTY, top = (s: BotSkill) => seasoned(s, GROWN);
@@ -363,8 +415,11 @@ describe("playing clever", () => {
     // thrown by hand at you, so only the throw itself is under test
     // most go the moment the pin is out and burn the whole fuse after the throw; the rest are held, to land late. How long each lies once down hangs on how far it flew too, and that split sat right on the old 2.2 s mark
     const FUSE_WHOLE = NADES.frag.fuse - 0.1;
-    const m = match("normal", nest), down = new Map<number, number>(); m.run(2); const b = m.squad.bots.find((x) => x.alive && x.team === 1)!, lob = (m.squad as unknown as { lob(b: Bot, t: { kind: NadeId; to: THREE.Vector3 }): boolean }).lob.bind(m.squad);
-    for (let i = 0; i < 60; i++) { b.pos.copy(nest).add(v(0, 0, -16)); lob(b, { kind: "frag", to: nest.clone() }); m.run(5, () => { for (const g of m.nades) if (!down.has(g.n) && g.p.distanceTo(g.lands) < 0.6) down.set(g.n, m.clock.t); }); }
+    const m = match("normal", nest, MAPS[0], [0, 0]), down = new Map<number, number>();
+    const at = placesToThrow().reduce((a, p) => Math.abs(flat(p, nest) - 16) < Math.abs(flat(a, nest) - 16) ? p : a);
+    const b = m.squad.put(1, at, Math.atan2(at.x - nest.x, at.z - nest.z));
+    const lob = m.squad["lob"].bind(m.squad);
+    for (let i = 0; i < 160; i++) { lob(b, { kind: "frag", to: nest.clone() }); m.run(5, () => { for (const g of m.nades) if (!down.has(g.n) && g.p.distanceTo(g.lands) < 0.6) down.set(g.n, m.clock.t); }); }
     const frags = m.nades.filter((g) => g.kind === "frag" && g.b === b && g.gone !== undefined && down.has(g.n)), lie = frags.map((g) => g.gone! - down.get(g.n)!), wide = frags.filter((g) => flat(g.lands, nest) > 3.5).length;
     expect(frags.length).toBeGreaterThan(30); expect(Math.min(...lie)).toBeGreaterThan(1.2); expect(frags.filter((g) => g.gone! - g.t > FUSE_WHOLE).length / frags.length).toBeGreaterThan(0.6); expect(lie.filter((t) => t < 2.2).length).toBeGreaterThan(5); expect(wide / frags.length).toBeGreaterThan(0.15); expect(wide / frags.length).toBeLessThan(0.5);
   });
