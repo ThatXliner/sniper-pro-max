@@ -269,9 +269,9 @@ export class Menu {
   }
   /** Puts the menu away and flies round the picked map until Esc. */
   private async look() {
-    if (this.busy) return; this.busy = true; this.click(); this.reel?.stop(); this.shelf?.close(); void this.game.audio.start(); const g = this.game, asked = g.input.lock(), map = this.lobbying ? g.live!.starts : this.ground;
+    if (this.busy) return; this.busy = true; this.click(); this.reel?.stop(); this.shelf?.close(); void this.game.audio.start(); const g = this.game, asked = g.input.lock(), map = this.lobbying ? g.live!.starts : this.s.map, mode = this.lobbying ? this.s.mode : this.against;
     try {
-      if (!g.has(map)) await boot.over(map, this.s.mode, (after) => g.load(map, after));
+      if (!g.has(map)) await boot.over(map, mode, (after) => g.load(map, after));
       // the mouse is only yours a moment after the browser has said yes. Without it, or after Esc while the map loaded, the menu stays
       await asked; for (let i = 0; i < 20 && !g.input.locked; i++) await new Promise((r) => setTimeout(r, 25)); if (!g.input.locked || this.phase === "playing") return;
       const k = (a: Action) => `<kbd>${g.key(a)}</kbd>`; this.flight.innerHTML = `${k("forward")}${k("left")}${k("back")}${k("right")}to fly, ${k("sprint")}for faster, <kbd>Esc</kbd>to go back`; this.root.after(this.flight); void this.flight.offsetWidth; this.flight.classList.add("on"); this.root.classList.add("away"); this.root.inert = true; g.tour();
