@@ -43,12 +43,12 @@ export class Undead {
   }
   /** Lays out one barricade as worn as `wear` says: stakes go missing and the rest lean, until only stumps are left. */
   private stand(i: number, wear: Wear) {
-    const { plan, block: b, at } = this.wards.list[i]!, from = this.first[i]!, n = (this.first[i + 1] ?? this.stakes.count) - from, stage = STAGES[wear], yaw = Math.atan2(-b.uz, b.ux); this.worn[i] = wear; const ever = (this.ever[i] = this.wards.list[i]!.full > 0 && !plan.wall);
+    const { plan, block: b, at, slight, full } = this.wards.list[i]!, from = this.first[i]!, n = (this.first[i + 1] ?? this.stakes.count) - from, stage = STAGES[wear], yaw = Math.atan2(-b.uz, b.ux); this.worn[i] = wear; const ever = (this.ever[i] = /* a machine or a flag is no barricade, and neither is a wall */ full > 0 && !slight && !plan.wall);
     let gap = true; for (let k = 0; k < n; k++) {
       const off = ((k + 0.5) / n - 0.5) * 2 * plan.wide, up: boolean = stage.up > 0 && (gap || dice(i * 31 + k, 1) < stage.up), tall = up ? plan.tall * (0.9 + 0.1 * dice(i * 31 + k, 2)) * (wear === "whole" ? 1 : 0.72 + 0.28 * dice(i * 31 + k, 3)) : 0.18 + 0.3 * dice(i * 31 + k, 4), lean = up ? stage.lean : 0.5; gap = !up;
       E.set((dice(i * 31 + k, 5) - 0.5) * 2 * lean, yaw, (dice(i * 31 + k, 6) - 0.5) * 2 * lean, "YXZ"); M.compose(AT.set(at.x + b.ux * off, at.y - 0.05, at.z + b.uz * off), Q.setFromEuler(E), S.set(1, tall, 1)); if (!ever) M.makeScale(0, 0, 0); this.stakes.setMatrixAt(from + k, M);
     }
-    [0.32, 0.74].forEach((h, k) => { E.set(0, yaw, wear === "whole" ? 0 : (dice(i, 7 + k) - 0.5) * 0.3, "YXZ"); M.compose(AT.set(at.x, at.y + plan.tall * h, at.z), Q.setFromEuler(E), S.set(!ever || wear === "gone" || (wear === "failing" && k === 1) ? 0.001 : plan.wide * 2 + 0.2, 1, 1)); this.bands.setMatrixAt(i * 2 + k, M); });
+    [0.32, 0.74].forEach((h, k) => { E.set(0, yaw, wear === "whole" ? 0 : (dice(i, 7 + k) - 0.5) * 0.3, "YXZ"); M.compose(AT.set(at.x, at.y + plan.tall * h, at.z), Q.setFromEuler(E), S.set(plan.wide * 2 + 0.2, 1, 1)); if (!ever || wear === "gone" || (wear === "failing" && k === 1)) M.makeScale(0, 0, 0); this.bands.setMatrixAt(i * 2 + k, M); });
     this.stakes.instanceMatrix.needsUpdate = this.bands.instanceMatrix.needsUpdate = true;
   }
   /** What a bomber carries starts to blink fast: it's about to go off. */
