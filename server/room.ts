@@ -84,11 +84,16 @@ export class Room {
   /** what the owner of a private room has set, or what an open one always is */ rules: Rules; /** who holds a private room's rules: whoever has been in it longest */ owner: Guest | null = null; /** a private room's people are in the lobby, not a match */ lobby: boolean;
   private bullets!: Bullets; private smoke!: Smoke; private walls!: Walls; /** the map and this room's walls on it */ private world!: Collision; /** panes that have gone since the round began, where each was hit and which way */ private panes = new Map<number, [V, V]>(); /** seconds this room has run */ now = 0; private ticks = 0; /** seconds since anyone fired */ private quiet = 0; private nextId = 1000; /** the two who play a ranked match, and what settles it */ private match: { users: [number, number]; rate: Rate; born: number } | null = null; /** both have arrived and it has begun */ private begun = false; /** it has been settled */ done = false; /** a map for the lobby is being built */ private laying = false; /** the map a run goes to next, and what the server needs of it once it's built */ private grows: { map: string; ground: Ground | null } | null = null; private quietly = new Lull();
   /** a public room's say on the maps, between matches */ private ballots: Ballots | null = null; /** the map the vote picked, once it's built */ private coming: Ground | null = null; /** when everyone was last told how the vote stands */ private tallied = 0;
-  /** `grounds` makes it private: a lobby where the owner picks the map and the rules, and starts the match. */
-  constructor(readonly key: string, public ground: Ground, difficulty: Difficulty = "normal", readonly kind: Kind = "live", private grounds?: (map: string) => Promise<Ground>, readonly loop?: Loop, private botLevels?: readonly [Difficulty, Difficulty]) {
+  /** the map that's laid out. Only a new private room has none, until its first one is built */ private laid: Ground | null;
+  /** There is one whenever a match is on. */
+  get ground() { return this.laid!; }
+  set ground(g: Ground) { this.laid = g; }
+  /** `grounds` makes it private: a lobby where the owner picks the map and the rules, and starts the match. It can open on just the name of a map, which is built while people come in. */
+  constructor(readonly key: string, on: Ground | string, difficulty: Difficulty = "normal", readonly kind: Kind = "live", private grounds?: (map: string) => Promise<Ground>, readonly loop?: Loop, private botLevels?: readonly [Difficulty, Difficulty]) {
+    this.laid = typeof on === "string" ? null : on; const map = typeof on === "string" ? on : on.def.id;
     const k = RULES[kind], side = { seats: k.seats, bots: kind !== "ranked" || !!botLevels };
-    this.rules = grounds ? fresh(ground.def.id, difficulty) : { ...structuredClone(LIVE), map: ground.def.id, skill: difficulty, sides: [{ ...side }, { ...side }], goal: k.goal, limit: k.limit };
-    this.lobby = !!grounds; if (!this.lobby) this.arena(); loop?.rotation.play(ground.def.id);
+    this.rules = grounds ? fresh(map, difficulty) : { ...structuredClone(LIVE), map, skill: difficulty, sides: [{ ...side }, { ...side }], goal: k.goal, limit: k.limit };
+    this.lobby = !!grounds; if (!this.lobby) this.arena(); loop?.rotation.play(map);
   }
   /** An offline bot duel with the ranked room's scoring and clock. */
   static botMatch(ground: Ground, levels: readonly [Difficulty, Difficulty]) {
@@ -132,9 +137,9 @@ export class Room {
   private free(team: Team) { if (this.rules.game === "zombies" && team) return 0; return this.rules.sides[team].seats - this.count(team); }
   get full() { return this.free(0) <= 0 && this.free(1) <= 0; }
   /** The map the rules ask for is the one that's laid out. In a lobby it takes a moment after the owner picks another. */
-  get ready() { return this.ground.def.id === startsOn(this.rules); }
+  get ready() { return this.laid?.def.id === startsOn(this.rules); }
   /** Whether it plays on a map, or is about to. */
-  on(map: string) { return [this.ground.def.id, startsOn(this.rules), this.grows?.map, this.rules.map].includes(map); }
+  on(map: string) { return [this.laid?.def.id, startsOn(this.rules), this.grows?.map, this.rules.map].includes(map); }
   get ranked() { return this.kind === "ranked"; }
   /** A public room's number, or "" for any other. */
   get id() { return this.loop?.id ?? ""; }
@@ -166,11 +171,11 @@ export class Room {
     const a = this.count(0), b = this.count(1), open = [this.free(0) > 0, this.free(1) > 0], even: Team = open[0] && (!open[1] || a <= b) ? 0 : 1, team = this.horde ? 0 : want !== undefined && open[want] ? want : even;
     const taken = new Set(this.seats().map((s) => s.name)); let n = name || "Guest"; for (let i = 2; taken.has(n); i++) n = `${name || "Guest"} ${i}`;
     const g = new Guest(this.nextId++, n, team, send); g.strike = (h) => strike(this.rules, h.zone, h.weapon, h.damage); g.level = cleanLevel(level); g.rank = rank; g.heard = g.played = this.now; g.me = me; this.people.push(g); this.owner ??= g; const was = this.horde && me.map((k) => this.left.get(k)).find((w) => w); if (was) { g.hp = was.hp; if (was.out) { g.out = true; this.downs.gone.add(g.id); } } this.reseason(); this.fill(team);
-    this.welcome(g); if (this.grows) g.send({ t: "grow", map: this.grows.map }); this.tell({ t: "seats", seats: this.seats() }, g);
+    this.welcome(g); if (this.grows) g.send({ t: "grow", map: this.grows.map }); this.tell({ t: "seats", seats: this.seats() }, g); if (this.lobby && !this.ready) void this.lay();
     if (this.ranked && this.full && !this.begun) { this.begun = true; this.fresh(); }
     return g;
   }
-  private hello(g: Guest): Down { return { t: "welcome", id: g.id, ...(this.horde && (g.out || g.hp < 100) ? { as: { out: g.out, hp: r2(g.hp) } } : {}), team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), panes: this.lobby ? [] : [...this.panes].map(([i, [p, d]]) => [i, ...p, ...d]), rest: r2(this.rest === Infinity ? 0 : this.rest), map: this.ground.def.id, ...(this.loop ? { room: this.loop.id } : {}), ...(this.ballots ? { poll: this.ballots.poll } : {}), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby, ready: this.ready } } : {}) }; }
+  private hello(g: Guest): Down { return { t: "welcome", id: g.id, ...(this.horde && (g.out || g.hp < 100) ? { as: { out: g.out, hp: r2(g.hp) } } : {}), team: g.team, seats: this.seats(), smoke: this.lobby ? [] : this.smoke.clouds.map((c) => [...flat(c.at), r2(c.t)]), walls: this.lobby ? [] : this.walls.list.map((w) => [w.key, ...flat(w.plan.at), w.plan.yaw, r2(w.t), this.walls.gone(w)]), panes: this.lobby ? [] : [...this.panes].map(([i, [p, d]]) => [i, ...p, ...d]), rest: r2(this.rest === Infinity ? 0 : this.rest), map: this.laid?.def.id ?? startsOn(this.rules), ...(this.loop ? { room: this.loop.id } : {}), ...(this.ballots ? { poll: this.ballots.poll } : {}), ...(this.grounds ? { priv: { rules: this.rules, owner: this.owner!.id, lobby: this.lobby, ready: this.ready } } : {}) }; }
   private welcome(g: Guest) { g.send(this.hello(g)); }
   leave(g: Guest) {
     const i = this.people.indexOf(g); if (i < 0) return;
@@ -183,10 +188,10 @@ export class Room {
   }
   /** Tells everyone how a private room stands. */
   private post() { if (this.owner) this.tell({ t: "rules", rules: this.rules, owner: this.owner.id, ready: this.ready }); }
-  /** Gets the map the owner has picked, one at a time however many they go through. The old one stays until the new one is there, and is picked again if it never is. */
+  /** Gets the map the owner has picked, one at a time however many they go through. The old one stays until the new one is there, and is picked again if it never is. A new room with no old one goes to the usual map, and if that fails too it waits for another pick. */
   private async lay() {
     if (this.laying) return; this.laying = true;
-    while (!this.ready && this.people.length) { const map = startsOn(this.rules); try { const g = await this.grounds!(map); if (startsOn(this.rules) === map) this.ground = g; } catch (e) { console.error(map, e); if (startsOn(this.rules) === map) this.rules = { ...this.rules, game: "match", map: this.ground.def.id }; } }
+    while (!this.ready && this.people.length) { const map = startsOn(this.rules); try { const g = await this.grounds!(map); if (startsOn(this.rules) === map) this.ground = g; } catch (e) { console.error(map, e); if (startsOn(this.rules) !== map) continue; const back = this.laid?.def.id ?? LIVE.map; if (back === map) break; this.rules = { ...this.rules, game: "match", map: back }; } }
     this.laying = false; this.post();
   }
   /** What the owner asks of a lobby: other rules, somebody on the other team, or the match to begin. Nobody else's word counts, and not while a match is on. */

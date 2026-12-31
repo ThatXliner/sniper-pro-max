@@ -85,6 +85,20 @@ describe("a private room", () => {
     expect(b.last("rules")).toMatchObject({ rules: { map: other }, ready: false }); expect(room.ground.def.id).toBe(here!); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(true);
     expect(enter(room, "c").last("welcome")!.priv!.ready).toBe(false); await Bun.sleep(0); expect(b.last("rules")).toMatchObject({ rules: { map: other }, ready: true }); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(false); expect(room.ground.def.id).toBe(other!);
   });
+  test("a new room lets people in and takes rules before its first map is built, and starts once it is", async () => {
+    const done: (() => void)[] = [], room = new Room("p", "annex", "normal", "live", (id) => new Promise((ok) => done.push(() => void pick(id).then(ok)))), a = enter(room, "a"), b = enter(room, "b");
+    expect(b.last("welcome")).toMatchObject({ map: "annex", priv: { lobby: true, ready: false } }); set(room, a.g, { goal: 7 }); expect(b.last("rules")).toMatchObject({ rules: { goal: 7 }, ready: false });
+    run(room, 1); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(true); expect(done.length).toBe(1);
+    done[0]!(); await Bun.sleep(0); expect(b.last("rules")).toMatchObject({ rules: { map: "annex", goal: 7 }, ready: true }); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(false); expect(room.ground.def.id).toBe("annex");
+  });
+  test("a new room whose first map won't build goes to the usual one, and gives up if that won't either until another is picked", async () => {
+    const said = console.error; console.error = () => {};
+    try {
+      const room = new Room("p", "quarry", "normal", "live", pick), a = enter(room, "a"); await Bun.sleep(0); expect(a.last("rules")).toMatchObject({ rules: { map: LIVE.map }, ready: true });
+      const asked: string[] = [], stuck = new Room("p", "quarry", "normal", "live", (id) => { asked.push(id); return id === "annex" ? pick(id) : Promise.reject(new Error("no")); }), c = enter(stuck, "c"); await Bun.sleep(0); expect(asked).toEqual(["quarry", LIVE.map]); expect(c.last("rules")!.ready).toBe(false);
+      set(stuck, c.g, { map: "annex" }); await Bun.sleep(0); expect(c.last("rules")).toMatchObject({ rules: { map: "annex" }, ready: true });
+    } finally { console.error = said; }
+  });
   test("a map that won't build gives way to the one before it", async () => {
     const said = console.error; console.error = () => {}; const room = lobby(), a = enter(room, "a"); set(room, a.g, { map: "quarry" }); expect(room.rules.map).toBe("quarry"); await Bun.sleep(0); console.error = said;
     expect(a.last("rules")).toMatchObject({ rules: { map: grounds[0]!.def.id }, ready: true }); room.hear(a.g, { t: "start" }); expect(room.lobby).toBe(false);

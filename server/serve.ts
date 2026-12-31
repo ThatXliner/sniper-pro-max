@@ -42,13 +42,13 @@ export async function serve() {
   setInterval(() => ladder.pump(performance.now() / 1000), 1000);
 
   const crowded = () => [...rooms.values()].filter((r) => r.kind === "live").length >= ROOMS.live;
-  /** A private one is either there for you or full. A private live one is a lobby: its map is whatever its owner has picked, so the code is all that finds it. A room that's already there needs no `ground`. */
-  function seat(kind: Kind, code: string, bots: string | null, ground?: Ground): Room | null {
+  /** A private one is either there for you or full. A private live one is a lobby: its map is whatever its owner has picked, so the code is all that finds it. A new one opens at once, and builds its map while people come in. */
+  function seat(kind: Kind, code: string, bots: string | null, map: string): Room | null {
     const at = kind === "ranked" ? `ranked:${code}` : `live:private:${code}`;
     // a ranked room is made when two people are matched, and nobody else walks into one
     if (kind === "ranked") return rooms.get(at) ?? null;
-    const room = rooms.get(at); if (room) return room.full ? null : room; if (!ground || crowded()) return null;
-    const made = new Room(at, ground, isDifficulty(bots) ? bots : "normal", kind, (id) => grounds.get(id)); rooms.set(at, made); return made;
+    const room = rooms.get(at); if (room) return room.full ? null : room; if (!cardOf(map) || crowded()) return null;
+    const made = new Room(at, map, isDifficulty(bots) ? bots : "normal", kind, (id) => grounds.get(id)); rooms.set(at, made); return made;
   }
   /** The public rooms, by their numbers. There's one, and another only once it's full of people. */
   const publics = () => [...rooms.values()].filter((r) => r.loop).sort((a, b) => +a.id - +b.id);
@@ -113,12 +113,7 @@ export async function serve() {
           let r: Awaited<ReturnType<typeof open>>; try { r = await open(d.at, d.map, still); } catch (e) { console.error(d.map, e); return void ws.close(1011, "That map isn't working"); }
           if (r === "gone") return; if (r === "full") return full(); d.room = r;
         } else {
-          let ground: Ground | undefined;
-          if (d.kind === "live" && !rooms.has(`live:private:${d.code}`)) {
-            if (!cardOf(d.map)) return full(); try { ground = await grounds.get(d.map); } catch (e) { console.error(d.map, e); return void ws.close(1011, "That map isn't working"); }
-            if (!still()) return;
-          }
-          d.room = seat(d.kind, d.code, d.bots, ground); if (!d.room) return full();
+          d.room = seat(d.kind, d.code, d.bots, d.map); if (!d.room) return full();
         } d.guest = d.kind === "ranked" ? d.room.arrive(d.user, d.name, send, d.level) : d.room.join(d.name, send, undefined, d.level, d.rank, d.known); if (!d.guest) { d.room = null; full(); }
       },
       message(ws, raw) {

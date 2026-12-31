@@ -50,7 +50,8 @@ describe("the server that gets deployed", () => {
     return { ws, got, say: (m: unknown) => ws.send(JSON.stringify(m)), next: async <T extends M["t"]>(t: T, fits: (m: Extract<M, { t: T }>) => boolean = () => true) => { for (;;) { const i = got.findIndex((m) => m.t === t && fits(m as Extract<M, { t: T }>)); if (i >= 0) return got.splice(0, i + 1)[i] as Extract<M, { t: T }>; await Bun.sleep(10); } } };
   };
   test("the owner of a private room changes its map, and everyone plays on the new one", async () => {
-    const q = { kind: "live", map: "souk", room: "abc23" }, a = talk<Down>("/live", { ...q, name: "Ann" }), first = await a.next("welcome"); expect(first.priv).toMatchObject({ rules: { map: "souk" }, lobby: true, ready: true });
+    const q = { kind: "live", map: "souk", room: "abc23" }, a = talk<Down>("/live", { ...q, name: "Ann" }), first = await a.next("welcome"); expect(first.priv).toMatchObject({ rules: { map: "souk" }, lobby: true, ready: false });
+    expect((await a.next("rules")).ready).toBe(true);
     // whoever comes later needn't say which map it's on by now
     const b = talk<Down>("/live", { ...q, map: "", name: "Bea" }); expect((await b.next("welcome")).priv).toMatchObject({ owner: first.id, rules: { map: "souk" } });
     a.say({ t: "rules", p: { map: "freighter" } }); a.say({ t: "start" }); expect((await b.next("rules")).ready).toBe(false); expect((await b.next("rules", (m) => m.ready)).rules.map).toBe("freighter");
