@@ -8,6 +8,7 @@ import type { Totals } from "../game/totals";
 import type { Standing } from "./glicko";
 import type { Chip } from "../game/wall";
 import type { Rules } from "./rules";
+import { readRun, type Saved } from "../game/runs";
 import { isThumb, type Poll, type Thumb } from "./poll";
 
 /** Seats on each side, the score that wins, and how many seconds there are to get it. Bots keep whatever people don't fill, except in a ranked match, which only has the two of you. */
@@ -54,10 +55,11 @@ export type Big = [id: number, kneeL: number, kneeR: number, wristL: number, wri
 export interface Seat { id: number; name: string; team: Team; real: boolean; kills: number; assists: number; deaths: number; /** what's in their hands */ held: Held; /** how much they've played, as they say. Missing for bots and for browsers that don't send it */ level?: number; /** whose clothes they have on. A bot has nobody's */ tool?: Tool }
 
 export type Down =
-  | { t: "welcome"; id: number; /** how you were when you left this zombies run, if you did: out of it, or on your feet with this much health */ as?: { out: boolean; hp: number }; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** panes that have gone, where each was hit and which way */ panes: [i: number, ...V, ...V][]; /** seconds until the next round, 0 while one is on */ rest: number; /** the map the room is on */ map: string; /** a public room's number, which a friend can join by */ room?: string; /** how the vote stands, in a public room's break between matches */ poll?: Poll; /** a private room's rules, and who owns it (its owner id), whether everyone is in the lobby and not a match, and whether the map it asks for is built */ priv?: { rules: Rules; owner: number; lobby: boolean; ready: boolean } }
+  | { t: "welcome"; id: number; /** how you were when you left this zombies run, if you did: out of it, or on your feet with this much health */ as?: { out: boolean; hp: number }; team: Team; seats: Seat[]; smoke: [...V, number][]; /** walls standing: what each is called, where, which way it faces, how old it is and a bit for each part that's gone */ walls: [key: string, ...V, yaw: number, age: number, gone: number][]; /** panes that have gone, where each was hit and which way */ panes: [i: number, ...V, ...V][]; /** seconds until the next round, 0 while one is on */ rest: number; /** the map the room is on */ map: string; /** a public room's number, which a friend can join by */ room?: string; /** how the vote stands, in a public room's break between matches */ poll?: Poll; /** a private room's rules, and who owns it (its owner id), whether everyone is in the lobby and not a match, and whether the map it asks for is built */ priv?: { rules: Rules; owner: number; lobby: boolean; ready: boolean; keeps: Keeping | null } }
   | { t: "full" }
   /** a private room's rules changed, or it has a new owner, or the map it asks for is built now */
-  | { t: "rules"; rules: Rules; owner: number; ready: boolean }
+  | { t: "rules"; rules: Rules; owner: number; ready: boolean; keeps: Keeping | null }
+  | /** for the one whose save this run goes in: how it stands now, or that it's over */ { t: "kept"; run: Saved | null }
   /** the match is over for good and everyone is back in the lobby */
   | { t: "lobby" }
   | { t: "seats"; seats: Seat[] }
@@ -122,6 +124,8 @@ export type Up =
   | { t: "rules"; p: unknown }
   | { t: "move"; id: number; team: number }
   | { t: "start" }
+  /** the owner says whether the next run of zombies is saved, and the one it goes on from */
+  | { t: "keep"; on: boolean; run: Saved | null }
   /** in a public room's break: what you thought of the map just played, and of each map on offer for the next. 0 takes it back */
   | { t: "rate"; v: Thumb }
   | { t: "pick"; map: string; v: Thumb }
@@ -182,7 +186,9 @@ export const cleanName = (s: unknown) => (typeof s === "string" ? s : "").replac
 /** An account's name, or null if it won't do. Two that differ only in capitals are the same. */
 export const cleanUser = (s: unknown) => (typeof s === "string" && /^[A-Za-z0-9_-]{3,16}$/.test(s) ? s : null);
 /** What an account holds. `prefs` is as some browser sent it, so read it with `readPrefs`. */
-export interface Mine { user: { name: string; passkeys: number }; totals: Totals; prefs: unknown; /** how you stand on the ranked ladder, or null for somebody who has never played it */ rating: Standing | null }
+/** What a lobby knows of the save its next run uses: whether it's saved at all, and with a run to go on from, where that stands. `wave` is 0 for a new one. */
+export interface Keeping { on: boolean; site: string; wave: number; money: number; /** how far up the flag is */ stage: number }
+export interface Mine { /** your runs of zombies, place by place */ runs: unknown; user: { name: string; passkeys: number }; totals: Totals; prefs: unknown; /** how you stand on the ranked ladder, or null for somebody who has never played it */ rating: Standing | null }
 export const cleanCode = (s: unknown) => (typeof s === "string" ? s : "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
 export const isKind = (s: unknown): s is Kind => typeof s === "string" && Object.hasOwn(RULES, s);
 export const isDifficulty = (s: unknown): s is Difficulty => LEVELS.includes(s as Difficulty);
@@ -190,15 +196,15 @@ export const isDifficulty = (s: unknown): s is Difficulty => LEVELS.includes(s a
 export const r2 = (n: number) => Math.round(n * 100) / 100;
 export const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool" | "deed" | "cue" | "thumb" | "part" | "any">;
+type Shape = Record<string, "num" | "vec" | "str" | "bool" | "held" | "tool" | "deed" | "cue" | "thumb" | "part" | "any" | "run">;
 const UP: Record<Up["t"], Shape> = {
-  raised: { map: "str" }, rules: { p: "any" }, move: { id: "num", team: "num" }, start: {}, rate: { v: "thumb" }, pick: { map: "str", v: "thumb" },
+  raised: { map: "str" }, rules: { p: "any" }, move: { id: "num", team: "num" }, start: {}, keep: { on: "bool", run: "run" }, rate: { v: "thumb" }, pick: { map: "str", v: "thumb" },
   me: { p: "vec", v: "vec", yaw: "num", pitch: "num", tall: "num", aim: "num", air: "bool", notice: "num" }, spawn: { p: "vec" }, away: {}, respawn: {}, here: {},
   shot: { o: "vec", d: "vec", speed: "num", w: "str", left: "num", drop: "num", quiet: "bool" }, hit: { v: "num", life: "num", zone: "str", damage: "num", gun: "str", p: "vec", n: "vec", part: "part" }, ouch: { from: "num", damage: "num", gun: "str", head: "bool", dead: "bool" },
   nade: { n: "num", kind: "str", p: "vec", v: "vec" }, land: { p: "vec" }, burst: { n: "num", kind: "str", p: "vec", cooked: "num" }, wall: { n: "num", p: "vec", yaw: "num" }, chip: { key: "str", i: "num", damage: "num" }, pane: { i: "num", p: "vec", d: "vec" }, decoy: { p: "vec" }, act: { a: "deed", had: "num", from: "num" }, splat: { w: "str", p: "vec", n: "vec", on: "num" }, hold: { held: "held" }, lv: { n: "num" }, wear: { tool: "tool" }, fade: {}, hook: { p: "vec", on: "num" }, unhook: { k: "num" }, cue: { kind: "cue" }, lift: { on: "bool" }, build: { i: "num", level: "num", what: "str" }, sit: { i: "num", on: "bool" }, bench: { i: "num" }, call: { p: "vec" }, buy: { i: "num", item: "str" },
 };
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) < 1e5;
-const fits = { part: (x: unknown) => x === undefined || PARTS.includes(x as Part), any: (x: unknown) => !!x && typeof x === "object", num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x), deed: (x: unknown) => DEEDS.includes(x as Deed), thumb: isThumb, cue: (x: unknown) => OWN.includes(x as Own) };
+const fits = { run: (x: unknown) => x === null || !!readRun(x), part: (x: unknown) => x === undefined || PARTS.includes(x as Part), any: (x: unknown) => !!x && typeof x === "object", num, vec: (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(num), str: (x: unknown) => typeof x === "string" && x.length < 32, bool: (x: unknown) => typeof x === "boolean", held: (x: unknown) => !!x && typeof x === "object" && typeof (x as Held).id === "string" && !!weaponOf((x as Held).id), tool: (x: unknown) => CHARACTERS.some((c) => c.tool === x), deed: (x: unknown) => DEEDS.includes(x as Deed), thumb: isThumb, cue: (x: unknown) => OWN.includes(x as Own) };
 /** Keeps the parts that exist and go where they say, and a paint the game has, so nobody can make others load something odd. */
 export function cleanHeld(h: Held): Held {
   const gun = RIFLES.find((r) => r.id === h.id), parts: Fitted = {}; if (!gun) return { id: h.id, parts, paint: SIDEARMS.find((r) => r.id === h.id)?.paint ?? 0 };
@@ -211,6 +217,7 @@ export function readUp(raw: string): Up | null {
   if (!m || typeof m !== "object" || typeof m.t !== "string" || !Object.hasOwn(UP, m.t)) return null;
   for (const [k, kind] of Object.entries(UP[m.t as Up["t"]])) if (!fits[kind](m[k])) return null;
   if ("kind" in m && m.t !== "cue" && !Object.hasOwn(NADES, m.kind as string)) return null; if ("zone" in m && !["head", "torso", "limb"].includes(m.zone as string)) return null;
+  if (m.t === "keep") m.run = readRun(m.run);
   if ("held" in m) m.held = cleanHeld(m.held as Held);
   return m as unknown as Up;
 }

@@ -95,7 +95,7 @@ A ranked room doesn't take a browser's word for a hit. It needs a shot of that g
 
 An account is a name and one or more passkeys, with no email or password. It lives in SQLite at `data/accounts.db`, beside the built site rather than in it, so a deploy never touches it. `deploy/publish.sh` saves a copy as `accounts.db.bak` before it puts a new server in place.
 
-Each browser keeps its own tally and never rewrites it. What it gains goes up in batches, and the account adds each batch once, so a lost reply or a second tab can't count a kill twice. Signing in on a browser with stats the account hasn't seen asks before adding them. Settings are simpler: the last ones saved anywhere win, and signing in where they differ asks which to keep.
+Each browser keeps its own tally and never rewrites it. What it gains goes up in batches, and the account adds each batch once, so a lost reply or a second tab can't count a kill twice. Signing in on a browser with stats the account hasn't seen asks before adding them. Settings are simpler: the last ones saved anywhere win, and signing in where they differ asks which to keep. Saved zombie runs go slot by slot: whichever copy was touched last wins, and an emptied slot counts as a touch (`src/game/runs.ts`, the `runs` table).
 
 A passkey belongs to the host it was made on, so one made on localhost won't open an account on guns.bryanhu.com.
 

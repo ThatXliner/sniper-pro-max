@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from "@simplewebauthn/server";
 import { plus, readTotals } from "../src/game/totals";
 import { cleanUser, type Mine } from "../src/net/protocol";
+import { readSlots, type Slot } from "../src/game/runs";
 import { openRatings } from "./ratings";
 
 /** Accounts, so your stats and setup follow you between computers. A name and a passkey, nothing else.
@@ -35,8 +36,12 @@ export function openAccounts(path: string, now = () => Date.now()) {
   db.run("CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, until INTEGER NOT NULL)");
   // a browser resends a batch it never heard back about, and its id makes the second time count for nothing
   db.run("CREATE TABLE IF NOT EXISTS batches (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user_id, id))");
+  // a run of zombies for each place an account has, or only when the last one there was cleared out
+  db.run("CREATE TABLE IF NOT EXISTS runs (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, place INTEGER NOT NULL, at INTEGER NOT NULL, run TEXT NOT NULL, PRIMARY KEY (user_id, place))");
   const ratings = openRatings(db, now);
   const q = {
+    runs: db.query<{ place: number; run: string }, [number]>("SELECT place, run FROM runs WHERE user_id = ?"),
+    /** whichever was touched last stays */ putRun: db.query<null, [number, number, number, string]>("INSERT INTO runs (user_id, place, at, run) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, place) DO UPDATE SET at = excluded.at, run = excluded.run WHERE excluded.at > at"),
     named: db.query<User, [string]>("SELECT * FROM users WHERE name_key = ?"), user: db.query<User, [number]>("SELECT * FROM users WHERE id = ?"),
     join: db.query<{ id: number }, [string, string, string, number]>("INSERT INTO users (name, name_key, handle, created) VALUES (?, ?, ?, ?) RETURNING id"),
     totals: db.query<null, [string, number]>("UPDATE users SET totals = ? WHERE id = ?"), prefs: db.query<null, [string, number]>("UPDATE users SET prefs = ? WHERE id = ?"),
@@ -47,7 +52,8 @@ export function openAccounts(path: string, now = () => Date.now()) {
   };
   const prompts = new Map<string, Prompt>(), tries = new Map<string, { n: number; until: number }>();
 
-  const mine = (u: User): Mine => ({ user: { name: u.name, passkeys: q.keys.all(u.id).length }, totals: readTotals(JSON.parse(u.totals)), prefs: u.prefs === null ? null : JSON.parse(u.prefs), rating: ratings.standing(u.id) });
+  const runsOf = (id: number) => { const out: unknown[] = []; for (const r of q.runs.all(id)) out[r.place] = JSON.parse(r.run); return readSlots(out); };
+  const mine = (u: User): Mine => ({ runs: runsOf(u.id), user: { name: u.name, passkeys: q.keys.all(u.id).length }, totals: readTotals(JSON.parse(u.totals)), prefs: u.prefs === null ? null : JSON.parse(u.prefs), rating: ratings.standing(u.id) });
   const token = (req: Request) => { for (const part of (req.headers.get("cookie") ?? "").split(";")) { const [k, ...v] = part.trim().split("="); if (k === COOKIE) return v.join("="); } return null; };
   const who = (req: Request) => { const t = token(req), s = t ? q.session.get(hash(t), now()) : null; return s ? q.user.get(s.user_id) : null; };
   const local = (req: Request) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.get("host") ?? "");
@@ -96,6 +102,13 @@ export function openAccounts(path: string, now = () => Date.now()) {
     },
     // the setup as you last left it anywhere; the browser that reads it back checks it
     "POST /api/prefs": (req, b) => { const u = who(req); if (!u) return no(OUT, 401); const p = b.prefs, s = JSON.stringify(p ?? null); if (!p || typeof p !== "object" || Array.isArray(p) || s.length > ROOM) return no("Bad setup"); q.prefs.run(s, u.id); return say({ ok: true }); },
+    // the runs of zombies somebody has put down, wherever they last played each
+    "GET /api/runs": (req) => { const u = who(req); return u ? say({ runs: runsOf(u.id) }) : no(OUT, 401); },
+    "POST /api/runs": (req, b) => {
+      const u = who(req); if (!u) return no(OUT, 401); if (!Array.isArray(b.runs)) return no("Bad runs");
+      // a clock that runs far ahead can't keep a place for good
+      db.transaction(() => readSlots(b.runs).forEach((s: Slot, i) => { if (!s) return; const at = Math.min(Math.floor(s.at), now() + 60_000); q.putRun.run(u.id, i, at, JSON.stringify({ ...s, at })); }))(); return say({ runs: runsOf(u.id) });
+    },
   };
 
   return {

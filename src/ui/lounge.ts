@@ -1,5 +1,7 @@
 import { at as file } from "../engine/files";
 import { DIFFICULTY, GUNS, LEVELS, STOCK, TUNE_RANGE, type Tune } from "../game/config";
+import type { Saved } from "../game/runs";
+import { placeName } from "../game/works";
 import type { Live } from "../net/live";
 import { ARMORY, GAMES, HITSCAN, LIVE, PRESETS, playable, preset, type Rules } from "../net/rules";
 import type { Seat, Team } from "../net/protocol";
@@ -19,7 +21,23 @@ const GRAVITIES: [string, number][] = [["Moon", 17], ["Low", 50], ["Normal", 100
 export class Lounge {
   readonly root = h("section", "lounge");
   private tab: Tab = "match"; private gun = "intervention"; private maps = new MapPicker((map) => this.ask({ map }), () => this.hooks.look());
-  constructor(readonly live: Live, private hooks: { /** what to give a friend */ code: () => string; start: () => void; join: () => void; leave: () => void; /** flies round the room's map */ look: () => void; click: () => void; /** the room changed */ change: () => void }) { live.onRoom = () => { this.update(); hooks.change(); }; this.update(); }
+  constructor(readonly live: Live, private hooks: { /** what to give a friend */ code: () => string; start: () => void; join: () => void; leave: () => void; /** flies round the room's map */ look: () => void; click: () => void; /** the run you're playing with friends, and clearing it out */ saved: () => Saved | null; wipe: () => void; /** the room changed */ change: () => void }) { live.onRoom = () => { this.offer(); this.update(); hooks.change(); }; this.offer(); this.update(); }
+  /** whether the next run goes in your save, what the room was last told of that, and whether you're being asked about clearing it out */ private saves = true; private told = ""; private wiping = false;
+  /** Tells the room about your save, when it's your room and the save isn't what it last heard. */
+  private offer() {
+    if (!this.owns || this.r.game !== "zombies") { this.told = ""; return; } const run = this.saves ? this.hooks.saved() : null, now = `${this.saves} ${run?.at ?? ""}`; if (this.told === now && this.live.keeps) return;
+    this.told = now; this.live.ask({ t: "keep", on: this.saves, run });
+  }
+  private save(on: boolean) { this.hooks.click(); this.saves = on; this.wiping = false; this.offer(); this.update(); }
+  /** Whether the run is saved, and what it goes on from. */
+  private saving() {
+    const k = this.live.keeps, on = this.owns ? this.saves : !!k?.on, row = this.opts("Save", [{ label: "Save slot", on, set: () => this.save(true) }, { label: "Just this once", on: !on, set: () => this.save(false) }]), note = h("p", "note");
+    if (!on) note.append(`Nothing is saved.${this.owns && this.hooks.saved() ? " The run in your save slot stays as it is." : ""}`);
+    else if (!k?.wave) note.append("A new run from the camp. It saves after every wave, so you can all come back to it.");
+    else if (this.wiping) note.append("Delete this run for good? ", button("link", "Delete it", () => { this.hooks.wipe(); this.save(true); }), " ", button("link", "Keep it", () => { this.hooks.click(); this.wiping = false; this.update(); }));
+    else { note.append(`Carries on from: ${placeName(k.stage)}, wave ${k.wave} cleared, $${k.money.toLocaleString("en")}. `); if (this.owns) note.append(button("link", "Delete", () => { this.hooks.click(); this.wiping = true; this.update(); })); }
+    row.append(note); return row;
+  }
   private get r(): Rules { return this.live.rules!; }
   private ask(p: Partial<Rules> | Record<string, unknown>) { this.hooks.click(); this.live.ask({ t: "rules", p }); }
   private get owns() { return this.live.owns && this.live.lobby; }
@@ -78,7 +96,7 @@ export class Lounge {
   }
   private match() {
     const r = this.r, game = this.opts("Game", GAMES.map((g) => ({ label: g === "zombies" ? "Zombies" : "Teams", on: r.game === g, set: () => this.ask({ game: g }) })));
-    if (r.game === "zombies") { game.append(h("p", "note", `Everybody starts from the same camp on ${cardOf(r.map)?.name ?? "the map"} and builds it up together. Waves of the dead come faster every time. Somebody who goes down can be helped back up, and the run ends when nobody is left standing.`), h("p", "note", `Everybody has the grapple. The set you bring is the one you're stuck with until wave ${ARMORY_AFTER} is cleared and there's an armory to change it at. Nobody heals by themselves: stand by the campfire, or build a med bay.`)); return [game]; }
+    if (r.game === "zombies") { game.append(h("p", "note", `Everybody defends the same place on ${cardOf(r.map)?.name ?? "the map"} and builds it up together. Waves of the dead come faster every time. Somebody who goes down can be helped back up, and the run ends when nobody is left standing.`), h("p", "note", `Everybody has the grapple. The set you bring is the one you're stuck with until wave ${ARMORY_AFTER} is cleared and there's an armory to change it at. Nobody heals by themselves: stand by the campfire, or build a med bay.`)); return [game, this.saving()]; }
     const out: HTMLElement[] = [game, this.maps.root]; this.maps.show(r.map); this.maps.lock(!this.owns);
     out.push(this.opts("Win at", [...GOALS.map((g) => ({ label: g ? String(g) : "No limit", on: r.goal === g, set: () => this.ask({ goal: g }) }))], { on: r.goal > 0 && !GOALS.includes(r.goal), value: r.goal || 50, unit: "kills", min: 1, max: 999, set: (v) => this.ask({ goal: v }) }));
     out.push(this.opts("Time", TIMES.map((t) => ({ label: t ? `${t / 60} min` : "No limit", on: r.limit === t, set: () => this.ask({ limit: t }) })), { on: r.limit > 0 && !TIMES.includes(r.limit), value: Math.round((r.limit || 300) / 6) / 10, unit: "min", min: 0.5, max: 120, step: 0.5, set: (v) => this.ask({ limit: Math.round(v * 60) }) }));

@@ -3,13 +3,13 @@ import * as THREE from "three";
 import type { Person } from "../src/game/actor";
 import { baseOf } from "../src/game/bases";
 import type { Rig } from "../src/game/rig";
-import { Runs, SLOTS, type Saved } from "../src/game/runs";
+import { newest, readSlots, Runs, SLOTS, TOGETHER, type Saved } from "../src/game/runs";
 import { STAGE, WORKS, Works } from "../src/game/works";
 import { Horde, LULL } from "../src/game/zombies";
 import { field } from "../tools/zombies";
 
 setDefaultTimeout(120_000);
-const shelf = (text: string | null = null) => ({ getItem: () => text, setItem: (_: string, v: string) => { text = v; } });
+const shelf = (text: string | null = null) => { const kept = new Map(text === null ? [] : [["sniper-pro-max-runs", text]]); return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) }; };
 const score = { kills: 40, heads: 30, shots: 60, hits: 44, longest: 120 }, run = (o: Partial<Saved> = {}): Saved => ({ site: "drawbridge-camp", wave: 3, clock: 300, killed: 40, works: { money: 250, built: [["gate", 1, 0.5]], gear: [] }, score, at: 1000, ...o });
 const nobody = () => ({ setVisible() {}, startRagdoll() {}, root: { visible: false }, falling: false }) as unknown as Rig;
 /** A bare place with somebody standing in it. */
@@ -38,4 +38,11 @@ describe("runs you put down", () => {
   test("a palisade that was paid for but isn't up yet still goes up", async () => {
     const { w } = await open("drawbridge-camp"); w.restore({ money: 0, built: [["flag", 1, 1], ["gone", 2, 1]], gear: [] }); expect(w.due).toBe("drawbridge-fort"); expect(WORKS.flag.tiers[w.stage - 1]!.name).toBe("Palisade");
   });
+  test("the one with friends has a place of its own", () => { const r = new Runs(shelf()); r.put(TOGETHER, run({ wave: 7 })); expect(r.together!.wave).toBe(7); expect(r.all).toEqual([null, null, null]); expect(r.empty).toBe(0); r.put(TOGETHER, null); expect(r.together).toBeNull(); });
+  test("of two copies the later wins, and a cleared place stays clear", () => {
+    const old = readSlots([run({ wave: 3, at: 100 }), run({ wave: 5, at: 900 })]), now = readSlots([{ at: 200 }, run({ wave: 4, at: 300 }), run({ at: 50 })]);
+    for (const m of [newest(old, now), newest(now, old)]) expect(m).toEqual([{ at: 200 }, run({ wave: 5, at: 900 }), run({ at: 50 }), null]);
+  });
+  test("going on with a run beats the copy it came from, even on a computer whose clock is behind", () => { const r = new Runs(shelf()); r.put(0, run({ wave: 3, at: 5000 })); const copy = r.slots; r.put(0, run({ wave: 4, at: 1000 })); expect(r.merge(copy)).toBe(false); expect(r.all[0]!.wave).toBe(4); });
+  test("a run nobody could have saved isn't taken", () => { for (const bad of [run({ wave: 1.5 }), run({ wave: 1e9 }), run({ works: { money: 1, built: [["gate", 0.5, 1]] } }), run({ works: { money: 1, built: [["gate", 1, 9]] } })]) expect(readSlots([bad])[0]).toBeNull(); });
 });

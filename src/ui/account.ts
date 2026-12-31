@@ -17,11 +17,11 @@ export function accountPanel(a: Account, name: string, click: () => void) {
     const u = a.user, title = h("h2"), row = h("div", "acts"); title.textContent = u.name; d.append(title);
     if (a.offer) d.append(ask("Add this browser's stats?", `It has ${sum(a.offer)} that your account doesn't.`, ["Add them", () => a.answer(true)], ["Leave them out", () => a.answer(false)]));
     if (a.setup) d.append(ask("Which setup do you want?", `Your account and this browser have different ${list(a.differs)}.`, ["Use my account's", () => a.settle(true)], ["Keep this browser's", () => a.settle(false)]));
-    d.append(h("p", "", "You're signed in. Your stats, loadouts, keys and settings follow you. Volume, picture quality and your own sounds stay with each computer."));
+    d.append(h("p", "", "You're signed in. Your stats, zombie runs, loadouts, keys and settings follow you. Volume, picture quality and your own sounds stay with each computer."));
     if (can) row.append(button("link", "Add another passkey", run(() => a.another()))); row.append(button("link", "Sign out", run(() => a.leave())));
     d.append(h("p", "", u.passkeys === 1 ? "You have one passkey. If you lose it you lose the account, so it's worth adding a spare." : `You have ${u.passkeys} passkeys.`), row, oops); return d;
   }
-  d.append(h("h2", "", "Keep your stats"), h("p", "", "Sign in and your stats, loadouts and settings follow you to any computer. There's no email or password, just a passkey: your fingerprint, face or screen lock."));
+  d.append(h("h2", "", "Keep your stats"), h("p", "", "Sign in and your stats, zombie runs, loadouts and settings follow you to any computer. There's no email or password, just a passkey: your fingerprint, face or screen lock."));
   if (!can) { d.append(h("p", "oops", "This browser can't use passkeys.")); return d; }
   const f = document.createElement("form"), i = document.createElement("input"); i.maxLength = 16; i.spellcheck = false; i.autocomplete = "username"; i.placeholder = "Pick a name"; i.ariaLabel = "Account name"; i.value = name.replace(/ /g, "_").replace(/[^A-Za-z0-9_-]/g, "");
   const go = h("button", "link", "Make an account") as HTMLButtonElement; go.type = "submit"; f.onsubmit = (e) => { e.preventDefault(); void run(async () => { if (!cleanUser(i.value)) throw new Error("Names are 3 to 16 letters, numbers, - or _."); await a.create(i.value); })(); }; f.append(i, go);

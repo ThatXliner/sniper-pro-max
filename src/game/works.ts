@@ -27,6 +27,8 @@ export const WORKS: Record<WorkKind, Work> = {
 };
 /** How far up the flag is once there's a palisade, and so on. */
 export const STAGE = { camp: 0, palisade: 1, walls: 2, castle: 3, fortified: 4, stronghold: 5 } as const;
+/** What a place is called with its flag that far up. */
+export const placeName = (stage: number) => WORKS.flag.tiers[stage - 1]?.name ?? "Camp";
 /** How far up the flag has to be before the first step of something can go up, the second, and the third. */
 export const NEEDS = [STAGE.camp, STAGE.walls, STAGE.fortified] as const;
 /** The wave that has to be behind you before there can be an armory. Until then you have what you came with. */

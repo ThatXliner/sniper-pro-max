@@ -31,7 +31,7 @@ const game = new Game(document.querySelector("#view")!, settings);
 game.audio.setVolume(settings.volume, settings.music);
 // before the menu, so the screens between public matches hear the keyboard first
 const between = new Between(game);
-const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }), menu = new Menu(game, settings, account);
+const career = new Career(), account = new Account(career, settings, (p) => { Object.assign(settings, p); saveSettings(settings); game.input.setKeys(keysFrom(settings.keys)); if (game.world) game.hold(); }, undefined, undefined, game.runs), menu = new Menu(game, settings, account);
 game.xp = () => account.totals.xp + career.pending(game.score); game.uses = () => plus(account.totals, career.unbanked(game.score)).guns; const up = levelUp(game.xp, () => game.score.xp, () => account.user?.name ?? null, (small) => game.audio.play("levelup", { bus: "ui", gain: small ? 0.55 : 1, vary: 0 }), () => Math.max(game.felt + GAP, game.hud.textUntil)), told = account.onChange; account.onChange = () => { up.rebase(); told(); };
 const moved = () => { up.watch.bank(); game.live?.level(levelFor(game.xp())); };
 career.onBank = () => { moved(); void account.sync(); }; game.onXp = moved; onSettings.add(() => account.changed()); const signedIn = account.refresh();

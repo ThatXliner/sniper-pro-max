@@ -176,5 +176,31 @@ describe("in a room", () => {
     const { room, wait, grow } = await start(1, "drawbridge-walls"), h = room.horde!, z = h.raise("behemoth", V(0, 0, -20))!; await grow(); expect(room.ground.def.id).toBe("drawbridge"); expect(z.alive).toBe(true); expect(h.kindOf(z)).toBe("behemoth"); wait(20); expect(z.pos.z).toBeCloseTo(-15, 0); expect(z.alive).toBe(true);
   });
   test("the next run starts from the camp again", async () => { const { room, wait } = await start(1, "drawbridge-fort"), g = room.people[0]!; room.hear(g, { t: "ouch", from: g.id, damage: 100, gun: "Frag", head: false, dead: true }); wait(12); expect(room.lobby).toBe(true); await Promise.resolve(); await Promise.resolve(); expect(room.ready).toBe(true); expect(room.ground.def.id).toBe("drawbridge-camp"); });
+  /** A lobby set to zombies, with somebody in it for each of `mes`. */
+  const lobby = async (mes: string[]) => {
+    const all = await sites(), room = new Room("t", all.get("drawbridge-camp")!, "normal", "live", async (id) => all.get(id)!), sit = (me: string) => { const got: Down[] = [], g = room.join(me, (m) => got.push(m), undefined, 0, null, [me]); return { g, runs: () => got.filter((m): m is Extract<Down, { t: "kept" }> => m.t === "kept").map((m) => m.run) }; }, people = mes.map(sit);
+    room.hear(people[0]!.g, { t: "rules", p: { game: "zombies", map: "drawbridge" } }); const go = async () => { for (let i = 0; i < 9; i++) await Promise.resolve(); room.hear(room.owner!, { t: "start" }); for (const g of room.people) room.hear(g, { t: "spawn", p: [0, 0, 21] }); }, wait = (s: number) => { for (let i = 0; i < s * TICKS; i++) { for (const g of room.people) g.heard = room.now; room.tick(1 / TICKS); } };
+    return { room, people, sit, go, wait, fall: () => { for (const g of [...room.people]) room.hear(g, { t: "ouch", from: g.id, damage: 100, gun: "Frag", head: false, dead: true }); wait(0.2); } };
+  };
+  const saved = { site: "drawbridge-walls", wave: 9, clock: 900, killed: 300, works: { money: 1234, built: [["flag", 2, 1], ["gate", 2, 0.5]] as [string, number, number][], gear: [] }, score: { kills: 77, heads: 70, shots: 0, hits: 0, longest: 0 }, at: 5 };
+  test("a saved run with friends goes on where it was, saves for its owner only, and ends for good", async () => {
+    const { room, people: [a, b], go, wait, fall } = await lobby(["a", "b"]); room.hear(b!.g, { t: "keep", on: true, run: { ...saved, wave: 50 } }); room.hear(a!.g, { t: "keep", on: true, run: saved }); await go();
+    const h = room.horde!, w = room.works!; expect(room.ground.def.id).toBe("drawbridge-walls"); expect([h.wave, w.money, w.stage, a!.g.kills]).toEqual([9, 1234, 2, 77]); h.phase = { at: "rest", left: 1e6 }; wait(0.1); expect(a!.runs()).toEqual([]);
+    const i = w.plots.findIndex((p) => p.kind === "sentry"); a!.g.pos.copy(w.plots[i]!.at); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); expect(a!.runs().length).toBe(1); expect(a!.runs()[0]).toMatchObject({ site: "drawbridge-walls", wave: 9, works: { money: 834 } }); expect(b!.runs()).toEqual([]);
+    fall(); expect(a!.runs().at(-1)).toBeNull(); expect(b!.runs()).toEqual([]); wait(12); expect(room.lobby).toBe(true); await go(); expect(room.ground.def.id).toBe("drawbridge-camp"); expect(room.horde!.wave).toBe(0);
+  });
+  test("a run just for once is never saved", async () => { const { room, people: [a], go, fall } = await lobby(["a"]); room.hear(a!.g, { t: "keep", on: false, run: null }); await go(); const w = room.works!, h = room.horde!; h.wave = 4; w.money = 1e5; const i = w.plots.findIndex((p) => p.kind === "sentry"); a!.g.pos.copy(w.plots[i]!.at); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); expect(w.levels[i]).toBe(1); fall(); expect(a!.runs()).toEqual([]); });
+  test("it saves again for its owner once they're back, and never for whoever holds the room meanwhile", async () => {
+    const { room, people: [a, b], sit, go } = await lobby(["a", "b"]); room.hear(a!.g, { t: "keep", on: true, run: saved }); await go(); const w = room.works!; w.money = 1e5; const build = (g: Guest) => { const i = w.plots.findIndex((p, k) => p.kind === "sentry" && !w.levels[k]); g.pos.copy(w.plots[i]!.at); room.hear(g, { t: "build", i, level: 0, what: "build" }); };
+    room.leave(a!.g); build(b!.g); expect([a!.runs(), b!.runs()]).toEqual([[], []]); const back = sit("a"); build(b!.g); expect(back.runs().length).toBe(1); expect(b!.runs()).toEqual([]);
+  });
+  test("what each friend bought comes back to them, in a room where everybody has another number", async () => {
+    const one = await lobby(["a", "b"]), save = async (l: typeof one, run: unknown) => { room(l).hear(l.people[0]!.g, { t: "keep", on: true, run: run as never }); await l.go(); }, room = (l: typeof one) => l.room, [a, b] = one.people; await save(one, { ...saved, works: { ...saved.works, money: 1e5 } });
+    const w = one.room.works!, i = w.plots.findIndex((p) => p.kind === "armory"); a!.g.pos.copy(w.plots[i]!.at); b!.g.pos.copy(w.plots[i]!.at); one.room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); one.room.hear(b!.g, { t: "buy", i, item: "grade" }); expect(w.times(b!.g.id)).toBe(GRADES[1].times);
+    // out of the door and in again keeps it as well
+    one.room.leave(b!.g); const again = one.sit("b"); expect(w.times(again.g.id)).toBe(GRADES[1].times); one.room.leave(again.g); a!.g.pos.copy(w.plots[i]!.at); one.room.hear(a!.g, { t: "build", i, level: 1, what: "upgrade" }); const run = JSON.parse(JSON.stringify(a!.runs().at(-1))); expect(JSON.stringify(run)).not.toContain('"b"');
+    const two = await lobby(["a", "c", "b"]); await save(two, run); const t = two.room.works!; expect(two.people.map((p) => t.times(p.g.id))).toEqual([1, 1, GRADES[1].times]);
+  });
+  test("a save that makes no sense is thrown out", () => { expect(readUp(JSON.stringify({ t: "keep", on: true, run: { ...saved, wave: -1 } }))).toBeNull(); expect(readUp(JSON.stringify({ t: "keep", on: true, run: { ...saved, extra: 1 } }))).toEqual({ t: "keep", on: true, run: saved }); });
   test("a message that makes no sense is thrown out", () => { expect(readUp(JSON.stringify({ t: "build", i: "x", level: 0, what: "build" }))).toBeNull(); expect(readUp(JSON.stringify({ t: "call", p: [0, null, 1] }))).toBeNull(); });
 });

@@ -23,9 +23,8 @@ import { RULES } from "../net/protocol";
 import type { Found } from "../net/search";
 import { CATALOGUE, YARD, cardOf } from "../world/catalogue";
 import { HOME, openingOf } from "../game/bases";
-import type { Saved } from "../game/runs";
-import { WORKS } from "../game/works";
-import { startsOn } from "../net/rules";
+import { TOGETHER, type Saved } from "../game/runs";
+import { placeName } from "../game/works";
 import { accountPanel } from "./account";
 import { CharacterScreen, powerIcon } from "./character";
 import { rank } from "./badge";
@@ -66,7 +65,7 @@ const DRAWERS = ["bots", "ranked", "friends", "rooms"] as const; type Drawer = (
 const drawn = (p: Page): p is Drawer => (DRAWERS as readonly string[]).includes(p);
 /** The matches against bots the home screen offers, each with a line on what it is. */
 /** How far a run you put down had come. */
-const placeOf = (r: Saved) => { const up = r.works.built.find(([id]) => id === "flag")?.[1] ?? 0; return up ? WORKS.flag.tiers[up - 1]!.name : "Camp"; };
+const placeOf = (r: Saved) => placeName(r.works.built.find(([id]) => id === "flag")?.[1] ?? 0);
 const ago = (at: number) => { const m = Math.max(0, Math.round((Date.now() - at) / 60000)), of = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"} ago`; return m < 1 ? "just now" : m < 60 ? of(m, "minute") : m < 1440 ? of(Math.round(m / 60), "hour") : of(Math.round(m / 1440), "day"); };
 const AGAINST = { skirmish: `First to ${RULES.live.goal}`, endless: "Endless", zombies: "Zombies" } as const; type Against = keyof typeof AGAINST;
 /** The run of lessons a newcomer plays before the home screen offers live matches. */
@@ -100,7 +99,7 @@ export class Menu {
   /** the maps in a paused sandbox, made the first time one is paused */ private grounds: MapPicker | null = null;
   /** your loadout as a card: the home screen's right side, and anywhere else that keeps a place for it, as `menu.kit.mount(el)` */ readonly kit: LoadoutCard;
   /** how to fly, along the bottom, while you look round a map */ private flight = h("p", "flight");
-  constructor(private game: Game, private s: Settings, private account: Account) { game.onLand = () => this.landed(); account.onChange = () => this.news(); game.reel.onChange = () => this.reeled(); this.bench = new LoadoutScreen(game, s, () => () => this.go("character"), () => account.totals); this.cast = new CharacterScreen(game, s); this.against = s.mode in AGAINST ? s.mode as Against : "skirmish"; this.kit = new LoadoutCard({ game, settings: s, totals: () => account.totals, open: (at) => { this.click(); this.go("loadout", at); }, who: () => { this.click(); this.go("character"); } }); game.onLost = (why) => { this.trouble = why; this.render(); }; game.onSearch = () => this.sought(); this.invited(); void this.count(); for (const t of ["online", "offline"]) addEventListener(t, () => void this.count()); setInterval(() => { if (this.phase === "menu" && !document.hidden) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) void this.freshen(); }); }
+  constructor(private game: Game, private s: Settings, private account: Account) { game.onLand = () => this.landed(); account.onChange = () => this.news(); game.reel.onChange = () => this.reeled(); this.bench = new LoadoutScreen(game, s, () => () => this.go("character"), () => account.totals); this.cast = new CharacterScreen(game, s); this.against = s.mode in AGAINST ? s.mode as Against : "skirmish"; this.kit = new LoadoutCard({ game, settings: s, totals: () => account.totals, open: (at) => { this.click(); this.go("loadout", at); }, who: () => { this.click(); this.go("character"); } }); game.onLost = (why) => { this.trouble = why; this.render(); }; game.onSearch = () => this.sought(); this.invited(); void this.count(); for (const t of ["online", "offline"]) addEventListener(t, () => void this.count()); setInterval(() => { if (this.phase === "menu" && !document.hidden) void this.count(); }, 10000); this.render(); window.addEventListener("keydown", (e) => { if (this.asking) this.answer(e.code, e); else this.key(e); }, true); window.addEventListener("mousedown", (e) => { if (this.asking) this.answer(`Mouse${e.button}`, e); }, true); setInterval(() => void this.freshen(), 120000); document.addEventListener("visibilitychange", () => { if (!document.hidden) { void this.freshen(); if (this.phase !== "playing") void account.pull(); } }); }
   /** Notices when a newer build has gone live while this tab sat open. */
   private async freshen() {
     if (this.stale || this.phase === "playing" || !import.meta.env.PROD) return;
@@ -140,11 +139,11 @@ export class Menu {
   /** Turns to another page. */
   /** The loadout or character page is open. */
   get editing() { return this.panel === "loadout" || this.panel === "character"; }
-  private go(to: Menu["panel"], at?: Bench) { this.asking = null; if (this.panel === "loadout" || this.panel === "character") this.bench.close(); if (this.panel === "highlights") this.shelf?.close(); if (this.panel === "none") this.reel?.stop(); /* another page opens at its top */ if (to !== this.panel) for (const e of this.root.querySelectorAll(".sheet, .drawer, main")) e.scrollTop = 0; this.panel = to; if (to === "tutorial" && !this.s.toured) { this.s.toured = true; this.save(); } if (to === "loadout") this.bench.open(at); if (to === "character") this.cast.open(); if (to === "downloads") { const d = depot(); if (d) { this.stock ??= new Downloads(d, () => this.click()); this.stock.open(); } } this.render(); }
+  private go(to: Menu["panel"], at?: Bench) { this.asking = null; if (this.panel === "loadout" || this.panel === "character") this.bench.close(); if (this.panel === "highlights") this.shelf?.close(); if (this.panel === "none") this.reel?.stop(); /* another page opens at its top */ if (to !== this.panel) for (const e of this.root.querySelectorAll(".sheet, .drawer, main")) e.scrollTop = 0; this.panel = to; if (to === "bots" || to === "friends") void this.account.pull(); if (to === "tutorial" && !this.s.toured) { this.s.toured = true; this.save(); } if (to === "loadout") this.bench.open(at); if (to === "character") this.cast.open(); if (to === "downloads") { const d = depot(); if (d) { this.stock ??= new Downloads(d, () => this.click()); this.stock.open(); } } this.render(); }
 
   show(p: Phase, r?: Result) { if (r?.rated) this.account.rating = { r: r.rated.r, rd: r.rated.rd, wins: r.rated.wins, losses: r.rated.losses }; if (!this.game.search && !this.entering) this.card.show(null); this.asking = null; this.bench.close(); this.reel?.stop(); this.shelf?.close(); /* a public room's break has screens of its own */ /* picks that aren't kept are gone once you leave */ this.watching = this.s.showClips && (p === "over" || (p === "menu" && this.s.clips)) && !this.game.live?.room; this.phase = p; this.result = r ?? null; this.panel = "none"; this.root.dataset.phase = p; this.root.classList.toggle("on", p !== "playing"); this.render(); }
   /** The account has something new to say. Not worth losing what you're typing or doing over. */
-  private news() { if (this.phase === "playing" || this.busy || this.asking || !["none", "stats", "account", "ranked"].includes(this.panel) || (this.panel !== "account" && document.activeElement?.tagName === "INPUT")) return; this.render(); }
+  private news() { if (this.phase === "playing" || this.busy || this.asking || !["none", "stats", "account", "ranked", "bots"].includes(this.panel) || (this.panel !== "account" && document.activeElement?.tagName === "INPUT")) return; this.render(); }
   /** There's more of the reel than there was. */
   private reeled() { if (this.phase === "playing" || this.busy || this.asking) return; if (this.reel?.root.isConnected && this.game.reel.best.length) this.reel.update(this.phase === "paused"); else if (this.panel === "none" && document.activeElement?.tagName !== "INPUT") this.render(); }
   private skip() { this.watching = false; this.reel?.stop(); this.click(); this.render(); }
@@ -245,7 +244,7 @@ export class Menu {
   }
   /** Puts the menu away and flies round the picked map until Esc. */
   private async look() {
-    if (this.busy) return; this.busy = true; this.click(); this.reel?.stop(); this.shelf?.close(); void this.game.audio.start(); const g = this.game, asked = g.input.lock(), map = this.lobbying && g.live?.rules ? startsOn(g.live.rules) : this.ground;
+    if (this.busy) return; this.busy = true; this.click(); this.reel?.stop(); this.shelf?.close(); void this.game.audio.start(); const g = this.game, asked = g.input.lock(), map = this.lobbying && g.live?.rules ? g.live.starts : this.ground;
     try {
       if (!g.has(map)) await boot.over(map, this.s.mode, (after) => g.load(map, after));
       // the mouse is only yours a moment after the browser has said yes. Without it, or after Esc while the map loaded, the menu stays
@@ -256,7 +255,7 @@ export class Menu {
   private landed() { this.root.classList.remove("away"); this.root.inert = false; this.flight.classList.remove("on"); }
   /** The private room's lobby, made once for each room you're in. */
   private lobby() {
-    const live = this.game.live!; if (this.lounge?.live !== live) this.lounge = new Lounge(live, { code: () => roomCode({ kind: "live", map: this.s.map, code: this.s.code }), click: () => this.click(), leave: () => { this.click(); this.game.toMenu(); }, look: () => void this.look(), join: () => void (this.phase === "paused" ? this.play() : this.begin()), start: () => { this.starting = true; setTimeout(() => (this.starting = false), 4000); void this.game.input.lock(); live.ask({ t: "start" }); }, change: () => { /* the match has begun without you, so here is the way in */ if (!live.lobby) this.game.endTour(); if (this.starting && !live.lobby) void this.begin(); } });
+    const live = this.game.live!, { runs } = this.game; if (this.lounge?.live !== live) { live.onKept = (run) => runs.put(TOGETHER, run); this.lounge = new Lounge(live, { saved: () => runs.together, wipe: () => runs.put(TOGETHER, null), code: () => roomCode({ kind: "live", map: this.s.map, code: this.s.code }), click: () => this.click(), leave: () => { this.click(); this.game.toMenu(); }, look: () => void this.look(), join: () => void (this.phase === "paused" ? this.play() : this.begin()), start: () => { this.starting = true; setTimeout(() => (this.starting = false), 4000); void this.game.input.lock(); live.ask({ t: "start" }); }, change: () => { /* the match has begun without you, so here is the way in */ if (!live.lobby) this.game.endTour(); if (this.starting && !live.lobby) void this.begin(); } }); }
     return this.lounge.root;
   }
 
@@ -510,7 +509,7 @@ export class Menu {
     if (!r) note.append("Saves after every wave, so you can leave and come back.");
     else if (this.wiping === at) note.append("Delete this run for good? ", button("link", "Delete it", () => { this.game.runs.put(at, null); this.slot = at; this.wiping = -1; redraw(); }), " ", button("link", "Keep it", () => { this.wiping = -1; redraw(); }));
     else note.append(`Saved ${ago(r.at)}. `, button("link", "Delete", () => { this.slot = this.wiping = at; redraw(); }));
-    box.append(row, note); return box;
+    box.append(row, note); if (!this.account.user) box.append(this.where()); return box;
   }
   /** What you'll take into a run of zombies, and under it that it's all you get for a good while. */
   private geared() { const r = this.game.runs.all[this.berth], d = h("div", "geared"); d.append(this.kit.render(), this.kit.pledge(!!r?.works.built.some((b) => b[0] === "armory"), !!r)); return d; }

@@ -10,9 +10,10 @@ import { partHit } from "../game/giants";
 import type { Rig } from "../game/rig";
 import { shatters, type Held, type Tool } from "../game/config";
 import type { Chip } from "../game/wall";
-import { strike, type Rules } from "./rules";
+import { startsOn, strike, type Rules } from "./rules";
+import type { Saved } from "../game/runs";
 import type { Poll, Thumb } from "./poll";
-import { r2, r3, unherd, type Body, type Down, type Kind, type Run, type Seat, type Team, type Up, type V } from "./protocol";
+import { r2, r3, unherd, type Body, type Down, type Keeping, type Kind, type Run, type Seat, type Team, type Up, type V } from "./protocol";
 import { ZOMBIES, type ZombieKind } from "../game/zombies";
 import type { Job, WorkEvent } from "../game/works";
 
@@ -66,7 +67,7 @@ export class Live implements Cast {
   bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0; /** how the zombies run stands, when the room is playing one, and how the last one ended */ run: Run | null = null; ended: { wave: number; clock: number } | null = null;
   /** what a ranked match did to your rating, once it has */ rated: Extract<Down, { t: "rated" }> | null = null;
   private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; /** the ones in a horde that aren't in it are dead */ horde: boolean; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private born = 0; private said = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
-  /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
+  /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** whether the next run of zombies is saved, and where it goes on from */ keeps: Keeping | null = null; /** the run you're keeping has moved on, or is over */ onKept: ((run: Saved | null) => void) | null = null; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
   /** the map a run is about to go to, and the last one that's ready on this screen */ grows: string | null = null; built: string | null = null;
   /** how you were when you left the zombies run you're back in */ as: { out: boolean; hp: number } | null = null;
   /** the map the room is on, and a public room's number, "" for any other */ map = ""; room = "";
@@ -99,7 +100,7 @@ export class Live implements Cast {
   private begin(m: Extract<Down, { t: "welcome" }>) {
     if (this.stage) this.leaveStage(); this.map = m.map; this.grows = this.built = null; this.room = m.room ?? ""; this.vote(m.poll ?? null);
     this.side = m.team; this.roster = m.seats; this.clouds = m.smoke; this.walls = m.walls; this.panes = m.panes; this.next = m.rest ? performance.now() + m.rest * 1000 : 0; this.snaps = []; this.early = []; this.ahead = -Infinity; this.score = [0, 0]; this.clock = 0; this.run = this.ended = null; this.as = m.as ?? null;
-    if (m.priv) { this.rules = m.priv.rules; this.owner = m.priv.owner; this.lobby = m.priv.lobby; this.ready = m.priv.ready; }
+    if (m.priv) { this.rules = m.priv.rules; this.owner = m.priv.owner; this.lobby = m.priv.lobby; this.ready = m.priv.ready; this.keeps = m.priv.keeps; }
   }
   private vote(p: Poll | null) { if (p?.played !== this.poll?.played) this.thumbs = { rate: 0, picks: {} }; this.poll = p; }
   /** What you thought of the map just played. */
@@ -111,7 +112,9 @@ export class Live implements Cast {
   /** Whether this screen is the owner's, who can change a private room's rules. */
   get owns() { return this.owner === this.id; }
   /** Asks to change the rules, or to start. The server only listens to the owner, in the lobby. */
-  ask(m: Extract<Up, { t: "rules" | "move" | "start" }>) { this.send(m); }
+  ask(m: Extract<Up, { t: "rules" | "move" | "start" | "keep" }>) { this.send(m); }
+  /** The map the room's next match starts on. */
+  get starts() { return this.keeps?.wave ? this.keeps.site : startsOn(this.rules!); }
   get enemies() { return this.bots.filter((b) => b.team === 1); }
   /** Seconds until the next round, 0 while one is on. */
   get rest() { return this.closed ? 0 : Math.max(0, (this.next - performance.now()) / 1000); }
@@ -143,7 +146,8 @@ export class Live implements Cast {
     if (m.t === "over") this.next = performance.now() + m.rest * 1000; else if (m.t === "round") this.next = 0;
     if (m.t === "poll") { this.next = performance.now() + m.rest * 1000; this.vote(m.poll); this.onPoll?.(); return; }
     if (m.t === "welcome") { this.begin(m); this.onRoom?.(); this.onPoll?.(); return; }
-    if (m.t === "rules") { this.rules = m.rules; this.owner = m.owner; this.ready = m.ready; this.onRoom?.(); return; }
+    if (m.t === "rules") { this.rules = m.rules; this.owner = m.owner; this.ready = m.ready; this.keeps = m.keeps; this.onRoom?.(); return; }
+    if (m.t === "kept") { this.onKept?.(m.run); return; }
     if (m.t === "grow") { this.grows = m.map; return; } if (m.t === "site") { this.map = m.map; this.grows = null; return; }
     if (m.t === "lobby") { this.lobby = true; this.next = 0; const s = this.stage; if (s) s.lobby(); this.onRoom?.(); return; }
     if (m.t === "seats" && !this.stage) { this.roster = m.seats; this.onRoom?.(); return; }
