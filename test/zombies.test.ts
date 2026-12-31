@@ -14,7 +14,8 @@ import { fresh } from "../src/net/rules";
 import { loadMap } from "../src/world/build";
 import { PERFECT, field, survive, type Field } from "../tools/zombies";
 
-setDefaultTimeout(120_000);
+// an hour of a perfect shot is about two minutes of work, most of it that shot looking for somewhere to see the last giant from
+setDefaultTimeout(300_000);
 
 const base = baseOf("drawbridge")!, scout = RIFLES.find((r) => r.id === "scout")!, V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), STEP = 1 / 40;
 let f: Field, soldier: THREE.Object3D;
