@@ -36,7 +36,7 @@ const sights = (rows: readonly [Sight, string, string, () => string][]): Rope[] 
 /** Everything there is to learn, soonest first. */
 export const ROPES: readonly Rope[] = [
   { id: "see-camp", look: "camp", name: "Your camp", ready: (r) => r.works.stage === 0, lore: "Every other camp on this road has gone quiet. This one still has its fire lit.", say: () => "Keep them out of it for as long as you can. When they get you, the run is over." },
-  { id: "see-gates", look: "gates", name: "Where they come from", ready: () => true, lore: "They were buried out here a long time ago, and buried deep. It didn't take.", say: () => "Every wave climbs out of this ground and walks to you. The farther out you drop them, the less gets broken." },
+  { id: "see-gates", look: "gates", name: "Where they come from", ready: () => true, lore: "They were buried out here a long time ago, and buried deep. They got back up.", say: () => "Every wave climbs out of this ground and walks to you. The farther out you drop them, the less gets broken." },
   ...sights([
     ["titan", "Titan", "It took a whole graveyard to make one of these.", () => "Shots bounce off its hide. Hit what glows: its chest, its shoulders and the back of its neck."],
     ["behemoth", "Behemoth", "Taller than any wall you'll ever build. You feel it in the ground before you see it.", () => "Shoot out its glowing knees and it falls on its own crowd. When a hand comes for you, move."],
