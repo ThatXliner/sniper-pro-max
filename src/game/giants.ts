@@ -60,6 +60,8 @@ const ROCKED = 3;
 const LETHAL = 1e5;
 /** Seconds somebody gets to themselves after a blow meant for them, and how near the path of one coming down (m) they're left alone. */
 const SPARES = 5, BESIDE = 6;
+/** How near somebody the small ones have to be for a giant to leave it to them (m): what one covers while a rock is on its way. */
+const SWARMED = 22;
 /** What one of them coming down on you does. */
 const CRUSH = 400;
 /** What a hit takes off the whole of one, once its parts have had their say. */
@@ -126,7 +128,7 @@ export class Giants {
     if (who) { if (g.grab && st.wrists[0] > 0 && st.clutch <= 0) { this.aim(st, g, "grab", who, 0); return; } const hand = st.wrists[1] > 0 ? 1 : 0; if (st.wrists[hand]! > 0) { this.aim(st, g, "slam", who, hand); return; } }
     if (!end) return; const hand = st.wrists[1] > 0 ? 1 : 0;
     let at = -1, wd = g.reach; this.g.wards.list.forEach((w, i) => { const d = this.g.wards.standing(i) ? flat(w.at, b.pos) : Infinity; if (d < wd) { wd = d; at = i; } }); if (at >= 0) { this.begin(st, "slam", this.g.wards.list[at]!.at, hand, 0); return; }
-    if (!st.wrists[hand]) return; let far: Person | null = null; bd = 90; for (const p of free) { const d = flat(p.pos, b.pos); if (d < bd && this.open(p.pos) && this.spies(b, breed, p)) { bd = d; far = p; } } if (far) this.aim(st, g, "rock", far, hand);
+    if (!st.wrists[hand]) return; let far: Person | null = null; bd = 90; for (const p of free) { const d = flat(p.pos, b.pos); if (d < bd && this.open(p.pos) && this.spies(b, breed, p) && !this.swarmed(p)) { bd = d; far = p; } } if (far) this.aim(st, g, "rock", far, hand);
   }
   private now = 0; tick(dt: number) { this.now += dt; }
   /** when each person may next have something aimed at them */ private spared = new Map<number, number>();
@@ -139,6 +141,8 @@ export class Giants {
   private open(p: THREE.Vector3) { return this.g.world.clear(A.copy(p).setY(p.y + 1.7), B.copy(p).setY(p.y + 24), -1, 0); }
   /** Whether it can see somebody over whatever is between them, so anybody it throws at can see it too. */
   private spies(b: Bot, breed: Breed, p: Person) { return this.g.world.clear(A.copy(b.pos).setY(b.pos.y + breed.scale * 1.6), p.head(B), -1, 0); }
+  /** The small ones have got to somebody: no rocks into the middle of that. */
+  private swarmed(p: Person) { for (const z of this.g.bots) if (z.alive && !stands.has(z) && z.pos.distanceToSquared(p.pos) < SWARMED ** 2) return true; return false; }
   private reaches(b: Bot, breed: Breed, p: Person) { return this.open(p.pos) || this.g.world.clear(A.copy(b.pos).setY(b.pos.y + breed.scale * 0.8), p.chest(B), -1, 0); }
   private move(b: Bot, breed: Breed, st: Stand, speed: number, dt: number) {
     const way = this.way(st, breed); let to = way[st.leg]; if (!to) { b.vel.set(0, 0, 0); return true; }
@@ -149,8 +153,8 @@ export class Giants {
   /** Another of them is standing where this one is about to: it waits behind. */
   private crowded(b: Bot, breed: Breed, ux: number, uz: number) { for (const z of this.g.bots) { if (z === b || !z.alive || !stands.has(z)) continue; const dx = z.pos.x - b.pos.x, dz = z.pos.z - b.pos.z, d = Math.hypot(dx, dz), room = 0.32 * (breed.scale + BREED.get(z)!.scale); if (d < room && (d < 0.01 ? z.id < b.id : dx * ux + dz * uz > 0.3 * d)) return true; } return false; }
   private face(b: Bot, x: number, z: number, most: number) { const by = Math.atan2(-x, -z) - b.yaw, a = Math.atan2(Math.sin(by), Math.cos(by)); b.yaw += THREE.MathUtils.clamp(a, -most, most); }
-  /** Everybody at its feet is pushed out from under them, and round to the side they were going, so nobody's stuck behind it. */
-  private trample(b: Bot, breed: Breed) { const r = 0.27 * breed.scale; for (const z of this.g.bots) { if (z === b || !z.alive) continue; const dx = z.pos.x - b.pos.x, dz = z.pos.z - b.pos.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-3 && !stands.has(z)) { const out = Math.min(0.15, r - d) / d, round = (0.06 / d) * (z.vel.x * dz - z.vel.z * dx < 0 ? -1 : 1); this.g.shove(z, dx * out + dz * round, dz * out - dx * round); } } }
+  /** Everybody at its feet is pushed out from under them, and round it for as long as they're walking into it, half of them each way. One that finds no way through on its side tries the other. */
+  private trample(b: Bot, breed: Breed) { const r = 0.27 * breed.scale; for (const z of this.g.bots) { if (z === b || !z.alive) continue; const dx = z.pos.x - b.pos.x, dz = z.pos.z - b.pos.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-3 && !stands.has(z)) { const out = Math.min(0.15, r - d) / d, round = z.vel.x * dx + z.vel.z * dz > 0 ? 0 : (0.06 / d) * ((z.id + Math.floor(this.now / 8)) % 2 ? 1 : -1); this.g.shove(z, dx * out + dz * round, dz * out - dx * round); } } }
   private hit(b: Bot, breed: Breed, p: Person, damage: number) { const dir = new THREE.Vector3().subVectors(p.pos, b.pos).setY(0).normalize(), h: Hit = { zone: "torso", point: p.chest(new THREE.Vector3()), dir, damage, from: b, weapon: breed.weapon, distance: flat(p.pos, b.pos), tags: noTags() }; this.g.mauled(b, p, h, p.hurt(h)); }
   private work(b: Bot, breed: Breed, st: Stand, a: Act, near: readonly Person[], dt: number) {
     const g = breed.giant!; a.t += dt; D.subVectors(a.at, b.pos); if (a.kind !== "hold") this.face(b, D.x, D.z, 1.6 * dt);

@@ -15,7 +15,7 @@ import { Smoke } from "../src/game/smoke";
 import { blinds, caught, SHOVE, thrower } from "../src/game/throws";
 import { FALL, WALL, Walls, owner } from "../src/game/wall";
 import { pack, standOf } from "../src/game/giants";
-import { AGAIN, BREAK, EVERY, GRACE, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Run, type Seat, type Team, type Up, type V } from "../src/net/protocol";
+import { AGAIN, BREAK, EVERY, GRACE, herd, IDLE, MOST, QUIET, most, RULES, r2, r3, settled, type Body, type Down, type Kind, type Run, type Seat, type Team, type Up, type V } from "../src/net/protocol";
 import { LIVE, botsFor, startsOn, fresh, mend, playable, strike, type Rules } from "../src/net/rules";
 import { BETWEEN, stepAt } from "../src/net/poll";
 import { Lull, settledAt, wanted } from "../src/game/settle";
@@ -378,12 +378,13 @@ export class Room {
       for (const g of this.people) { if (g.alive && !g.down && this.now - g.heard > SILENT) this.recall(g); if (g.alive && !g.down && g.hp < 100 && this.now - g.hitAt > HEAL.after) g.hp = healed(g.hp, dt, this.now - g.hitAt); }
     }
     for (const g of [...this.people]) if (g.alive) g.played = this.now; else if (!this.ranked && this.now - g.played > IDLE) { g.send({ t: "idle" }); this.leave(g); }
-    if (!this.botLevels && this.ticks++ % EVERY === 0) this.tell({ t: "snap", at: r3(this.now), clock: r2(this.clock), score: this.score, b: this.picture(), ...(this.horde ? { z: this.runNow(this.horde) } : {}) });
+    if (!this.botLevels && this.ticks++ % EVERY === 0) this.tell({ t: "snap", at: r3(this.now), clock: r2(this.clock), score: this.score, b: this.picture(), ...(this.horde ? { h: this.shambling(this.horde), z: this.runNow(this.horde) } : {}) });
   }
   private picture(): Body[] {
     return [...this.people.map((g): Body => [g.id, g.life, g.alive ? 1 : 0, Math.round(g.hp), ...flat(g.pos), r3(g.yaw), r3(g.pitch), ...flat(g.vel), r2(Math.min(1.1, (1.78 - g.tall) / 0.7)), r2(0.35 + 0.65 * g.aim), g.air ? 1 : 0, 0, g.down || g.tall < 0.9 ? 1 : 0]),
-      ...this.bots.map((b): Body => [b.id, b.life, b.alive ? 1 : 0, Math.round(b.hp), ...flat(b.pos), r3(b.yaw), r3(b.pitch), ...flat(b.vel), r2(b.crouch), r2(b.aim), b.aloft ? 1 : 0, b.target?.id ?? 0, +(b.feet?.body.prone ?? false), ...(this.horde ? [ZOMBIES.indexOf(this.horde.kindOf(b)) + 1] : [])] as Body)];
+      ...(this.horde ? [] : this.bots).map((b): Body => [b.id, b.life, b.alive ? 1 : 0, Math.round(b.hp), ...flat(b.pos), r3(b.yaw), r3(b.pitch), ...flat(b.vel), r2(b.crouch), r2(b.aim), b.aloft ? 1 : 0, b.target?.id ?? 0, +(b.feet?.body.prone ?? false)])];
   }
+  private shambling(h: Horde) { const up = this.bots.filter((b) => b.alive); return herd(up.map((b) => ({ id: b.id, life: b.life, hp: b.hp, kind: ZOMBIES.indexOf(h.kindOf(b)) + 1, x: b.pos.x, y: b.pos.y, z: b.pos.z, yaw: b.yaw, aim: b.aim, crouch: b.crouch, air: b.aloft ? 1 : 0 })), up.length); }
   /** One step of a zombies run: the horde, whoever is down, and the end of it once nobody is standing. */
   private run(dt: number) {
     const h = this.horde!; h.update(dt); this.works!.step(dt, this.people.map((p) => ({ id: p.id, pos: p.pos, up: p.alive && !p.down, actor: p })));

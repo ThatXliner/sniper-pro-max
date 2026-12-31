@@ -29,6 +29,25 @@ export type Team = 0 | 1;
 export type V = [number, number, number];
 /** One body in a picture of the match. */
 export type Body = [id: number, life: number, alive: 0 | 1, hp: number, x: number, y: number, z: number, yaw: number, pitch: number, vx: number, vy: number, vz: number, crouch: number, aim: number, air: 0 | 1, target: number, prone: number, /** which kind of zombie, counted through `ZOMBIES` from 1. Nothing for anybody else */ kind?: number];
+/** What a room says of one zombie, when there are hundreds. */
+export interface Shamble { id: number; life: number; hp: number; kind: number; x: number; y: number; z: number; yaw: number; aim: number; crouch: number; air: 0 | 1 }
+/** Bytes one takes, and steps to a metre. */
+const EACH = 16, STEPS = 100;
+/** A horde as text: the ones on their feet, sixteen bytes each. Whoever isn't in it is dead. */
+export function herd(list: Iterable<Shamble>, most: number): string {
+  const d = new DataView(new ArrayBuffer(most * EACH)); let at = 0, out = ""; const cm = (n: number) => Math.max(-32768, Math.min(32767, Math.round(n * STEPS))), share = (n: number) => Math.round(Math.max(0, Math.min(1, n)) * 255);
+  for (const b of list) { d.setUint16(at, b.id); d.setUint16(at + 2, b.life); d.setUint16(at + 4, Math.max(0, Math.ceil(b.hp))); d.setInt16(at + 6, cm(b.x)); d.setInt16(at + 8, cm(b.y)); d.setInt16(at + 10, cm(b.z)); d.setUint8(at + 12, Math.round((b.yaw / (2 * Math.PI)) * 256) & 255); d.setUint8(at + 13, share(b.aim)); d.setUint8(at + 14, share(b.crouch)); d.setUint8(at + 15, b.kind | (b.air << 7)); at += EACH; }
+  for (let i = 0; i < at; i++) out += String.fromCharCode(d.getUint8(i)); return btoa(out);
+}
+/** The bodies in one, each going as fast as it has since `was`, `gap` seconds before. */
+export function unherd(text: string, was: ReadonlyMap<number, Body> | undefined, gap: number): Body[] {
+  const raw = atob(text), d = new DataView(new ArrayBuffer(raw.length)), out: Body[] = []; for (let i = 0; i < raw.length; i++) d.setUint8(i, raw.charCodeAt(i));
+  for (let at = 0; at + EACH <= raw.length; at += EACH) {
+    const id = d.getUint16(at), life = d.getUint16(at + 2), x = d.getInt16(at + 6) / STEPS, y = d.getInt16(at + 8) / STEPS, z = d.getInt16(at + 10) / STEPS, last = was?.get(id), k = last && last[1] === life && gap > 0 ? 1 / gap : 0, by = d.getUint8(at + 15);
+    out.push([id, life, 1, d.getUint16(at + 4), x, y, z, (d.getUint8(at + 12) / 256) * 2 * Math.PI, 0, last ? (x - last[4]) * k : 0, last ? (y - last[5]) * k : 0, last ? (z - last[6]) * k : 0, d.getUint8(at + 14) / 255, d.getUint8(at + 13) / 255, by >> 7 ? 1 : 0, 0, 0, by & 127]);
+  }
+  return out;
+}
 /** How a zombies run stands: the wave, seconds until the next one (0 while one is on), seconds survived, what each defence has left, and everybody on the floor with the share of their time left, the share of a hand up done and whose hand it is. */
 export interface Run { wave: number; rest: number; clock: number; wards: number[]; down: [id: number, left: number, lift: number, by: number][]; /** bled out, and out of the run */ gone: number[]; /** every giant there is: whose body, what its knees and wrists have left, and what its arms are doing, 0 for nothing, how far into it, with which hand, to whom and where */ big: Big[]; /** what's been built and what there is to spend */ works: WorksNow }
 export type Big = [id: number, kneeL: number, kneeR: number, wristL: number, wristR: number, act: number, t: number, side: number, who: number, x: number, y: number, z: number];
@@ -42,7 +61,7 @@ export type Down =
   /** the match is over for good and everyone is back in the lobby */
   | { t: "lobby" }
   | { t: "seats"; seats: Seat[] }
-  | { t: "snap"; at: number; clock: number; score: [number, number]; b: Body[]; /** a zombies run, when that's what the room is playing */ z?: Run }
+  | { t: "snap"; at: number; clock: number; score: [number, number]; b: Body[]; /** and the zombies, as `herd` writes them */ h?: string; /** a zombies run, when that's what the room is playing */ z?: Run }
   /** what a zombie carried went off there, or is about to */
   | { t: "boom"; id: number; p: V } | { t: "armed"; id: number }
   /** a wave of zombies is on its way, or the last of one is dealt with and the next is `rest` seconds off */

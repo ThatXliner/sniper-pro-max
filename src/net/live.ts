@@ -12,7 +12,7 @@ import { shatters, type Held, type Tool } from "../game/config";
 import type { Chip } from "../game/wall";
 import { strike, type Rules } from "./rules";
 import type { Poll, Thumb } from "./poll";
-import { r2, r3, type Body, type Down, type Kind, type Run, type Seat, type Team, type Up, type V } from "./protocol";
+import { r2, r3, unherd, type Body, type Down, type Kind, type Run, type Seat, type Team, type Up, type V } from "./protocol";
 import { ZOMBIES, type ZombieKind } from "../game/zombies";
 import type { Job, WorkEvent } from "../game/works";
 
@@ -33,6 +33,7 @@ const flat = (v: THREE.Vector3): V => [r2(v.x), r2(v.y), r2(v.z)], unit = (v: TH
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
 /** Someone in the match who is simulated elsewhere. Hitting them here takes effect at once, and the server is told. */
+const gone = (b: Puppet): Body => [b.id, b.life, 0, 0, b.pos.x, b.pos.y, b.pos.z, b.yaw, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 class Puppet extends Bot {
   override readonly puppet = true;
   /** when this screen last hurt them, and whether the server has agreed they're dead */ struck = -9; sure = true; /** the life that ended */ over = -1; /** its hands have been given something */ armed = false; /** which kind of zombie it is this life, counted as the server counts them */ breed = 0; /** whose clothes it has on, if anybody's */ tool?: Tool; /** its way through the dark, if it's on one */ away: Crossing | null = null; /** what its hands were on last frame, and how far into it */ hand: Act = "idle"; handAt = 0;
@@ -64,7 +65,7 @@ export interface Stage {
 export class Live implements Cast {
   bots: Puppet[] = []; score: [number, number] = [0, 0]; clock = 0; /** how the zombies run stands, when the room is playing one, and how the last one ended */ run: Run | null = null; ended: { wave: number; clock: number } | null = null;
   /** what a ranked match did to your rating, once it has */ rated: Extract<Down, { t: "rated" }> | null = null;
-  private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private born = 0; private said = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
+  private stage: Stage | null = null; private early: Down[] = []; private snaps: { at: number; /** the ones in a horde that aren't in it are dead */ horde: boolean; b: Map<number, Body> }[] = []; private ahead = -Infinity; private t = 0; private sent = 0; private born = 0; private said = 0; private who: Person | null = null; private closed = false; /** when the next round starts, on this machine's clock */ private next = 0;
   /** a private room's rules and who holds them, and whether it's in the lobby; none of it for an open game */ rules: Rules | null = null; owner = 0; lobby = false; /** the map the rules ask for is built, so a match can start */ ready = false; /** the lobby has something new to show */ onRoom: (() => void) | null = null;
   /** the map a run is about to go to, and the last one that's ready on this screen */ grows: string | null = null; built: string | null = null;
   /** how you were when you left the zombies run you're back in */ as: { out: boolean; hp: number } | null = null;
@@ -151,7 +152,7 @@ export class Live implements Cast {
     const who = (id: number) => ({ id, you: id === this.id, name: this.roster.find((x) => x.id === id)?.name ?? "Somebody" });
     if (m.t === "boom") s.zed({ t: "boom", by: by(m.id), at: new THREE.Vector3(...m.p) }); else if (m.t === "armed") { const b = by(m.id); if (b) s.zed({ t: "armed", b }); } else if (m.t === "wave") s.zed(m); else if (m.t === "heap") s.zed({ t: "heap", w: m.w, at: new THREE.Vector3(...m.p) }); else if (m.t === "lull") s.zed(m); else if (m.t === "down" || m.t === "up" || m.t === "bled") s.zed({ t: m.t, ...who(m.id) });
     if (m.t === "work") s.work({ e: m.e, i: m.i, by: m.by }); else if (m.t === "strike" || m.t === "shell") s.work({ e: m.t, at: new THREE.Vector3(...m.p), by: m.by });
-    if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.run = m.z ?? null; this.snaps.push({ at: m.at, b: new Map(m.b.map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
+    if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.run = m.z ?? null; const last = this.snaps.at(-1); this.snaps.push({ at: m.at, horde: m.h !== undefined, b: new Map([...m.b, ...(m.h ? unherd(m.h, last?.b, m.at - (last?.at ?? m.at)) : [])].map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
     else if (m.t === "seats") { this.seat(m.seats); this.onRoom?.(); } else if (m.t === "rated") this.rated = m;
     else if (m.t === "shot") { const b = by(m.id); if (b?.alive) { b.recoil = 1; b.manner.fired(m.left); s.round(b, m); } }
     else if (m.t === "act") { const b = by(m.id); if (b?.alive) { b.manner.did(m.a, b.gun, { had: m.had, from: m.from, full: null }); s.did(b, m.a); } }
@@ -185,7 +186,7 @@ export class Live implements Cast {
     const now = this.t + this.ahead - BEHIND; while (this.snaps.length > 2 && this.snaps[1]!.at <= now) this.snaps.shift();
     const a = this.snaps[0]!, z = this.snaps[1] ?? a, k = z.at > a.at ? THREE.MathUtils.clamp((now - a.at) / (z.at - a.at), 0, 1) : 1;
     for (const b of this.bots) {
-      const q = z.b.get(b.id), p = a.b.get(b.id) ?? q; if (!p || !q) continue; const [, life, alive, hp] = q;
+      const q = z.b.get(b.id) ?? (z.horde && !b.real ? gone(b) : undefined), p = a.b.get(b.id) ?? q; if (!p || !q) continue; const [, life, alive, hp] = q;
       if (q[17] && q[17] !== b.breed && alive) { b.breed = q[17]; s.breed(b, ZOMBIES[q[17] - 1] ?? "walker"); }
       if (!b.alive) {
         // back for a new life, or never dead: this screen called a kill the server didn't

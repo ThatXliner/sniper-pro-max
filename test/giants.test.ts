@@ -84,6 +84,13 @@ describe("more than one of them", () => {
   });
 });
 
+describe("the small ones", () => {
+  test("nobody is held up behind one that has stopped", () => {
+    const me = stander(f.nav.footing(V(...base.keep), 6)), h = open([me]); giant(h, "behemoth", V(22, 0, -16)); const small = [21.5, 22.2, 22.9, 23.4].map((x) => h.raise("walker", h.nav.footing(V(x, 0, -21), 6))!), from = small.map((z) => z.pos.clone());
+    play(h, 30); small.forEach((z, i) => expect(z.pos.distanceTo(from[i]!)).toBeGreaterThan(9)); h.close();
+  });
+});
+
 describe("a hook in one", () => {
   test("it stays in the same place on a body that walks and turns", () => {
     const h = open([stander(V(0, 0, 40))]), { b } = giant(h, "behemoth", V(0, 0, -60)), start = b.pos.clone(), nape = spotOf(b, "nape"), end = V(0, 0, 0), carry = cling(b, big, nape); let off = 0; play(h, 8, () => { carry(end); off = Math.max(off, end.distanceTo(spotOf(b, "nape"))); return false; }); expect(b.pos.distanceTo(start)).toBeGreaterThan(8); expect(off).toBeLessThan(2.2); h.close();

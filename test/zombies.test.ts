@@ -9,6 +9,7 @@ import { RIFLES } from "../src/game/config";
 import { Rig } from "../src/game/rig";
 import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, sizeAt, spotsOf, watchFrom, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
 import { BREAK, TICKS, type Down } from "../src/net/protocol";
+import { STAGE } from "../src/game/works";
 import { fresh } from "../src/net/rules";
 import { loadMap } from "../src/world/build";
 import { PERFECT, field, survive, type Field } from "../tools/zombies";
@@ -38,6 +39,7 @@ describe("how hard it gets", () => {
     expect({ ...waveOf(500), n: 0 }).toEqual({ ...waveOf(DIRECTOR.plateau), n: 0 });
   });
   test("more of you bring more of them", () => { expect(waveOf(8, 4).pack.walker).toBeGreaterThan(waveOf(8, 1).pack.walker); expect(waveOf(8, 4).gap).toBeLessThan(waveOf(8, 1).gap); });
+  test("the further the place has come the more of them it gets, and a place with nothing built past it never gets the biggest", () => { const small = (stage: number) => waveOf(99, 1, stage).pack.walker; expect(small(STAGE.palisade)).toBeLessThan(small(STAGE.castle)); expect(small(STAGE.castle)).toBeLessThan(small(STAGE.fortified)); expect(small(STAGE.fortified)).toBeLessThan(small(STAGE.stronghold)); });
   test("a perfect Scout alone is never even touched, an hour in", () => {
     for (const seed of [1, 2]) { const o = survive(f, scout, PERFECT, 3600, seed); expect(o).toMatchObject({ held: true, took: 0, fell: 0 }); expect(o.wave).toBeGreaterThan(DIRECTOR.quick); expect(o.wards).toBeGreaterThan(0.5); }
   });
@@ -86,6 +88,13 @@ describe("the defences", () => {
   });
   test("a standing one keeps a walker out until it's beaten down", () => {
     const me = stander(f.nav.footing(V(0, 0, 14), 6)), h = horde([me]), z = h.raise("walker", outside(h, 0))!; play(h, 15); expect(z.pos.z).toBeLessThan(h.wards.list[0]!.at.z); expect(me.took).toBe(0); expect(h.wards.list[0]!.hp).toBeLessThan(1000);
+  });
+  test("the last one of a wave doesn't scratch at a door for ever", () => {
+    const h = horde([stander(f.nav.footing(V(...base.keep), 6))]), i = base.wards.findIndex((w) => w.id === "watergate"), z = h.raise("walker", f.nav.footing(V(-37, -3, 33.2), 6))!; h.wave = 20; h.phase = { at: "wave", queue: [], next: 0, age: 0 };
+    play(h, 60); expect(h.wards.standing(i)).toBe(true); h.phase.age = 111; expect(play(h, 35, () => !h.wards.standing(i))).toBeLessThan(35); expect(z.alive).toBe(true); h.close();
+  });
+  test("three at a spot where only one fits don't hold each other there", () => {
+    const h = horde([stander(f.nav.footing(V(...base.keep), 6))]), some = [[10, -47.8], [10.7, -48.2], [10, -48.7]].map(([x, z]) => h.raise("walker", f.nav.footing(V(x!, 0.7, z!), 3))!), from = some.map((z) => z.pos.clone()); play(h, 25); some.forEach((z, k) => expect(z.pos.distanceTo(from[k]!)).toBeGreaterThan(8)); h.close();
   });
   test("one that's down is no longer in the way of a round, and is again once it's up", () => {
     const world = f.world.apart(), d = new Defenses(base.wards, world), w = d.list[0]!, a = w.at.clone().add(V(0, 1.5, -3)), b = w.at.clone().add(V(0, 1.5, 3)); expect(world.clear(a, b)).toBe(false); expect(d.hurt(0, 5000)).toBe(true); expect(world.clear(a, b)).toBe(true); d.mend(); expect(world.clear(a, b)).toBe(false); d.clear(); expect(world.clear(a, b)).toBe(true);

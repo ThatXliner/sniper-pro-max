@@ -44,7 +44,7 @@ export const REACH = 3.2;
 /** Metres farther than that the server lets somebody be: they've walked on since. */
 const LOOSE = 2.5;
 /** What a turret that looks after itself does at each step: damage a round, rounds a second, metres it reaches. */
-export const SENTRY = [{ damage: 24, rate: 1.8, reach: 38 }, { damage: 24, rate: 2.6, reach: 42 }, { damage: 24, rate: 3.6, reach: 46 }] as const;
+export const SENTRY = [{ damage: 24, rate: 1.8, reach: 38 }, { damage: 24, rate: 2.1, reach: 42 }, { damage: 24, rate: 2.4, reach: 46 }] as const;
 /** The height its barrels are at, and a mounted gun's, and how high whoever fires one stands. */
 export const HEIGHT = { sentry: 2.4, gun: 2.35 };
 /** What a gun does for whoever sits at it: how far it multiplies `MOUNTED`'s damage, seconds between rounds, seconds of fire that overheat it, and seconds until it's cold again. */
@@ -56,7 +56,7 @@ export const BENCH = [{ times: 1, secs: 0 }, { times: 2.3, secs: 40 }, { times: 
 /** Seconds before the same person can use a bench again. */
 export const BENCH_REST = 20;
 /** Orbital strikes: seconds until another, seconds from the call until the first lands, how many land, how far they scatter, how far each reaches and what it does. */
-export const STRIKE = [{ rest: 90, shells: 6, spread: 8, radius: 8, damage: 480 }, { rest: 60, shells: 11, spread: 12, radius: 9, damage: 640 }] as const;
+export const STRIKE = [{ rest: 90, shells: 6, spread: 8, radius: 8, damage: 480 }, { rest: 80, shells: 11, spread: 12, radius: 9, damage: 640 }] as const;
 export const FALL = { first: 2.4, gap: 0.14 };
 
 // ---------------------------------------------------------------- a base as it's being built
@@ -126,7 +126,7 @@ export class Works {
   /** Spends it. `level` is what whoever asked saw there, so asking twice never pays twice. */
   build(i: number, level: number, what: Job["what"], by: number): boolean {
     const plot = this.plots[i]; if (!plot || this.levels[i] !== level) return false; const j = this.job(i); if (!j || j.needs || j.what !== what || j.price > this.money) return false;
-    this.money -= j.price; if (what !== "repair") this.levels[i]!++; if (i === this.flag) this.wards.stout = this.stage >= STAGE.stronghold ? STOUT : 1; this.wards.build(i, j.tier.hp); this.wards.set(i, j.tier.hp); this.tell({ e: what === "build" ? "built" : what === "upgrade" ? "upgraded" : "repaired", i, by }); return true;
+    this.money -= j.price; if (what !== "repair") this.levels[i]!++; if (i === this.flag) { this.wards.stout = this.stage >= STAGE.stronghold ? STOUT : 1; if (this.horde) this.horde.flag = this.stage; } this.wards.build(i, j.tier.hp); this.wards.set(i, j.tier.hp); this.tell({ e: what === "build" ? "built" : what === "upgrade" ? "upgraded" : "repaired", i, by }); return true;
   }
   /** The plot nearest to somebody that's in reach, or -1. */
   near(p: THREE.Vector3, spare = 0) { let best = -1, bd = REACH + spare; this.plots.forEach((q, i) => { if (Math.abs(q.at.y - p.y) > 2.2) return; const d = Math.min(Math.hypot(q.at.x - p.x, q.at.z - p.z), this.wards.gap(i, p)); if (d < bd) { bd = d; best = i; } }); return best; }

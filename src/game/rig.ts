@@ -116,8 +116,10 @@ export class Rig {
     this.hipsParentInv.copy(this.bones.hips!.parent!.matrixWorld).invert();
     this.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) o.frustumCulled = false; });
   }
+  /** Goes up whenever its bones turn, and how far it has been moved along as it stood, all told: what draws it needn't work out a body again that has only moved. */
+  poses = 0; readonly drift = V();
   /** Moves the whole of it along as it stands, which costs next to nothing beside another pose. For a body of ordinary size. */
-  carry(x: number, y: number, z: number) { for (const n of JOINTS) { const p = this.j[n]; p.x += x; p.y += y; p.z += z; } const h = this.bones.hips!; h.position.copy(this.j.pelvis).divide(this.root.scale).applyMatrix4(this.hipsParentInv); }
+  carry(x: number, y: number, z: number) { this.drift.x += x; this.drift.y += y; this.drift.z += z; for (const n of JOINTS) { const p = this.j[n]; p.x += x; p.y += y; p.z += z; } const h = this.bones.hips!; h.position.copy(this.j.pelvis).divide(this.root.scale).applyMatrix4(this.hipsParentInv); }
 
   /** Swaps what the hands hold. */
   get holding(): HeldModel | null { const root = this.gun.children[0]; return root ? { ...this.held, root } : null; }
@@ -126,7 +128,7 @@ export class Rig {
   /** what a silly gun's reload shows, by name, if it has any */ private kit: Partial<Record<(typeof KIT)[number], THREE.Object3D>> = {};
   /** a bottle, whole and broken */ private glass: { whole: THREE.Object3D; neck: THREE.Object3D } | null = null; /** its neck in the air, thrown away */ private flung: { o: THREE.Object3D; vel: THREE.Vector3; spin: THREE.Vector3; t: number } | null = null; private swig = -1;
   /** Stands exactly as another one does. */
-  mimic(r: Rig) { for (const n of BONE_ORDER) this.bones[n]!.quaternion.copy(r.bones[n]!.quaternion); this.bones.hips!.position.copy(r.bones.hips!.position); this.gun.position.copy(r.gun.position); this.gun.quaternion.copy(r.gun.quaternion); }
+  mimic(r: Rig) { this.poses++; for (const n of BONE_ORDER) this.bones[n]!.quaternion.copy(r.bones[n]!.quaternion); this.bones.hips!.position.copy(r.bones.hips!.position); this.gun.position.copy(r.gun.position); this.gun.quaternion.copy(r.gun.quaternion); }
   setVisible(v: boolean) { this.root.visible = v; this.gun.visible = v; this.palm.visible = v; }
   /** Still on its way to the floor. */
   get falling() { return !!this.rag && !this.rag.still; }
@@ -265,7 +267,7 @@ export class Rig {
   private arms() { for (let i = 0; i < 4; i++) this.limb(LIMBS[i]!); for (const [h, f] of HANDS) this.worldQ[h]!.copy(this.worldQ[f]!).multiply(q1.copy(this.restQ[f]!).invert()).multiply(this.restQ[h]!); }
   /** Hands the bones over to be drawn. */
   private put() {
-    const { bones, worldQ } = this; bones.hips!.position.copy(this.j.pelvis).applyMatrix4(this.hipsParentInv);
+    this.poses++; const { bones, worldQ } = this; bones.hips!.position.copy(this.j.pelvis).applyMatrix4(this.hipsParentInv);
     for (const n of BONE_ORDER) { const b = bones[n]!, p = b.parent as THREE.Object3D; b.quaternion.copy(q1.copy(worldQ[p.name] ?? p.getWorldQuaternion(q2)).invert().multiply(worldQ[n]!)); }
   }
 

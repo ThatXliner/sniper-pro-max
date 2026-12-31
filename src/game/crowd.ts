@@ -10,14 +10,24 @@ type Build = (typeof BUILDS)[number];
 const SHADE = 30, SOFT = 6;
 /** How a body is drawn at each size on screen: at least this many dots tall, with corners this near each other made one, in metres. It goes by dots and not by metres, so one in a scope is as good as one close by, and no corner ever moves by more than a dot or two. */
 const LEVELS = [{ tall: 190, near: 0 }, { tall: 75, near: 0.021 }, { tall: 0, near: 0.05 }] as const;
-interface Member { n: number; tall: number; seen: boolean; rig: Rig; bones: THREE.Object3D[]; cloth: THREE.Color; glow: THREE.Color; build: Build | null }
+interface Member { n: number; tall: number; seen: boolean; rig: Rig; bones: THREE.Object3D[]; cloth: THREE.Color; glow: THREE.Color; build: Build | null; /** which of its poses the bones in the texture are, and where it had been moved to by then */ drawn: number; at: THREE.Vector3 }
+/** `a` times `b` written straight into a list of numbers. Neither has a last row worth working out, and going by way of a matrix took as long again. */
+function into(out: Float32Array, o: number, a: ArrayLike<number>, b: ArrayLike<number>) {
+  const a0 = a[0]!, a1 = a[1]!, a2 = a[2]!, a4 = a[4]!, a5 = a[5]!, a6 = a[6]!, a8 = a[8]!, a9 = a[9]!, a10 = a[10]!;
+  for (let c = 0; c < 16; c += 4) { const x = b[c]!, y = b[c + 1]!, z = b[c + 2]!, end = c === 12 ? 1 : 0; out[o + c] = a0 * x + a4 * y + a8 * z + (end && a[12]!); out[o + c + 1] = a1 * x + a5 * y + a9 * z + (end && a[13]!); out[o + c + 2] = a2 * x + a6 * y + a10 * z + (end && a[14]!); out[o + c + 3] = end; }
+}
 /** Everybody's bones in one texture, filled once a frame after the bodies have been put where they go. */
 class Bones extends THREE.Skeleton {
-  stale = true; private m = new THREE.Matrix4();
+  stale = true;
   constructor(private who: readonly Member[], private per: number, most: number) { super([], []); const wide = 256, high = Math.ceil((most * per * 4) / wide); this.boneMatrices = new Float32Array(wide * high * 4); this.boneTexture = new THREE.DataTexture(this.boneMatrices, wide, high, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true; }
   override update() {
-    if (!this.stale) return; this.stale = false; const off = undo(), { m, per } = this, to = this.boneMatrices!;
-    this.who.forEach((w, n) => { if (!w.seen) return; w.rig.root.updateMatrixWorld(); for (let i = 0; i < per; i++) m.multiplyMatrices(w.bones[i]!.matrixWorld, off[i]!).toArray(to, (n * per + i) * 16); }); this.boneTexture!.needsUpdate = true;
+    if (!this.stale) return; this.stale = false; const off = undo(), { per } = this, to = this.boneMatrices!;
+    this.who.forEach((w, n) => {
+      if (!w.seen) return; const { drift, poses, root } = w.rig, from = n * per * 16, end = from + per * 16;
+      if (w.drawn === poses) { const x = drift.x - w.at.x, y = drift.y - w.at.y, z = drift.z - w.at.z; if (x || y || z) for (let o = from + 12; o < end; o += 16) { to[o]! += x; to[o + 1]! += y; to[o + 2]! += z; } }
+      else { root.updateMatrixWorld(); for (let i = 0; i < per; i++) into(to, from + i * 16, w.bones[i]!.matrixWorld.elements, off[i]!.elements); w.drawn = poses; }
+      w.at.copy(drift);
+    }); this.boneTexture!.needsUpdate = true;
   }
 }
 /** The copies of one build that are drawn, and the numbers each one comes with. */
@@ -48,7 +58,7 @@ function patch() { const N = 32, px = new Uint8Array(N * N * 4); for (let i = 0;
 export class Crowd {
   readonly group = new THREE.Group(); private who: Member[]; private bones: Bones; private ranks = new Map<Build, { seen: Rank[]; shade: Rank }>(); private near: Member[] = []; private patches: THREE.InstancedMesh; private m = new THREE.Matrix4();
   constructor(rigs: readonly Rig[]) {
-    this.who = rigs.map((rig, n) => { rig.root.userData.flare = new THREE.Vector2(); return { rig, bones: bonesOf(rig.root), cloth: new THREE.Color(), glow: new THREE.Color(), build: null, seen: false, n, tall: 0 }; }); const per = this.who[0]!.bones.length, skeleton = (this.bones = new Bones(this.who, per, rigs.length));
+    this.who = rigs.map((rig, n) => { rig.root.userData.flare = new THREE.Vector2(); return { rig, bones: bonesOf(rig.root), cloth: new THREE.Color(), glow: new THREE.Color(), build: null, seen: false, n, tall: 0, drawn: -1, at: new THREE.Vector3() }; }); const per = this.who[0]!.bones.length, skeleton = (this.bones = new Bones(this.who, per, rigs.length));
     const shade = crowded(Object.assign(new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }), { allowOverride: false }), per, { cloth: false, glow: false });
     for (const build of BUILDS) { if (build === "titan") continue; const r = { seen: LEVELS.map(() => new Rank(rigs.length)), shade: new Rank(rigs.length) }; this.ranks.set(build, r);
       const add = (rank: Rank, g: THREE.BufferGeometry, m: THREE.Material, layer: number, order = 0) => { const o = new THREE.SkinnedMesh(rank.shape(g), m); o.bind(skeleton, new THREE.Matrix4()); o.frustumCulled = false; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e4); o.layers.set(layer); o.renderOrder = order; rank.meshes.push(o); this.group.add(o); }, pieces = piecesOf(build);
