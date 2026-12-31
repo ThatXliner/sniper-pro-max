@@ -351,5 +351,47 @@
     "author": "Laurens Goedhart",
     "license": "CC BY 3.0",
     "page": "https://commons.wikimedia.org/wiki/File:Clair_de_lune_(Claude_Debussy)_Suite_bergamasque.ogg"
+  },
+  "music_orion_300xb": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Orion%20300XB.mp3",
+    "sha256": "2db82098f9018751768f97577fad1cbd2cdf754a80412ed81025d3ebd09c41a7",
+    "title": "Orion 300XB",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100697"
+  },
+  "music_echoes_of_time": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Echoes%20of%20Time.mp3",
+    "sha256": "be9740a15e0395d4e763d8ea5f8691ee2422924f44a03b12c329ecc4a59cc2a8",
+    "title": "Echoes of Time",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300029"
+  },
+  "music_spacial_winds": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Spacial%20Winds.mp3",
+    "sha256": "40bae355286c9df09d765031f2e8a65f4dfaa247942e409cf26b5e32b803bd2f",
+    "title": "Spacial Winds",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100203"
+  },
+  "music_uranus": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/97/Holst-_uranus.ogg",
+    "sha256": "db64e7bc1db6996bf1ac45b40cf9d290a8395f326f9eaacdedb7fe0c82738775",
+    "title": "Uranus, the Magician",
+    "composer": "Gustav Holst",
+    "author": "United States Air Force Band",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Holst-_uranus.ogg"
+  },
+  "music_neptune": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/96/Holst_-_Neptune.ogg",
+    "sha256": "af92d95b4c1c75c635426c73e81312e50692be4ba0e7bba6bca1a0de1df75189",
+    "title": "Neptune, the Mystic",
+    "composer": "Gustav Holst",
+    "author": "London Symphony Orchestra, conducted by Gustav Holst (1923)",
+    "license": "Public domain",
+    "page": "https://commons.wikimedia.org/wiki/File:Holst_-_Neptune.ogg"
   }
 }

@@ -1,13 +1,14 @@
-import type { ScoreId } from "./space";
+import type { MusicId } from "./music";
 
 /** Where a map's music sits, so the player's own songs can lean toward it: how intense it is from 0 (calm) to 1, and a few words that describe how it sounds. */
 export interface Vibe { intensity: number; prompts: readonly string[] }
-/** The maps' scores and the menu's. */
-export type VibeId = ScoreId | "menu";
-/** By score, so a playlist for a score and its vibe are found by the same name. Changing a prompt means running `bun tools/vibe-prompts.ts`. */
+/** The maps' music and the menu's. */
+export type VibeId = MusicId;
+/** By music, so a playlist for a score and its vibe are found by the same name. Changing a prompt means running `bun tools/vibe-prompts.ts`. */
 export const VIBES: Record<VibeId, Vibe> = {
   menu: { intensity: 0.35, prompts: ["calm chill electronic music", "relaxed lo-fi beat"] },
   annex: { intensity: 0.65, prompts: ["tense suspenseful dark electronic music", "cold industrial techno"] },
+  bigear: { intensity: 0.4, prompts: ["eerie ambient space music", "alien synth drones"] },
   dunes: { intensity: 0.5, prompts: ["middle eastern desert music with oud", "wide cinematic desert soundtrack"] },
   freighter: { intensity: 0.75, prompts: ["heavy industrial metal music", "dark pounding drums"] },
   quarry: { intensity: 0.55, prompts: ["epic orchestral adventure soundtrack", "rock music with heavy guitar"] },

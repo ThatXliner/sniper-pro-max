@@ -161,7 +161,7 @@ const l = (pts: V2[]): V3[] => pts.map(([x, z]) => g(x, z)), both = (p: V3[]) =>
 const OUT: V3[] = [[-2, TERRACE, 121], [-17.6, TERRACE + 0.05, 114], [-17.6, TERRACE + 0.05, 97], [-2, TERRACE + 0.05, 93], ...l([[-2.2, 80]])];
 const RING = (WALK[0] + WALK[1]) / 2, ring = () => EDGE + 0.06;
 const bigear: MapPlan = {
-  id: "bigear", sound: { music: "quarry", bed: "quarry" },
+  id: "bigear", sound: { music: "bigear", bed: "quarry" },
   bounds: { min: [-HALF[0], -22, -HALF[1]], max: [HALF[0], 48, HALF[1]] },
   ...lit("tropical", 1.4, { shafts: 1.1, haze: 0.0012, fogDensity: 0.0034 }),
   wide: { cell: 1, roof: 27, reach: 2 },

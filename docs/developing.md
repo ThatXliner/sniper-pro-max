@@ -116,7 +116,7 @@ Video files have the guns and the map in them but no music. Without WebCodecs a 
 
 Nothing about a map loads until somebody plays it. The menu, room codes and the server's status only read the catalogue, `src/world/catalogue.ts`, which has each map's name, blurb and size, and says where to fetch the rest. Nothing in the catalogue may import a map outright.
 
-1. Write `src/world/maps/<id>.ts` with a `MapPlan` as its default export. `sound` picks the music and background sound from the sets in `SPACES` in `src/engine/space.ts`, and `space` changes how the map rings if the background sound's own way doesn't suit it.
+1. Write `src/world/maps/<id>.ts` with a `MapPlan` as its default export. `sound` picks the background sound from the sets in `SPACES` in `src/engine/space.ts` and the music from `SCORES` in `src/engine/music.ts`, which also holds music a map has to itself (Big Ear's), and `space` changes how the map rings if the background sound's own way doesn't suit it.
 2. Add a line at the end of the catalogue. Room codes count on the order.
 3. Run `bun tools/links.ts <id>` and add `links: () => import("./links/<id>.json")` to the line.
 4. Run `bun run bake <id>`, then `bun tools/posters.ts <id>` while `bun run dev` runs.

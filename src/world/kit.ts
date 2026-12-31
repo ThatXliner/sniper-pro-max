@@ -1,6 +1,7 @@
 import { SURFACES, SURFACE_IDS, hexLinear, surfaceAlbedo, surfaceOf, type Impact, type SurfaceId } from "./surfaces";
 import type { Emitter } from "../engine/ambience";
 import { propOf, type PropId } from "./props";
+import type { PlaceMusic } from "../engine/music";
 import type { ScoreId, Space } from "../engine/space";
 import type { Size } from "./catalogue";
 
@@ -173,7 +174,7 @@ export interface Ice { x: V2; z: V2; y: number; holes?: [x: number, z: number, r
 export interface MapPlan {
   id: string;
   /** which recordings play here, and how sound rings in the open and under cover. The bed's own way of ringing unless told otherwise */
-  sound: { music: ScoreId; bed: ScoreId; space?: Space };
+  sound: { music: PlaceMusic; bed: ScoreId; space?: Space };
   bounds: { min: V3; max: V3 };
   sky: SkySpec;
   look: Look;

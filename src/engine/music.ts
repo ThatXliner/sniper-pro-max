@@ -10,17 +10,20 @@ export type Pool = readonly Track[];
 const track = (name: string): Track => ({ name, url: `/audio/${name}.webm` });
 const pool = (...names: string[]): Pool => names.map((n) => track(`music_${n}`));
 
-/** Every map plays from the pool of its score. */
-export const SCORES: Record<ScoreId, Pool> = {
+/** Music a map can play: a score's, or one of a place's own over a score's bed and rooms, as Big Ear plays its own over the quarry's. */
+export type PlaceMusic = ScoreId | "bigear";
+/** Every map plays from the pool of its music. */
+export const SCORES: Record<PlaceMusic, Pool> = {
   dunes: pool("finding_the_balance", "tabuk", "desert_of_lost_souls", "old_road", "summer", "clair_de_lune"),
   souk: pool("ibn_al_noor", "return_of_the_mummy", "snake_lady", "old_road"),
   quarry: pool("beauty_flow", "industrial_cinematic", "severe_tire_damage", "cut_and_run", "mars", "fifth_symphony"),
   rooftops: pool("bossa_antigua", "spy_glass", "spy_groove", "dances_and_dames", "danse_macabre", "symphony_40"),
   annex: pool("mesmerize", "crypto", "static_motion", "exit_the_premises", "mountain_king", "prelude_in_c", "scriabin_prelude_67_1"),
+  bigear: pool("orion_300xb", "echoes_of_time", "spacial_winds", "uranus", "neptune"),
   freighter: pool("rising_tide", "stormfront", "night_on_the_docks", "dark_fog", "bald_mountain", "pathetique", "scriabin_etude_8_12"),
 };
 /** A place's music or the menu's. */
-export type MusicId = ScoreId | "menu";
+export type MusicId = PlaceMusic | "menu";
 /** Every place's pool, and the menu's, whose first track is fetched with the game so the menu has music offline. */
 export const POOLS: Record<MusicId, Pool> = { ...SCORES, menu: pool("desert_city", "floating_cities", "cipher", "gymnopedie", "goldberg_aria", "moonlight", "scriabin_etude_2_1") };
 

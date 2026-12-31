@@ -75,7 +75,7 @@ export default inn;
 
 This one passes every check below as it stands. It lives in `src/world/maps/<id>.ts`. Add its line at the end of `src/world/catalogue.ts`, with a name, a size and a blurb of 21 to 109 characters. Room codes count on the order. Import nothing outright there, or the menu would load every map.
 
-`sound` names another map's music and background sound. `space` in it is how the place echoes, and without one it echoes like `bed`'s map. A map with recordings of its own (`public/audio/music_<id>.webm`, `amb_<id>.webm` and an entry in `SPACES`) names itself. `ambience` needs 2 to 4 places, and the cues are aircon, creak, engine, fountain, generator, metro, traffic, waves and wind.
+`sound` names another map's music and background sound. `space` in it is how the place echoes, and without one it echoes like `bed`'s map. A map with recordings of its own (`public/audio/music_<id>.webm`, `amb_<id>.webm` and an entry in `SPACES`) names itself. A map with only music of its own names it in `music` and keeps another map's `bed`, as Big Ear does: its pool goes in `SCORES` and its vibe in `VIBES`. `ambience` needs 2 to 4 places, and the cues are aircon, creak, engine, fountain, generator, metro, traffic, waves and wind.
 
 ## The parts
 
