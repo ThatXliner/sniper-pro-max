@@ -344,14 +344,14 @@ export class Menu {
   }
   /** The music player: what's on, its buttons, and how loud it is. */
   private tune() {
-    const d = h("section", "tune", `<span class="label"></span><p><b></b><span></span></p>`), label = d.querySelector(".label")!, title = d.querySelector("b")!, by = d.querySelector("p span")!, a = this.game.audio, s = this.s, keys = h("div", "keys");
+    const d = h("section", "tune", `<span class="label"></span><div class="song"><b></b><span></span></div>`), label = d.querySelector(".label")!, title = d.querySelector("b")!, by = d.querySelector(".song span")!, a = this.game.audio, s = this.s, keys = h("div", "keys");
     const key = (name: string, icon: string, c: "toggle" | "next" | "previous") => { const b = button("", icon, () => { this.click(); a.control(c); }); b.ariaLabel = name; b.title = name; keys.append(b); return b; };
     const back = key("Previous song", PLAYER.previous, "previous"), toggle = key("Pause music", PLAYER.pause, "toggle"), next = key("Next song", PLAYER.next, "next");
     const tell = () => {
       if (!d.isConnected && d.dataset.shown) return false; d.dataset.shown = "1";
       const p = a.playback, on = p.kind !== "silent", held = p.kind === "paused";
       label.textContent = p.kind === "playing" ? "Now playing" : p.kind === "loading" ? "Starting" : held ? "Music paused" : "No music";
-      title.textContent = on ? p.tune.title : "Nothing yet"; by.textContent = on && p.tune.by ? ` · ${p.tune.by}` : "";
+      title.textContent = on ? p.tune.title : "Nothing yet"; by.textContent = !on ? "" : p.tune.played ? `${p.tune.by} · played by ${p.tune.played}` : p.tune.by ?? "";
       toggle.innerHTML = held ? PLAYER.play : PLAYER.pause; toggle.ariaLabel = toggle.title = held ? "Play music" : "Pause music";
       for (const b of [back, toggle, next]) b.disabled = !on; d.classList.toggle("held", held);
     };

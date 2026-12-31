@@ -5,8 +5,8 @@
 //   loading, playing --you press pause--> paused --you press play--> loading
 // Once you pause, nothing plays until you press play: a new place, next and previous all stay paused.
 
-/** One song the deck can play. `open` gives the address to stream it from; `shut` lets go of that. */
-export interface Tune { key: string; title: string; by?: string; open(): string | Promise<string | null>; shut?(src: string): void }
+/** One song the deck can play: who wrote it, and who plays it when that's someone else. `open` gives the address to stream it from; `shut` lets go of that. */
+export interface Tune { key: string; title: string; by?: string; played?: string; open(): string | Promise<string | null>; shut?(src: string): void }
 /** Where songs come from. Two dealers with the same `id` are the same music, so asking for it again carries on with the song that's on. */
 export interface Dealer { id: string; next(): Tune | null; size(): number; miss?(t: Tune): void }
 

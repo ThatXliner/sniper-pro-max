@@ -44,7 +44,7 @@ kbd { font: 700 .82em/1 Archivo; border: 1.5px solid currentColor; border-radius
 .tune { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; max-width: 440px; margin-top: 18px; padding: 12px 14px; border-radius: 4px; background: #120e0a99; }
 .settings .tune { max-width: none; margin-top: 10px; }
 .tune .label { grid-column: 1 / -1; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
-.tune p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; transition: opacity .2s; } .tune p b { font-weight: 750; } .tune p span { color: var(--dim); } .tune.held p { opacity: .55; }
+.tune .song { min-width: 0; transition: opacity .2s; } .tune .song > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tune .song b { font-size: 15px; font-weight: 750; } .tune .song span { font-size: 13px; color: var(--dim); } .tune .song span:empty { display: none; } .tune.held .song { opacity: .55; }
 .tune .keys { display: flex; gap: 2px; } .tune .keys button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: var(--bone); transition: background .15s, color .15s, scale .1s; }
 .tune .keys button:hover:not(:disabled) { background: #f6eee01f; color: var(--gold); } .tune .keys button:active:not(:disabled) { scale: .92; } .tune .keys button:disabled { opacity: .35; cursor: default; }
 .tune .keys svg { width: 20px; height: 20px; fill: currentColor; }
