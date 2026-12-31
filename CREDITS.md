@@ -12,10 +12,12 @@ Kevin MacLeod (https://incompetech.com), [CC BY 4.0](https://creativecommons.org
 - "Finding the Balance": Empty Quarter
 - "Symmetry": Night Shift
 - "Robobozo": the armory in a run of zombies
+- "Cyborg Ninja" and "Voltaic": Last Orders
 
 Scott Buckley (https://www.scottbuckley.com.au), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Trimmed, faded and level-matched.
 
 - "Simulacra": White Noon
+- "Electric Dreams": Last Orders
 - "Terminus", "Vanguard", "Goliath" and "Escape Velocity": a run of zombies
 - "Eyes in the Void", "Juggernaut" and "Uprising": a run of zombies, once the waves come as fast as they get
 

@@ -473,5 +473,29 @@
     "author": "Kevin MacLeod",
     "license": "CC BY 4.0",
     "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700061"
+  },
+  "music_electric_dreams": {
+    "url": "https://www.scottbuckley.com.au/library/wp-content/uploads/2020/09/sb_electricdreams.mp3",
+    "sha256": "7c570cd7f2d0611fca3d6e411490bc22e1c95473a93583e93888cbb0472ddcb4",
+    "title": "Electric Dreams",
+    "author": "Scott Buckley",
+    "license": "CC BY 4.0",
+    "page": "https://www.scottbuckley.com.au/library/electric-dreams/"
+  },
+  "music_cyborg_ninja": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Cyborg%20Ninja.mp3",
+    "sha256": "b266d2ac6af6b295b8ac278dafc63cb6c336551b7cc3c66e824f9c1bda945f7a",
+    "title": "Cyborg Ninja",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600008"
+  },
+  "music_voltaic": {
+    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Voltaic.mp3",
+    "sha256": "98d6a79a8577c17648ffa533ab213f709005c3a3a51c32e2ad8bd38eb361b5df",
+    "title": "Voltaic",
+    "author": "Kevin MacLeod",
+    "license": "CC BY 4.0",
+    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600056"
   }
 }

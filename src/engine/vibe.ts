@@ -8,6 +8,7 @@ export type VibeId = MusicId;
 export const VIBES: Record<VibeId, Vibe> = {
   menu: { intensity: 0.35, prompts: ["calm chill electronic music", "relaxed lo-fi beat"] },
   annex: { intensity: 0.65, prompts: ["tense suspenseful dark electronic music", "cold industrial techno"] },
+  lastorders: { intensity: 0.6, prompts: ["calm chill electronic music", "fast energetic drum and bass"] },
   bigear: { intensity: 0.4, prompts: ["eerie ambient space music", "alien synth drones"] },
   dunes: { intensity: 0.5, prompts: ["middle eastern desert music with oud", "wide cinematic desert soundtrack"] },
   freighter: { intensity: 0.75, prompts: ["heavy industrial metal music", "dark pounding drums"] },
