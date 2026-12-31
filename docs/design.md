@@ -61,6 +61,8 @@ Measure with `tools/grapple-sweep.ts`, `tools/grapple-aim.ts` and `tools/grapple
 
 **Tutorial.** Every timed step in a sequence lesson slows time and lights its key, including mouse turns. If slow-mo breaks a step, fix the step (scale mouse look by the time factor); never turn slow-mo off. Check every beat has a `soon` that fires.
 
+**Zombie tutorial.** A run on your own teaches itself (`src/game/ropes.ts`): one card at a time, only when there's a use for it, up until you've done it, and gone for good after that or once you press Skip tutorial. Never in co-op. The Tutorial page plays it again. A new thing to build or a new kind of zombie gets a card there.
+
 ## Maps
 
 **Detail inside and out.** Every surface a player gets close to needs detail, inside rooms as much as outside. Vary neighbouring buildings, use the wall wear part, and never stamp out identical copies (vary fruit, crates, bottles and chairs in size, colour and tilt, and spoil or knock one over). Weathering, smooth curves and cracks with real depth go down well. Limits: plain walls aren't bad in themselves, an empty room can be right, and favourites' exteriors don't get clutter. Show pictures and let the owner judge before filling a room with a new set piece.

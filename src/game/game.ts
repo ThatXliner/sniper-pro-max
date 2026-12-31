@@ -55,6 +55,7 @@ import { Colossi, wreck, wrecked } from "./colossi";
 import { Crowd } from "./crowd";
 import { cling, fist, standOf, unpack } from "./giants";
 import { Builder } from "./builder";
+import { ROPES, Ropes, type Run } from "./ropes";
 import { Growth, type Next } from "./growth";
 import { Lull, settledAt, wanted } from "./settle";
 import { WORKS, Works, skyward } from "./works";
@@ -156,7 +157,7 @@ export class Game {
   /** Gives one of them its kind's colours. */
   private attire(b: Bot, kind: ZombieKind) { if (this.looks.get(b.rig) === kind) return; this.looks.set(b.rig, kind); const big = !!BREEDS[kind].giant, glow = BREEDS[kind].glow, { cloth, build } = lookOf(kind, this.zrigs.indexOf(b.rig)); this.crowd?.dress(b.rig, big ? null : { cloth, glow, build }); if (big) { dressActor(b.rig.root, cloth, glow, "actor", undefined, build); wreck(b); } else strip(b.rig.root); wrecked(b, big); }
   /** Puts away what a run of zombies stood up: its defences come out of the map. */
-  private endRun() { this.dusk?.remove(); this.dusk = null; if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.colossi) { this.scene.remove(this.colossi.group); unload(this.colossi.group); this.colossi = null; } if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
+  private endRun() { this.ropes = this.course = null; this.dusk?.remove(); this.dusk = null; if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.colossi) { this.scene.remove(this.colossi.group); unload(this.colossi.group); this.colossi = null; } if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
   /** the place a run goes to next, while it's being built, and what holds a wave back for it */ private growth: Growth; private quiet = new Lull(); /** what the way from one to the other is hidden behind, and seconds of it left before it's done */ private dusk: HTMLElement | null = null; private falling = 0;
   /** Has the next place built while there's time, and moves there once it's paid for and nobody is about. The server says when in a live run. */
   private grows(dt: number) {
@@ -188,6 +189,14 @@ export class Game {
       ward: (_i, w, was) => { if (was > 0 && w.hp <= 0) { this.audio.play("wall_break", { at: w.at, gain: 1.6 }); this.hud.runText(`The ${w.plan.name.toLowerCase()} is down`); } else if (was <= 0 && w.hp > 0) this.hud.runText(`The ${w.plan.name.toLowerCase()} is up`); },
     };
   }
+  /** what a run of your own teaches you as it goes, until you know it all */ private ropes: Ropes | null = null;
+  private teach() { const s = this.settings, known = new Set(s.ropes); if (ROPES.every((q) => known.has(q.id))) return; this.ropes = new Ropes(known, (id) => { known.add(id); s.ropes = [...known]; saveSettings(s); if (this.ropes?.passed) this.audio.play("ready", { bus: "ui" }); }); }
+  /** How the run stands, for what it teaches. */
+  private course: Run | null = null;
+  /** Whether the run you're in is teaching you, and a way to have it stop for good. */
+  get teaching() { return !!this.ropes; }
+  skipTeaching() { this.ropes = this.course = null; this.settings.ropes = ROPES.map((q) => q.id); saveSettings(this.settings); }
+  private taught(dt: number) { const h = this.horde, b = this.builder; if (!this.ropes || !h || !b) return; const about = new Set<ZombieKind>(); for (const z of h.bots) if (z.alive) about.add(h.kindOf(z)); this.course = { works: b.works, wave: h.wave, quiet: h.phase.at === "rest", kills: this.self.kills, seated: this.seated, hooks: this.gadgets.kind === "grapple", about }; this.ropes.tick(dt, this.course); }
   /** Your part in what gets built in a run. */
   private building(works: Works): Builder {
     const b = new Builder(works, {
@@ -467,7 +476,7 @@ export class Game {
     for (const r of this.zrigs) r.setVisible(false);
     if (zed) { this.undead = new Undead(live ? (this.wards = new Defenses(zed.wards, w.collision, (i, x, was) => this.runHooks().ward(i, x, was))) : (this.horde = new Horde(zed, w.collision, this.nav, () => [this.self], () => rig(1), this.runHooks())).wards, DIRECTOR.pool); this.colossi = new Colossi({ fx: this.fx, world: w.collision, play: (cue, o) => this.audio.play(cue, o), shake: (at, k, far) => { const d = at.distanceTo(this.ear); if (d < far) this.shake += k * (1 - d / far) ** 2; } }); this.scene.add(this.undead.group, this.colossi.group);
       this.gadgets.grips = (o, d, far) => { const end = o.clone().addScaledVector(d, far); let best: { point: THREE.Vector3; t: number; on: number; carry(out: THREE.Vector3): void } | null = null; for (const b of this.squad.bots) { const breed = b.alive ? breedOf(b) : undefined; if (!breed?.giant) continue; const h = b.trace(o, end, 0.2); if (h && (!best || h.t < best.t)) { /* it bites the skin, or you'd be reeled in under it */ h.point.addScaledVector(d, -Math.min(h.deep ?? 0, h.t * far)); best = { point: h.point, t: h.t, on: b.id, carry: cling(b, breed, h.point) }; } } return best; }; }
-    if (zed) this.builder = this.building(new Works(zed, (this.horde?.wards ?? this.wards)!, this.horde, (e) => this.builder?.event(e), skyward(w.collision)));
+    if (zed) this.builder = this.building(new Works(zed, (this.horde?.wards ?? this.wards)!, this.horde, (e) => this.builder?.event(e), skyward(w.collision))); if (this.horde) this.teach();
     if (live) { this.squad = live; live.enter(this.stage(hooks, rig, free), this.self); }
     else if (this.horde) this.squad = this.horde;
     else {
@@ -477,7 +486,7 @@ export class Game {
     this.fitLegs(); this.player.onEvent = (ev, p) => this.onMove(ev, p);
     this.spawn(true); const as = zed && live?.as; if (as) { this.self.hp = as.hp; if (as.out) { this.bled = true; this.self.alive = false; this.rise = 1.6; this.hud.deadBy("<b>You're out of this run</b><span>You can play the next one</span>"); } } this.setPhase("playing"); this.audio.playMusic(w.def.sound.music); this.outdoors();
     const who = characterOf(s.tool), k = (a: Action) => `<kbd>${this.key(a)}</kbd>`;
-    this.hud.tip(this.search || this.tutorial || this.bled ? [] : this.sandbox ? TIPS : [...this.told(), ...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), ...(unscopes(this.primary, true) ? [`Working the bolt knocks you out of the scope. Hold ${k("ads")} to come back in, or fit a straight-pull bolt in the loadout`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} drops you flat. Press it near the top of a jump to go higher`, ...(blastOf(this.primary) ? [`${k("barrels")} fires both barrels of the ${this.primary.name} at once. It kicks like a mule and leaves you reloading`] : []), ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
+    this.hud.tip(this.search || this.tutorial || this.ropes || this.bled ? [] : this.sandbox ? TIPS : [...this.told(), ...(this.primary.side ? [`${k("sight")} swaps between your main and backup sight, even while aiming`] : []), ...(unscopes(this.primary, true) ? [`Working the bolt knocks you out of the scope. Hold ${k("ads")} to come back in, or fit a straight-pull bolt in the loadout`] : []), `Tap ${k("slide")} while sprinting to slide, then ${k("jump")} to carry the speed`, `Turn into ${k("left")} or ${k("right")} while hopping to build speed`, `Sprint, jump, then ${k("slide")} in the air for a boost. Land, press ${k("sprint")} again to get up without losing it, then jump and repeat`, `${k("dive")} drops you flat. Press it near the top of a jump to go higher`, ...(blastOf(this.primary) ? [`${k("barrels")} fires both barrels of the ${this.primary.name} at once. It kicks like a mule and leaves you reloading`] : []), ...(this.primary.flint ? [`${k("melee")} is the bayonet while you hold the ${this.primary.name}`] : []), ...(s.legs === "flow" ? ["Jump at a wall to run along it", `Press ${k("jump")} against a wall in the air to hop off it. Go wall to wall to climb`] : []), ...(s.tool === "none" ? [] : [`${k("tool")} ${who.power.toLowerCase()}. ${who.does}`]), `${k("loadout")} picks another gun for your next spawn`, this.loadout.nade === "drink" ? `${k("nade")} drinks your energy drink, ${k("smoke")} throws smoke` : `${k("nade")} ${PACKS[this.loadout.nade].name.toLowerCase()}, ${k("smoke")} smoke. Hold either to cook it`, `${k("knife")} pulls your knife to run faster, and again puts it away. ${k("melee")} is a quick cut, or hold it to keep the knife out`, `Swap guns once the magazine is in to cancel the rest of a reload`]); setTimeout(() => this.hud.tip([]), 14000); this.facing();
   }
   /** Every round from now on flies through the map as it is, and rings and breaks what's on it. */
   private arms() {
@@ -642,7 +651,8 @@ export class Game {
   private hear(c: Told) { this.tutorial?.hear(c, this.seen(0)); }
   /** What the card at the top of the screen says about the lesson. */
   private get coaching() {
-    const t = this.tutorial; if (!t) return null; const l = t.lesson, k = (a: Action) => `<kbd>${this.key(a)}</kbd>`, of = t.run.length > 1 ? `${l.group} · ${t.at + 1} of ${t.run.length}` : l.group;
+    const t = this.tutorial, q = this.ropes?.now, run = q ? this.course : null; if (q && run && this.self.alive) return { head: "Tutorial <u><kbd>Esc</kbd> to skip</u>", name: q.name, say: q.say((a) => `<kbd>${this.key(a)}</kbd>`, run), state: this.ropes!.passed ? ("done" as const) : ("doing" as const) };
+    if (!t) return null; const l = t.lesson, k = (a: Action) => `<kbd>${this.key(a)}</kbd>`, of = t.run.length > 1 ? `${l.group} · ${t.at + 1} of ${t.run.length}` : l.group;
     if (t.over) return { head: "Tutorial", name: t.run.length > 1 ? "That's the lot" : "Done", say: "Press <kbd>Esc</kbd> to pick more lessons.", state: "over" as const };
     const beats = t.beats(this.seen(0))?.map((b) => ({ ...b, keys: b.keys.map((a) => this.key(a)) })) ?? null;
     const go = t.goes, count = t.progress, more = [go ? (go.n === 1 ? "Go 1 of 2" : "Full speed · go 2 of 2") : "", count ? `${count.n} of ${count.of} ${count.what}` : ""].filter(Boolean);
@@ -1231,7 +1241,7 @@ export class Game {
     if (alive) {
       if (live && i.take("tool")) this.gadgets.useTool(p); p.tireless = !!this.sandbox?.set.stamina; p.fresh = tool === "none" ? 2 : 1;
       if (this.live && this.zombies) this.helpUp(live && !this.gripped); if (this.down || this.lifting) { i.release("fire"); i.take("melee"); }
-      p.update(dt, flying || this.gadgets.going || this.down || this.seated ? null : i, this.ads, r.move); this.squeezed(dt); this.dropped(); this.builder?.ride(dt); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
+      p.update(dt, flying || this.gadgets.going || this.down || this.seated ? null : i, this.ads, r.move); this.squeezed(dt); this.dropped(); this.builder?.ride(dt); if (live) this.taught(dt); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
       if (p.pos.y < this.under) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
       if (!this.down && this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
     } else {
@@ -1304,6 +1314,7 @@ export class Game {
     if (sonar) for (const b of this.squad.enemies) if (b.alive) { const head = b.head(new THREE.Vector3()), need = needed(this.world!.collision, eye, head, sonar), out = need > sonar.power, alpha = Math.min(1, g.running * 2), size = 1 / eye.distanceTo(head) / tan; markers.push({ pos: b.chest(new THREE.Vector3()), alpha, body: 0.86 * size, out }, { pos: (out ? null : holdAt(this.cam, eye, head, STILL, sonar)) ?? head, alpha, skull: 0.135 * size, need, out }); }
     const seen = 2.5 - (this.now - this.pinged); if (seen > 0 && !sonar) for (const b of this.squad.enemies) if (b.alive) markers.push({ pos: b.chest(new THREE.Vector3()), alpha: Math.min(1, seen * 2), body: 0.86 / eye.distanceTo(b.pos) / tan });
     const k = this.killer; if (!this.watching && !this.self.alive && k && this.onKiller > 0 && !this.fly.busy) markers.push({ pos: k.chest(new THREE.Vector3()), alpha: this.onKiller, body: 0.86 / eye.distanceTo(k.pos) / tan, killer: true });
+    const go = this.ropes?.now && !this.ropes.passed && !this.seated && this.self.alive ? this.ropes.now.spot?.(this.course!) : null; if (go && eye.distanceTo(go) > 2.5) markers.push({ pos: go.clone().setY(go.y + 1.9), alpha: 1 - e, here: `${Math.round(eye.distanceTo(go))} m` });
     if (!sonar) for (const [who, { until, ours }] of this.lit) if (ours && who.team === 1) markers.push({ pos: who.chest(new THREE.Vector3()), alpha: Math.min(1, (until - this.now) * 2), body: 0.86 / eye.distanceTo(who.pos) / tan, spark: true });
     const limit = this.timeless ? Infinity : this.rules.limit || Infinity, left = limit - this.clock, shown = Math.max(0, limit < Infinity ? Math.ceil(left) : Math.floor(this.clock)), over = left <= 0, clock = over ? "Next kill wins" : `${Math.floor(shown / 60)}:${String(shown % 60).padStart(2, "0")}`;
     if (left <= FINAL.seconds && this.leftWas > FINAL.seconds && !over) { this.hud.final(FINAL.seconds); this.audio.play("finale", { bus: "ui" }); } this.leftWas = left;

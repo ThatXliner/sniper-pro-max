@@ -319,7 +319,7 @@ export class Horde implements Cast {
     p.age += dt; p.next -= dt;
     // a lot at a time, all out of the same ground, and none until there's room for most of one
     if (p.queue.length && p.next <= 0 && DIRECTOR.crowd - alive >= Math.min(p.queue.length, this.on.surge) * 0.6) { this.surge(p.queue.splice(0, Math.min(this.on.surge, DIRECTOR.crowd - alive))); p.next = this.on.gap; }
-    if (p.queue.length) return; this.frantic = alive <= STRAYS && p.age > PATIENCE;
+    /* the last lot is still on its way up, and nobody has counted them yet */ if (p.queue.length || this.coming.length) return; this.frantic = alive <= STRAYS && p.age > PATIENCE;
     // a giant that's still about after all that time doesn't cost you the quiet
     if (!alive && (!big || p.age > LINGERS)) { const rest = this.on.rest; this.phase = { at: "rest", left: rest }; this.wards.mend(); this.hooks.lull(rest); }
     else if (p.age > this.on.cap) { this.next(); }

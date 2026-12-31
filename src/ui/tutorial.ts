@@ -1,6 +1,7 @@
 import { at } from "../engine/files";
 import { PRESETS } from "../game/presets";
 import { GROUPS, LESSONS, type Tutorial } from "../game/tutorial";
+import { ROPES } from "../game/ropes";
 import { button, h } from "./dom";
 
 export interface Shelf {
@@ -9,6 +10,7 @@ export interface Shelf {
   /** plays these, in gallery order */ play: (ids: string[]) => void;
   /** ticks or unticks one */ pick: (id: string) => void;
   /** unticks the lot, or ticks every one in `ids` */ set: (ids: string[]) => void;
+  /** ids of what zombies has taught you, and a run that teaches it all again */ ropes: readonly string[]; zombies: () => void;
 }
 
 /** The tutorial's gallery: a row of ready-made runs, then a card for each lesson on the Movement and Guns shelves. A card plays its lesson on its own; ticked ones play back to back. */
@@ -24,6 +26,8 @@ export function gallery(s: Shelf) {
     b.onpointerenter = b.onfocus = () => light(p.lessons); b.onpointerleave = b.onblur = () => light(null);
     sets.append(b);
   }
+  const known = new Set(s.ropes), all = ROPES.every((q) => known.has(q.id));
+  sets.append(button(`preset whole${all ? " done" : ""}`, `<b>Zombies</b><span>Build a camp, earn money and meet what comes for you, in a real run on your own.</span><em aria-hidden="true">${ROPES.map((q) => `<i${known.has(q.id) ? ` class="on"` : ""}></i>`).join("")}</em>`, s.zombies));
   d.append(sets);
   for (const g of GROUPS) {
     const shelf = h("div", "shelf", `<h3>${g}</h3>`), cards = h("div", "cards");

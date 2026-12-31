@@ -99,6 +99,10 @@ describe("the defences", () => {
   test("one that's down is no longer in the way of a round, and is again once it's up", () => {
     const world = f.world.apart(), d = new Defenses(base.wards, world), w = d.list[0]!, a = w.at.clone().add(V(0, 1.5, -3)), b = w.at.clone().add(V(0, 1.5, 3)); expect(world.clear(a, b)).toBe(false); expect(d.hurt(0, 5000)).toBe(true); expect(world.clear(a, b)).toBe(true); d.mend(); expect(world.clear(a, b)).toBe(false); d.clear(); expect(world.clear(a, b)).toBe(true);
   });
+  test("a wave isn't over while the last of it is still coming up", () => {
+    const lulls: number[] = [], h = horde([stander(f.nav.footing(V(0, 0, 20), 6))], { lull: (s) => lulls.push(s) }), up = () => h.bots.filter((z) => z.alive).length; h.phase = { at: "rest", left: 0 };
+    play(h, 5); expect(h.wave).toBe(1); expect(up()).toBeGreaterThan(0); expect(lulls).toEqual([]); h.close();
+  });
   test("the lull after a wave gives each a share back, and no more than it had", () => {
     const me = stander(f.nav.footing(V(0, 0, 20), 6)), lulls: number[] = [], h = horde([me], { lull: (s) => lulls.push(s) }); h.phase = { at: "rest", left: 0 }; h.update(STEP); h.wards.hurt(0, 5000); h.wards.hurt(1, 100);
     for (let t = 0; t < 60 && !lulls.length; t += STEP) { h.update(STEP); for (const z of h.bots) if (z.alive) z.hurt(hitOf(me, 1e4)); }
