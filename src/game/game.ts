@@ -1226,11 +1226,11 @@ export class Game {
     if (i.take("loadout")) this.offer(!this.picking); if (live && this.now > this.shutAt) this.offer(false);
     if (live) this.choosing(); this.tinker();
     if (live && this.tutorial) for (const a of this.tutorial.keys) if (i.has(a)) this.tutorial.press(a, this.seen(0));
-    this.builder?.hands(dt, live && !this.lifting && !this.reach() && !this.gadgets.busy && this.act.kind !== "swing");
+    this.builder?.hands(dt, live && /* held, the key only cuts you free */ !this.gripped && !this.lifting && !this.reach() && !this.gadgets.busy && this.act.kind !== "swing");
     const { e, speedK } = this.aim(dt, live, r);
     if (alive) {
       if (live && i.take("tool")) this.gadgets.useTool(p); p.tireless = !!this.sandbox?.set.stamina; p.fresh = tool === "none" ? 2 : 1;
-      if (this.live && this.zombies) this.helpUp(live); if (this.down || this.lifting) { i.release("fire"); i.take("melee"); }
+      if (this.live && this.zombies) this.helpUp(live && !this.gripped); if (this.down || this.lifting) { i.release("fire"); i.take("melee"); }
       p.update(dt, flying || this.gadgets.going || this.down || this.seated ? null : i, this.ads, r.move); this.squeezed(dt); this.dropped(); this.builder?.ride(dt); this.tutorial?.tick(this.seen(dt), this.secs * this.played);
       if (p.pos.y < this.under) { if (this.sandbox) this.toSpot(); else this.spawn(); } this.sandbox?.track(p);
       if (!this.down && this.now - this.self.hitAt > HEAL.after && this.self.hp < 100) { this.self.hp = healed(this.self.hp, dt, this.now - this.self.hitAt); screen.heal = Math.min(1, screen.heal + dt * 5); if (this.self.hp >= 100) this.audio.play("ready", { bus: "ui" }); }
@@ -1321,7 +1321,7 @@ export class Game {
   private runShown(): Parameters<Hud["zombies"]>[0] {
     const h = this.horde, run = this.live?.run, wards = (h?.wards ?? this.wards)?.list.filter((w) => !w.slight && w.full > 0).map((w) => ({ name: w.plan.name, k: w.hp / w.full })); if (!wards || (!h && !run)) return null;
     const name = (id: number) => this.live?.roster.find((x) => x.id === id)?.name ?? "", downs = (run?.down ?? []).map(([id, left, lift]) => ({ name: name(id), left, lift, you: id === this.self.id })), near = this.reach();
-    return { wave: h ? h.wave : run!.wave, clock: h ? h.clock : run!.clock, rest: h ? (h.phase.at === "rest" ? h.phase.left : 0) : run!.rest, wards, downs, lift: near && !this.down && this.self.alive ? (this.lifting ? `Helping ${name(near.id)} up` : `Hold <kbd>${this.key("melee")}</kbd> to help ${name(near.id)} up`) : null };
+    return { wave: h ? h.wave : run!.wave, clock: h ? h.clock : run!.clock, rest: h ? (h.phase.at === "rest" ? h.phase.left : 0) : run!.rest, wards, downs, lift: near && !this.gripped && !this.down && this.self.alive ? (this.lifting ? `Helping ${name(near.id)} up` : `Hold <kbd>${this.key("melee")}</kbd> to help ${name(near.id)} up`) : null };
   }
   /** Whether you're sitting at a mounted gun. */
   private get seated() { return !!this.builder && this.builder.seat >= 0; }
