@@ -7,9 +7,9 @@ import { STAGED, blaze } from "./stages";
 import { Campfire } from "./campfire";
 import { WeakPlaces } from "./weak";
 import type { Ward } from "./zombies";
-import { HEIGHT, STAGE, isMachine, isRuin, isWall, type Works } from "./works";
+import { ARM, HEIGHT, STAGE, hung, isMachine, isRuin, isWall, type Works } from "./works";
 
-const M = new THREE.Matrix4(), P = new THREE.Vector3(), C = new THREE.Color();
+const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Vector3(), D = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
 
 /** The curve of a goat's horn, bell first, how thick it is on the way, and the horn itself, open at the bell. */
 const CURL = new THREE.CatmullRomCurve3([[0, 0.34, -0.95], [0, 0.1, -0.66], [0, -0.03, -0.3], [0, 0, 0.1], [0, 0.16, 0.42], [0, 0.4, 0.6]].map((p) => new THREE.Vector3(...p)));
@@ -80,6 +80,8 @@ function armour(wide: number, tall: number, step: number): THREE.BufferGeometry[
   for (let i = 0, k = Math.round(wide * 3); i < k; i++) out.push(bit(new THREE.ConeGeometry(0.07, 0.42, 6), STEEL, [((i + 0.5) / k - 0.5) * 2 * wide, tall * 1.04 + 0.2, 0]));
   return out;
 }
+/** What one up on a wall stands on: an arm out over the battlements with a brace under it, a weight behind to balance it and a post up at the far end. It all stays below the gun, out of the way of whoever looks along it. */
+const boom = () => { const y = HEIGHT.gun + ARM.up - 0.7; return [rod(0.1, y - 1.6, STEEL, [0, (y + 1.6) / 2, 0]), bar(0.075, OLIVE, [0, y, 0.6], [0, y, -ARM.out - 0.08]), bar(0.04, STEEL, [0, y - 0.6, 0], [0, y, -0.65]), rod(0.14, 0.18, BRASS, [0, y, 0]), box(0.34, 0.3, 0.3, DARK, [0, y, 0.6]), rod(0.06, 0.62, STEEL, [0, y + 0.31, -ARM.out]), rod(0.12, 0.08, BRASS, [0, y + 0.1, -ARM.out])]; };
 /** Where whoever is at a gun stands: a grating on an arm off the column, with a rail behind it. Its foot is at the height it hangs at with the gun level. */
 const stand = () => [box(0.62, 0.05, 0.56, DARK, [0, 0, 0.9]), box(0.66, 0.07, 0.05, BRASS, [0, 0.02, 0.63]), ...[-0.24, 0.24].flatMap((x) => [bar(0.035, STEEL, [x * 0.5, 0.62, 0.08], [x, 0.03, 0.72]), bar(0.022, STEEL, [x * 1.2, 0, 1.15], [x * 1.2, 0.86, 1.15])]), bar(0.03, WOOD, [-0.3, 0.86, 1.15], [0.3, 0.86, 1.15]), bar(0.018, STEEL, [-0.29, 0.45, 1.15], [0.29, 0.45, 1.15]), rod(0.2, 0.12, BRASS, [0, 0.62, 0], undefined, 16), ...[-0.25, -0.55].map((y) => bar(0.02, STEEL, [-0.2, y, 1.12], [0.2, y, 1.12])), ...[-0.2, 0.2].map((x) => bar(0.018, STEEL, [x, 0, 1.12], [x, -0.7, 1.12]))];
 
@@ -115,7 +117,7 @@ export class Worksite {
     const flat = new THREE.RingGeometry(0.46, 0.56, 40).rotateX(-Math.PI / 2), none = new THREE.BufferGeometry();
     this.stands = works.plots.map((p, i) => {
       const root = new THREE.Group(), foot = new THREE.Mesh(none, metal), head = new THREE.Mesh(none, metal); root.position.copy(p.at); root.rotation.y = isMachine(p.kind) ? p.yaw : Math.atan2(-works.wards.list[i]!.block.uz, works.wards.list[i]!.block.ux); root.add(foot, head); root.visible = false; const seat = p.kind === "gun" || p.kind === "sentry" ? new THREE.Mesh(shape("stand", stand)!, metal) : null; if (seat) { seat.castShadow = true; seat.layers.enable(LAYER.dynShadow); root.add(seat); }
-      if (p.kind === "radio") { head.position.copy(DISH); head.rotation.x = 0.5; } else head.position.y = p.kind === "flag" ? 5 : p.kind === "horn" ? 1.32 : HEIGHT[p.kind === "gun" ? "gun" : "sentry"]; head.rotation.order = "YXZ"; for (const m of [foot, head]) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } this.group.add(root); return { root, foot, head, seat, level: 0, up: false, grew: 1, yaw: 0, pitch: 0 };
+      if (p.kind === "radio") { head.position.copy(DISH); head.rotation.x = 0.5; } else head.position.y = p.kind === "flag" ? 5 : p.kind === "horn" ? 1.32 : 0; if (seat) hung(p.kind, p.over, head.position); if (p.over) { const arm = new THREE.Mesh(shape("arm", boom)!, metal); arm.castShadow = true; arm.layers.enable(LAYER.dynShadow); root.add(arm); } head.rotation.order = "YXZ"; for (const m of [foot, head]) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } this.group.add(root); return { root, foot, head, seat, level: 0, up: false, grew: 1, yaw: 0, pitch: 0 };
     });
     this.rings = new THREE.InstancedMesh(flat, paint, works.plots.length); this.rings.frustumCulled = false; works.plots.forEach((p, i) => { this.rings.setMatrixAt(i, isWall(p.kind) ? M.makeScale(0, 0, 0) : M.makeTranslation(p.at.x, p.at.y + 0.04, p.at.z)); this.rings.setColorAt(i, C.setHex(0xffffff)); });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), hot); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 160, 8, 1, true).translate(0, 80, 0), hot); this.ghost = new THREE.Mesh(none, ghost);
@@ -125,7 +127,7 @@ export class Worksite {
   /** Somebody blows one: it tips up and shakes. */
   toot(i: number) { this.blown.set(i, this.t); }
   /** Where a machine's barrels point from, and the way they point just now. */
-  muzzle(i: number, out: THREE.Vector3, dir: THREE.Vector3, long: number) { const s = this.stands[i]!, yaw = s.root.rotation.y + s.yaw; dir.set(-Math.sin(yaw) * Math.cos(s.pitch), Math.sin(s.pitch), -Math.cos(yaw) * Math.cos(s.pitch)); return out.copy(s.root.position).setY(s.root.position.y + s.head.position.y).addScaledVector(dir, long); }
+  muzzle(i: number, out: THREE.Vector3, dir: THREE.Vector3, long: number) { const s = this.stands[i]!, yaw = s.root.rotation.y + s.yaw; dir.set(-Math.sin(yaw) * Math.cos(s.pitch), Math.sin(s.pitch), -Math.cos(yaw) * Math.cos(s.pitch)); return out.copy(s.head.position).applyAxisAngle(UP, s.root.rotation.y).add(s.root.position).addScaledVector(dir, long); }
   /** Shows where a strike is about to land, `wide` metres from its middle to its edge, or puts the mark away. */
   mark(at: THREE.Vector3 | null, wide = 0) { for (const m of [this.ring, this.beam]) { m.visible = !!at; if (at) m.position.copy(at).setY(at.y + 0.12); } this.ring.scale.setScalar(wide || 1); }
   /** @param from where you are @param look the way each gun with somebody on it points, by plot, and where each turret's mark is */
@@ -137,15 +139,15 @@ export class Worksite {
       s.root.visible = level > 0 && (up || isMachine(p.kind)) && !(isRuin(p.kind) && works.has(p.kind)); if (s.grew < 1) { s.grew = Math.min(1, s.grew + dt / RISE); s.root.scale.y = Math.max(0.02, ease(s.grew)); }
       if (up !== s.up) { s.up = up; /* a wreck slumps and hangs its head */ if (isMachine(p.kind)) s.root.rotation.z = up || !level ? 0 : 0.34; }
       if (p.kind === "sentry" || p.kind === "gun") {
-        const to = up ? look(i) : null; let yaw = s.yaw, pitch = up ? 0 : -0.7; if (to instanceof THREE.Vector3) { P.copy(to).sub(s.root.position); P.y -= s.head.position.y; yaw = Math.atan2(-P.x, -P.z) - s.root.rotation.y; pitch = Math.atan2(P.y, Math.hypot(P.x, P.z)); } else if (to) { yaw = to.yaw - s.root.rotation.y; pitch = to.pitch; } else if (up && p.kind === "sentry") yaw = Math.sin(this.t * 0.5 + i) * 0.7;
-        const k = to && p.kind === "gun" ? 1 : 1 - Math.exp(-(to ? 16 : 2.5) * dt); s.yaw += Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)) * k; s.pitch += (pitch - s.pitch) * k; s.head.rotation.set(s.pitch, s.yaw, 0); if (s.seat) { const e = perched(s.pitch); s.seat.rotation.y = s.yaw; s.seat.position.set(Math.sin(s.yaw) * (e.back - EYES.back) * 0.6, s.head.position.y + e.up - EYE - 0.05, Math.cos(s.yaw) * (e.back - EYES.back) * 0.6); s.seat.visible = up; }
+        const to = up ? look(i) : null; let yaw = s.yaw, pitch = up ? 0 : -0.7; if (to instanceof THREE.Vector3) { P.copy(to).sub(this.muzzle(i, Q, D, 0)); yaw = Math.atan2(-P.x, -P.z) - s.root.rotation.y; pitch = Math.atan2(P.y, Math.hypot(P.x, P.z)); } else if (to) { yaw = to.yaw - s.root.rotation.y; pitch = to.pitch; } else if (up && p.kind === "sentry") yaw = Math.sin(this.t * 0.5 + i) * 0.7;
+        const k = to && p.kind === "gun" ? 1 : 1 - Math.exp(-(to ? 16 : 2.5) * dt); s.yaw += Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)) * k; s.pitch += (pitch - s.pitch) * k; s.head.rotation.set(s.pitch, s.yaw, 0); if (s.seat) { const e = perched(s.pitch); s.seat.rotation.y = s.yaw; s.seat.position.set(Math.sin(s.yaw) * (e.back - EYES.back) * 0.6, e.up - EYE - 0.05, Math.cos(s.yaw) * (e.back - EYES.back) * 0.6).add(s.head.position); /* whoever is on it would have it between them and what is right below */ s.seat.visible = up && !(to && !(to instanceof THREE.Vector3) && this.muzzle(i, Q, D, 0).distanceTo(from) < 2.2); }
       } else if (p.kind === "horn") { const k = Math.max(0, 1 - (this.t - (this.blown.get(i) ?? -9)) / BLAST); s.head.rotation.x = 0.4 * Math.sin(Math.min(1, k * 1.6) * Math.PI * 0.5) + (k > 0 ? Math.sin(this.t * 60) * 0.012 : 0); } else if (p.kind === "radio" && up) s.head.rotation.y = this.t * 0.25; else if (p.kind === "flag") { s.head.position.y = 4.2 + level; s.head.rotation.y = 0.5 + Math.sin(this.t * 0.9) * 0.2; }
       const d = p.at.distanceTo(from), show = level === 0; if (show && d < nd) { nd = d; near = i; }
       const e = this.rings.instanceMatrix.array as Float32Array, size = show ? 1 : 0; if (e[i * 16] !== size) { e[i * 16] = e[i * 16 + 10] = size; this.rings.instanceMatrix.needsUpdate = true; }
       this.rings.setColorAt(i, show && !works.job(i)?.wave && works.money >= (works.job(i)?.price ?? 1e9) ? C.setRGB(2.2, 1.5, 0.45) : C.setRGB(0.5, 0.48, 0.44));
     });
     this.rings.instanceColor!.needsUpdate = true;
-    if (near !== this.shown) { this.shown = near; this.ghost.visible = near >= 0; if (near >= 0) { const s = this.stands[near]!, p = works.plots[near]!, w = works.wards.list[near]!; this.ghost.position.copy(s.root.position); this.ghost.rotation.copy(s.root.rotation); this.ghost.geometry = isMachine(p.kind) ? shape(`${p.kind}ghost`, () => { const g = part(p.kind as Machine, 1, "foot")!.clone(), h = part(p.kind as Machine, 1, "head")?.clone(); return h ? [g, h.translate(0, HEIGHT[p.kind === "gun" ? "gun" : "sentry"], 0)] : [g]; })! : shape(`ghost${near}`, () => [box(w.plan.wide * 2, w.plan.tall, 0.2, 0xffffff, [0, w.plan.tall / 2, 0])])!; } }
+    if (near !== this.shown) { this.shown = near; this.ghost.visible = near >= 0; if (near >= 0) { const s = this.stands[near]!, p = works.plots[near]!, w = works.wards.list[near]!; this.ghost.position.copy(s.root.position); this.ghost.rotation.copy(s.root.rotation); this.ghost.geometry = isMachine(p.kind) ? shape(`${p.kind}ghost${p.over ? "over" : ""}`, () => { const g = part(p.kind as Machine, 1, "foot")!.clone(), h = part(p.kind as Machine, 1, "head")?.clone(); return h ? [g, h.translate(...hung(p.kind, p.over, P).toArray()), ...(p.over ? boom() : [])] : [g]; })! : shape(`ghost${near}`, () => [box(w.plan.wide * 2, w.plan.tall, 0.2, 0xffffff, [0, w.plan.tall / 2, 0])])!; } }
     if (near >= 0) (this.ghost.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.07 * Math.sin(this.t * 3);
   }
   drop() { this.weak.drop(); this.camp?.drop(); this.rings.dispose(); for (const m of this.made) m.dispose(); for (const m of [this.rings, this.ring, this.beam]) m.geometry.dispose(); }

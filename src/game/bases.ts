@@ -9,7 +9,7 @@ export const RUINS = ["tower", "farm"] as const, MACHINES = ["sentry", "gun", "b
 export type Ruin = (typeof RUINS)[number];
 export type Machine = (typeof MACHINES)[number];
 /** A spot where one of them can be built. `yaw` is the way it faces, counted like a player's. */
-export interface Fixture { id: string; kind: Machine; name: string; at: V3; yaw: number }
+export interface Fixture { id: string; kind: Machine; name: string; at: V3; yaw: number; /** it stands out over the edge in front of it on an arm, so it can fire straight down past the battlements */ over?: true }
 /** A place to defend on one map. */
 export interface Base {
   map: string; /** how many times its flag has gone up when you get there */ step: number; /** what sort of place that makes it: what the waves and what can be built go by */ stage: number; /** what stands on the same ground once the flag goes up again */ next?: string; /** the ruins that have been repaired */ ruins: readonly Ruin[]; /** the middle of it, where zombies go with nobody left to go for */ core: V3; /** where the defenders start */ spawns: V3[];
@@ -30,14 +30,14 @@ const RUINED: Fixture[] = [{ id: "ruin-tower", kind: "tower", name: "Chapel towe
 /** The three ways into the ring of carts, and the two that aren't the gate in a wall of logs. */
 const GAPS: WardPlan[] = [{ id: "west", name: "West gap", at: [-18.4, 0, 22.7], yaw: TURN, wide: 1.75, tall: 2, hp: WARD_HP }, { id: "east", name: "East gap", at: [18.4, 0, 26.7], yaw: TURN, wide: 1.75, tall: 2, hp: WARD_HP }, { id: "back", name: "Back gap", at: [0, 0, 45], yaw: 0, wide: 2, tall: 2, hp: WARD_HP }];
 const LOG_GATE: WardPlan = { id: "gate", name: "Gate", at: [0, 0, 2], yaw: 0, wide: 1.85, tall: 3.1, hp: WARD_HP }, LOG_WARDS: WardPlan[] = [LOG_GATE, { id: "west-gate", name: "West gate", at: [-21, 0, 27], yaw: TURN, wide: 1.6, tall: 2.7, hp: WARD_HP }, { id: "postern", name: "Side door", at: [21, 0, 34], yaw: TURN, wide: 1.1, tall: 2.6, hp: WARD_HP }];
-const LOG_GUNS: Fixture[] = [{ id: "gun-gate", kind: "gun", name: "Gate gun", at: [4.2, 1.95, 3.05], yaw: 0 }, { id: "sentry-gate", kind: "sentry", name: "Gate turret", at: [-3.6, 1.95, 3.05], yaw: 0 }];
+const LOG_GUNS: Fixture[] = [{ id: "gun-gate", kind: "gun", name: "Gate gun", at: [4.2, 1.95, 3.05], yaw: 0, over: true }, { id: "sentry-gate", kind: "sentry", name: "Gate turret", at: [-3.6, 1.95, 3.05], yaw: 0, over: true }];
 const STONE_GATE: WardPlan = { id: "gate", name: "Gate", at: [0, 0, 1.3], yaw: 0, wide: 1.8, tall: 3.1, hp: WARD_HP }, STONE_WARDS: WardPlan[] = [STONE_GATE, { id: "west-gate", name: "West gate", at: [-25.7, 0, 27], yaw: TURN, wide: 1.5, tall: 3.2, hp: WARD_HP }, { id: "postern", name: "Postern", at: [25.7, 0, 38], yaw: TURN, wide: 1.05, tall: 2.6, hp: WARD_HP }];
-const STONE_GUNS: Fixture[] = [{ id: "gun-gate", kind: "gun", name: "Gate gun", at: [0, 7, 1.2], yaw: 0 }, { id: "sentry-gate", kind: "sentry", name: "Gate turret", at: [-8.6, 7, 1.2], yaw: 0 }, { id: "sentry-breach", kind: "sentry", name: "East wall turret", at: [15, 7, 1.2], yaw: 0 }, { id: "sentry-west", kind: "sentry", name: "West wall turret", at: [-16, 7, 1.2], yaw: 0 }];
+const STONE_GUNS: Fixture[] = [{ id: "gun-gate", kind: "gun", name: "Gate gun", at: [0, 7, 1.2], yaw: 0, over: true }, { id: "sentry-gate", kind: "sentry", name: "Gate turret", at: [-8.6, 7, 1.2], yaw: 0, over: true }, { id: "sentry-breach", kind: "sentry", name: "East wall turret", at: [15, 7, 1.2], yaw: 0, over: true }, { id: "sentry-west", kind: "sentry", name: "West wall turret", at: [-16, 7, 1.2], yaw: 0, over: true }];
 const BREACH: WardPlan[] = [{ id: "breach-w", name: "West breach", at: [18.85, 1.9, 1.3], yaw: 0, wide: 1.5, tall: 2.4, hp: WARD_HP }, { id: "breach-e", name: "East breach", at: [25.15, 1.9, 1.3], yaw: 0, wide: 1.5, tall: 2.4, hp: WARD_HP }], POSTERN: WardPlan = { id: "postern", name: "Postern", at: [34.7, 0, 38], yaw: TURN, wide: 1.1, tall: 2.6, hp: WARD_HP };
 /** Up on the castle's walls and its gatehouse. */
 const HIGH_GUNS: Fixture[] = [
-  { id: "gun-breach", kind: "gun", name: "Breach gun", at: [21.4, 7, 1], yaw: 0 }, { id: "gun-gate", kind: "gun", name: "Gatehouse gun", at: [0.3, 10.5, 0.3], yaw: 0 }, { id: "gun-east", kind: "gun", name: "East wall gun", at: [27.8, 7, 1.2], yaw: 0 },
-  { id: "sentry-gate", kind: "sentry", name: "Gatehouse turret", at: [-5.3, 10.5, 0], yaw: 0 }, { id: "sentry-breach", kind: "sentry", name: "Breach turret", at: [14.3, 7, 1.3], yaw: 0 }, { id: "sentry-west", kind: "sentry", name: "West wall turret", at: [-15.3, 7, 1.3], yaw: 0 },
+  { id: "gun-breach", kind: "gun", name: "Breach gun", at: [21.4, 7, 1], yaw: 0, over: true }, { id: "gun-gate", kind: "gun", name: "Gatehouse gun", at: [0.3, 10.5, 0], yaw: 0, over: true }, { id: "gun-east", kind: "gun", name: "East wall gun", at: [27.8, 7, 1.2], yaw: 0, over: true },
+  { id: "sentry-gate", kind: "sentry", name: "Gatehouse turret", at: [-5.3, 10.5, 0], yaw: 0, over: true }, { id: "sentry-breach", kind: "sentry", name: "Breach turret", at: [14.3, 7, 1.3], yaw: 0, over: true }, { id: "sentry-west", kind: "sentry", name: "West wall turret", at: [-15.3, 7, 1.3], yaw: 0, over: true },
 ], TOWER_BENCH: Fixture = { id: "bench-wall", kind: "bench", name: "Tower bench", at: [33, 7, 2.9], yaw: 0 };
 /** The same ways for the giants, but the one on the right goes for the breach. */
 const TO_BREACH: V3[][] = [LANES[0]!, [[18, 0, -78], [20, 0, -58], [21, 0, -34], [22, 0, -16]], LANES[2]!], AT_BREACH: V3[] = [CLOSE[0]!, [22, 0, -3.4], CLOSE[2]!];
@@ -103,7 +103,7 @@ export const BASES: Record<string, Base> = {
 const REPAIRED: Record<Ruin, { wards: WardPlan[]; fixtures: Fixture[]; gates?: (g: V3) => V3; lanes?: (l: V3[], i: number) => V3[] }> = {
   tower: {
     wards: [{ id: "tower-nave", name: "Tower door", at: [34.5, 1.1, -53], yaw: TURN, wide: 0.75, tall: 2.5, hp: WARD_HP, afield: true }, { id: "tower-side", name: "Chapel door", at: [38, 1.1, -50.2], yaw: 0, wide: 0.7, tall: 2.5, hp: WARD_HP, afield: true }],
-    fixtures: [{ id: "sentry-tower", kind: "sentry", name: "Tower turret", at: [36.4, 11, -56], yaw: 0 }, { id: "bench-tower", kind: "bench", name: "Tower bench", at: [37, 7.7, -57], yaw: Math.PI }],
+    fixtures: [{ id: "sentry-tower", kind: "sentry", name: "Tower turret", at: [36.4, 11, -56.6], yaw: 0, over: true }, { id: "bench-tower", kind: "bench", name: "Tower bench", at: [37, 7.7, -57], yaw: Math.PI }],
     gates: ([x, y, z]) => (x > 30 ? (z < -60 ? [28, y, -78] : [48, y, -77]) : [x, y, z]),
     lanes: (l, i) => (i === 1 ? [[15, 0, -80], [13, 0, -58], ...l.slice(2)] : l),
   },

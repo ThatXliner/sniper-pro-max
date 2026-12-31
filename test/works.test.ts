@@ -7,7 +7,7 @@ import { settledAt } from "../src/game/settle";
 import type { Hit, Person } from "../src/game/actor";
 import { MOUNTED, RIFLES } from "../src/game/config";
 import type { Rig } from "../src/game/rig";
-import { ARMORY_AFTER, GRADES, GUN_PRICE, BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, STRIKE_REACH, WORKS, Works, newOn, payFor, isWall, shellsOf, type WorkEvent } from "../src/game/works";
+import { ARMORY_AFTER, GRADES, GUN_PRICE, BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, STRIKE_REACH, WORKS, Works, newOn, payFor, isWall, pivotOf, shellsOf, type WorkEvent } from "../src/game/works";
 import { HOME, RUINS, siteOf, sitesOf } from "../src/game/bases";
 import { BREATH, BREEDS, Defenses, Horde, STACK, baseOf, waveOf, type HordeHooks } from "../src/game/zombies";
 import { MINE } from "../src/game/runs";
@@ -36,6 +36,18 @@ const open = (money = POT) => {
   const hit = (z: ReturnType<Horde["raise"]>, zone: Hit["zone"], damage = 1e5) => z!.hurt({ zone, point: V(0, 0, 0), dir: V(0, 0, 1), damage, from: me, weapon: "Scout", distance: 10, tags: noTags() });
   return { me, h, w, told, plot, up, play, hit };
 };
+
+describe("turrets up on a wall", () => {
+  test("see a titan at the foot of it, and hang clear of the stone", async () => {
+    for (const map of [...sitesOf(HOME), siteOf("drawbridge", ["tower"])]) {
+      const { base: b, world } = await field(map), w = new Works(b, new Defenses(b.wards)), p = V(0, 0, 0);
+      for (const q of w.plots.filter((x) => x.over)) {
+        pivotOf(q, p); const at = `${map} ${q.name}`, post = V(q.at.x, p.y + 0.62, q.at.z); expect([at, world.clear(V(q.at.x, q.at.y + 0.5, q.at.z), post, -1, 0), world.clear(post, p, -1, 0)]).toEqual([at, true, true]);
+        let seen = 0, all = 0; for (const dx of [-3, 0, 3]) for (let d = 1.5; d < 12; d += 1.5) { const to = V(q.at.x + dx, q.at.y > 9 && q.at.z < -5 ? 5.4 : 4.25, p.z - d); if (!world.clear(V(to.x, 60, to.z), to, -1, 0)) continue; all++; if (world.clear(p, to, -1, 0)) seen++; } expect([at, seen / all > 0.9]).toEqual([at, true]);
+      }
+    }
+  });
+});
 
 describe("money", () => {
   test("everywhere starts with nothing on it but its flag, and enough for one barricade", () => { const { h, w } = open(); expect(h.wards.list.every((q) => q.plan.id === "flag" || (q.hp === 0 && q.full === 0))).toBe(true); expect(w.stage).toBe(STAGE.castle); expect(w.money).toBeGreaterThanOrEqual(WORKS.barricade.tiers[0]!.price); expect(w.money).toBeLessThan(WORKS.sentry.tiers[0]!.price); });

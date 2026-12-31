@@ -96,6 +96,13 @@ const LOOSE = 2.5;
 export const SENTRY = [{ damage: 24, rate: 1.8, reach: 38 }, { damage: 24, rate: 2.1, reach: 42 }, { damage: 24, rate: 2.4, reach: 46 }] as const;
 /** The height its barrels are at, and a mounted gun's, and how high whoever fires one stands. */
 export const HEIGHT = { sentry: 2.4, gun: 2.35 };
+const SKY = new THREE.Vector3(0, 1, 0);
+/** How much higher one on an arm is than that, and how far out in front. High enough to see back down into the yard over the wall it's on. */
+export const ARM = { up: 0.8, out: 1.6 };
+/** What a turret or a mounted gun turns about, from the spot it stands on, the way it faces being z-. */
+export const hung = (kind: WorkKind, over: boolean | undefined, out: THREE.Vector3) => out.set(0, HEIGHT[kind === "gun" ? "gun" : "sentry"] + (over ? ARM.up : 0), over ? -ARM.out : 0);
+/** The same out in the world. */
+export const pivotOf = (p: Plot, out: THREE.Vector3) => hung(p.kind, p.over, out).applyAxisAngle(SKY, p.yaw).add(p.at);
 /** What a gun does for whoever sits at it: how far it multiplies `MOUNTED`'s damage, seconds between rounds, seconds of fire that overheat it, and seconds until it's cold again. */
 export interface Mount { damage: number; cycle: number; heat: number; cool: number }
 /** At each step. A turret does more with somebody at it than it does alone, and less than a gun made for it. */
@@ -113,7 +120,7 @@ export const STRIKE_REACH = 220;
 // ---------------------------------------------------------------- a base as it's being built
 
 /** A spot where something can go up. Its place in the list is its ward's in `Defenses` too. */
-export interface Plot { kind: WorkKind; name: string; at: THREE.Vector3; yaw: number }
+export interface Plot { kind: WorkKind; name: string; at: THREE.Vector3; yaw: number; over?: boolean }
 /** What the key would do at a plot just now. */
 export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: number; /** it has to be this sort of place first */ needs?: number; /** this wave has to be behind you first */ wave?: number };
 /** How a base stands, as the server sends it. */
@@ -126,7 +133,7 @@ export interface Hand { id: number; pos: THREE.Vector3; up: boolean; actor: Acto
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 /** Every plot of a base: its barricades, then everything else. */
-const plotsOf = (base: Base): Plot[] => [...base.wards.map((w): Plot => ({ kind: w.wall?.of ?? "barricade", name: w.name, at: new THREE.Vector3(...w.at), yaw: w.yaw })), ...base.fixtures.map((f): Plot => ({ kind: f.kind, name: f.name, at: new THREE.Vector3(...f.at), yaw: f.yaw }))];
+const plotsOf = (base: Base): Plot[] => [...base.wards.map((w): Plot => ({ kind: w.wall?.of ?? "barricade", name: w.name, at: new THREE.Vector3(...w.at), yaw: w.yaw })), ...base.fixtures.map((f): Plot => ({ kind: f.kind, name: f.name, at: new THREE.Vector3(...f.at), yaw: f.yaw, over: f.over }))];
 /** Where shells of a strike called on `at` come down. The place throws the dice, so every screen agrees. */
 export function shellsOf(at: THREE.Vector3, level: number): THREE.Vector3[] {
   const s = STRIKE[level - 1]!, seed = Math.abs(Math.round(at.x * 100) * 73 + Math.round(at.z * 100) * 179) % 997;
@@ -254,7 +261,7 @@ export class Works {
   /** One turret: it looks for the nearest it can see, stays on it until it's down, and shoots. */
   private watch(i: number, dt: number, roll: () => number) {
     if (!this.works(i) || this.seats.has(i)) { this.aims.delete(i); this.guns.delete(i); return; } const h = this.horde!, s = SENTRY[this.levels[i]! - 1]!; let g = this.guns.get(i); if (!g) this.guns.set(i, (g = { z: null, look: 0, cool: 0 }));
-    const from = V.copy(this.plots[i]!.at); from.y += HEIGHT.sentry; g.cool = Math.max(g.cool - dt, -dt);
+    const from = pivotOf(this.plots[i]!, V); g.cool = Math.max(g.cool - dt, -dt);
     if ((g.look -= dt) <= 0 || (g.z && !g.z.alive)) {
       g.look = 0.3 + roll() * 0.1; const near = h.bots.filter((z) => z.alive && z.pos.distanceTo(from) < s.reach).sort((a, b) => a.pos.distanceToSquared(from) - b.pos.distanceToSquared(from)); g.z = near.find((z) => h.sees(from, z)) ?? null; if (g.z) this.aims.set(i, g.z.id); else this.aims.delete(i);
     }

@@ -10,7 +10,7 @@ import { MOUNTED, type Rifle } from "./config";
 import type { Fx } from "./fx";
 import type { Player } from "./player";
 import { Spotting } from "./spotting";
-import { FALL, HEIGHT, MOUNT, SENTRY, STRIKE, WORKS, isRuin, isWall, reaching, shellsOf, type Mount, type Works, type WorkEvent } from "./works";
+import { FALL, MOUNT, SENTRY, STRIKE, WORKS, isRuin, isWall, reaching, shellsOf, type Mount, type Works, type WorkEvent, pivotOf } from "./works";
 import type { Ward } from "./zombies";
 import { EYE, Worksite, perched } from "./worksite";
 
@@ -19,7 +19,7 @@ const HOLD = 0.5, TAP = 0.22;
 /** Metres a zombie has to be away for the key to build rather than stab. */
 const ELBOWS = 3;
 /** How far up and down a mounted gun points. */
-const TILT = [-0.95, 0.8] as const;
+const TILT = [-1.4, 0.8] as const;
 const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
 
 /** What the works need of the game they're played in. */
@@ -74,7 +74,7 @@ export class Builder {
   /** Once you've moved: keeps you at the gun you're on, and fires it. */
   ride(dt: number) {
     const seat = this.seat, { player: p, input: i, audio } = this.g; const g = this.gunner; if (seat !== this.was) { if (seat < 0) this.step(); else { audio.play("mag_in", { gain: 0.8 }); p.yaw = this.works.plots[seat]!.yaw; p.pitch = -0.12; this.heat = 0; this.over = false; this.cool = 0.25; this.since = 0; } this.was = seat; }
-    if (seat < 0) return; this.since += dt; const q = this.works.plots[seat]!, pivot = A.copy(q.at).setY(q.at.y + HEIGHT[q.kind === "gun" ? "gun" : "sentry"]), { up, back } = perched(p.pitch);
+    if (seat < 0) return; this.since += dt; const q = this.works.plots[seat]!, pivot = pivotOf(q, A), { up, back } = perched(p.pitch);
     p.place(B.set(pivot.x + Math.sin(p.yaw) * back, pivot.y + up - EYE, pivot.z + Math.cos(p.yaw) * back).clone(), p.yaw, p.pitch);
     const fire = i.down.has("fire") && !this.over; this.cool -= dt; if (!fire) { this.cool = Math.max(0, this.cool); this.heat = Math.max(0, this.heat - dt / g.cool); if (this.over && this.heat <= 0.25) { this.over = false; audio.play("ready", { bus: "ui" }); } return; }
     while (this.cool <= 0) { this.cool += g.cycle; const d = p.dir(D), eye = p.eyePos(); this.g.shoot(eye, pivot.clone().addScaledVector(d, 1.5), d.clone(), this.loaded(MOUNTED, g.damage)); }
