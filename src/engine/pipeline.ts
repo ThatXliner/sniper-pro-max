@@ -506,8 +506,10 @@ export class Pipeline {
   /** This graphics card and screen, by name. */
   get computer() { const gl = this.renderer.getContext(), more = gl.getExtension("WEBGL_debug_renderer_info"); return `${gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)}, ${globalThis.screen.width} by ${globalThis.screen.height}`; }
   /** draws at exactly this size, whatever the window is */ fixed: { w: number; h: number } | null = null;
+  /** how big the canvas is on the page, as it was last told. Asking the page itself every frame makes it lay everything out on the spot */ private box: { w: number; h: number } | null = null;
+  private measured() { const el = this.renderer.domElement; if (!this.box) { const box = (this.box = { w: el.clientWidth, h: el.clientHeight }); new ResizeObserver(() => { box.w = el.clientWidth; box.h = el.clientHeight; }).observe(el); } return this.box; }
   resize(force = false) {
-    const el = this.renderer.domElement, w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight;
+    const { w: cw, h: ch } = this.measured(), w = cw || innerWidth, h = ch || innerHeight;
     const dpr = this.dpr(w, h, this.quality.sharpness);
     const W = this.fixed?.w ?? Math.max(2, Math.round(w * dpr)), H = this.fixed?.h ?? Math.max(2, Math.round(h * dpr));
     if (!force && this.size.x === W && this.size.y === H) return;

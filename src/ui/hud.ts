@@ -60,9 +60,9 @@ export class Hud {
     let n = 0; for (const t of list) {
       const a = bearing(yaw, you, t.pos); if (Math.abs(a) < half * 0.96) continue; if (!this.ring.isConnected) this.root.append(this.ring);
       const e = (this.ring.children[n] ?? this.ring.appendChild(document.createElement("i"))) as HTMLElement, close = Math.max(0, 1 - t.far / 70); n++;
-      e.style.transform = `rotate(${a.toFixed(3)}rad) translateY(-33vmin) scale(${(0.75 + 0.6 * close).toFixed(2)})`; e.style.opacity = ((t.inside ? 1 : 0.7 + 0.3 * close) * (1 - 0.5 * ads)).toFixed(2); e.classList.toggle("in", t.inside);
+      const look = `transform: rotate(${a.toFixed(2)}rad) translateY(-33vmin) scale(${(0.75 + 0.6 * close).toFixed(1)}); opacity: ${((t.inside ? 1 : 0.7 + 0.3 * close) * (1 - 0.5 * ads)).toFixed(1)}`; if (e.dataset.look !== look) { e.dataset.look = look; e.style.cssText = look; } e.classList.toggle("in", t.inside);
     }
-    for (let i = n; i < this.ringed; i++) (this.ring.children[i] as HTMLElement).style.opacity = "0"; this.ringed = n;
+    for (let i = n; i < this.ringed; i++) { const e = this.ring.children[i] as HTMLElement; e.style.opacity = "0"; e.dataset.look = ""; } this.ringed = n;
   }
   private tunedEl = el("tuned");
   /** What Auto changed about the graphics. */
