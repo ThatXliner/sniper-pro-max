@@ -202,6 +202,15 @@ export interface Made { world: World; /** what else has to be on the card before
 export async function loadWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, part?: Part) => void = () => {}): Promise<World> {
   const made = await makeWorld(def, scene, pipe, stage); made.enter(); await ready(pipe.renderer, rehearse(pipe.renderer, made.shade)); made.shade(); await made.settle(); return made.world;
 }
+/** Surfaces laid thick in a few places and nowhere else, like the stones of a ruin: `PATCH` metres of it at a time, once there's this many corners, so none is drawn that you aren't looking at. */
+const PILED: ReadonlySet<SurfaceId> = new Set(["greyRock"]), PATCH = 14, MANY = 60_000;
+/** The same corners as `g`, in pieces that each know where they are. */
+function patches(g: THREE.BufferGeometry): THREE.BufferGeometry[] {
+  const pos = g.getAttribute("position").array, idx = g.getIndex()!.array, by = new Map<string, number[]>();
+  for (let i = 0; i < idx.length; i += 3) { const a = idx[i]! * 3, key = `${Math.floor(pos[a]! / PATCH)},${Math.floor(pos[a + 2]! / PATCH)}`; let list = by.get(key); if (!list) by.set(key, (list = [])); list.push(idx[i]!, idx[i + 1]!, idx[i + 2]!); }
+  return [...by.values()].map((list) => { const q = new THREE.BufferGeometry(), box = new THREE.Box3(), p = new THREE.Vector3(); for (const [name, at] of Object.entries(g.attributes)) q.setAttribute(name, at); q.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1)); for (const v of list) box.expandByPoint(p.fromArray(pos, v * 3)); q.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); return q; });
+}
+
 /** Gets a map ready behind the one that's on the screen, and changes nothing about that one. `turn` is waited for between pieces of the work. */
 export async function makeWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline, stage: (text: string, part?: Part) => void = () => {}, turn = turns()): Promise<Made> {
   const { sky: skyFile, baked } = ahead?.id === def.id ? ahead : lightOf(def); ahead = null; for (const k of [...lost]) fill(k, texCache.get(k)!);
@@ -220,6 +229,7 @@ export async function makeWorld(def: MapDef, scene: THREE.Scene, pipe: Pipeline,
     await turn(); const g = shape(b); await turn(); look(id, g.getAttribute("position").array, g.getIndex()!.array);
     const m = new THREE.Mesh(g, surfaceMaterial(id, !!b.fade, rough)), { leaf, decal, airy } = surfaceOf(id), still = shore?.still[id];
     if (leaf) { const cast = new THREE.Mesh(g, leafShade()); cast.layers.set(LAYER.staticShadow); cast.matrixAutoUpdate = false; cast.frustumCulled = false; group.add(cast); } else if (still) /* the sun gets to the bottom, and everything else you can see through goes over it */ { g.setAttribute("still", new THREE.BufferAttribute(still, 3)); m.renderOrder = -3; } else if (decal) /* pictures first, dirt over them, and both under anything else you can see through */ m.renderOrder = id === "murals" || id === "partyink" ? -2 : -1; else if (!airy) m.layers.enable(LAYER.staticShadow); m.matrixAutoUpdate = false; m.frustumCulled = false;
+    if (PILED.has(id) && b.idx.length > MANY) { /* whole for the shadows, which are only drawn once */ m.layers.set(LAYER.staticShadow); for (const q of patches(g)) { const part = new THREE.Mesh(q, m.material); part.matrixAutoUpdate = false; group.add(part); } }
     m.name = id; group.add(m); if (still && kit.bells.some((b) => b.ripples)) group.add(rings(m, surfaceMaterial(id, false, false, true)));
   }
   await turn(); const bounds = new THREE.Box3(new THREE.Vector3(...def.bounds.min), new THREE.Vector3(...def.bounds.max));
