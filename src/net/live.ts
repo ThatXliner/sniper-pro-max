@@ -14,11 +14,11 @@ import { startsOn, strike, type Rules } from "./rules";
 import type { Saved } from "../game/runs";
 import type { Poll, Thumb } from "./poll";
 import { r2, r3, unherd, type Body, type Down, type Keeping, type Kind, type Run, type Seat, type Team, type Up, type V } from "./protocol";
-import { ZOMBIES, type ZombieKind } from "../game/zombies";
+import { ZOMBIES, onCharge, type ZombieKind } from "../game/zombies";
 import type { Job, WorkEvent } from "../game/works";
 
 /** Something that happened in a zombies run, as the server tells it. */
-export type Zed = { t: "boom"; by: Bot | undefined; at: THREE.Vector3 } | { t: "armed"; b: Bot } | { t: "wave"; n: number } | { t: "lull"; rest: number } | { t: "heap"; w: number; at: THREE.Vector3 } | { t: "down" | "up" | "bled"; id: number; you: boolean; name: string };
+export type Zed = { t: "boom"; by: Bot | undefined; at: THREE.Vector3 } | { t: "armed"; b: Bot } | { t: "wave"; n: number } | { t: "breached"; at: THREE.Vector3 } | { t: "lull"; rest: number } | { t: "heap"; w: number; at: THREE.Vector3 } | { t: "down" | "up" | "bled"; id: number; you: boolean; name: string };
 
 /** What everybody else is told of something your legs or your power just did, if anything. A double jump is a jump to them, and a tuck is part of the slide they already heard. */
 export const cueOf = (e: MoveEvent | "pulse"): Own | null => (e === "double" ? "jump" : OWN.includes(e as Own) ? (e as Own) : null);
@@ -140,7 +140,7 @@ export class Live implements Cast {
   /** Takes someone off the field, and hands their body back as it came. */
   private drop(b: Puppet) { this.lost(b); this.stage!.left(b); b.rig.setVisible(false); this.clothe(b); this.stage!.free(b.team, b.rig); }
   private lost(b: Puppet) { if (b.away) { b.away = null; this.stage!.trip(b, null); } }
-  private claim(p: Puppet, h: Hit) { if (!h.from.human) return; p.struck = this.t; p.sure = false; this.send({ t: "hit", v: p.id, life: p.life, zone: h.zone, damage: r2(h.damage), gun: h.weapon, p: flat(h.point), n: unit(h.dir), part: partHit(p, h) }); }
+  private claim(p: Puppet, h: Hit) { if (!h.from.human) return; p.struck = this.t; p.sure = false; this.send({ t: "hit", v: p.id, life: p.life, zone: h.zone, damage: r2(h.damage), gun: h.weapon, p: flat(h.point), n: unit(h.dir), part: partHit(p, h) ?? (onCharge(p, h) ? "charge" : undefined) }); }
 
   private hear(m: Down) {
     if (m.t === "over") this.next = performance.now() + m.rest * 1000; else if (m.t === "round") this.next = 0;
@@ -154,7 +154,7 @@ export class Live implements Cast {
     const s = this.stage; if (!s) { this.early.push(m); if (this.early.length > 400) this.early.shift(); return; }
     const by = (id: number) => this.bots.find((b) => b.id === id);
     const who = (id: number) => ({ id, you: id === this.id, name: this.roster.find((x) => x.id === id)?.name ?? "Somebody" });
-    if (m.t === "boom") s.zed({ t: "boom", by: by(m.id), at: new THREE.Vector3(...m.p) }); else if (m.t === "armed") { const b = by(m.id); if (b) s.zed({ t: "armed", b }); } else if (m.t === "wave") s.zed(m); else if (m.t === "heap") s.zed({ t: "heap", w: m.w, at: new THREE.Vector3(...m.p) }); else if (m.t === "lull") s.zed(m); else if (m.t === "down" || m.t === "up" || m.t === "bled") s.zed({ t: m.t, ...who(m.id) });
+    if (m.t === "boom") s.zed({ t: "boom", by: by(m.id), at: new THREE.Vector3(...m.p) }); else if (m.t === "armed") { const b = by(m.id); if (b) s.zed({ t: "armed", b }); } else if (m.t === "wave") s.zed(m); else if (m.t === "heap") s.zed({ t: "heap", w: m.w, at: new THREE.Vector3(...m.p) }); else if (m.t === "breached") s.zed({ t: "breached", at: new THREE.Vector3(...m.p) }); else if (m.t === "lull") s.zed(m); else if (m.t === "down" || m.t === "up" || m.t === "bled") s.zed({ t: m.t, ...who(m.id) });
     if (m.t === "work") s.work({ e: m.e, i: m.i, by: m.by }); else if (m.t === "strike" || m.t === "shell") s.work({ e: m.t, at: new THREE.Vector3(...m.p), by: m.by });
     if (m.t === "snap") { this.score = m.score; this.clock = m.clock; this.run = m.z ?? null; const last = this.snaps.at(-1); this.snaps.push({ at: m.at, horde: m.h !== undefined, b: new Map([...m.b, ...(m.h ? unherd(m.h, last?.b, m.at - (last?.at ?? m.at)) : [])].map((x) => [x[0], x])) }); if (this.snaps.length > 24) this.snaps.shift(); const gap = m.at - this.t; this.ahead = !Number.isFinite(this.ahead) || Math.abs(gap - this.ahead) > 0.5 ? gap : Math.max(gap, this.ahead - 0.002); }
     else if (m.t === "seats") { this.seat(m.seats); this.onRoom?.(); } else if (m.t === "rated") this.rated = m;

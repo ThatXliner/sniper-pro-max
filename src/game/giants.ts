@@ -52,7 +52,7 @@ export function partAt(b: Bot, breed: Breed, p: THREE.Vector3): Part {
   let best: Part = "core", bd = Infinity; breed.spots!.forEach((s, i) => { if (!bare(b, breed, i)) return; const d = placeOf(b, breed, i, A).distanceTo(p) - s.r * breed.scale; if (d < bd) { bd = d; best = s.part ?? "core"; } }); return best;
 }
 /** Everything that cuts, by name: that is all a room is told of a hit. */
-const BLADES = new Set([...KNIVES.map((k) => k.name), ...RIFLES.flatMap((r) => (r.flint ? [r.flint.bayonet.name] : []))]);
+export const BLADES = new Set([...KNIVES.map((k) => k.name), ...RIFLES.flatMap((r) => (r.flint ? [r.flint.bayonet.name] : []))]);
 /** What a blade takes off a knee. One cut has a hand off. */
 const HACK = 900;
 /** What a blast by its feet does to its knees, for each point of what it does to the rest. */

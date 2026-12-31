@@ -1,3 +1,4 @@
+import { bearing, type Threat } from "../game/alarm";
 import * as THREE from "three";
 import { screen } from "../engine/pipeline";
 import type { Loadout, Rifle } from "../game/config";
@@ -19,7 +20,7 @@ const FACE = (() => {
   return `<svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice"><g fill="currentColor"><ellipse cx="80" cy="45" rx="70" ry="37"/>${edge.join("")}${drops.join("")}${drips.join("")}</g><g fill="#fff" opacity=".22">${[[52, 22, 12, 2.4], [104, 17, 7, 1.6], [33, 38, 2, 5], [118, 60, 9, 1.8]].map(([x, y, a, b]) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}"/>`).join("")}</g><radialGradient id="wet"><stop stop-opacity=".2"/><stop offset="1" stop-opacity="0"/></radialGradient><g fill="url(#wet)"><ellipse cx="72" cy="60" rx="62" ry="24"/><ellipse cx="116" cy="34" rx="32" ry="17"/><ellipse cx="38" cy="30" rx="26" ry="13"/></g></svg>`;
 })();
 
-export interface Marker { pos: THREE.Vector3; alpha: number; /** half a body's height as a share of half the screen height, for somebody seen through a wall */ body?: number; /** and the radius of their head */ skull?: number; /** power it takes to reach that head */ need?: number; /** which is more than your gun has */ out?: boolean; /** a firework caught them */ spark?: boolean; /** they just killed you */ killer?: boolean; /** you, as somebody else saw you */ self?: boolean; /** somewhere to go, with what to say of it. It waits at the edge of the screen while you look away */ here?: string }
+export interface Marker { pos: THREE.Vector3; alpha: number; /** half a body's height as a share of half the screen height, for somebody seen through a wall */ body?: number; /** and the radius of their head */ skull?: number; /** power it takes to reach that head */ need?: number; /** which is more than your gun has */ out?: boolean; /** a firework caught them */ spark?: boolean; /** they just killed you */ killer?: boolean; /** you, as somebody else saw you */ self?: boolean; /** somewhere to go, with what to say of it. It waits at the edge of the screen while you look away */ here?: string; /** and it's a hole they're coming in by */ hole?: boolean }
 /** Power as the centimetres of stone it goes through, which is how players see it. */
 const stone = (power: number) => `${Math.ceil(power * 10 - 0.01)} cm`;
 
@@ -46,6 +47,19 @@ export class Hud {
   private wonEl = el("cleared");
   /** A wave is over, in letters nobody misses. */
   cleared(wave: number, news = "") { if (!this.wonEl.isConnected) this.root.append(this.wonEl); this.wonEl.innerHTML = `<b>Wave cleared</b>${wave ? `<span>Wave ${wave} survived${news}</span>` : ""}`; this.replay(this.wonEl, "go"); }
+  private breachEl = el("breached");
+  /** They're in. */
+  breached(how: string) { if (!this.breachEl.isConnected) this.root.append(this.breachEl); this.breachEl.innerHTML = `<b>Zombies have breached</b><span>${how}</span>`; this.replay(this.breachEl, "go"); }
+  private ring = el("threats"); private ringed = 0;
+  /** An arrow round the middle of the screen for each lot of them that's out of view, red for whoever is already inside. @param half how far to the side you can see, in radians */
+  threats(list: readonly Threat[], yaw: number, half: number, you: THREE.Vector3, ads = 0) {
+    let n = 0; for (const t of list) {
+      const a = bearing(yaw, you, t.pos); if (Math.abs(a) < half * 0.96) continue; if (!this.ring.isConnected) this.root.append(this.ring);
+      const e = (this.ring.children[n] ?? this.ring.appendChild(document.createElement("i"))) as HTMLElement, close = Math.max(0, 1 - t.far / 70); n++;
+      e.style.transform = `rotate(${a.toFixed(3)}rad) translateY(-33vmin) scale(${(0.75 + 0.6 * close).toFixed(2)})`; e.style.opacity = ((t.inside ? 1 : 0.7 + 0.3 * close) * (1 - 0.5 * ads)).toFixed(2); e.classList.toggle("in", t.inside);
+    }
+    for (let i = n; i < this.ringed; i++) (this.ring.children[i] as HTMLElement).style.opacity = "0"; this.ringed = n;
+  }
   private tunedEl = el("tuned");
   /** What Auto changed about the graphics. */
   tuned(t: string) { this.tunedEl.textContent = t; if (!this.tunedEl.isConnected) this.root.append(this.tunedEl); this.replay(this.tunedEl, "go"); }
@@ -60,7 +74,7 @@ export class Hud {
   }
   private set(k: string, e: Element, html: string) { if (this.last[k] === html) return; this.last[k] = html; e.innerHTML = html; }
   private replay(e: HTMLElement, cls: string) { e.classList.remove(cls); void e.offsetWidth; e.classList.add(cls); }
-  reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.finale.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.wonEl.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
+  reset() { this.feed.innerHTML = this.pops.innerHTML = this.multi.innerHTML = this.finale.innerHTML = this.runEl.innerHTML = this.arcs.innerHTML = this.hint.innerHTML = ""; this.wonEl.innerHTML = this.breachEl.innerHTML = ""; this.board.classList.remove("on"); this.dead.classList.remove("on"); this.last = {}; }
 
   /** A small diamond at each of `at`, the spot on screen to put the crosshair. Pooled, and any spare is put away. */
   aim(at: THREE.Vector3[], cam: THREE.Camera) {
@@ -189,7 +203,7 @@ export class Hud {
     (this.streak.firstChild as HTMLElement).style.scale = `${s.chain} 1`; this.streak.style.opacity = s.chain > 0 ? "1" : "0"; for (const e of [this.streak, this.name]) e.classList.toggle("over", scoped > 0.5 && s.rifle.scope === "ladder");
     this.set("name", this.name, s.target ? esc(s.target) : "");
     const v = new THREE.Vector3();
-    s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.markCam ?? s.cam); e.classList.toggle("here", !!m.here); e.dataset.here = m.here ?? ""; if (m.here) { if (v.z > 1) { v.x = v.x > 0 ? -0.94 : 0.94; v.y = 0; v.z = 0; } else if (Math.abs(v.x) > 0.94) v.y = 0; v.x = Math.max(-0.94, Math.min(0.94, v.x)); v.y = Math.max(-0.5, Math.min(0.7, v.y)); } if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("body", !!m.body); if (m.body) e.style.setProperty("--w", `${Math.max(4, m.body * H / 2)}px`); e.classList.toggle("spark", !!m.spark); e.classList.toggle("killer", !!m.killer); e.classList.toggle("self", !!m.self); e.classList.toggle("skull", !!m.skull); e.classList.toggle("out", !!m.out); e.dataset.need = m.need ? (m.need === Infinity ? "Too thick" : stone(m.need)) : ""; if (m.skull) e.style.setProperty("--w", `${Math.max(4, m.skull * H / 2)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });
+    s.markers.forEach((m, i) => { let e = this.pool[i]; if (!e) { e = el("mk"); this.pool.push(e); this.marks.append(e); } v.copy(m.pos).project(s.markCam ?? s.cam); e.classList.toggle("here", !!m.here); e.classList.toggle("hole", !!m.hole); e.dataset.here = m.here ?? ""; if (m.here) { if (v.z > 1) { v.x = v.x > 0 ? -0.94 : 0.94; v.y = 0; v.z = 0; } else if (Math.abs(v.x) > 0.94) v.y = 0; v.x = Math.max(-0.94, Math.min(0.94, v.x)); v.y = Math.max(-0.5, Math.min(0.7, v.y)); } if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) { e.style.opacity = "0"; return; } e.style.opacity = String(m.alpha); e.classList.toggle("body", !!m.body); if (m.body) e.style.setProperty("--w", `${Math.max(4, m.body * H / 2)}px`); e.classList.toggle("spark", !!m.spark); e.classList.toggle("killer", !!m.killer); e.classList.toggle("self", !!m.self); e.classList.toggle("skull", !!m.skull); e.classList.toggle("out", !!m.out); e.dataset.need = m.need ? (m.need === Infinity ? "Too thick" : stone(m.need)) : ""; if (m.skull) e.style.setProperty("--w", `${Math.max(4, m.skull * H / 2)}px`); e.style.transform = `translate(${((v.x + 1) / 2) * W}px, ${((1 - v.y) / 2) * H}px)`; });
     for (let i = s.markers.length; i < this.pool.length; i++) this.pool[i]!.style.opacity = "0";
   }
 }

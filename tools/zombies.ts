@@ -11,7 +11,7 @@ import { Credit } from "../src/game/credit";
 import { Nav } from "../src/game/nav";
 import type { Rig } from "../src/game/rig";
 import { openingOf, sitesOf } from "../src/game/bases";
-import { BREEDS, DIRECTOR, HOME, Horde, baseOf, waveOf, type Base } from "../src/game/zombies";
+import { BREEDS, DIRECTOR, powder, HOME, Horde, baseOf, waveOf, type Base } from "../src/game/zombies";
 import { STRIKE, Works } from "../src/game/works";
 import { buildKit, loadMap } from "../src/world/build";
 
@@ -79,7 +79,7 @@ export function survive({ base: first, world: map, nav: floor }: Field, gun: Rif
     met.sort((a, b) => a.t - b.t); const through = met.slice(0, Math.max(1, Math.ceil(gun.power / 0.5))); return through.filter((m, i) => !i || world.clear(eye, m.point, -1, 0));
   };
   /** How many go down with a bomber if it goes off where it stands. */
-  const takes = (b: Bot) => { const { radius, damage } = BREEDS.bomber.blast!; let n = 0; for (const z of horde.bots) if (z !== b && z.alive && z.pos.distanceTo(b.pos) < radius && damage * (1 - z.pos.distanceTo(b.pos) / radius) >= z.hp) n += 1 + +(horde.kindOf(z) === "bomber") * 3; return n; };
+  const takes = (b: Bot) => { const { radius, damage } = powder(horde.wave); let n = 0; for (const z of horde.bots) if (z !== b && z.alive && z.pos.distanceTo(b.pos) < radius && damage * (1 - z.pos.distanceTo(b.pos) / radius) >= z.hp) n += 1 + +(horde.kindOf(z) === "bomber") * 3; return n; };
   const harm = (z: Bot) => { let d = horde.left(z); horde.wards.list.forEach((w, i) => { if (w.hp > 0) d = Math.min(d, horde.wards.gap(i, z.pos)); }); return d / Math.max(0.1, horde.speedOf(z)); };
   for (; now < seconds && me.alive; now += STEP) {
     horde.update(STEP); site.step(STEP, [{ id: 1, pos, up: me.alive, actor: me }], roll); if (horde.phase.at === "wave") mended.clear(); if (hand.builds && (walk -= STEP) <= 0 && horde.phase.at === "rest") spend(); if (hand.builds) hail(); /* in the quiet they go and stand by whatever heals them best; in a wave they stay at it */ if (hp < 100 && now - hurtAt > HEAL.after) hp = Math.min(100, hp + (horde.phase.at === "rest" ? Math.max(...[site.fire, ...site.plots.filter((p) => p.kind === "medbay").map((p) => p.at)].map((p) => (p ? site.mending(p) : 0)), 0) : site.mending(pos)) * STEP);
@@ -108,7 +108,7 @@ export function survive({ base: first, world: map, nav: floor }: Field, gun: Rif
     if (best !== aimed) { aimed = best; swing = hand.swing; } if ((swing -= STEP) > 0) continue;
     const d = horde.soft(best, aim).distanceTo(eye), soft = roll() < hand.soft, zone = soft ? "head" : "torso", target = best;
     mag--; cool = gun.cycle; o.shots++; if (!soft) horde.mid(best, aim); const met = line(aim); if (!met.some((m) => m.z === target)) met.unshift({ z: target, t: d / 140, zone, point: aim.clone() });
-    for (const m of met) { const far = m.point.distanceTo(eye), h: Hit = { zone: m.zone, point: m.point, dir: m.point.clone().sub(eye).normalize(), damage: gun.damage[m.zone] * fade(gun, far), from: me, weapon: gun.name, distance: far, tags: noTags() }, costs = BREEDS[horde.kindOf(m.z)].giant && m.zone === "head" ? h.damage : m.z.strike(h); owed.set(key(m.z), (owed.get(key(m.z)) ?? 0) + costs); flying.push({ z: m.z, life: m.z.life, t: far / gun.velocity, h, costs }); }
+    for (const m of met) { const far = m.point.distanceTo(eye), h: Hit = { zone: m.zone, point: m.point, dir: m.point.clone().sub(eye).normalize(), damage: gun.damage[m.zone] * fade(gun, far), from: me, weapon: gun.name, distance: far, tags: noTags(), /* it only sets one off for what stands beside it: the head pays more */ part: m.z === target && soft && BREEDS[horde.kindOf(m.z)].blast && takes(m.z) ? "charge" : undefined }, costs = BREEDS[horde.kindOf(m.z)].giant && m.zone === "head" ? h.damage : m.z.strike(h); owed.set(key(m.z), (owed.get(key(m.z)) ?? 0) + costs); flying.push({ z: m.z, life: m.z.life, t: far / gun.velocity, h, costs }); }
   }
   o.lasted = now; o.held = me.alive; o.wave = horde.wave; o.kills = horde.killed; o.busy = busy / Math.max(1, now); return o;
 }

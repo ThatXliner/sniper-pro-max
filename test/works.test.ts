@@ -37,7 +37,7 @@ describe("money", () => {
   test("bombers, titans and weak spots pay more", () => { const pay = (k: "walker" | "bomber" | "titan", soft = false) => payFor(k, BREEDS[k].hp, soft, false); expect(pay("bomber")).toBeGreaterThan(pay("walker")); expect(pay("titan")).toBeGreaterThan(pay("bomber")); expect(pay("walker", true)).toBeGreaterThan(pay("walker")); });
   test("a kill pays once, by where it was hit", () => { const { h, w, hit, play } = open(0), at = V(0, 0, -30); hit(h.raise("walker", at), "torso"); play(0.1); expect(w.money).toBe(payFor("walker", 100, false, false)); w.money = 0; hit(h.raise("walker", at), "head"); play(0.1); expect(w.money).toBe(payFor("walker", 100, true, false)); });
   test("whatever a shot bomber takes with it pays too, and one that gets through pays nothing", () => {
-    const a = open(0), at = a.h.nav.footing(V(0, 0, -30), 8), z = a.h.raise("bomber", at)!; a.h.raise("walker", at.clone().add(V(1, 0, 0))); a.hit(z, "torso"); a.play(STEP); const own = a.w.money; a.play(1); expect(a.w.money).toBeGreaterThan(own);
+    const a = open(0), at = a.h.nav.footing(V(0, 0, -30), 8), z = a.h.raise("bomber", at)!; a.h.raise("walker", at.clone().add(V(1, 0, 0))); z.hurt({ zone: "torso", part: "charge", point: V(0, 0, 0), dir: V(0, 0, 1), damage: 5, from: a.me, weapon: "Scout", distance: 10, tags: noTags() }); a.play(STEP); const own = a.w.money; a.play(1); expect(a.w.money).toBeGreaterThan(own);
     const b = open(0), g = b.up("gate"); b.h.raise("bomber", b.h.nav.footing(b.h.wards.list[g]!.at.clone().add(V(0, 0, -7)), 6)); b.play(8); expect(b.h.killed).toBe(1); expect(b.w.money).toBe(0);
   });
 });

@@ -4,7 +4,7 @@ import type { Actor, Hit, Person } from "./actor";
 import { noTags, segSeg } from "./actor";
 import { Bot, animate, collapse, type Cast, type Guise } from "./bots";
 import { Flow } from "./flow";
-import { Giants, arms, bare, dealt, leanOf, mark, placeOf, stand, standOf, topple, type Giant, type Part } from "./giants";
+import { BLADES, Giants, arms, bare, dealt, leanOf, mark, placeOf, stand, standOf, topple, type Giant, type Part } from "./giants";
 import type { Nav } from "./nav";
 import { HITBOX, JOINTS, type Joint, type Rig } from "./rig";
 import type { Base, WardPlan } from "./bases";
@@ -26,8 +26,8 @@ export interface Breed {
   /** the share of a hit that lands anywhere but a weak spot */ hide: number; /** the only places a hit lands in full, for a kind that has them */ spots?: readonly Spot[];
   /** how much wider than a soldier's its body is to hit */ bulk?: number; /** what its hands do to somebody in reach, and how often */ swipe?: { damage: number; every: number; reach: number };
   /** what it takes off a defence it's stopped at, each second */ pound: number;
-  /** what it carries: it goes off at the first defence in its way, or beside one of you once nothing is, or when it dies, `fuse` seconds later. `breach` is what a defence right beside it loses */ blast?: { radius: number; /** metres from it at which somebody is safe, nearer than a zombie is, so shooting one well short of you never hurts you */ close: number; damage: number; breach: number; fuse: number };
-  /** what it carries can be shot as well as its head, from the front, and counts the same */ charge?: Spot;
+  /** what it carries: it goes off at the first defence in its way, or beside one of you once nothing is, `fuse` seconds later, or when it's shot itself. Killing whoever carries it does nothing. How far it goes and how hard it hits are for the first wave and for `POWDER` waves in and after. `breach` is what a defence right beside it loses, and `wide` how far off one still loses some */ blast?: { radius: [number, number]; damage: [number, number]; breach: number; wide: number; fuse: number };
+  /** what it carries can be shot, from the front, and that sets it off */ charge?: Spot;
   /** what it's called when it kills you */ weapon: string; cloth: number; glow: number;
   /** too big for the gates, with ways of its own, see giants.ts */ giant?: Giant;
 }
@@ -35,7 +35,7 @@ export interface Breed {
 export const BREEDS: Record<ZombieKind, Breed> = {
   walker: { name: "Walker", hp: 100, speed: [1.7, 2.9], scale: 1, hide: 1, swipe: { damage: 34, every: 1.1, reach: 1.7 }, pound: 4, weapon: "Claws", cloth: 0x55604a, glow: 0x9dff6a },
   runner: { name: "Runner", hp: 60, speed: [3.6, 5.2], scale: 0.94, hide: 1, swipe: { damage: 22, every: 0.8, reach: 1.6 }, pound: 3, weapon: "Claws", cloth: 0x6a5a48, glow: 0xffe14a },
-  bomber: { name: "Bomber", hp: 100, speed: [2.5, 3.7], scale: 1.05, hide: 1, pound: 0, blast: { radius: 7, close: 5, damage: 170, breach: 360, fuse: 0.7 }, charge: { joint: "chest", out: 0.16, up: -0.06, r: 0.16 }, weapon: "Bomber", cloth: 0x5a3c34, glow: 0xff3b1f },
+  bomber: { name: "Bomber", hp: 100, speed: [2.5, 3.7], scale: 1.05, hide: 1, pound: 0, blast: { radius: [4.5, 3], damage: [170, 140], breach: 360, wide: 7, fuse: 0.7 }, charge: { joint: "chest", out: 0.16, up: -0.06, r: 0.16 }, weapon: "Bomber", cloth: 0x5a3c34, glow: 0xff3b1f },
   titan: {
     name: "Titan", hp: 1800, speed: [1.9, 2.5], scale: 3.4, hide: 0.06, bulk: 1.5, spots: [{ joint: "chest", out: 0.19, up: 0.02, r: 0.14 }, { joint: "shL", out: 0.03, up: 0.13, r: 0.11 }, { joint: "shR", out: 0.03, up: 0.13, r: 0.11 }, { joint: "neck", out: -0.13, up: 0.02, r: 0.12, part: "nape" }], pound: 0, weapon: "Titan", cloth: 0x2e3230, glow: 0xff7a1a,
     giant: { reach: 6, high: 7, slam: { wind: 1, radius: 2.1, damage: 70, breach: 150, every: 2 }, rock: { wind: 1.1, flight: 1.5, radius: 2.2, damage: 45, every: 5 }, sway: 0.8, drop: 0.8, wide: 1.5, rise: 2.2 },
@@ -46,6 +46,12 @@ export const BREEDS: Record<ZombieKind, Breed> = {
     giant: { reach: 18, high: 24, knee: 2600, wrist: 700, slam: { wind: 1.7, radius: 3.8, damage: 90, breach: 340, every: 3.4 }, rock: { wind: 1.8, flight: 2.2, radius: 3.6, damage: 70, every: 7 }, grab: { wind: 1.7, radius: 2, squeeze: 22, every: 9 }, sway: 2, drop: 1.9, wide: 4.4, rise: 5 },
   },
 };
+/** The wave by which what bombers carry has worn down as far as it goes. */
+const POWDER = 20;
+/** The share of a bomber's reach within which it hurts one of you. That's nearer than it hurts a zombie, so shooting one a little way off is safe. */
+const NEAR = 0.7;
+/** What a bomber's charge does in the `n`th wave: metres it reaches, and what it takes off a body right on top of it. */
+export const powder = (n: number) => { const { radius, damage } = BREEDS.bomber.blast!, k = THREE.MathUtils.clamp((n - 1) / (POWDER - 1), 0, 1), mix = ([a, b]: [number, number]) => a + (b - a) * k; return { radius: mix(radius), damage: mix(damage) }; };
 /** Seconds a blast waits after the one that set it off, so a row of bombers goes up one after another. */
 const CHAIN = 0.14;
 /** The share of a blast that a body with a thick hide takes. */
@@ -129,7 +135,7 @@ const STRAYS = 12, PATIENCE = 110, FRENZY = 25;
 const SETTLE = 15;
 export interface Wave { n: number; /** 0 in the first wave to 1 once they're as fast as they get */ pace: number; /** how many come out of the ground together, and seconds from one lot to the next */ surge: number; gap: number; /** seconds of quiet once it's dealt with, and seconds after which the next comes whether or not it is */ rest: number; cap: number; pack: Record<ZombieKind, number> }
 /** How many of each come in a first wave, in one from `quick`, and in one from `plateau`, for somebody alone: a crowd by then, with enough in it that goes off for one good round to count for a lot. */
-export const SWELL: Record<"walker" | "runner" | "bomber" | "surge" | "gap" | "cap", [number, number, number]> = { walker: [6, 104, 520], runner: [1, 28, 100], bomber: [0, 15, 60], surge: [6, 55, 130], gap: [14, 11, 10], cap: [150, 240, 480] };
+export const SWELL: Record<"walker" | "runner" | "bomber" | "surge" | "gap" | "cap", [number, number, number]> = { walker: [6, 62, 416], runner: [1, 17, 80], bomber: [0, 15, 60], surge: [6, 33, 104], gap: [14, 11, 10], cap: [150, 240, 480] };
 /** How far they go against each place on the way: how near they get to what they are in a wave from `quick`, and from there on to one from `plateau`. As far as a perfect shot who has built nothing else there still holds. */
 export const HOLDS: [pace: number, late: number][] = [[0.9, 0], [0.65, 0], [0.9, 0], [1, 0.2], [1, 0.6], [1, 1]];
 /** The most giants standing at once before there's a castle to hold them off from. */
@@ -199,8 +205,14 @@ const GUISES = Object.fromEntries(ZOMBIES.map((k) => [k, guiseOf(k)])) as Record
 /** what one falls against, for a body that can */ const grounds = new WeakMap<Bot, Collision>();
 /** Tells a body what map it stands in, so a big one that falls can lean on it. */
 export const ground = (b: Bot, world: Collision) => { grounds.set(b, world); };
+/** Whether a hit is on what a bomber carries: a round that met it, or a blast that finishes whoever has it. A blade never sets it off. */
+export function onCharge(b: Bot, h: Hit) {
+  const breed = BREEDS[kinds.get(b) ?? "walker"]; if (!breed.charge || h.part === "charge") return !!breed.charge; const by = h.tags?.by; if (by === "blast" || by === "cooked" || by === "firework") return h.damage >= b.hp;
+  /* on a server a body has no bones to measure from, and whoever fired said what they met */ return h.zone === "head" && !BLADES.has(h.weapon) && !!b.rig.j && chargeOf(b, breed, C1).distanceTo(h.point) < b.head(C2).distanceTo(h.point);
+}
+const C1 = new THREE.Vector3(), C2 = new THREE.Vector3(); /** whose charge has been set off */ const lit = new WeakSet<Bot>();
 /** Makes a body one of them: its shape, and what a hit does to it. */
-export function turn(b: Bot, kind: ZombieKind) { const breed = BREEDS[kind]; b.guise = GUISES[kind]; b.stands = true; (b as { name: string }).name = breed.name; stand(b, breed); b.strike = (h) => (softly.set(b, h.zone === "head" && h.tags?.by !== "blast"), breed.giant ? dealt(b, breed, h) : h.damage); b.marked = breed.giant ? (h) => mark(b, breed, h) : null; kinds.set(b, kind); }
+export function turn(b: Bot, kind: ZombieKind) { const breed = BREEDS[kind]; b.guise = GUISES[kind]; b.stands = true; (b as { name: string }).name = breed.name; stand(b, breed); lit.delete(b); b.strike = (h) => { const bomb = onCharge(b, h); if (bomb) lit.add(b); softly.set(b, !bomb && h.zone === "head" && h.tags?.by !== "blast"); return breed.giant ? dealt(b, breed, h) : bomb ? Math.max(h.damage, b.hp) : h.damage; }; b.marked = breed.giant ? (h) => mark(b, breed, h) : null; kinds.set(b, kind); }
 const kinds = new WeakMap<Bot, ZombieKind>(); /** whether the last hit each took was where it's soft */ const softly = new WeakMap<Bot, boolean>();
 /** Which kind a body is, if it's one of them. */
 export const kindOf = (b: Bot) => kinds.get(b);
@@ -222,6 +234,7 @@ export interface HordeHooks {
   /** one is at a defence and about to go off */ armed(z: Bot): void;
   /** one has come, of this kind */ came(z: Bot, kind: ZombieKind): void;
   /** enough of them are on each other's backs to call it a pile: at this defence, or at a wall for -1 */ heaped(ward: number, at: THREE.Vector3): void;
+  /** the first of a wave has got over the wall */ over?(at: THREE.Vector3): void;
   wave(n: number): void; /** the field is clear and the next wave is `rest` seconds off */ lull(rest: number): void;
   ward(i: number, w: Ward, was: number): void; step(z: Bot): void;
 }
@@ -264,6 +277,7 @@ export class Horde implements Cast {
   /** the wave that's on, or the last one that was */ wave = 0; phase: Phase = { at: "rest", left: DIRECTOR.first }; /** seconds anybody has been standing */ clock = 0;
   /** how many have died, and the most there have been at once */ killed = 0; most = 0;
   climbs: Climbs; wits = new Wits(() => this.stage);
+  /** the last wave that got over the wall */ private gotIn = 0;
   private minds = new Map<Bot, Mind>(); private flow: Flow; /** the way to the foot of any wall worth piling against, for those who go for one */ private walls: Flow; private readonly core = new THREE.Vector3(); private frame = 0; private row: Bot[] = []; private giants: Giants; private now = 0; private blasts: { at: THREE.Vector3; breed: Breed; by: Bot; t: number }[] = [];
   /** which way of getting about the next zombie is given. Whoever teaches them another sets this, from how far along the run is */ gait: (kind: ZombieKind, h: Horde) => keyof typeof MOVES = () => "walk";
   /** @param draws somebody is looking, so bodies are posed and lie where they fall */
@@ -276,7 +290,7 @@ export class Horde implements Cast {
   /** The ways round the place as it stands. */
   private chart() {
     const { nav, wards, base } = this, toll = (x: number, z: number) => wards.toll(x, z) * this.wits.toll(x, z); this.core.set(...base.core);
-    return { flow: new Flow(nav, toll), walls: new Flow(nav, toll), climbs: new Climbs(this.world, nav, wards, base.gates.map(vec), () => this.stage, (i, at) => this.hooks.heaped(i, at)) };
+    return { flow: new Flow(nav, toll), walls: new Flow(nav, toll), climbs: new Climbs(this.world, nav, wards, base.gates.map(vec), () => this.stage, (i, at) => this.hooks.heaped(i, at), (z) => { if (this.base.stage && this.gotIn !== this.wave) { this.gotIn = this.wave; this.hooks.over?.(z.pos.clone()); } }) };
   }
   /** Whether the place can change under everybody's feet: the wave is dealt with and nothing is still going off. */
   get calm() { return this.phase.at === "rest" && !this.blasts.length && !this.coming.length && this.bots.every((z) => !z.alive || (!!standOf(z) && standOf(z)!.act?.kind !== "hold")); }
@@ -308,7 +322,7 @@ export class Horde implements Cast {
     this.giants.tick(dt); let alive = 0; for (const z of this.bots) { const m = this.minds.get(z); if (!m) continue; if (z.alive) { alive++; this.think(z, m, up, dt); } else { if (!m.done) this.died(z, m); if (m.breed.giant) this.giants.fall(z, m.breed, dt); } }
     this.most = Math.max(this.most, alive); this.apart();
     // one a step, the one that's waited longest: a lot of them caught together go off one after another
-    for (const b of this.blasts) b.t -= dt; const b = this.blasts[0]; if (b && b.t <= 0) { this.blasts.shift(); this.blast(b.at, b.breed.blast!.radius, b.breed.blast!.damage, b.by, b.breed.blast!.breach, b.breed); }
+    for (const b of this.blasts) b.t -= dt; const b = this.blasts[0]; if (b && b.t <= 0) { this.blasts.shift(); const p = powder(this.wave); this.blast(b.at, p.radius, p.damage, b.by, b.breed.blast!.breach, b.breed); }
     if (this.draws) this.show(dt);
   }
   /** Works on one of the two ways a step: the walls' every fifth, and whenever the other has nothing left to do. */
@@ -408,8 +422,8 @@ export class Horde implements Cast {
     for (let i = 0; i < n; i++) { const a = zs[i]!; if (this.climbs.busy(a)) continue; const ma = this.minds.get(a)!; for (let k = i + 1; k < n; k++) { const b = zs[k]!, dx = b.pos.x - a.pos.x; if (dx > WIDEST) break; if (this.climbs.busy(b)) continue; const dz = b.pos.z - a.pos.z; if (dz > WIDEST || dz < -WIDEST) continue; const mb = this.minds.get(b)!, d2 = dx * dx + dz * dz, r = GIRTH * (ma.breed.scale + mb.breed.scale); if (d2 >= r * r || d2 < 1e-6 || Math.abs(ma.floor - mb.floor) > 2) continue; const d = Math.sqrt(d2), push = (r - d) / d, /* where only one fits, three pushing each other equally hard would stand there for ever, so there one goes first */ mine = ma.careful > 0 || mb.careful > 0 ? (a.id < b.id ? 0.1 : 0.9) : 0.5; this.nudge(a, ma, -dx * push * mine, -dz * push * mine); this.nudge(b, mb, dx * push * (1 - mine), dz * push * (1 - mine)); } }
   }
   private nudge(z: Bot, m: Mind, x: number, z2: number) { if (this.nav.at(z.pos.x + x, m.floor, z.pos.z + z2, 0.6) >= 0) { z.pos.x += x; z.pos.z += z2; } }
-  /** One has died, however it happened: what it carried goes off where it fell. */
-  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now + (m.breed.giant ? 6 : 0); this.killed++; this.climbs.forget(z); /* only the ways in are learnt. Close by they just come, or they would all end up at your back */ if (!m.prey || m.prey.pos.distanceTo(z.pos) > CHARGE) this.wits.mark(z.pos.x, z.pos.z); /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false, this.called.has(z)); if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
+  /** One has died, however it happened. What it carried only goes off if that was hit. */
+  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now + (m.breed.giant ? 6 : 0); this.killed++; this.climbs.forget(z); /* only the ways in are learnt. Close by they just come, or they would all end up at your back */ if (!m.prey || m.prey.pos.distanceTo(z.pos) > CHARGE) this.wits.mark(z.pos.x, z.pos.z); /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false, this.called.has(z)); if (m.breed.blast && lit.has(z)) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
   private slay(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor = z, weapon = BREEDS.bomber.weapon) { if (!z.alive) return; z.hurt({ zone: "torso", point: at.clone(), dir, damage: 1e5, from: by, weapon, distance: 0, tags: { ...noTags(), by: "blast" } }); this.hooks.fell(z, at, dir, by, weapon); }
   /** Something goes off at `at`: zombies, defences and anybody standing near take it, less the farther off they are. A bomber's own, and whatever else may be called down on them later. `by` gets the kills.
    * @param breach what a defence right beside it loses; a blast from your own side leaves them alone @param breed what carried it, for whoever shows it */
@@ -418,14 +432,16 @@ export class Horde implements Cast {
     for (const z of this.bots) { if (!z.alive) continue; const tough = !!BREEDS[this.kindOf(z)].spots, c = this.mid(z, new THREE.Vector3()), d = Math.min(c.distanceTo(at), z.pos.distanceTo(at)), hit = damage * (1 - d / radius); if (hit < 1 || !this.world.clear(at, c, -1, 0)) continue; const dir = c.clone().sub(at).normalize(); dir.y += 0.5;
       // a blast gets under a thick hide better than a round does, though nothing like a hit where it's soft
       if (z.hurt({ zone: tough ? "head" : "torso", point: c, dir, damage: tough ? hit * BLUNT : hit, from: by, weapon, distance: d, tags: { ...noTags(), by: "blast" } })) this.hooks.fell(z, at, dir, by, weapon); }
-    this.climbs.blast(at, radius); if (breach) this.wards.blast(at, radius, breach);
-    if (by.team === 1) for (const p of this.people()) { if (!p.alive || p.down) continue; const c = p.chest(new THREE.Vector3()), d = Math.min(c.distanceTo(at), p.pos.distanceTo(at)), hit = damage * (1 - (d / breed.blast!.close) ** 2); if (d > breed.blast!.close || hit < 1 || !(this.world.clear(at, c, -1, 0) || this.world.clear(at, p.head(new THREE.Vector3()), -1, 0))) continue; const h: Hit = { zone: "torso", point: c, dir: c.clone().sub(at).normalize(), damage: hit, from: by, weapon: breed.weapon, distance: d, tags: { ...noTags(), by: "blast" } }; this.hooks.mauled(by as Bot, p, h, p.hurt(h)); }
+    this.climbs.blast(at, radius); if (breach) this.wards.blast(at, breed.blast!.wide, breach);
+    const near = radius * NEAR; if (by.team === 1) for (const p of this.people()) { if (!p.alive || p.down) continue; const c = p.chest(new THREE.Vector3()), d = Math.min(c.distanceTo(at), p.pos.distanceTo(at)), hit = damage * (1 - (d / near) ** 2); if (d > near || hit < 1 || !(this.world.clear(at, c, -1, 0) || this.world.clear(at, p.head(new THREE.Vector3()), -1, 0))) continue; const h: Hit = { zone: "torso", point: c, dir: c.clone().sub(at).normalize(), damage: hit, from: by, weapon: breed.weapon, distance: d, tags: { ...noTags(), by: "blast" } }; this.hooks.mauled(by as Bot, p, h, p.hurt(h)); }
   }
   /** It's well up something, on its own hands or on the others'. */ climbing(z: Bot) { const m = this.minds.get(z); return !!m && this.climbs.busy(z) && z.pos.y - m.floor > 0.9; }
   /** It's all the way out of the ground. */ risen(z: Bot) { return (this.minds.get(z)?.rise ?? 0) <= 0; }
   /** The middle of one, whether or not anybody has posed it. */
   mid(z: Bot, out: THREE.Vector3) { return this.draws ? z.chest(out) : out.copy(z.pos).setY(z.pos.y + 1.25 * BREEDS[this.kindOf(z)].scale); }
   /** Whether there's nothing but air between `from` and the middle of one. */
+  /** Where somebody at `from` who knows them would aim. That's the glow on a giant if it's in sight, and the middle of the body on anything else: a bomber's charge is left for you. @returns whether it's a soft place */
+  mark(from: THREE.Vector3, z: Bot, out: THREE.Vector3) { if (BREEDS[this.kindOf(z)].spots && (from.x - z.pos.x) * -Math.sin(z.yaw) + (from.z - z.pos.z) * -Math.cos(z.yaw) > 0 && this.world.clear(from, this.soft(z, out), -1, 0)) return true; this.mid(z, out); return false; }
   sees(from: THREE.Vector3, z: Bot) { return this.world.clear(from, this.mid(z, Q3), -1, 0); }
   /** One has just been killed by something that isn't a round anybody fired. */
   dropped(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor, weapon: string) { this.hooks.fell(z, at, dir, by, weapon); }

@@ -65,7 +65,7 @@ export type Down =
   | { t: "seats"; seats: Seat[] }
   | { t: "snap"; at: number; clock: number; score: [number, number]; b: Body[]; /** and the zombies, as `herd` writes them */ h?: string; /** a zombies run, when that's what the room is playing */ z?: Run }
   /** what a zombie carried went off there, or is about to */
-  | { t: "boom"; id: number; p: V } | { t: "armed"; id: number }
+  | { t: "breached"; p: V } | { t: "boom"; id: number; p: V } | { t: "armed"; id: number }
   /** a wave of zombies is on its way, or the last of one is dealt with and the next is `rest` seconds off */
   | { t: "wave"; n: number } | { t: "lull"; rest: number } | { t: "heap"; w: number; p: V }
   /** something was built, mended or used at plot `i`, or a strike was called on `p`, or one shell of it has landed there */

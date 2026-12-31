@@ -219,8 +219,8 @@ export class Works {
     if ((g.look -= dt) <= 0 || (g.z && !g.z.alive)) {
       g.look = 0.3 + roll() * 0.1; const near = h.bots.filter((z) => z.alive && z.pos.distanceTo(from) < s.reach).sort((a, b) => a.pos.distanceToSquared(from) - b.pos.distanceToSquared(from)); g.z = near.find((z) => h.sees(from, z)) ?? null; if (g.z) this.aims.set(i, g.z.id); else this.aims.delete(i);
     }
-    const z = g.z; if (!z?.alive || g.cool > 0) return; g.cool += 1 / s.rate; const at = h.mid(z, W).clone(), dir = at.clone().sub(from).normalize();
-    if (z.hurt({ zone: "torso", point: at, dir, damage: s.damage, from: this.crew, weapon: "Turret", distance: at.distanceTo(from), tags: noTags() })) h.dropped(z, at, dir, this.crew, "Turret");
+    const z = g.z; if (!z?.alive || g.cool > 0) return; g.cool += 1 / s.rate; const soft = h.mark(from, z, W), at = W.clone(), dir = at.clone().sub(from).normalize();
+    if (z.hurt({ zone: soft ? "head" : "torso", part: soft ? "core" : undefined, point: at, dir, damage: s.damage, from: this.crew, weapon: "Turret", distance: at.distanceTo(from), tags: noTags() })) h.dropped(z, at, dir, this.crew, "Turret");
   }
 
   get now(): WorksNow { const c = (n: number) => Math.round(n * 10) / 10; return { site: this.site, money: this.money, levels: [...this.levels], seats: [...this.seats], rest: c(this.rest), aims: [...this.aims], hot: [...this.hot].map(([id, h]) => [id, c(h.left), h.level]), gear: this.geared }; }

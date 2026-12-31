@@ -48,7 +48,7 @@ export function heap(way: Way, ward: number, nav: Nav): Pile | null {
 export class Climbs {
   readonly ways: Ways; readonly piles: Pile[] = []; private at = new Map<Bot, State>(); private had = new WeakMap<Bot, number>(); private spots = new WeakMap<Person, { p: THREE.Vector3; t: number; to: readonly Way[]; wall: boolean; /** where they were when the way to them was asked for, until there's an answer */ want?: THREE.Vector3 }>(); private now = 0; /** when a pile was last given up, by where it stood */ private dud = new Map<string, number>(); private built = -1;
   /** @param from where they come from @param stage how far along the run is @param heaped a pile has got going at this defence, or at a wall for -1 */
-  constructor(private world: Collision, private nav: Nav, private wards: Defenses, private from: readonly THREE.Vector3[], private stage: () => number, private heaped: (ward: number, at: THREE.Vector3) => void = () => {}) { this.ways = new Ways(world, nav); }
+  constructor(private world: Collision, private nav: Nav, private wards: Defenses, private from: readonly THREE.Vector3[], private stage: () => number, private heaped: (ward: number, at: THREE.Vector3) => void = () => {}, /** one has got to the top of something */ private over: (z: Bot) => void = () => {}) { this.ways = new Ways(world, nav); }
 
   /** Off the floor, so it isn't pushed about by the others. */
   busy(z: Bot) { return this.at.has(z); }
@@ -173,7 +173,7 @@ export class Climbs {
     const { way: w } = s, dx = w.top.x - z.pos.x, dz = w.top.z - z.pos.z, L = Math.hypot(dx, dz); if (L > 0.1) this.face(z, dx, dz, dt);
     if (s.leg === 0) { z.aim = 1; z.crouch = 0.25; z.vel.set(0, s.rate, 0); const inn = this.hug(w, z.pos.y, 0.4 * m.breed.scale), fx = w.foot.x + (w.top.x - w.foot.x) * inn, fz = w.foot.z + (w.top.z - w.foot.z) * inn, k = Math.min(1, 7 * dt); z.pos.x += (fx - z.pos.x) * k; z.pos.z += (fz - z.pos.z) * k; if ((z.pos.y += s.rate * dt) >= w.over) { z.pos.y = w.over; s.leg = 1; } return; }
     if (s.leg === 1) {
-      z.aim = 0; z.crouch = 0.2; const most = near ? 0 : CLIMB.along * dt; z.vel.set((dx / (L || 1)) * CLIMB.along, 0, (dz / (L || 1)) * CLIMB.along); if (near) z.vel.set(0, 0, 0); else if (L > most) { z.pos.x += (dx / L) * most; z.pos.z += (dz / L) * most; } else { z.pos.x = w.top.x; z.pos.z = w.top.z; s.leg = 2; s.rate = 0; }
+      z.aim = 0; z.crouch = 0.2; const most = near ? 0 : CLIMB.along * dt; z.vel.set((dx / (L || 1)) * CLIMB.along, 0, (dz / (L || 1)) * CLIMB.along); if (near) z.vel.set(0, 0, 0); else if (L > most) { z.pos.x += (dx / L) * most; z.pos.z += (dz / L) * most; } else { z.pos.x = w.top.x; z.pos.z = w.top.z; s.leg = 2; s.rate = 0; this.over(z); }
       const f = this.world.cast(A.copy(z.pos).setY(w.over + 0.5), DOWN, 0.5 + Math.max(0.6, w.over - w.top.y + 0.2)), y = f && f.point.y >= w.top.y - 0.3 ? f.point.y : w.over; z.pos.y += THREE.MathUtils.clamp(y - z.pos.y, -5 * dt, 5 * dt); return;
     }
     s.rate += 15 * dt; z.pos.y = Math.max(w.top.y, z.pos.y - s.rate * dt); z.vel.set(0, 0, 0); if (z.pos.y <= w.top.y) { z.pos.y = w.top.y; this.ground(z, m); }

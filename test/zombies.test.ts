@@ -7,7 +7,7 @@ import { noTags } from "../src/game/actor";
 import type { Bot } from "../src/game/bots";
 import { RIFLES } from "../src/game/config";
 import { Rig } from "../src/game/rig";
-import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, lineup, sizeAt, chargeOf, spotsOf, watchFrom, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
+import { BREEDS, DIRECTOR, Defenses, Downs, Horde, MEND, REVIVE, baseOf, lineup, sizeAt, chargeOf, powder, spotsOf, watchFrom, waveOf, type HordeHooks, type ZombieKind } from "../src/game/zombies";
 import { BREAK, TICKS, type Down } from "../src/net/protocol";
 import { STAGE } from "../src/game/works";
 import { fresh } from "../src/net/rules";
@@ -70,9 +70,17 @@ describe("what they are", () => {
     }
     h.close();
   });
-  test("a bomber that's shot takes the ones around it along", () => {
+  test("a bomber that's killed any other way just drops, and its head pays like one", () => {
+    const me = stander(V(0, 0, 20)), booms: THREE.Vector3[] = [], paid: boolean[] = [], h = horde([me], { boom: (at) => booms.push(at), paid: (_z, _k, _by, soft) => paid.push(soft) }), at = h.nav.footing(V(0, 0, -30), 8), b = h.raise("bomber", at)!, w = h.raise("walker", at.clone().add(V(1, 0, 0)))!;
+    b.hurt(hitOf(me, 240)); play(h, 1); expect(b.alive).toBe(false); expect(booms).toEqual([]); expect(w.alive).toBe(true); const c = h.raise("bomber", at)!; c.hurt({ ...hitOf(me, 240), zone: "head" }); const d = h.raise("bomber", at)!; d.hurt({ ...hitOf(me, 5), zone: "head", part: "charge" }); expect(d.alive).toBe(false); play(h, 1); expect(paid.slice(1, 3)).toEqual([true, false]);
+  });
+  test("what bombers carry gets weaker as the waves go by, up to a point", () => { const at = [1, 10, 20, 60].map(powder); expect(at[1]!.radius).toBeLessThan(at[0]!.radius); expect(at[2]!.radius).toBeLessThan(at[1]!.radius); expect(at[2]!.damage).toBeLessThan(at[0]!.damage); expect(at[3]).toEqual(at[2]!); expect(at[3]!.damage * (1 - 0.7 / at[3]!.radius)).toBeGreaterThan(BREEDS.walker.hp); });
+  test("a turret goes for the glow on a giant that's facing it, and never for a bomber's charge", () => {
+    const h = horde([]), t = h.raise("titan", h.nav.footing(V(0, 0, -40), 8))!, b = h.raise("bomber", h.nav.footing(V(3, 0, -40), 8))!, out = V(0, 0, 0), ahead = V(-Math.sin(t.yaw), 0, -Math.cos(t.yaw)).multiplyScalar(12); expect(h.mark(t.pos.clone().add(ahead).setY(4), t, out)).toBe(true); expect(h.mark(t.pos.clone().sub(ahead).setY(4), t, out)).toBe(false); expect(h.mark(b.pos.clone().add(V(0, 2, 8)), b, out)).toBe(false);
+  });
+  test("a bomber whose charge is shot takes the ones around it along", () => {
     const me = stander(V(0, 0, 20)), booms: THREE.Vector3[] = [], h = horde([me], { boom: (at) => booms.push(at) }), at = h.nav.footing(V(0, 0, -30), 8), b = h.raise("bomber", at)!, near = [1, -1].map((x) => h.raise("walker", at.clone().add(V(x, 0, 1)))!), far = h.raise("walker", h.nav.footing(V(20, 0, -50), 8))!;
-    b.hurt(hitOf(me, 240)); play(h, 0.5); expect(booms.length).toBe(1); expect(near.map((z) => z.alive)).toEqual([false, false]); expect(far.alive).toBe(true); expect(me.took).toBe(0);
+    b.hurt({ ...hitOf(me, 240), part: "charge" }); play(h, 0.5); expect(booms.length).toBe(1); expect(near.map((z) => z.alive)).toEqual([false, false]); expect(far.alive).toBe(true); expect(me.took).toBe(0);
   });
   test("a stun grenade stops one for a while", () => {
     const me = stander(h0().nav.footing(V(0, 0, 20), 6)), h = horde([me]), z = h.raise("walker", h.nav.footing(V(0, 0, -30), 8))!; h.blind(z, 1); const at = z.pos.clone(); play(h, 0.9); expect(z.pos.distanceTo(at)).toBeLessThan(0.1); play(h, 1.5); expect(z.pos.distanceTo(at)).toBeGreaterThan(1);
