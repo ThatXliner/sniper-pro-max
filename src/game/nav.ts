@@ -126,9 +126,9 @@ export class Nav {
     return out;
   }
   /** The cells that can be walked to from any of `from` without stepping on one `shut` says no to, as a 1 for each. It stops for breath every `gulp` cells, since the whole map at once would hold a frame up. */
-  *flood(from: readonly THREE.Vector3[], shut: (x: number, z: number) => boolean, gulp: number): Generator<void, Uint8Array> {
+  *flood(from: readonly THREE.Vector3[], shut: (x: number, z: number, y: number) => boolean, gulp: number): Generator<void, Uint8Array> {
     const seen = new Uint8Array(this.x.length), q: number[] = []; for (const p of from) { const i = this.nearest(p, 10); if (i >= 0 && !seen[i]) { seen[i] = 1; q.push(i); } }
-    for (let n = 1; q.length; n++) { if (n % gulp === 0) yield; const i = q.pop()!; for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || seen[j] || shut(this.x[j]!, this.z[j]!)) continue; seen[j] = 1; q.push(j); } } return seen;
+    for (let n = 1; q.length; n++) { if (n % gulp === 0) yield; const i = q.pop()!; for (let di = 0; di < 8; di++) { const j = this.links[i * 8 + di]!; if (j < 0 || seen[j] || shut(this.x[j]!, this.z[j]!, this.y[j]!)) continue; seen[j] = 1; q.push(j); } } return seen;
   }
   /** Height of the ground under p. A ray can slip through a crack between two pieces of the map, so a walkable cell there counts too. */
   floor(p: THREE.Vector3): number | null {

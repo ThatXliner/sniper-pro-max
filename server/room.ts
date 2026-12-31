@@ -21,7 +21,7 @@ import { BETWEEN, stepAt } from "../src/net/poll";
 import { Lull, settledAt, wanted } from "../src/game/settle";
 import { BREEDS, Downs, Horde, REVIVE, ZOMBIES, baseOf } from "../src/game/zombies";
 import { MINE, readRun, type Saved } from "../src/game/runs";
-import { STAGE, Works, flagOf, skyward, type Job, type Kept } from "../src/game/works";
+import { Works, flagOf, skyward, type Job, type Kept } from "../src/game/works";
 import { cardOf } from "../src/world/catalogue";
 import type { MapDef } from "../src/world/kit";
 import type { Rated } from "../src/net/glicko";
@@ -148,7 +148,7 @@ export class Room {
   /** The map the next match starts on: where a saved run left off, or what the rules say. */
   private get starts() { return this.rules.game === "zombies" && this.plan?.on && this.plan.run ? this.plan.run.site : startsOn(this.rules); }
   /** What the lobby is told of the save. */
-  private get keeps(): Keeping | null { const p = this.plan, r = p?.on ? p.run : null; return p && { on: p.on, site: r?.site ?? "", wave: r?.wave ?? 0, money: Math.round(r?.works.money ?? 0), stage: r ? flagOf(r.works) : STAGE.camp }; }
+  private get keeps(): Keeping | null { const p = this.plan, r = p?.on ? p.run : null; return p && { on: p.on, site: r?.site ?? "", wave: r?.wave ?? 0, money: Math.round(r?.works.money ?? 0), raised: r ? flagOf(r.works) : 0 }; }
   /** Whether it plays on a map, or is about to. */
   on(map: string) { return [this.laid?.def.id, this.starts, this.grows?.map, this.rules.map].includes(map); }
   get ranked() { return this.kind === "ranked"; }

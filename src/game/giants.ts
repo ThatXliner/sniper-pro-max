@@ -127,7 +127,7 @@ export class Giants {
     let who: Person | null = null, bd = g.reach; for (const p of free) { const d = flat(p.pos, b.pos); if (d < bd && Math.abs(p.pos.y - b.pos.y) < g.high && this.reaches(b, breed, p)) { bd = d; who = p; } }
     if (who) { if (g.grab && st.wrists[0] > 0 && st.clutch <= 0) { this.aim(st, g, "grab", who, 0); return; } const hand = st.wrists[1] > 0 ? 1 : 0; if (st.wrists[hand]! > 0) { this.aim(st, g, "slam", who, hand); return; } }
     if (!end) return; const hand = st.wrists[1] > 0 ? 1 : 0;
-    let at = -1, wd = g.reach; this.g.wards.list.forEach((w, i) => { const d = this.g.wards.standing(i) ? flat(w.at, b.pos) : Infinity; if (d < wd) { wd = d; at = i; } }); if (at >= 0) { this.begin(st, "slam", this.g.wards.list[at]!.at, hand, 0); return; }
+    let at = -1, wd = g.reach; this.g.wards.list.forEach((w, i) => { const d = this.g.wards.standing(i) && !w.plan.wall ? flat(w.at, b.pos) : Infinity; if (d < wd) { wd = d; at = i; } }); if (at >= 0) { this.begin(st, "slam", this.g.wards.list[at]!.at, hand, 0); return; }
     if (!st.wrists[hand]) return; let far: Person | null = null; bd = 90; for (const p of free) { const d = flat(p.pos, b.pos); if (d < bd && this.open(p.pos) && this.spies(b, breed, p) && !this.swarmed(p)) { bd = d; far = p; } } if (far) this.aim(st, g, "rock", far, hand);
   }
   private now = 0; tick(dt: number) { this.now += dt; }
@@ -170,7 +170,7 @@ export class Giants {
     }
     const w = a.kind === "slam" ? g.slam : g.rock; if (a.t < w.wind + ("flight" in w ? w.flight : 0)) return;
     for (const p of near) { const d = p.pos.distanceTo(a.at); if (d < w.radius) this.hit(b, breed, p, w.damage * (1 - 0.6 * (d / w.radius))); }
-    if (a.kind === "slam") this.g.wards.list.forEach((_, i) => { if (this.g.wards.gap(i, a.at) < w.radius) this.g.wards.hurt(i, g.slam.breach); }); done(w.every);
+    if (a.kind === "slam") this.g.wards.list.forEach((_, i) => { if (this.g.wards.off(i, a.at) < w.radius) this.g.wards.hurt(i, g.slam.breach * this.g.wards.feels(i)); }); done(w.every);
   }
   /** Everything on its way down, for anybody working out where not to stand: `hits` says whether somewhere is under it, `left` how many seconds there are to be gone, and `harm` what it does to somebody who isn't. */
   perils(): { left: number; harm: number; hits(p: THREE.Vector3): boolean }[] {
@@ -185,7 +185,7 @@ export class Giants {
     const f = stands.get(b)?.fall, g = breed.giant!; if (!f) return; f.t += dt; if (f.landed || f.t < g.sway + g.drop) return; f.landed = true; const tall = breed.scale * 1.75, under = (p: THREE.Vector3) => this.under(b, breed, f, p);
     for (const z of this.g.bots) if (z !== b && z.alive && !stands.has(z) && under(z.pos)) this.g.crush(z, along(b, f, tall, 0.5, new THREE.Vector3()).setY(z.pos.y + 3), f.by, breed.weapon);
     for (const p of this.g.people()) if (under(p.pos)) this.hit(b, breed, p, CRUSH);
-    this.g.wards.list.forEach((w, i) => { if (under(w.at)) this.g.wards.hurt(i, g.slam.breach * 1.5); });
+    this.g.wards.list.forEach((w, i) => { if (under(w.at)) this.g.wards.hurt(i, g.slam.breach * 1.5 * this.g.wards.feels(i)); });
   }
 }
 

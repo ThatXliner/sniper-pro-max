@@ -8,6 +8,8 @@ import { raise, type Drawn } from "./raise";
 import type { Hollow, MapDef } from "../world/kit";
 import { RAISED, SURFACES, surfaceAlbedo, surfaceOf, type Surface, type SurfaceId } from "../world/surfaces";
 import type { Needs } from "../world/needs";
+import { partsOf } from "../game/bases";
+import { lay, patchOf, type Patch } from "../world/patches";
 import { PROPS, propOf, type PropId } from "../world/props";
 import { Belfry } from "./bells";
 import { Fittings } from "./fittings";
@@ -90,7 +92,7 @@ const LAID = (mean: number[]) => /* glsl */ `if ( vFade < 1.5 ) {
 
 const materials = new Map<SurfaceId | `${SurfaceId}${"+" | "~" | "o"}`, THREE.Material>();
 /** @param laid when some of it thins out over other ground, @param rough when it's open sea, @param rung when it's water with rings on it */
-function surfaceMaterial(id: SurfaceId, laid = false, rough = false, rung = false): THREE.Material {
+export function surfaceMaterial(id: SurfaceId, laid = false, rough = false, rung = false): THREE.Material {
   const key = rung ? (`${id}o` as const) : rough && isWet(id) ? (`${id}~` as const) : laid ? (`${id}+` as const) : id, made = materials.get(key);
   if (made) return made; let m: THREE.MeshStandardMaterial;
   const s: Surface = surfaceOf(id), mean = albedo[s.tex] as number[];
@@ -182,9 +184,12 @@ async function swap(next: NonNullable<typeof shown>) {
 
 /** What a map needs that doesn't have to wait for its walls: its sky, its baked light, and the pictures and models kept in its list. */
 function lightOf(def: MapDef) {
-  const sky = shown?.file === def.sky.hdr ? Promise.resolve(shown.sky) : loadSky(file(`/tex/${def.sky.hdr}.bin`)), meta = counted(file(`/bake/${def.id}.json`), (r) => r.json()), baked = Promise.all([meta, counted(file(`/bake/${def.id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()))]);
+  const sky = shown?.file === def.sky.hdr ? Promise.resolve(shown.sky) : loadSky(file(`/tex/${def.sky.hdr}.bin`)), { map, ruins } = partsOf(def.id);
+  // a repaired ruin is lit by a piece of its own, the same one wherever the rest of the light is from
+  const [bake, ...patches] = [map, ...ruins.map(patchOf)].map((id) => ({ meta: counted(file(`/bake/${id}.json`), (r) => r.json()), buf: counted(file(`/bake/${id}.bin`), (r) => r.blob().then((b) => new Response(b.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())) }));
+  const baked = Promise.all([bake!.meta, bake!.buf, ...patches.map(async (p) => ({ meta: (await p.meta) as Patch, buf: await p.buf }))] as const).then(([meta, buf, ...on]) => { for (const p of on) lay(new Uint16Array(buf), meta.dim, new Uint16Array(p.buf), p.meta); return [meta, buf] as const; });
   // making what a surface is painted with asks for its pictures. Water and lamps are made in more ways than one, and have next to none
-  meta.then(({ needs }: { needs?: Needs }) => { for (const id of needs?.surfaces ?? []) if (id in SURFACES && !isWet(id)) surfaceMaterial(id); for (const id of needs?.props ?? []) if (id in PROPS) propMeshes(id).catch(() => {}); }).catch(() => {});
+  for (const { meta } of [bake!, ...patches]) meta.then(({ needs }: { needs?: Needs }) => { for (const id of needs?.surfaces ?? []) if (id in SURFACES && !isWet(id)) surfaceMaterial(id); for (const id of needs?.props ?? []) if (id in PROPS) propMeshes(id).catch(() => {}); }).catch(() => {});
   sky.catch(() => {}); baked.catch(() => {}); return { id: def.id, sky, baked };
 }
 let ahead: ReturnType<typeof lightOf> | null = null;

@@ -26,7 +26,8 @@ const worn = (w: Works) => w.plots.findIndex((_, i) => { const j = w.job(i); ret
 const mend = (w: Works) => at(w, up(w, "medbay")) ?? w.fire;
 /** Something that could be a step better than it is, for money there is. */
 const better = (w: Works) => w.plots.findIndex((p, i) => p.kind !== "flag" && w.works(i) && w.job(i)?.what === "upgrade" && w.job(i)!.price <= w.money);
-const flag = (w: Works) => { const i = w.plots.findIndex((p, n) => p.kind === "flag" && (w.job(n)?.price ?? Infinity) <= w.money); return i; };
+const flag = (w: Works) => { const i = w.plots.findIndex((p, n) => p.kind === "flag" && !w.job(n)?.wave && (w.job(n)?.price ?? Infinity) <= w.money); return i; };
+const ruin = (w: Works) => Math.max(free(w, "farm"), free(w, "tower"));
 const at = (w: Works, i: number) => (i < 0 ? null : w.plots[i]!.at);
 
 /** Meeting each of them for the first time. */
@@ -63,7 +64,8 @@ export const ROPES: readonly Rope[] = [
   { id: "horn", name: "Buy the goat horn", ready: (r) => r.quiet && r.wave > 0 && has(r.works, "sentry") && free(r.works, "horn") >= 0, done: (r) => has(r.works, "horn"), spot: (r) => at(r.works, free(r.works, "horn")), say: (k) => `It calls the next wave early, for when you'd rather not wait. Hold ${k("melee")} at the marker to put it up.` },
   { id: "blow", name: "Call the next wave", ready: (r) => r.quiet && up(r.works, "horn") >= 0, done: (r) => r.blown, spot: (r) => at(r.works, up(r.works, "horn")), say: (k) => `Tap ${k("melee")} at the horn when you're ready. Everything it brings pays 15% more, and you can call a few at once.` },
   { id: "upgrade", name: "Make something stronger", ready: (r) => r.quiet && r.wave > 1 && better(r.works) >= 0, done: (r) => r.works.plots.some((p, i) => p.kind !== "flag" && r.works.levels[i]! > 1), spot: (r) => at(r.works, better(r.works)), say: (k) => `What you've built can be built up. Hold ${k("melee")} there to improve it.` },
-  { id: "flag", name: "Raise the flag", ready: (r) => r.works.stage === 0 && flag(r.works) >= 0, done: (r) => r.works.stage > 0, spot: (r) => at(r.works, flag(r.works)), say: (k) => `You can afford a proper wall. Hold ${k("melee")} at the flag, and the camp grows as soon as it's quiet. What you've built comes with you.` },
+  { id: "flag", name: "Raise the flag", ready: (r) => r.works.raised === 0 && flag(r.works) >= 0, done: (r) => r.works.raised > 0, spot: (r) => at(r.works, flag(r.works)), say: (k) => `You can afford a wall of logs. Hold ${k("melee")} at the flag, and the camp grows as soon as it's quiet. What you've built comes with you.` },
+  { id: "ruin", name: "Repair a ruin", ready: (r) => r.quiet && r.works.raised > 0 && ruin(r.works) >= 0, done: (r) => has(r.works, "tower") || has(r.works, "farm"), spot: (r) => at(r.works, ruin(r.works)), say: (k) => `There's a broken farm and a chapel tower out in the field. Walk out while it's quiet and hold ${k("melee")} at one to make it part of your fortress.` },
   { id: "radio", name: "Put up a radio", ready: (r) => r.quiet && free(r.works, "radio") >= 0, done: (r) => has(r.works, "radio"), spot: (r) => at(r.works, free(r.works, "radio")), say: (k) => `With a radio you can call strikes down on the crowd. Hold ${k("melee")} at the marker to build it.` },
   { id: "strike", name: "Call an orbital strike", ready: (r) => !r.quiet && r.works.radio > 0 && r.works.rest <= 0, done: (r) => r.works.radio > 0 && r.works.rest > 0, say: (k) => `Hold ${k("strike")} to look down at the controller. Move the ring onto the crowd and press ${k("fire")}. They keep coming while you do.` },
 ];

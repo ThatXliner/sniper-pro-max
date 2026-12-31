@@ -37,13 +37,13 @@ export class Undead {
     const many = (g: THREE.BufferGeometry, m: THREE.Material, n: number) => { const o = new THREE.InstancedMesh(g, m, n); o.frustumCulled = false; o.count = 0; this.group.add(o); return o; };
     this.sores = many(ball, this.hot, SORES); this.packs = [many(mergeGeometries([0, 1, 2, 3].map((k) => stick.clone().translate((k - 1.5) * 0.08, 0, 0))), charge, bodies), many(belt.translate(0, 0, 0.01), strap, bodies), many(bulb.translate(0, 0.16, -0.02), this.lamp, bodies)];
     const wood = lit(new THREE.MeshStandardMaterial({ color: 0x6b4a2e, roughness: 0.92 }), "prop"), iron = lit(new THREE.MeshStandardMaterial({ color: 0x2c2f33, roughness: 0.6, metalness: 0.5 }), "prop");
-    let n = 0; for (const w of wards.list) { this.first.push(n); n += w.slight ? 0 : Math.max(2, Math.round((w.plan.wide * 2) / EVERY)); this.worn.push("whole"); }
+    let n = 0; for (const w of wards.list) { this.first.push(n); n += w.slight || w.plan.wall ? 0 : Math.max(2, Math.round((w.plan.wide * 2) / EVERY)); this.worn.push("whole"); }
     this.stakes = new THREE.InstancedMesh(new THREE.CylinderGeometry(THICK / 2, THICK / 2 + 0.015, 1, 7).translate(0, 0.5, 0), wood, n); this.bands = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.09, THICK + 0.05), iron, wards.list.length * 2);
     for (const m of [this.stakes, this.bands]) { m.frustumCulled = false; m.castShadow = true; } this.group.add(this.stakes, this.bands); wards.list.forEach((_, i) => this.stand(i, "gone"));
   }
   /** Lays out one barricade as worn as `wear` says: stakes go missing and the rest lean, until only stumps are left. */
   private stand(i: number, wear: Wear) {
-    const { plan, block: b, at } = this.wards.list[i]!, from = this.first[i]!, n = (this.first[i + 1] ?? this.stakes.count) - from, stage = STAGES[wear], yaw = Math.atan2(-b.uz, b.ux); this.worn[i] = wear; const ever = (this.ever[i] = this.wards.list[i]!.full > 0);
+    const { plan, block: b, at } = this.wards.list[i]!, from = this.first[i]!, n = (this.first[i + 1] ?? this.stakes.count) - from, stage = STAGES[wear], yaw = Math.atan2(-b.uz, b.ux); this.worn[i] = wear; const ever = (this.ever[i] = this.wards.list[i]!.full > 0 && !plan.wall);
     let gap = true; for (let k = 0; k < n; k++) {
       const off = ((k + 0.5) / n - 0.5) * 2 * plan.wide, up: boolean = stage.up > 0 && (gap || dice(i * 31 + k, 1) < stage.up), tall = up ? plan.tall * (0.9 + 0.1 * dice(i * 31 + k, 2)) * (wear === "whole" ? 1 : 0.72 + 0.28 * dice(i * 31 + k, 3)) : 0.18 + 0.3 * dice(i * 31 + k, 4), lean = up ? stage.lean : 0.5; gap = !up;
       E.set((dice(i * 31 + k, 5) - 0.5) * 2 * lean, yaw, (dice(i * 31 + k, 6) - 0.5) * 2 * lean, "YXZ"); M.compose(AT.set(at.x + b.ux * off, at.y - 0.05, at.z + b.uz * off), Q.setFromEuler(E), S.set(1, tall, 1)); if (!ever) M.makeScale(0, 0, 0); this.stakes.setMatrixAt(from + k, M);
@@ -56,7 +56,7 @@ export class Undead {
   /** @param kind which kind each body is, or undefined for one that isn't a zombie */
   update(dt: number, bots: readonly Bot[], kind: (b: Bot) => ZombieKind | undefined) {
     this.t += dt; const pulse = 0.75 + 0.25 * Math.sin(this.t * 5); this.hot.emissiveIntensity = 3.4 * pulse;
-    this.wards.list.forEach((w, i) => { const wear = wearOf(w.hp, w.full); if (wear !== this.worn[i] || (w.full > 0) !== this.ever[i]) this.stand(i, wear); });
+    this.wards.list.forEach((w, i) => { const wear = wearOf(w.hp, w.full); if (wear !== this.worn[i] || (w.full > 0 && !w.plan.wall) !== this.ever[i]) this.stand(i, wear); });
     let sores = 0, packs = 0, lamps = 0; bots.forEach((b, i) => {
       const k = b.alive && b.rig.root.visible ? kind(b) : undefined, breed = k && BREEDS[k]; if (!breed) return;
       if (breed.spots) spotsOf(b, breed, spots).forEach((p, n) => { if (sores < SORES && bare(b, breed, n)) this.sores.setMatrixAt(sores++, M.compose(p, Q.identity(), S.setScalar(breed.spots![n]!.r * breed.scale * (0.92 + 0.08 * pulse)))); });

@@ -1,6 +1,7 @@
 /**
  * Offline light bake. Traces sun, sky and lamp light with colour bounces into a grid of L1 spherical-harmonic probes.
  *   bun tools/bake.ts [map,map] [--rays 160] [--step 0.75]
+ * A place with one ruin repaired, like `drawbridge-camp+tower`, only gives the piece of light round that ruin, which every step of the way there shares.
  * With --needs it only writes down what each map has to download.
  * Without --step the probes stand 0.75 m apart, or as far as it takes to keep a big map to PROBES of them. One bake runs at a time, whoever asks.
  */
@@ -13,6 +14,8 @@ import { pick } from "./pick";
 import { unpackSky } from "../src/engine/skyfile";
 import { alone } from "./alone";
 import { needsOf } from "../src/world/needs";
+import { cut, patchOf } from "../src/world/patches";
+import { partsOf } from "../src/game/bases";
 import { SURFACES, SURFACE_IDS, hexLinear } from "../src/world/surfaces";
 
 declare const self: Worker;
@@ -210,6 +213,7 @@ if (isWorker) {
     // planar: all red coefficients, then green, then blue
     const planar = new Uint16Array(n * 12);
     for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) for (let k = 0; k < 4; k++) planar[(c * n + i) * 4 + k] = half[i * 12 + c * 4 + k]!;
+    const [ruin] = partsOf(def.id).ruins; if (ruin) { const { piece, ...patch } = cut(planar, dim, def.bounds.min, step, ruin), to = `public/bake/${patchOf(ruin)}`; writeFileSync(`${to}.bin`, Bun.gzipSync(new Uint8Array(piece.buffer as ArrayBuffer))); writeFileSync(`${to}.json`, JSON.stringify({ ...patch, needs: needsOf(kit) })); console.log(to, patch.dim); continue; }
     writeFileSync(`public/bake/${def.id}.bin`, Bun.gzipSync(new Uint8Array(planar.buffer)));
     writeFileSync(`public/bake/${def.id}.json`, JSON.stringify({ dim, step, min: def.bounds.min, sun: sk.sun, skyTurn: sk.turn, openSky: [...open], needs: needsOf(kit) }));
     console.log(def.id, { dim, probes: n, sunElevationDeg: +((sk.elev * 180) / Math.PI).toFixed(1), openSky: [...open].map((x) => +x.toFixed(2)), seconds: +((performance.now() - t0) / 1000).toFixed(1) });

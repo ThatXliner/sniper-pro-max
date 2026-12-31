@@ -35,7 +35,7 @@ export class Alarm {
   /** @param giant whether one is too big for a gap @param through somebody is through a gap nobody had come through yet */
   update(dt: number, zombies: readonly Bot[], wards: Defenses, core: readonly number[], you: THREE.Vector3, giant: (z: Bot) => boolean, through: (w: Ward) => void) {
     for (const [w, age] of this.open) if (age + dt > FRESH || w.hp > 0) this.open.delete(w); else this.open.set(w, age + dt);
-    if ((this.wait -= dt) > 0) return; this.wait = EVERY; const ways = wards.list.filter((w) => !w.slight && w.hp <= 0), up = zombies.filter((z) => z.alive);
+    if ((this.wait -= dt) > 0) return; this.wait = EVERY; const ways = wards.list.filter((w) => !w.slight && !w.plan.afield && w.hp <= 0), up = zombies.filter((z) => z.alive);
     for (const z of this.inside.keys()) if (!z.alive || !this.isIn(z)) this.inside.delete(z);
     for (const z of up) { if (giant(z)) continue; for (const w of ways) if (past(w, core, z.pos)) { this.inside.set(z, z.life); this.open.set(w, 0); if (!this.known.has(w)) { this.known.add(w); through(w); } } }
     const near = up.map((z): Threat => ({ pos: z.pos, inside: this.isIn(z), far: Math.hypot(z.pos.x - you.x, z.pos.z - you.z) })).sort((a, b) => +b.inside - +a.inside || a.far - b.far), out: Threat[] = [];

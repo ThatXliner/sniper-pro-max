@@ -66,7 +66,15 @@ export type Wear = "whole" | "cracked" | "failing" | "gone";
 export const wearOf = (hp: number, full: number): Wear => (hp <= 0 ? "gone" : hp < full * 0.34 ? "failing" : hp < full * 0.67 ? "cracked" : "whole");
 /** One defence as it stands. */
 export interface Ward { plan: WardPlan; hp: number; /** the most it can have as it's built now: nothing for one that isn't up yet */ full: number; /** it's only a thing to break, and stands in nobody's way */ slight: boolean; /** nothing they do can touch it */ safe: boolean; /** what makes it solid while it stands */ block: Block; at: THREE.Vector3 }
-/** The share of its health a defence gets back in the lull between waves, standing or not. */
+/** What one of them takes off a wall in a second of being up against it, which is also the most a whole crowd at one takes off it, and the share of a blast or a blow that a wall feels. It's next to nothing, and nobody makes it good but you. */
+export const WEARS = { scratch: 25, shock: 0.3 };
+/** Metres from the face of a wall at which one of them is at it. */
+const AT_IT = 1.2;
+/** Metres up a wall from which a floor is the walk along it. */
+const ON_TOP = 1.5;
+/** How many times its length a step through a standing wall counts for: more than any way round, though one of them caught inside when it's made good still finds the nearest way out. */
+const SHUT = 1e4;
+/** The share of its health a defence gets back in the lull between waves, standing or not. A wall gets nothing. */
 export const MEND = 0.35;
 
 /** Every breakable part of a base. Anything that hurts one, a bomber now, a strike or a turret's own health later, goes through `hurt` or `blast`. */
@@ -78,7 +86,7 @@ export class Defenses {
   constructor(plans: readonly WardPlan[], private world: Collision | null = null, private changed: (i: number, w: Ward, was: number) => void = () => {}) { this.lay(plans); }
   /** Takes out whatever stood, and puts these up instead. */
   lay(plans: readonly WardPlan[]) {
-    this.clear(); this.list.splice(0, Infinity, ...plans.map((plan) => { const ux = Math.cos(plan.yaw), uz = -Math.sin(plan.yaw), [x, y, z] = plan.at; return { plan, hp: plan.hp, full: plan.hp, slight: false, safe: false, at: vec(plan.at), block: { x, y, z, ux, uz, wide: plan.wide, deep: 0.22, tall: plan.tall, surface: "wood" as const, team: 0 } }; }));
+    this.clear(); this.list.splice(0, Infinity, ...plans.map((plan) => { const ux = Math.cos(plan.yaw), uz = -Math.sin(plan.yaw), [x, y, z] = plan.at; return { plan, hp: plan.hp, full: plan.hp, slight: false, safe: false, at: vec(plan.at), block: { x, y, z, ux, uz, wide: plan.wide, deep: plan.wall?.deep ?? 0.22, tall: plan.tall, surface: plan.wall?.of === "stone" ? "castle" as const : "wood" as const, team: 0, snug: !!plan.wall } }; }));
     for (const w of this.list) this.world?.blocks.push(w.block); this.world?.stir(); this.version++;
   }
   /** One more thing to break that isn't a barricade, not up yet. */
@@ -97,17 +105,28 @@ export class Defenses {
   /** Takes `damage` off one. True when that brought it down. */
   hurt(i: number, damage: number) { const w = this.list[i]; if (!w || w.safe || w.hp <= 0 || damage <= 0) return false; this.set(i, w.hp - damage * this.stout); return w.hp <= 0; }
   /** Something went off at `at`: every defence in reach loses up to `breach`, less the farther off it is. */
-  blast(at: THREE.Vector3, radius: number, breach: number) { this.list.forEach((w, i) => { const d = this.gap(i, at); if (d < radius) this.hurt(i, breach * (1 - d / radius)); }); }
+  blast(at: THREE.Vector3, radius: number, breach: number) { this.list.forEach((w, i) => { const d = this.off(i, at); if (d < radius) this.hurt(i, breach * this.feels(i) * (1 - d / radius)); }); }
+  /** The share of a blast or a blow that one feels. */
+  feels(i: number) { return this.list[i]!.plan.wall ? WEARS.shock : 1; }
+  /** Metres from `p` to whatever part of one can be worn down from there, which for a wall is all of its stretch. */
+  off(i: number, p: THREE.Vector3) { const { wall } = this.list[i]!.plan; if (!wall) return this.gap(i, p); const [ax, az] = wall.from, dx = wall.to[0] - ax, dz = wall.to[1] - az, k = THREE.MathUtils.clamp(((p.x - ax) * dx + (p.z - az) * dz) / (dx * dx + dz * dz), 0, 1); return Math.max(0, Math.hypot(p.x - ax - k * dx, p.z - az - k * dz) - wall.deep); }
+  /** One of them has been at `p` for so many seconds: the wall it's up against is a little the worse for it. */
+  rub(p: THREE.Vector3, secs: number) { for (let i = 0; i < this.list.length; i++) if (this.list[i]!.plan.wall && this.standing(i) && this.off(i, p) < AT_IT) { const took = Math.min(this.room[i] ?? 0, WEARS.scratch * secs); if (took > 0) { this.room[i]! -= took; this.hurt(i, took); } return; } }
+  /** what each wall can still lose to hands just now */ private room: number[] = [];
+  /** Time goes by. */
+  tick(dt: number) { this.list.forEach((w, i) => { if (w.plan.wall) this.room[i] = Math.min(WEARS.scratch, (this.room[i] ?? 0) + WEARS.scratch * dt); }); }
+  /** Whether a wall that's standing fills the place at x,z with its floor at `y`. Somebody on the walk above it is on top of the wall and not in it. There's no beating a way through one, so nobody makes for it or can be pushed into it. */
+  shut(x: number, z: number, y: number) { if (this.marked !== this.list.length) this.mark(); if (!this.by[patch(x, z)]) return false; for (const { plan: { wall, wide }, hp, at, block: b } of this.list) if (wall && hp > 0 && y < at.y + ON_TOP && Math.abs((x - at.x) * b.ux + (z - at.z) * b.uz) < wide + 0.3 && Math.abs((z - at.z) * b.ux - (x - at.x) * b.uz) < Math.max(1, wall.deep + 0.4)) return true; return false; }
   /** The lull between waves: each gets back a share of what it's made of. */
-  mend(share = MEND) { this.list.forEach((w, i) => this.set(i, w.hp + w.full * share)); }
+  mend(share = MEND) { this.list.forEach((w, i) => w.plan.wall || this.set(i, w.hp + w.full * share)); }
   /** Metres from `p` to the nearest part of one, flat. */
   gap(i: number, p: THREE.Vector3) { const { block: b, at } = this.list[i]!, along = THREE.MathUtils.clamp((p.x - at.x) * b.ux + (p.z - at.z) * b.uz, -b.wide, b.wide); return Math.hypot(p.x - at.x - along * b.ux, p.z - at.z - along * b.uz, Math.max(0, at.y - 1 - p.y, p.y - at.y - b.tall)); }
   /** The standing one that `p` is right up against, or -1. */
-  against(p: THREE.Vector3, reach: number) { for (let i = 0; i < this.list.length; i++) if (this.standing(i) && !this.list[i]!.safe && this.gap(i, p) < reach) return i; return -1; }
+  against(p: THREE.Vector3, reach: number) { for (let i = 0; i < this.list.length; i++) if (this.standing(i) && !this.list[i]!.safe && !this.list[i]!.plan.wall && this.gap(i, p) < reach) return i; return -1; }
   /** The standing one nearest to `p`, which is what a bomber goes for, or null with nothing up. */
-  nearest(p: THREE.Vector3): { at: THREE.Vector3; gap: number } | null { let best: { at: THREE.Vector3; gap: number } | null = null; this.list.forEach((w, i) => { if (w.hp <= 0 || w.safe) return; const gap = this.gap(i, p); if (!best || gap < best.gap) best = { at: w.at, gap }; }); return best; }
+  nearest(p: THREE.Vector3): { at: THREE.Vector3; gap: number } | null { let best: { at: THREE.Vector3; gap: number } | null = null; this.list.forEach((w, i) => { if (w.hp <= 0 || w.safe || w.plan.wall) return; const gap = this.gap(i, p); if (!best || gap < best.gap) best = { at: w.at, gap }; }); return best; }
   /** How much worse than open ground a step at x,z is: standing defences are in the way, so the way round through a gap is taken when there is one. */
-  toll = (x: number, z: number) => { if (this.marked !== this.list.length) this.mark(); if (!this.by[patch(x, z)]) return 1; for (const w of this.list) if (w.hp > 0 && (x - w.at.x) ** 2 + (z - w.at.z) ** 2 < (w.plan.wide + 0.6) ** 2) return TOLL * (1 - 0.6 * this.keen() * (1 - w.hp / w.full)); return 1; };
+  toll = (x: number, z: number, y = 0) => { if (this.marked !== this.list.length) this.mark(); if (!this.by[patch(x, z)]) return 1; if (this.shut(x, z, y)) return SHUT; for (const w of this.list) if (w.hp > 0 && !w.plan.wall && (x - w.at.x) ** 2 + (z - w.at.z) ** 2 < (w.plan.wide + 0.6) ** 2) return TOLL * (1 - 0.6 * this.keen() * (1 - w.hp / w.full)); return 1; };
   /** which patches of the ground have anything on them, up or not. Nearly none do, and a way asks about every cell of the map */ private by = new Uint8Array(PATCHES * PATCHES); private marked = -1;
   private mark() { this.marked = this.list.length; for (const { at, plan } of this.list) { const r = plan.wide + 0.6; for (let x = at.x - r; ; x = Math.min(x + 1, at.x + r)) { for (let z = at.z - r; ; z = Math.min(z + 1, at.z + r)) { this.by[patch(x, z)] = 1; if (z >= at.z + r) break; } if (x >= at.x + r) break; } } }
   /** 0 to 1: how much they go for a defence that's nearly down over one that isn't */ keen = () => 0;
@@ -267,6 +286,8 @@ const STRIDE = 1.5, DITHER = 3;
 const LOST = 8;
 /** How much of its pace one keeps on a stair: the dead are no good at them. */
 const CLUMSY = 0.55;
+/** One of them is asked every so many steps whether it's at a wall. */
+const RUBS = 8;
 /** Seconds between one's looks at the way ahead. */
 const LOOK = 0.25;
 /** How many of a crowd come up in one step. */
@@ -300,7 +321,7 @@ export class Horde implements Cast {
   get enemies() { return this.bots; }
   /** The ways round the place as it stands. */
   private chart() {
-    const { nav, wards, base } = this, toll = (x: number, z: number) => wards.toll(x, z) * this.wits.toll(x, z); this.core.set(...base.core);
+    const { nav, wards, base } = this, toll = (x: number, z: number, y: number) => wards.toll(x, z, y) * this.wits.toll(x, z); this.core.set(...base.core);
     return { flow: new Flow(nav, toll), walls: new Flow(nav, toll), climbs: new Climbs(this.world, nav, wards, base.gates.map(vec), () => this.stage, (i, at) => this.hooks.heaped(i, at), (z) => { if (this.base.stage && this.gotIn !== this.wave) { this.gotIn = this.wave; this.hooks.over?.(z.pos.clone()); } }) };
   }
   /** Whether the place can change under everybody's feet: the wave is dealt with and nothing is still going off. */
@@ -329,7 +350,7 @@ export class Horde implements Cast {
     this.now += dt; const up = this.standing();
     // with nobody on their feet, before the first of you is in or while the only one has paused, they all wait
     if (!up.length) { for (const z of this.bots) z.vel.set(0, 0, 0); if (this.draws) this.show(dt); return; }
-    this.clock += dt; this.frame++; this.wits.update(dt); this.climbs.update(dt, up); const key = this.wards.version + this.wits.version; this.route(key); this.direct(dt);
+    this.clock += dt; this.frame++; this.wits.update(dt); this.wards.tick(dt); this.climbs.update(dt, up); const key = this.wards.version + this.wits.version; this.route(key); this.direct(dt);
     this.giants.tick(dt); let alive = 0; for (const z of this.bots) { const m = this.minds.get(z); if (!m) continue; if (z.alive) { alive++; this.think(z, m, up, dt); } else { if (!m.done) this.died(z, m); if (m.breed.giant) this.giants.fall(z, m.breed, dt); } }
     this.most = Math.max(this.most, alive); this.apart();
     // one a step, the one that's waited longest: a lot of them caught together go off one after another
@@ -412,7 +433,7 @@ export class Horde implements Cast {
   private think(z: Bot, m: Mind, up: readonly Person[], dt: number) {
     const b = m.breed, w = this.wards; m.swing -= dt; m.look -= dt;
     if (m.rise > 0) { m.rise -= dt; z.vel.set(0, 0, 0); z.pos.y = m.floor - 1.95 * b.scale * THREE.MathUtils.smoothstep(m.rise, 0, m.risen); return; }
-    if (this.climbs.slips(z, m, dt)) return;
+    if (this.climbs.slips(z, m, dt)) return; if ((this.frame + z.id) % RUBS === 0) w.rub(z.pos, dt * RUBS);
     if (m.dazed > 0 && m.fuse < 0) { m.dazed -= dt; z.vel.set(0, 0, 0); return; }
     if (b.giant) { m.far = this.giants.left(z, b); this.giants.think(z, b, m.speed, dt); return; }
     if (m.fuse >= 0) { z.vel.set(0, 0, 0); if ((m.fuse -= dt) <= 0) this.slay(z, z.pos, new THREE.Vector3(0, 1, 0)); return; }
@@ -443,7 +464,7 @@ export class Horde implements Cast {
     const zs = this.row; let n = 0; for (const z of zs) if (z.alive && !standOf(z)) zs[n++] = z; zs.length = n; for (let i = 1; i < n; i++) { const z = zs[i]!; let k = i - 1; for (; k >= 0 && zs[k]!.pos.x > z.pos.x; k--) zs[k + 1] = zs[k]!; zs[k + 1] = z; }
     for (let i = 0; i < n; i++) { const a = zs[i]!; if (this.climbs.busy(a)) continue; const ma = this.minds.get(a)!; for (let k = i + 1; k < n; k++) { const b = zs[k]!, dx = b.pos.x - a.pos.x; if (dx > WIDEST) break; if (this.climbs.busy(b)) continue; const dz = b.pos.z - a.pos.z; if (dz > WIDEST || dz < -WIDEST) continue; const mb = this.minds.get(b)!, d2 = dx * dx + dz * dz, r = GIRTH * (ma.breed.scale + mb.breed.scale); if (d2 >= r * r || d2 < 1e-6 || Math.abs(ma.floor - mb.floor) > 2) continue; const d = Math.sqrt(d2), push = (r - d) / d, /* where only one fits, three pushing each other equally hard would stand there for ever, so there one goes first */ mine = ma.careful > 0 || mb.careful > 0 ? (a.id < b.id ? 0.1 : 0.9) : 0.5; this.nudge(a, ma, -dx * push * mine, -dz * push * mine); this.nudge(b, mb, dx * push * (1 - mine), dz * push * (1 - mine)); } }
   }
-  private nudge(z: Bot, m: Mind, x: number, z2: number) { if (this.nav.at(z.pos.x + x, m.floor, z.pos.z + z2, 0.6) >= 0) { z.pos.x += x; z.pos.z += z2; } }
+  private nudge(z: Bot, m: Mind, x: number, z2: number) { if (this.wards.shut(z.pos.x + x, z.pos.z + z2, m.floor) && !this.wards.shut(z.pos.x, z.pos.z, m.floor)) return; if (this.nav.at(z.pos.x + x, m.floor, z.pos.z + z2, 0.6) >= 0) { z.pos.x += x; z.pos.z += z2; } }
   /** One has died, however it happened. What it carried only goes off if that was hit. */
   private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now + (m.breed.giant ? 6 : 0); this.killed++; this.climbs.forget(z); /* only the ways in are learnt. Close by they just come, or they would all end up at your back */ if (!m.prey || m.prey.pos.distanceTo(z.pos) > CHARGE) this.wits.mark(z.pos.x, z.pos.z); /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false, this.called.has(z)); if (m.breed.blast && lit.has(z)) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
   private slay(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor = z, weapon = BREEDS.bomber.weapon) { if (!z.alive) return; z.hurt({ zone: "torso", point: at.clone(), dir, damage: 1e5, from: by, weapon, distance: 0, tags: { ...noTags(), by: "blast" } }); this.hooks.fell(z, at, dir, by, weapon); }

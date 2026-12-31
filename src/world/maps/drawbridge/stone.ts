@@ -7,6 +7,7 @@ import { tears } from "../../parts/loose";
 import type { Spot } from "../../parts/plan";
 import { rail, runOf, stairs } from "../../parts/ways";
 import { shade } from "../../steelwork";
+import { SEAM } from "./seams";
 
 /** Height of the wall walk, and of the bed of the moat. */
 export const WALK = 7, BED = -3.2, DEEP = 2.6;
@@ -16,11 +17,11 @@ export interface Stretch {
   gate?: { at: number; w: number; h: number; sill?: number };
   /** a stair up the inside: where its foot is and which way it climbs */ stairs?: { from: number; toward: "+" | "-" };
   /** breaks in the battlements, and in the rail on the inside: middle and width */ gaps?: [number, number][]; open?: [number, number][];
-  buttress?: number[]; /** no battlements at all */ bald?: boolean;
+  buttress?: number[]; /** the weak places, where what fills the hole isn't the map's */ weak?: number[]; /** no battlements at all */ bald?: boolean;
 }
 /** One stretch of the castle wall, from the bed of the moat to a walk along the top. It runs from `a` to `b` with its outside at `at`. Returns the gaps between its merlons. */
 export function wall(k: Kit, side: Dir, at: number, a: number, b: number, o: Stretch = {}): Spot[] {
-  const X = side[0] === "x", s = sign(side), back = at - s * DEEP, inner = ((X ? "x" : "z") + (s > 0 ? "-" : "+")) as Dir, ends = (X ? ["z-", "z+"] : ["x-", "x+"]) as Dir[], r = X ? { x0: Math.min(at, back), x1: Math.max(at, back), z0: a, z1: b } : { x0: a, x1: b, z0: Math.min(at, back), z1: Math.max(at, back) }, f: Face = { k, side, at }, g = o.gate;
+  const X = side[0] === "x", s = sign(side), back = at - s * DEEP, inner = ((X ? "x" : "z") + (s > 0 ? "-" : "+")) as Dir, ends = (X ? ["z-", "z+"] : ["x-", "x+"]) as Dir[], r = X ? { x0: Math.min(at, back), x1: Math.max(at, back), z0: a, z1: b } : { x0: a, x1: b, z0: Math.min(at, back), z1: Math.max(at, back) }, f: Face = { k, side, at }, g = o.gate, weak = o.weak ?? [];
   if (g?.sill === BED) {
     const lo = BED - 0.4, hi = WALK - 0.26, p = g.at - g.w / 2, q = g.at + g.w / 2, axis = X ? "z" : "x";
     const piece = (a: number, b: number, y: number, top: number) => k.wall(ASHLAR.surf, axis, (at + back) / 2, a, b, y, top, DEEP, [], { tint: ASHLAR.tint });
@@ -28,14 +29,14 @@ export function wall(k: Kit, side: Dir, at: number, a: number, b: number, o: Str
     pare(k, () => piece(p, q, lo, BED), (_x, y) => y > 0.99);
     piece(p, q, BED + g.h, hi);
     piece(q, b, lo, hi);
-  } else k.wall(ASHLAR.surf, X ? "z" : "x", (at + back) / 2, a, b, BED - 0.4, WALK - 0.26, DEEP, g ? [{ at: g.at, w: g.w, h: g.h, sill: (g.sill ?? 0) - BED + 0.4 }] : [], { tint: ASHLAR.tint });
+  } else k.wall(ASHLAR.surf, X ? "z" : "x", (at + back) / 2, a, b, BED - 0.4, WALK - 0.26, DEEP, [...(g ? [{ at: g.at, w: g.w, h: g.h, sill: (g.sill ?? 0) - BED + 0.4 }] : []), ...weak.map((at) => ({ at, w: SEAM.stone.wide * 2, h: SEAM.stone.tall, sill: 0.4 - BED }))], { tint: ASHLAR.tint });
   const out = flatRoof(k, { ...r, y: WALK, wall: ASHLAR, floor: SLABS, coping: DRESSED, edge: o.bald ? "none" : "merlons", bare: [inner, ...ends], gaps: (o.gaps ?? []).map(([u, w]) => [side, u, w]) });
   // courses outside: a splayed foot, a string under the battlements, corbels
   on(f, "rubbleWall", (a + b) / 2, BED - 0.4, 0.14, b - a, 1.5, 0.28, { tint: 0xd8dccc }); on(f, DRESSED.surf, (a + b) / 2, WALK - 0.42, 0.06, b - a, 0.16, 0.14, { tint: DRESSED.tint, bevel: 0.02 });
   for (let u = a + 0.6; u < b - 0.3; u += 1.15) on(f, DRESSED.surf, u, WALK - 0.72, 0.06, 0.3, 0.3, 0.14, { tint: shade(DRESSED.tint, 0.93), bevel: 0.03 });
   for (const u of o.buttress ?? []) buttress(f, u, BED - 0.2, 7.4, 1.2, 1.5, ASHLAR);
   // putlog holes and stones that have been replaced
-  for (let i = 0; i < (b - a) / 2.2; i++) for (const d of [f, { k, side: inner, at: back } as Face]) { const u = k.rand(a + 0.8, b - 0.8); if (g && Math.abs(u - g.at) < g.w / 2 + 0.9) continue; on(d, ASHLAR.surf, u, k.rand(d === f ? BED + 1.6 : 0.9, WALK - 1.6), 0.015, k.rand(0.6, 1.2), 0.44, 0.05, { tint: k.pick([0xe0d8c8, 0xffffff, 0xd4ccc0]) }); }
+  for (let i = 0; i < (b - a) / 2.2; i++) for (const d of [f, { k, side: inner, at: back } as Face]) { const u = k.rand(a + 0.8, b - 0.8); if (g && Math.abs(u - g.at) < g.w / 2 + 0.9) continue; const h = k.rand(d === f ? BED + 1.6 : 0.9, WALK - 1.6), w = k.rand(0.6, 1.2), tint = k.pick([0xe0d8c8, 0xffffff, 0xd4ccc0]); if (h > SEAM.stone.tall || !weak.some((s) => Math.abs(u - s) < SEAM.stone.wide + w / 2)) on(d, ASHLAR.surf, u, h, 0.015, w, 0.44, 0.05, { tint }); }
   if (g) for (const d of [f, { k, side: inner, at: back } as Face]) gateway(d, g.at, g.sill ?? 0, g.w, g.h, { trim: DRESSED, m: ASHLAR });
   const lip = (from: number, to: number) => { if (to - from > 0.3) rail(k, X ? [back + s * 0.06, WALK, from] : [from, WALK, back + s * 0.06], X ? [back + s * 0.06, WALK, to] : [to, WALK, back + s * 0.06], "wood"); }, holes = (o.open ?? []).map(([u, w]): [number, number] => [u - w / 2, u + w / 2]);
   if (o.stairs) {

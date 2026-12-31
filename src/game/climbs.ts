@@ -62,7 +62,7 @@ export class Climbs {
   /** the floor they can get to with the defences as they stand, and which stood when that was worked out */ private open: Uint8Array | null = null; private opened = -1; private opening: Generator<void, Uint8Array> | null = null;
   /** Some of the work of finding that floor again. Until it's done they go by how it was. */
   private outside() {
-    if (!this.opening) { if (this.opened === this.wards.version) return; this.opened = this.wards.version; this.opening = this.nav.flood(this.from, (x, z) => this.wards.toll(x, z) > 1, FLOOD); }
+    if (!this.opening) { if (this.opened === this.wards.version) return; this.opened = this.wards.version; this.opening = this.nav.flood(this.from, (x, z, y) => this.wards.toll(x, z, y) > 1, FLOOD); }
     const r = this.opening.next(); if (r.done) { this.opening = null; this.open = r.value; this.ways.clear(); }
   }
   /** The ways up to somebody nobody can walk to, or up the wall under somebody they could, once they pile. */

@@ -26,7 +26,7 @@ describe("a first run of zombies teaches itself", () => {
     c.works.money = 150; c.play(1); expect(c.ropes.now?.id).toBe("bench"); c.build("bench"); c.play(5); expect(c.ropes.now).toBeNull();
     c.works.money = 400; c.play(1); expect(c.ropes.now?.id).toBe("turret"); c.build("sentry"); c.play(5);
     c.run.quiet = false; c.play(1); expect(c.ropes.now?.id).toBe("take"); c.run.seated = true; c.play(3); c.run.seated = false; c.run.quiet = true;
-    c.works.money = 600; c.play(1); expect(c.ropes.now?.id).toBe("flag");
+    c.works.money = 600; c.play(1); expect(c.ropes.now).toBeNull(); c.works.past = 4; c.play(1); expect(c.ropes.now?.id).toBe("flag");
   });
   test("a giant goes ahead of whatever else was up", () => {
     const c = camp(); c.play(3); c.run.about.add("titan"); c.play(0.1); expect(c.ropes.now?.id).toBe("titan"); c.run.about.clear(); c.run.felled.add("titan"); c.play(0.1); expect(c.learnt).toEqual(["titan"]);

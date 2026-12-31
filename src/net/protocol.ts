@@ -190,7 +190,7 @@ export const cleanUser = (s: unknown) => (typeof s === "string" && /^[A-Za-z0-9_
 /** How a zombies run ended: `left` is whose run it was, when it stopped because they went. */
 export interface Ended { wave: number; clock: number; left?: string }
 /** What a lobby knows of the save its next run uses: whether it's saved at all, and with a run to go on from, where that stands. `wave` is 0 for a new one. */
-export interface Keeping { on: boolean; site: string; wave: number; money: number; /** how far up the flag is */ stage: number }
+export interface Keeping { on: boolean; site: string; wave: number; money: number; /** how far up the flag is */ raised: number }
 export interface Mine { /** your runs of zombies, place by place */ runs: unknown; user: { name: string; passkeys: number }; totals: Totals; prefs: unknown; /** how you stand on the ranked ladder, or null for somebody who has never played it */ rating: Standing | null }
 export const cleanCode = (s: unknown) => (typeof s === "string" ? s : "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
 export const isKind = (s: unknown): s is Kind => typeof s === "string" && Object.hasOwn(RULES, s);

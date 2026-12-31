@@ -2,39 +2,58 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import type { Actor } from "./actor";
 import { noTags } from "./actor";
-import { FIRE, MACHINES, type Base, type Machine } from "./bases";
+import { FIRE, MACHINES, RUINS, partsOf, siteOf, type Base, type Machine, type Ruin } from "./bases";
 import { PARTS, type Slot } from "./config";
+import type { Stuff } from "../world/maps/drawbridge/seams";
 import type { Bot } from "./bots";
 import type { Defenses, Horde, ZombieKind } from "./zombies";
 
 // ---------------------------------------------------------------- what can be built, and what it costs
 
-export type WorkKind = "barricade" | Machine;
+export type WorkKind = "barricade" | Stuff | Machine;
 /** One step of something built: what it costs to get there, how much it takes to break, and what's said about it. */
-export interface Tier { name: string; price: number; hp: number; /** what it gets you, in a few words */ gain: string }
+export interface Tier { name: string; price: number; hp: number; /** what it gets you, in a few words */ gain: string; /** what doing it is called, where the name alone won't do */ ask?: string; /** what sort of place the flag makes of it, in `STAGE` */ stage?: number; /** the wave that has to be behind you first */ after?: number }
 export interface Work { tiers: readonly Tier[]; /** half its width and its height, in metres, for whatever goes off beside it */ size: readonly [number, number] }
 /** Every kind of thing that goes up, a row each, first step to last. */
 export const WORKS: Record<WorkKind, Work> = {
   barricade: { size: [0, 0], tiers: [{ name: "Timber", price: 60, hp: 800, gain: "Holds them up" }, { name: "Iron-bound", price: 180, hp: 1800, gain: "Stands up to bombers" }, { name: "Steel", price: 450, hp: 4000, gain: "Takes a real beating" }] },
+  // the walls themselves, which come with the place. The price is what a hole in one costs to fill, twice over
+  logs: { size: [0, 0], tiers: [{ name: "Palisade", price: 300, hp: 5500, gain: "Keeps them out" }] },
+  stone: { size: [0, 0], tiers: [{ name: "Stone wall", price: 800, hp: 9000, gain: "Keeps them out" }] },
   sentry: { size: [0.5, 2.2], tiers: [{ name: "Turret", price: 400, hp: 600, gain: "Shoots by itself" }, { name: "Twin turret", price: 800, hp: 1000, gain: "Two barrels" }, { name: "Quad turret", price: 1600, hp: 1600, gain: "Four barrels" }] },
   gun: { size: [0.7, 2.4], tiers: [{ name: "Mounted gun", price: 400, hp: 900, gain: "Climb up and fire it" }, { name: "Heavy mounted gun", price: 1000, hp: 1700, gain: "Hits harder, runs cooler" }] },
   bench: { size: [0.9, 1.2], tiers: [{ name: "Ammo bench", price: 150, hp: 500, gain: "Full magazine, grenades and power" }, { name: "Hot loads", price: 450, hp: 800, gain: "Your rounds hit harder for a while" }, { name: "Powder store", price: 1000, hp: 1300, gain: "Harder still, and for longer" }] },
-  flag: { size: [0.4, 6], tiers: [{ name: "Palisade", price: 600, hp: 1, gain: "A wall of logs, a lookout and a gun at the gate" }, { name: "Stone walls", price: 3000, hp: 1, gain: "High walls, a radio, and better versions of what you have" }, { name: "Castle", price: 7000, hp: 1, gain: "A moat, a keep and far more to build" }, { name: "Fortified", price: 7000, hp: 1, gain: "The best version of everything" }, { name: "Stronghold", price: 10000, hp: 1, gain: "All you've built stands up to twice as much" }] },
   horn: { size: [0.6, 1.6], tiers: [{ name: "Goat horn", price: 250, hp: 500, gain: "Call the next wave early. It pays 15% more" }] },
-  armory: { size: [1.1, 2], tiers: [{ name: "Armory", price: 500, hp: 700, gain: "Change your weapons, buy attachments and make your guns hit harder" }, { name: "Gunsmith", price: 1200, hp: 1100, gain: "Your guns can be made to hit harder still" }, { name: "Master gunsmith", price: 2500, hp: 1600, gain: "The best your guns can get" }] },
+  armory: { size: [1.1, 2], tiers: [{ name: "Armory", price: 500, after: 5, hp: 700, gain: "Change your weapons, buy attachments and make your guns hit harder" }, { name: "Gunsmith", price: 1200, hp: 1100, gain: "Your guns can be made to hit harder still" }, { name: "Master gunsmith", price: 2500, hp: 1600, gain: "The best your guns can get" }] },
   medbay: { size: [1.2, 2.1], tiers: [{ name: "Med bay", price: 300, hp: 500, gain: "Stand by it to heal" }, { name: "Field hospital", price: 900, hp: 900, gain: "Heals you twice as fast, from farther off" }, { name: "Infirmary", price: 2200, hp: 1400, gain: "Heals you slowly wherever you are, and fastest up close" }] },
+  flag: { size: [0.4, 6], tiers: [
+    { name: "Log front", price: 300, after: 3, hp: 1, stage: 1, ask: "Put up logs across the front", gain: "A wall of logs to shoot over, and a gun at the gate" },
+    { name: "Palisade", price: 400, after: 5, hp: 1, stage: 1, ask: "Put logs all the way round", gain: "Logs on every side, with a gate in the west and a side door" },
+    { name: "Log hall", price: 500, after: 7, hp: 1, stage: 1, ask: "Build a log hall", gain: "A hall to fall back to, and a taller lookout" },
+    { name: "Stone front", price: 1800, after: 10, hp: 1, stage: 1, ask: "Build a stone front", gain: "A high stone wall with gate towers, and more turret spots" },
+    { name: "Stone walls", price: 1800, after: 12, hp: 1, stage: 2, ask: "Build stone all the way round", gain: "High walls on every side, a radio, and better versions of what you have" },
+    { name: "House", price: 1000, after: 14, hp: 1, stage: 2, ask: "Build a house", gain: "Two floors to shoot from, and a bench up on the wall" },
+    { name: "Outer walls", price: 2600, after: 17, hp: 1, stage: 2, ask: "Build bigger walls", gain: "Twice the room inside, and a gun on the east wall" },
+    { name: "Gatehouse", price: 2800, after: 19, hp: 1, stage: 2, ask: "Build a gatehouse", gain: "A gatehouse, towers at the corners and a gun over the breach" },
+    { name: "Moat", price: 2000, after: 22, hp: 1, stage: 2, ask: "Dig a moat", gain: "Water all round, and a drawbridge over it" },
+    { name: "Castle", price: 2600, after: 25, hp: 1, stage: 3, ask: "Build the keep", gain: "A keep in the middle, and a street of houses in front of it" },
+    { name: "Fortified", price: 7000, after: 28, hp: 1, stage: 4, ask: "Fortify the castle", gain: "The best version of everything" },
+    { name: "Stronghold", price: 10000, after: 32, hp: 1, stage: 5, ask: "Make it a stronghold", gain: "All you've built stands up to twice as much" },
+  ] },
+  tower: { size: [0.6, 1], tiers: [{ name: "Chapel tower", price: 800, hp: 1, ask: "Repair the chapel tower", gain: "An outpost with doors to bar, a turret spot and a high place to shoot from" }] },
+  farm: { size: [0.6, 1], tiers: [{ name: "Farm", price: 500, hp: 1, ask: "Repair the farm", gain: "Walls to hold in front of your own, with gaps to board up and a spot for a gun" }] },
   radio: { size: [0.8, 3], tiers: [{ name: "Radio", price: 900, hp: 700, gain: "Call down orbital strikes" }, { name: "Uplink", price: 1800, hp: 1200, gain: "Bigger strikes, more often" }] },
 };
-/** How far up the flag is once there's a palisade, and so on. */
+/** The sorts of place the flag makes, weakest first. It goes up more than once for most of them, and what the waves bring and what can be built goes by these. */
 export const STAGE = { camp: 0, palisade: 1, walls: 2, castle: 3, fortified: 4, stronghold: 5 } as const;
 /** What a place is called with its flag that far up. */
-export const placeName = (stage: number) => WORKS.flag.tiers[stage - 1]?.name ?? "Camp";
+export const placeName = (raised: number) => WORKS.flag.tiers[raised - 1]?.name ?? "Camp";
 /** How far up the flag is in what was kept of a place, and what that makes it. */
-export const flagOf = (k: Kept) => k.built.find(([id]) => id === "flag")?.[1] ?? STAGE.camp, placeOf = (k: Kept) => placeName(flagOf(k));
-/** How far up the flag has to be before the first step of something can go up, the second, and the third. */
+export const flagOf = (k: Kept) => k.built.find(([id]) => id === "flag")?.[1] ?? 0, placeOf = (k: Kept) => placeName(flagOf(k));
+/** What sort of place it has to be before the first step of something can go up, the second, and the third. */
 export const NEEDS = [STAGE.camp, STAGE.walls, STAGE.fortified] as const;
 /** The wave that has to be behind you before there can be an armory. Until then you have what you came with. */
-export const ARMORY_AFTER = 5;
+export const ARMORY_AFTER = WORKS.armory.tiers[0]!.after!;
 /** What an attachment costs at the armory, by where it goes. */
 export const PART_PRICE: Record<Slot, number> = { optic: 150, muzzle: 200, under: 200, mag: 300 };
 /** What making your guns hit harder costs, once for each step of the armory, and how many times harder they hit from then on. */
@@ -43,6 +62,11 @@ export const GRADES = [{ times: 1, price: 0 }, { times: 1.2, price: 600 }, { tim
 export const MEDBAY = [{ reach: 4, rate: 6, all: 0 }, { reach: 6, rate: 12, all: 0 }, { reach: 6, rate: 20, all: 2 }] as const;
 /** The same by the campfire, which is better than nothing. */
 export const FIRESIDE = { reach: 3.6, rate: 0.5 };
+/** What sort of place it is once the flag has gone up so many times, and what the flag brings the first time it's as far as `stage`. */
+export const stageAt = (step: number): number => WORKS.flag.tiers[step - 1]?.stage ?? STAGE.camp;
+export const reaching = (stage: number) => WORKS.flag.tiers.find((t) => t.stage! >= stage)!;
+/** What has gone up where one place has become another: the name of whatever is new. */
+export const newOn = (was: Base, is: Base) => { const ruin = is.ruins.find((r) => !was.ruins.includes(r)); return is.step === was.step && ruin ? `${WORKS[ruin].tiers[0]!.name} repaired` : WORKS.flag.tiers[is.step - 1]!.name; };
 /** How much less a stronghold's works lose to whatever hits them. */
 const STOUT = 0.5;
 /** What's in the pot at the start of a run. */
@@ -86,7 +110,7 @@ export const STRIKE_REACH = 220;
 /** A spot where something can go up. Its place in the list is its ward's in `Defenses` too. */
 export interface Plot { kind: WorkKind; name: string; at: THREE.Vector3; yaw: number }
 /** What the key would do at a plot just now. */
-export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: number; /** the flag has to be this far up first */ needs?: number; /** this wave has to be behind you first */ wave?: number };
+export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: number; /** it has to be this sort of place first */ needs?: number; /** this wave has to be behind you first */ wave?: number };
 /** How a base stands, as the server sends it. */
 export interface WorksNow { /** the map it stands on, whose spots these are */ site: string; money: number; levels: number[]; /** plot, then who's on it */ seats: [number, number][]; /** seconds until another strike, or 0 */ rest: number; /** plot, then what it's shooting at */ aims: [number, number][]; /** who, then seconds their rounds stay hot, and at which step of a bench */ hot: [number, number, number][]; /** who, then how hard their guns have been made to hit, and the attachments they've bought */ gear: [number, number, string[]][] }
 /** What stands and what's in the pot, to be put back another day: each thing by its spot, how far up it is and the share of its health it has. */
@@ -97,7 +121,7 @@ export interface Hand { id: number; pos: THREE.Vector3; up: boolean; actor: Acto
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 /** Every plot of a base: its barricades, then everything else. */
-const plotsOf = (base: Base): Plot[] => [...base.wards.map((w): Plot => ({ kind: "barricade", name: w.name, at: new THREE.Vector3(...w.at), yaw: w.yaw })), ...base.fixtures.map((f): Plot => ({ kind: f.kind, name: f.name, at: new THREE.Vector3(...f.at), yaw: f.yaw }))];
+const plotsOf = (base: Base): Plot[] => [...base.wards.map((w): Plot => ({ kind: w.wall?.of ?? "barricade", name: w.name, at: new THREE.Vector3(...w.at), yaw: w.yaw })), ...base.fixtures.map((f): Plot => ({ kind: f.kind, name: f.name, at: new THREE.Vector3(...f.at), yaw: f.yaw }))];
 /** Where shells of a strike called on `at` come down. The place throws the dice, so every screen agrees. */
 export function shellsOf(at: THREE.Vector3, level: number): THREE.Vector3[] {
   const s = STRIKE[level - 1]!, seed = Math.abs(Math.round(at.x * 100) * 73 + Math.round(at.z * 100) * 179) % 997;
@@ -109,29 +133,34 @@ export class Works {
   money = POT; readonly plots: Plot[]; readonly levels: number[]; readonly seats = new Map<number, number>(); /** what each turret is shooting at, by plot */ readonly aims = new Map<number, number>(); /** whose rounds are hot, for how much longer and from which step */ readonly hot = new Map<number, { left: number; level: number }>(); rest = 0;
   /** seconds until each may use a bench again */ private benched = new Map<number, number>(); private falling: { at: THREE.Vector3; t: number; by: Actor }[] = []; private guns = new Map<number, { z: Bot | null; look: number; cool: number }>();
   /** what each has bought at the armory */ readonly gear = new Map<number, { grade: number; parts: Set<string> }>(); /** waves dealt with, where the run is owned somewhere else */ past = 0;
-  /** who a turret's kills are down to */ private crew: Actor; private flag = -1;
+  /** who a turret's kills are down to */ private crew: Actor; private flag = -1; private ruined: [ruin: Ruin, plot: number][] = [];
   constructor(private base: Base, readonly wards: Defenses, private horde: Horde | null = null, private tell: (e: WorkEvent) => void = () => {}, /** makes good the ground a strike is called on */ private roof: (p: THREE.Vector3) => THREE.Vector3 = (p) => p) {
     this.plots = []; this.levels = []; this.lay(base);
     this.crew = { id: 190, name: "Turret", team: 0, human: false, alive: true, life: 0, kills: 0, deaths: 0, heads: 0, assists: 0, pos: new THREE.Vector3(), vel: new THREE.Vector3(), hurt: () => false, trace: () => null, head: (o: THREE.Vector3) => o.set(0, -99, 0), chest: (o: THREE.Vector3) => o.set(0, -99, 0) } as unknown as Actor;
   }
-  /** Marks out every spot of a base, with nothing on any of them but its flag, as far up as it is when you get there. */
+  /** Marks out every spot of a base, with nothing on any of them but its flag and the ruins that have been repaired, as far up as they are when you get there. */
   private lay(base: Base) {
-    const { wards } = this; this.base = base; this.plots.splice(0, Infinity, ...plotsOf(base)); this.levels.splice(0, Infinity, ...this.plots.map((p) => (p.kind === "flag" ? base.stage : 0)));
-    wards.strip(); for (const f of base.fixtures) { const [wide, tall] = WORKS[f.kind].size; wards.add({ id: f.id, name: f.name, at: f.at, yaw: f.yaw, wide, tall, hp: WORKS[f.kind].tiers[0]!.hp }, f.kind === "flag"); } this.flag = this.plots.findIndex((p) => p.kind === "flag");
-    if (base.stage) { wards.build(this.flag, 1); wards.set(this.flag, 1); }
+    const { wards } = this; this.base = base; this.plots.splice(0, Infinity, ...plotsOf(base)); this.levels.splice(0, Infinity, ...this.plots.map((p) => (p.kind === "flag" ? base.step : isWall(p.kind) || (isRuin(p.kind) && base.ruins.includes(p.kind)) ? 1 : 0)));
+    wards.strip(); for (const f of base.fixtures) { const [wide, tall] = WORKS[f.kind].size; wards.add({ id: f.id, name: f.name, at: f.at, yaw: f.yaw, wide, tall, hp: WORKS[f.kind].tiers[0]!.hp }, f.kind === "flag" || isRuin(f.kind)); } this.flag = this.plots.findIndex((p) => p.kind === "flag"); this.ruined = this.plots.flatMap(({ kind }, i): [Ruin, number][] => (isRuin(kind) ? [[kind, i]] : []));
+    this.levels.forEach((l, i) => { if (l) { const { hp } = this.tier(i)!; wards.build(i, hp); wards.set(i, hp); } });
   }
-  /** The map this stands on, and the one that takes its place as soon as it's quiet, if the flag has gone up for one. */
+  /** The map this stands on, and the one that takes its place as soon as it's quiet, if the flag has gone up for one or a ruin has been paid for. */
   get site() { return this.base.map; }
-  get due(): string | null { return this.stage > this.base.stage ? this.base.next ?? null : null; }
+  get due(): string | null { const to = siteOf(this.rising ? this.base.next! : partsOf(this.base.map).map, this.repaired); return to === this.site ? null : to; }
+  /** Whether the flag has gone up for the next place and it isn't there yet. */
+  private get rising() { return !!this.base.next && this.raised > this.base.step; }
+  private get repaired() { return this.ruined.flatMap(([r, i]) => (this.levels[i] ? [r] : [])); }
+  /** Whether a ruin stands repaired already. */
+  has(r: Ruin) { return this.base.ruins.includes(r); }
   /** Whether it's as much of a place as it will ever be, and only gets stronger from here. */
   get grown() { return !this.base.next; }
   /** What the flag costs to put up the next step of the way, if that takes another map. */
-  get coming(): { map: string; price: number } | null { const { next, stage } = this.base; return next ? { map: next, price: this.due ? 0 : WORKS.flag.tiers[stage]!.price } : null; }
+  get coming(): { map: string; price: number } | null { const { next, step } = this.base; return next ? { map: siteOf(next, this.repaired), price: this.rising ? 0 : WORKS.flag.tiers[step]!.price } : null; }
   /** Everything moves to what this place has become. What has a spot there too is as good as it was, and as worn. What hasn't is paid back in full.
    * @param wards laid out for `base` already */
   resite(base: Base) {
     const { wards } = this, had = this.plots.map((p, i) => { const w = wards.list[i]!; return { id: w.plan.id, kind: p.kind, level: this.levels[i]!, share: w.full ? w.hp / w.full : 0 }; }); wards.lay(base.wards); this.lay(base);
-    for (const h of had) { if (!h.level) continue; const i = wards.list.findIndex((w) => w.plan.id === h.id); if (i >= 0) { this.levels[i] = h.level; wards.build(i, this.tier(i)!.hp); wards.set(i, wards.list[i]!.full * h.share); } else for (const t of WORKS[h.kind].tiers.slice(0, h.level)) this.money += t.price; }
+    for (const h of had) { if (!h.level) continue; const i = wards.list.findIndex((w) => w.plan.id === h.id); if (i >= 0) { this.levels[i] = h.level; wards.build(i, this.tier(i)!.hp); wards.set(i, wards.list[i]!.full * h.share); } else if (!isWall(h.kind)) for (const t of WORKS[h.kind].tiers.slice(0, h.level)) this.money += t.price; }
     this.seats.clear(); this.aims.clear(); this.guns.clear(); this.falling.length = 0;
   }
   /** Everything as it stands, and the same put back on a place nothing has been done to. */
@@ -139,13 +168,14 @@ export class Works {
   private get geared(): WorksNow["gear"] { return [...this.gear].map(([id, g]) => [id, g.grade, [...g.parts]]); }
   private regear(all: WorksNow["gear"]) { this.gear.clear(); for (const [id, grade, parts] of all) this.gear.set(id, { grade, parts: new Set(parts) }); }
   restore(k: Kept) {
-    this.money = k.money; this.regear(k.gear ?? []); for (const [id, level, share] of k.built) { const i = this.wards.list.findIndex((w) => w.plan.id === id); if (i < 0) continue; this.levels[i] = Math.min(level, WORKS[this.plots[i]!.kind].tiers.length); this.wards.build(i, this.tier(i)?.hp ?? 0); this.wards.set(i, this.wards.list[i]!.full * share); } this.flown();
+    this.money = k.money; this.regear(k.gear ?? []); for (const [id, level, share] of k.built) { const i = this.wards.list.findIndex((w) => w.plan.id === id); if (i < 0) continue; this.levels[i] = Math.max(this.levels[i]!, Math.min(level, WORKS[this.plots[i]!.kind].tiers.length)); this.wards.build(i, this.tier(i)?.hp ?? 0); this.wards.set(i, this.wards.list[i]!.full * share); } this.flown();
   }
   /** The flag is somewhere else, and what goes by it is told. */
   private flown() { this.wards.stout = this.stage >= STAGE.stronghold ? STOUT : 1; if (this.horde) this.horde.flag = this.stage; }
   tier(i: number): Tier | undefined { return WORKS[this.plots[i]!.kind].tiers[this.levels[i]! - 1]; }
-  /** How far the whole place has come, 0 for the camp it starts as. */
-  get stage() { return this.levels[this.flag] ?? 0; }
+  /** How many times the flag has gone up, 0 for the camp it starts as, and what sort of place that makes it. */
+  get raised() { return this.levels[this.flag] ?? 0; }
+  get stage() { return stageAt(this.raised); }
   /** What seat a plot has, or nothing if there's nowhere on it to sit. */
   mount(i: number): Mount | undefined { const { kind } = this.plots[i]!; return kind === "gun" || kind === "sentry" ? MOUNT[kind][this.levels[i]! - 1] : undefined; }
   /** Whether it's up and in one piece enough to use. */
@@ -154,9 +184,9 @@ export class Works {
   get cleared() { return this.horde ? this.horde.wave - this.horde.waves : this.past; }
   /** What money can do for this plot now, or null when it's as good as it gets. */
   job(i: number): Job | null {
-    const w = this.wards.list[i]!, l = this.levels[i]!, { tiers } = WORKS[this.plots[i]!.kind], here = tiers[l - 1], next = tiers[l], share = here ? w.hp / w.full : 1;
+    const w = this.wards.list[i]!, l = this.levels[i]!, { tiers } = WORKS[this.plots[i]!.kind], here = tiers[l - 1], next = tiers[l], early = next?.after && this.cleared < next.after ? { wave: next.after } : {}, share = here ? w.hp / w.full : 1;
     const mend = (): Job => ({ what: "repair", tier: here!, price: Math.max(5, Math.round((here!.price * MENDING * (1 - share)) / 5) * 5) });
-    if (!here) return { what: "build", tier: next!, price: next!.price, ...(this.plots[i]!.kind === "armory" && this.cleared < ARMORY_AFTER ? { wave: ARMORY_AFTER } : {}) }; if (share < SHABBY) return mend(); if (i === this.flag) return next && !this.due ? { what: "upgrade", tier: next, price: next.price } : null;
+    if (!here) return { what: "build", tier: next!, price: next!.price, ...early }; if (share < SHABBY) return mend(); if (i === this.flag) return next && !this.rising ? { what: "upgrade", tier: next, price: next.price, ...early } : null;
     const needs = NEEDS[l] ?? 0; if (next && needs <= this.stage) return { what: "upgrade", tier: next, price: next.price }; if (share < 0.99) return mend(); return next ? { what: "upgrade", tier: next, price: next.price, needs } : null;
   }
   /** Spends it. `level` is what whoever asked saw there, so asking twice never pays twice. */
@@ -164,8 +194,8 @@ export class Works {
     const plot = this.plots[i]; if (!plot || this.levels[i] !== level) return false; const j = this.job(i); if (!j || j.needs || j.wave || j.what !== what || j.price > this.money) return false;
     this.money -= j.price; if (what !== "repair") this.levels[i]!++; if (i === this.flag) this.flown(); this.wards.build(i, j.tier.hp); this.wards.set(i, j.tier.hp); this.tell({ e: what === "build" ? "built" : what === "upgrade" ? "upgraded" : "repaired", i, by }); return true;
   }
-  /** The plot nearest to somebody that's in reach, or -1. */
-  near(p: THREE.Vector3, spare = 0) { let best = -1, bd = REACH + spare; this.plots.forEach((q, i) => { if (Math.abs(q.at.y - p.y) > 2.2) return; const d = Math.min(Math.hypot(q.at.x - p.x, q.at.z - p.z), this.wards.gap(i, p)); if (d < bd) { bd = d; best = i; } }); return best; }
+  /** The plot nearest to somebody that's in reach, or -1. A ruin that's been repaired has nothing more to give, and a wall that's whole asks for nothing. */
+  near(p: THREE.Vector3, spare = 0) { let best = -1, bd = REACH + spare; this.plots.forEach((q, i) => { if (Math.abs(q.at.y - p.y) > 2.2 || (isRuin(q.kind) && this.levels[i]) || (isWall(q.kind) && !this.job(i))) return; const d = Math.min(Math.hypot(q.at.x - p.x, q.at.z - p.z), this.wards.gap(i, p)); if (d < bd) { bd = d; best = i; } }); return best; }
   /** Whether somebody at `p` could have a hand on plot `i`. */
   reaches(i: number, p: THREE.Vector3) { const q = this.plots[i]; return !!q && Math.abs(q.at.y - p.y) < 4 && Math.min(q.at.distanceTo(p), this.wards.gap(i, p)) < REACH + LOOSE; }
   seatOf(id: number) { for (const [i, who] of this.seats) if (who === id) return i; return -1; }
@@ -236,5 +266,8 @@ export class Works {
 }
 /** Finds what somebody looking straight down on a spot would see first, for a strike to land on. */
 export const skyward = (world: Collision) => (p: THREE.Vector3) => world.cast(new THREE.Vector3(p.x, p.y + 50, p.z), new THREE.Vector3(0, -1, 0), 90)?.point.clone() ?? p;
+/** Which kinds are the walls of the place. */
+export const isWall = (k: WorkKind): k is Stuff => k === "logs" || k === "stone";
 /** Which kinds are more than a barricade. */
 export const isMachine = (k: WorkKind): k is Machine => (MACHINES as readonly string[]).includes(k);
+export const isRuin = (k: WorkKind): k is Ruin => (RUINS as readonly string[]).includes(k);

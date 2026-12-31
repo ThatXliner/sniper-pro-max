@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import * as THREE from "three";
 import { Alarm, FRESH, bearing } from "../src/game/alarm";
+import { HOME, RUINS, siteOf, sitesOf } from "../src/game/bases";
 import type { Bot } from "../src/game/bots";
-import { Defenses, type Ward } from "../src/game/zombies";
+import { Defenses, baseOf, type Ward } from "../src/game/zombies";
 
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), CORE = [0, 0, 20], you = V(0, 0, 20);
 const plan = (id: string, at: [number, number, number], yaw: number) => ({ id, name: id, at, yaw, wide: 1.8, tall: 2, hp: 100 });
@@ -16,6 +17,13 @@ describe("who has got in", () => {
   });
   test("a gap in a side wall counts from its own side, and one that's standing or walked past doesn't", () => {
     const { wards, said, look } = set(), z = body(-17, 20); look([z]); expect(said).toEqual([]); wards.set(1, 0); look([body(-19, 20), body(-17, 24)]); expect(said).toEqual([]); look([z]); expect(said).toEqual(["west"]);
+  });
+  test("every way in at every step on the way is told apart from outside to inside, and a ruin's door isn't one", () => {
+    for (const map of sitesOf(HOME)) { const base = baseOf(siteOf(map, RUINS))!, wards = new Defenses(base.wards);
+      wards.list.forEach(({ plan, at, block: b }, i) => {
+        const n = [-b.uz, b.ux] as const, inward = Math.sign((base.core[0] - at.x) * n[0] + (base.core[2] - at.z) * n[1]), stood = (d: number) => ({ alive: true, life: 1, pos: V(at.x + n[0] * d * inward, at.y, at.z + n[1] * d * inward) }) as unknown as Bot, said: string[] = [], alarm = new Alarm(), look = (d: number) => alarm.update(0.2, [stood(d)], wards, base.core, you, () => false, (w) => said.push(w.plan.id));
+        for (const w of wards.list) wards.set(wards.list.indexOf(w), w.full); wards.set(i, 0); look(-1.5); expect(said).toEqual([]); look(1.5); expect([map, plan.id, said]).toEqual([map, plan.id, plan.afield ? [] : [plan.id]]);
+      }); }
   });
 });
 describe("which way to look", () => {

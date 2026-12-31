@@ -1,3 +1,4 @@
+import { SEAM } from "./seams";
 import { instead } from "../../parts/hand";
 import type { Kit } from "../../kit";
 import { around, beam, paint, pole, prism, type V3 } from "../../parts/forms";
@@ -78,8 +79,9 @@ export function cart(k: Kit, p: V3, yaw = 0, load: "hay" | "stones" | "none" = "
     if (load === "hay") { k.box("thatch", 0, 0.8, 0, 1.36, 0.8, 2.4, { bevel: 0.25 }); k.box("thatch", 0, 1.5, -0.1, 0.9, 0.35, 1.7, { bevel: 0.15, yaw: 0.1 }); } if (load === "stones") for (let i = 0; i < 7; i++) k.sack("greyRock", (i % 2 ? 0.3 : -0.32), 0.82 + (i > 5 ? 0.45 : 0), -0.9 + Math.floor(i / 2) * 0.62, 0.6, 0.55, 0.6, i, 0xd8d4cc); });
 }
 /** The besiegers' own wall: logs on end, with a step behind it to shoot over. Front at `z`, from x `a` to `b`, on ground at `y`. `ramps` say where you get up. */
-export function palisade(k: Kit, z: number, a: number, b: number, y: number, ramps: [number, 1 | -1][]) {
-  const n = Math.round((b - a) / 0.36); for (let i = 0; i < n; i++) { const x = a + ((i + 0.5) / n) * (b - a), h = 3.05 + k.rand(-0.12, 0.16), t = shade(0xb89470, k.rand(0.75, 1.1)); k.cyl("woodLight", x, y - 0.3, z, 0.19, 0.17, h + 0.3, 7, { solid: false, tint: t, caps: false }); k.cyl("woodLight", x, y + h, z, 0.17, 0.02, 0.32, 7, { solid: false, tint: 0xe0c49c, caps: false }); }
-  const drawn = k.batches; k.batches = new Map(); k.slab("wood", a, b, y - 0.3, y + 3.1, z - 0.15, z + 0.15, { bevel: 0 }); k.batches = drawn; for (const h of [0.7, 2.3]) beam(k, OAK, [a, y + h, z - 0.22], [b, y + h, z - 0.22], 0.1, 0.16);
-  landing(k, a, b, y + 1.95, z - 1.9, z - 0.2, { kind: "wood", legs: y }); for (const [x, d] of ramps) { prism(k, RAW, "z", z - 3.3, z - 1.92, [[x, y - 0.02], [x + d * 3.6, y + 1.95], [x + d * 3.6, y + 1.8], [x, y - 0.2]]); for (let i = 1; i < 9; i++) k.box("woodLight", x + d * i * 0.4, y + i * 0.4 * 0.547, z - 2.61, 0.06, 0.04, 1.36, { solid: false, bevel: 0, tint: 0xb08c68 }); }
+export function palisade(k: Kit, z: number, a: number, b: number, y: number, ramps: [number, 1 | -1][], /** the weak places along it, where the logs aren't the map's */ weak: readonly number[] = []) {
+  const { wide } = SEAM.logs, open = (x: number) => weak.some((w) => Math.abs(x - w) < wide), runs = [a, ...weak.toSorted((p, q) => p - q).flatMap((w) => [w - wide, w + wide]), b];
+  const n = Math.round((b - a) / 0.36); for (let i = 0; i < n; i++) { const x = a + ((i + 0.5) / n) * (b - a), h = 3.05 + k.rand(-0.12, 0.16), t = shade(0xb89470, k.rand(0.75, 1.1)); if (open(x)) continue; k.cyl("woodLight", x, y - 0.3, z, 0.19, 0.17, h + 0.3, 7, { solid: false, tint: t, caps: false }); k.cyl("woodLight", x, y + h, z, 0.17, 0.02, 0.32, 7, { solid: false, tint: 0xe0c49c, caps: false }); }
+  for (let i = 0; i < runs.length; i += 2) { const p = runs[i]!, q = runs[i + 1]!, drawn = k.batches; k.batches = new Map(); k.slab("wood", p, q, y - 0.3, y + 3.1, z - 0.15, z + 0.15, { bevel: 0 }); k.batches = drawn; for (const h of [0.7, 2.3]) beam(k, OAK, [p, y + h, z - 0.22], [q, y + h, z - 0.22], 0.1, 0.16); }
+  /* it steps up over a weak place, for whoever comes in under it */ const deck = [a, ...weak.toSorted((p, q) => p - q).flatMap((w) => [w - wide - 0.25, w + wide + 0.25]), b]; for (let i = 0; i + 1 < deck.length; i++) landing(k, deck[i]!, deck[i + 1]!, y + (i % 2 ? 2.2 : 1.95), z - 1.9, z - 0.2, { kind: "wood", legs: y }); for (const [x, d] of ramps) { prism(k, RAW, "z", z - 3.3, z - 1.92, [[x, y - 0.02], [x + d * 3.6, y + 1.95], [x + d * 3.6, y + 1.8], [x, y - 0.2]]); for (let i = 1; i < 9; i++) k.box("woodLight", x + d * i * 0.4, y + i * 0.4 * 0.547, z - 2.61, 0.06, 0.04, 1.36, { solid: false, bevel: 0, tint: 0xb08c68 }); }
 }

@@ -8,15 +8,16 @@ import { createServer } from "node:net";
 import { chromium } from "playwright-core";
 import sharp from "sharp";
 import { buildKit, loadMap } from "../src/world/build";
-import { CATALOGUE } from "../src/world/catalogue";
+import { CATALOGUE, cardOf } from "../src/world/catalogue";
 import { alone } from "./alone";
+import { partsOf } from "../src/game/bases";
 
 type V3 = readonly number[];
 interface Shot { name: string; from: V3; to: V3; fov: number; clear?: boolean }
 const args = process.argv.slice(2).filter((a) => !a.startsWith("--")), flag = (f: string) => process.argv.includes(`--${f}`), [id, out = "playtest/look", ...asked] = args, W = 1280, H = 720;
-if (!id || !CATALOGUE.some((m) => m.id === id)) { console.error(`No map called ${id}. There are ${CATALOGUE.map((m) => m.id).join(", ")}.`); process.exit(1); }
+if (!id || !cardOf(id)) { console.error(`No map called ${id}. There are ${CATALOGUE.map((m) => m.id).join(", ")}.`); process.exit(1); }
 const def = await loadMap(id); buildKit(def); mkdirSync(out, { recursive: true });
-if (flag("draft") || !existsSync(`public/bake/${id}.bin`)) { console.log("baking a draft"); const r = Bun.spawnSync(["bun", "tools/bake.ts", id, "--rays", "24", "--step", "2.2"], { stdout: "inherit", stderr: "inherit" }); if (r.exitCode) process.exit(1); }
+if (flag("draft") || !existsSync(`public/bake/${partsOf(id).map}.bin`)) { console.log("baking a draft"); const r = Bun.spawnSync(["bun", "tools/bake.ts", id, "--rays", "24", "--step", "2.2"], { stdout: "inherit", stderr: "inherit" }); if (r.exitCode) process.exit(1); }
 
 const { min, max } = def.bounds, mid = [(min[0] + max[0]) / 2, min[1], (min[2] + max[2]) / 2], span = Math.max(max[0] - min[0], max[2] - min[2]), eye = (p: V3): V3 => [p[0]!, p[1]! + 1.62, p[2]!], shots: Shot[] = [];
 if (!flag("only")) {

@@ -1,10 +1,12 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { LAYER, lit } from "../engine/lighting";
-import type { Machine } from "./bases";
+import { baseOf, type Machine } from "./bases";
 import { DARK, BRASS, CLOTH, IRON, LIE, OLIVE, RED, STEEL, WOOD, bags, bar, barrel, bit, box, rod } from "./pieces";
 import { STAGED, blaze } from "./stages";
-import { HEIGHT, STAGE, isMachine, type Works } from "./works";
+import { WeakPlaces } from "./weak";
+import type { Ward } from "./zombies";
+import { HEIGHT, STAGE, isMachine, isRuin, isWall, type Works } from "./works";
 
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), C = new THREE.Color();
 
@@ -12,6 +14,8 @@ const M = new THREE.Matrix4(), P = new THREE.Vector3(), C = new THREE.Color();
 const CURL = new THREE.CatmullRomCurve3([[0, 0.34, -0.95], [0, 0.1, -0.66], [0, -0.03, -0.3], [0, 0, 0.1], [0, 0.16, 0.42], [0, 0.4, 0.6]].map((p) => new THREE.Vector3(...p)));
 const along = (t: number): [THREE.Vector3, number] => [CURL.getPointAt(t), 0.19 * (1 - t) ** 0.85 + 0.028], tangent = (t: number) => CURL.getTangentAt(t);
 const ram = () => { const g = new THREE.TubeGeometry(CURL, 40, 1, 18), p = g.getAttribute("position"), c = new THREE.Vector3(), v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const ring = Math.floor(i / 19), t = ring / 40, [q, r] = along(t); c.copy(CURL.getPointAt(t)); v.fromBufferAttribute(p, i).sub(c).multiplyScalar(r * (1 + 0.05 * Math.sin(ring * 1.9))).add(q); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
+/** Stone, timber and tools, put down where a ruin is about to be made good. */
+const materials = () => ({ foot: [...[[-0.5, 0, 0], [0.02, 0, 0.04], [0.5, 0, -0.03], [-0.24, 0.3, 0.02], [0.27, 0.3, 0]].map(([x, y, z], i) => box(0.48, 0.29, 0.34, i % 2 ? 0xcfc4b0 : 0xb9ae9a, [x!, y! + 0.15, z! - 0.3], [0, (i - 2) * 0.05, 0])), ...[0, 1, 2, 3].map((i) => box(1.9, 0.09, 0.2, WOOD, [0.1, 0.05 + (i > 1 ? 0.1 : 0), 0.25 + (i % 2) * 0.24], [0, i * 0.03, 0])), box(0.3, 0.14, 0.16, DARK, [-0.24, 0.67, -0.28], [0, 0.5, 0]), rod(0.02, 0.6, WOOD, [-0.24, 0.72, -0.28], [Math.PI / 2, 0.5, 0], 8)], head: [] });
 /** What each stands as at each step, in two parts: what's fixed to the floor, and what turns, about the height it turns at. */
 const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; head: THREE.BufferGeometry[] }> = {
   sentry: (s) => ({
@@ -51,6 +55,7 @@ const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; 
       ...(s > 1 ? [] : [box(0.5, 0.5, 0.4, 0xe8e2d4, [0.72, 0.25, -0.4]), box(0.3, 0.09, 0.02, RED, [0.72, 0.28, -0.19]), box(0.09, 0.3, 0.02, RED, [0.72, 0.28, -0.19])]), ...(s > 2 ? [box(0.5, 1.5, 0.4, 0xe8e2d4, [1.5, 0.75, -0.3]), box(0.3, 0.09, 0.02, RED, [1.5, 1.1, -0.09]), box(0.09, 0.3, 0.02, RED, [1.5, 1.1, -0.09]), rod(0.02, 1.6, STEEL, [0, 0.8, -0.55]), box(0.16, 0.26, 0.06, 0xc94a4a, [0, 1.5, -0.55])] : [])],
     head: [],
   }),
+  tower: materials, farm: materials,
   radio: (s) => ({
     foot: [box(0.9, 0.08, 0.6, WOOD, [0, 0.72, 0]), ...[-0.38, 0.38].flatMap((x) => [-0.22, 0.22].map((z) => box(0.07, 0.7, 0.07, WOOD, [x, 0.35, z]))), box(0.56, 0.36, 0.34, OLIVE, [-0.1, 0.94, 0]), box(0.5, 0.28, 0.02, DARK, [-0.1, 0.95, 0.175]), ...[-0.26, -0.1, 0.06].map((x) => rod(0.035, 0.03, BRASS, [x, 0.88, 0.19], LIE)), box(0.2, 0.09, 0.02, 0xd8c06a, [-0.1, 1.02, 0.187]), rod(0.04, 0.2, DARK, [0.32, 0.8, 0.06], [0, 0.4, Math.PI / 2]), rod(0.045, 3.2, STEEL, [0.36, 1.6, -0.24]), ...[2.2, 2.6, 3].map((y, i) => bar(0.014, STEEL, [0.36 - 0.34 + i * 0.07, y, -0.24], [0.36 + 0.34 - i * 0.07, y, -0.24], 6)),
       ...(s > 1 ? [rod(0.11, 1.5, STEEL, [1.05, 0.75, -0.1]), rod(0.4, 0.08, DARK, [1.05, 0.04, -0.1]), box(0.4, 0.5, 0.34, DARK, [1.05, 0.33, 0.3]), box(0.3, 0.04, 0.02, 0x7fd8ff, [1.05, 0.46, 0.48]), box(0.3, 0.04, 0.02, 0x7fd8ff, [1.05, 0.36, 0.48])] : [])],
@@ -98,7 +103,10 @@ interface Stand { root: THREE.Group; foot: THREE.Mesh; head: THREE.Mesh; /** wha
 export class Worksite {
   readonly group = new THREE.Group(); private stands: Stand[]; private rings: THREE.InstancedMesh; private ring: THREE.Mesh; private beam: THREE.Mesh; private t = 0; private shown = -1; private stages: THREE.Group[] = []; private fire: THREE.MeshBasicMaterial;
   private ghost: THREE.Mesh; private made: THREE.Material[];
-  constructor(private works: Works) {
+  private weak: WeakPlaces;
+  /** @param crumbled a bit has come out of a wall */
+  constructor(private works: Works, crumbled: (w: Ward) => void = () => {}) {
+    this.weak = new WeakPlaces(works.wards.list.filter((w) => w.plan.wall), new THREE.Vector3(...baseOf(works.site)!.core), crumbled); this.group.add(this.weak.group);
     const metal = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.25, side: THREE.DoubleSide }), "prop"), glow = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...o }), paint = glow({ color: 0xffffff, opacity: 0.8 }), hot = glow({ color: 0xff5a2a, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }), ghost = glow({ color: 0xffd27a, opacity: 0.2 }); this.fire = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.made = [metal, paint, hot, ghost, this.fire];
     // what a castle puts on hangs off its own walls, so nothing before it wears any
     for (const [n, make] of works.grown ? STAGED.entries() : []) { const { solid, lit: burning } = make(), g = new THREE.Group(); [[solid, metal], [burning, this.fire]].forEach(([parts, mat]) => { const all = parts as THREE.BufferGeometry[]; if (!all.length) return; const m = new THREE.Mesh(shape(`stage${n}:${(mat as THREE.Material).id}`, () => all)!, mat as THREE.Material); // the last step is plates flat on walls and thin wire, whose shadows nobody would miss and every frame would pay for
@@ -108,7 +116,7 @@ export class Worksite {
       const root = new THREE.Group(), foot = new THREE.Mesh(none, metal), head = new THREE.Mesh(none, metal); root.position.copy(p.at); root.rotation.y = isMachine(p.kind) ? p.yaw : Math.atan2(-works.wards.list[i]!.block.uz, works.wards.list[i]!.block.ux); root.add(foot, head); root.visible = false; const seat = p.kind === "gun" || p.kind === "sentry" ? new THREE.Mesh(shape("stand", stand)!, metal) : null; if (seat) { seat.castShadow = true; seat.layers.enable(LAYER.dynShadow); root.add(seat); }
       if (p.kind === "radio") { head.position.copy(DISH); head.rotation.x = 0.5; } else head.position.y = p.kind === "flag" ? 5 : p.kind === "horn" ? 1.32 : HEIGHT[p.kind === "gun" ? "gun" : "sentry"]; head.rotation.order = "YXZ"; for (const m of [foot, head]) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } this.group.add(root); return { root, foot, head, seat, level: 0, up: false, grew: 1, yaw: 0, pitch: 0 };
     });
-    this.rings = new THREE.InstancedMesh(flat, paint, works.plots.length); this.rings.frustumCulled = false; works.plots.forEach((p, i) => { this.rings.setMatrixAt(i, M.makeTranslation(p.at.x, p.at.y + 0.04, p.at.z)); this.rings.setColorAt(i, C.setHex(0xffffff)); });
+    this.rings = new THREE.InstancedMesh(flat, paint, works.plots.length); this.rings.frustumCulled = false; works.plots.forEach((p, i) => { this.rings.setMatrixAt(i, isWall(p.kind) ? M.makeScale(0, 0, 0) : M.makeTranslation(p.at.x, p.at.y + 0.04, p.at.z)); this.rings.setColorAt(i, C.setHex(0xffffff)); });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), hot); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 160, 8, 1, true).translate(0, 80, 0), hot); this.ghost = new THREE.Mesh(none, ghost);
     for (const m of [this.ring, this.beam, this.ghost]) { m.visible = false; m.frustumCulled = false; } this.group.add(this.rings, this.ring, this.beam, this.ghost);
   }
@@ -121,11 +129,11 @@ export class Worksite {
   mark(at: THREE.Vector3 | null, wide = 0) { for (const m of [this.ring, this.beam]) { m.visible = !!at; if (at) m.position.copy(at).setY(at.y + 0.12); } this.ring.scale.setScalar(wide || 1); }
   /** @param from where you are @param look the way each gun with somebody on it points, by plot, and where each turret's mark is */
   update(dt: number, from: THREE.Vector3, look: (i: number) => { yaw: number; pitch: number } | THREE.Vector3 | null) {
-    this.t += dt; const { works } = this; this.stages.forEach((g, i) => (g.visible = works.stage >= STAGE.castle + i)); this.fire.color.setScalar(blaze(this.t)); let near = -1, nd = HINT;
+    this.t += dt; const { works } = this; this.stages.forEach((g, i) => (g.visible = works.stage >= STAGE.castle + i)); this.fire.color.setScalar(blaze(this.t)); let near = -1, nd = HINT; this.weak.update();
     this.stands.forEach((s, i) => {
-      const p = works.plots[i]!, w = works.wards.list[i]!, level = works.levels[i]!, up = w.hp > 0;
+      const p = works.plots[i]!; if (isWall(p.kind)) return; const w = works.wards.list[i]!, /* a flag is as grand as the place is, and there from the first time it goes up */ level = p.kind === "flag" && works.raised ? Math.max(1, works.stage) : works.levels[i]!, up = w.hp > 0;
       if (level !== s.level) { s.level = level; s.grew = 0; const g = isMachine(p.kind) ? [part(p.kind, level || 1, "foot"), part(p.kind, level || 1, "head")] : [shape(`ward${i}:${level}`, () => armour(w.plan.wide, w.plan.tall, level)), null]; [s.foot, s.head].forEach((m, k) => { m.visible = !!g[k]; if (g[k]) m.geometry = g[k]!; }); }
-      s.root.visible = level > 0 && (up || isMachine(p.kind)); if (s.grew < 1) { s.grew = Math.min(1, s.grew + dt / RISE); s.root.scale.y = Math.max(0.02, ease(s.grew)); }
+      s.root.visible = level > 0 && (up || isMachine(p.kind)) && !(isRuin(p.kind) && works.has(p.kind)); if (s.grew < 1) { s.grew = Math.min(1, s.grew + dt / RISE); s.root.scale.y = Math.max(0.02, ease(s.grew)); }
       if (up !== s.up) { s.up = up; /* a wreck slumps and hangs its head */ if (isMachine(p.kind)) s.root.rotation.z = up || !level ? 0 : 0.34; }
       if (p.kind === "sentry" || p.kind === "gun") {
         const to = up ? look(i) : null; let yaw = s.yaw, pitch = up ? 0 : -0.7; if (to instanceof THREE.Vector3) { P.copy(to).sub(s.root.position); P.y -= s.head.position.y; yaw = Math.atan2(-P.x, -P.z) - s.root.rotation.y; pitch = Math.atan2(P.y, Math.hypot(P.x, P.z)); } else if (to) { yaw = to.yaw - s.root.rotation.y; pitch = to.pitch; } else if (up && p.kind === "sentry") yaw = Math.sin(this.t * 0.5 + i) * 0.7;
@@ -139,5 +147,5 @@ export class Worksite {
     if (near !== this.shown) { this.shown = near; this.ghost.visible = near >= 0; if (near >= 0) { const s = this.stands[near]!, p = works.plots[near]!, w = works.wards.list[near]!; this.ghost.position.copy(s.root.position); this.ghost.rotation.copy(s.root.rotation); this.ghost.geometry = isMachine(p.kind) ? shape(`${p.kind}ghost`, () => { const g = part(p.kind as Machine, 1, "foot")!.clone(), h = part(p.kind as Machine, 1, "head")?.clone(); return h ? [g, h.translate(0, HEIGHT[p.kind === "gun" ? "gun" : "sentry"], 0)] : [g]; })! : shape(`ghost${near}`, () => [box(w.plan.wide * 2, w.plan.tall, 0.2, 0xffffff, [0, w.plan.tall / 2, 0])])!; } }
     if (near >= 0) (this.ghost.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.07 * Math.sin(this.t * 3);
   }
-  drop() { this.rings.dispose(); for (const m of this.made) m.dispose(); for (const m of [this.rings, this.ring, this.beam]) m.geometry.dispose(); }
+  drop() { this.weak.drop(); this.rings.dispose(); for (const m of this.made) m.dispose(); for (const m of [this.rings, this.ring, this.beam]) m.geometry.dispose(); }
 }

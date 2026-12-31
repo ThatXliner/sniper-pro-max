@@ -20,7 +20,7 @@ export class Flow {
   /** what the way being read leads to, and what the one being worked out will */ private to: number[] = []; private due: number[] | null = null; private key = NaN; private dueKey = NaN; private ready = false;
   /** Whether there's a way worked out to go by. */
   get set() { return this.ready; }
-  constructor(private nav: Nav, private toll: (x: number, z: number) => number) { const N = nav.size; this.far = new Float32Array(N).fill(Infinity); this.next = new Int32Array(N).fill(-1); this.far2 = new Float32Array(N); this.next2 = new Int32Array(N); this.done = new Uint8Array(N); }
+  constructor(private nav: Nav, private toll: (x: number, z: number, y: number) => number) { const N = nav.size; this.far = new Float32Array(N).fill(Infinity); this.next = new Int32Array(N).fill(-1); this.far2 = new Float32Array(N); this.next2 = new Int32Array(N); this.done = new Uint8Array(N); }
 
   /** Where everybody is going now, and a number that changes when the ways there do, as when a gate falls. */
   /** @param last where anybody goes who can't get to any of those: it counts as `FAR` metres behind them
@@ -39,7 +39,7 @@ export class Flow {
   private grow(most: number) {
     const { nav, far2: far, next2: next, done } = this;
     for (let took = 0; this.n && took < most; ) {
-      const i = this.pop(); if (done[i]) continue; done[i] = 1; took++; const into = nav.cost[i]! * this.toll(nav.x[i]!, nav.z[i]!);
+      const i = this.pop(); if (done[i]) continue; done[i] = 1; took++; const into = nav.cost[i]! * this.toll(nav.x[i]!, nav.z[i]!, nav.y[i]!);
       for (let di = 0; di < 8; di++) { const j = nav.links[i * 8 + di]!; if (j < 0 || done[j]) continue; const f = far[i]! + nav.cell * (di < 4 ? 1 : 1.414) * into; if (f < far[j]! - 1e-4) { far[j] = f; next[j] = i; this.push(f, j); } }
     }
     if (this.n) return;

@@ -4,7 +4,7 @@ import { SURFACE_IDS, type SurfaceId } from "../world/surfaces";
 
 export interface RayHit { point: THREE.Vector3; normal: THREE.Vector3; distance: number; surface: SurfaceId; /** the thing it met, when that isn't the map */ block?: Block }
 /** An upright box that isn't part of the map but is every bit as solid while it's in `Collision.blocks`. `x,y,z` is the middle of its foot, `ux,uz` the way its width runs, and the rest are half its width, half its depth and its height, which may change while it stands. */
-export interface Block { x: number; y: number; z: number; ux: number; uz: number; wide: number; deep: number; tall: number; surface: SurfaceId; /** the side that sees and shoots through it as if it weren't there. Bodies and grenades still meet it */ team?: number }
+export interface Block { x: number; y: number; z: number; ux: number; uz: number; wide: number; deep: number; tall: number; surface: SurfaceId; /** the side that sees and shoots through it as if it weren't there. Bodies and grenades still meet it */ team?: number; /** it fills a gap in a wall of the map, so whoever is in the gap when it goes in is put out in front or behind, never sideways */ snug?: boolean }
 /** The leaves of the map's tree that touch `box`, in the order the tree walks them: each leaf's bounds, where its triangles start in `tris`, and each triangle with its index. */
 interface Patch { box: THREE.Box3; leaves: number[]; starts: number[]; tris: ExtendedTriangle[]; ids: number[]; /** per triangle: its bounds, its plane, then an upright plane out through each edge, each plane as normal and offset. NaN for a triangle with no area */ shape: number[] }
 /** Metres a patch reaches past the body it was made for, so it lasts that body a few frames. How many are kept: a couple for each body on the map. */
@@ -200,7 +200,7 @@ export class Collision {
         // upright against upright, so in the block's own frame it's a point against a rectangle and one span of heights against another
         const s = this.seg.start, lx = (s.x - k.x) * k.ux + (s.z - k.z) * k.uz, lz = (s.z - k.z) * k.ux - (s.x - k.x) * k.uz, lo = s.y - k.y, hi = this.seg.end.y - k.y, n = this.a;
         n.set(lx - Math.max(-k.wide, Math.min(k.wide, lx)), lo > k.tall ? lo - k.tall : hi < 0 ? hi : 0, lz - Math.max(-k.deep, Math.min(k.deep, lz))); const d = n.length(); if (d >= radius) continue;
-        let push = radius - d; if (d > 1e-6) n.divideScalar(d); else { const up = k.tall - lo, x = k.wide - Math.abs(lx), z = k.deep - Math.abs(lz), least = Math.min(up, x, z); push = least + radius; if (least === up) n.set(0, 1, 0); else if (least === x) n.set(Math.sign(lx) || 1, 0, 0); else n.set(0, 0, Math.sign(lz) || 1); }
+        let push = radius - d; if (d > 1e-6) n.divideScalar(d); else { const up = k.tall - lo, x = k.snug ? Infinity : k.wide - Math.abs(lx), z = k.deep - Math.abs(lz), least = Math.min(up, x, z); push = least + radius; if (least === up) n.set(0, 1, 0); else if (least === x) n.set(Math.sign(lx) || 1, 0, 0); else n.set(0, 0, Math.sign(lz) || 1); }
         n.set(n.x * k.ux - n.z * k.uz, n.y, n.x * k.uz + n.z * k.ux); this.seg.start.addScaledVector(n, push); this.seg.end.addScaledVector(n, push); moved = true;
         if (n.y > 0.64) { out.ground = true; out.groundN.add(n); out.slip.x += n.x * push; out.slip.z += n.z * push; } else if (n.y < -0.5) out.ceil = true; else { out.wall = true; out.wallN.add(n); }
       }

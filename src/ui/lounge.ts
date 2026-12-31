@@ -36,7 +36,7 @@ export class Lounge {
   private take(berth: number) { this.hooks.click(); this.live.berth = berth; this.wiping = false; this.offer(); this.update(); }
   /** Whose run it is and how far it has come, and for whoever that is, their others. */
   private saving() {
-    const k = this.live.keeps, note = h("p", "note"), stands = k?.wave ? `${placeName(k.stage)}, wave ${k.wave} cleared, $${k.money.toLocaleString("en")}` : "";
+    const k = this.live.keeps, note = h("p", "note"), stands = k?.wave ? `${placeName(k.raised)}, wave ${k.wave} cleared, $${k.money.toLocaleString("en")}` : "";
     if (!this.owns) { const row = h("div", "r", "<span>Run</span>"), who = this.live.roster.find((s) => s.id === this.live.owner)?.name ?? "the owner", on = !this.live.lobby, whose = this.live.owns ? "Your run" : `${who}'s run`; /* what it began from says nothing once it's on */ note.textContent = !k?.on ? "A new run, just this once." : on ? `${whose}. It saves after every wave.` : stands ? `${whose}: ${stands}.` : `A new run, which ${who} keeps.`; row.append(note); return row; }
     const { all, empty } = this.hooks.runs, at = this.berth, spare = at >= 0 && !all[at] ? at : empty;
     const row = this.opts("Run", [...all.flatMap((r, i) => (r ? [{ label: `${placeOf(r.works)}, wave ${r.wave}`, on: i === at, set: () => this.take(i) }] : i === spare ? [{ label: "New run", on: i === at, set: () => this.take(i) }] : [])), { label: "Just this once", on: at < 0, set: () => this.take(-1) }]);

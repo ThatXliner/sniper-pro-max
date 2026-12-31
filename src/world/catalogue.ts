@@ -1,3 +1,4 @@
+import { baseOf, partsOf } from "../game/bases";
 import type { MapPlan } from "./kit";
 
 /** How far it is from one end to the other, in words. */
@@ -64,10 +65,21 @@ export const CATALOGUE: readonly Card[] = [
 /** The training yard. It's only for Training, so it isn't in the list you pick from, nor in room codes. */
 export const YARD: Card = { id: "yard", name: "The Yard", blurb: "Where the Tutorial's lessons happen: a field, a wall to climb, an alley and a range, and nobody shooting back.", size: "small", load: () => import("./maps/yard"), links: () => import("./links/yard.json") };
 /** What stands on Drawbridge's ground before there's a castle there. Only a run of zombies goes through them, so they aren't in the list you pick from either. */
+const site = (id: string, blurb: string, load: Card["load"]): Card => ({ id, name: "Drawbridge", blurb, size: "large", load });
 const EARLY: readonly Card[] = [
-  { id: "drawbridge-camp", name: "Drawbridge", blurb: "A few tents round a fire.", size: "large", load: () => import("./maps/drawbridge/campsite") },
-  { id: "drawbridge-fort", name: "Drawbridge", blurb: "A wall of logs round the tents.", size: "large", load: () => import("./maps/drawbridge/fort") },
-  { id: "drawbridge-walls", name: "Drawbridge", blurb: "Stone all the way round.", size: "large", load: () => import("./maps/drawbridge/walls") },
+  site("drawbridge-camp", "A few tents round a fire.", () => import("./maps/drawbridge/campsite")),
+  site("drawbridge-logs", "Logs across the front of the camp.", () => import("./maps/drawbridge/logs").then((m) => ({ default: m.front }))),
+  site("drawbridge-ring", "Logs all the way round the tents.", () => import("./maps/drawbridge/logs").then((m) => ({ default: m.ring }))),
+  site("drawbridge-fort", "A wall of logs round the tents.", () => import("./maps/drawbridge/fort")),
+  site("drawbridge-front", "Stone across the front, logs behind.", () => import("./maps/drawbridge/walls").then((m) => ({ default: m.front }))),
+  site("drawbridge-stone", "Stone all the way round, and nothing much in it.", () => import("./maps/drawbridge/walls").then((m) => ({ default: m.round }))),
+  site("drawbridge-walls", "Stone all the way round.", () => import("./maps/drawbridge/walls")),
+  site("drawbridge-outer", "A castle's walls with a camp inside.", () => import("./maps/drawbridge/rising").then((m) => ({ default: m.outer }))),
+  site("drawbridge-towers", "A gatehouse, and towers at the corners.", () => import("./maps/drawbridge/rising").then((m) => ({ default: m.towers }))),
+  site("drawbridge-moat", "Water all round.", () => import("./maps/drawbridge/rising").then((m) => ({ default: m.moated }))),
 ];
-/** Any map by its id, the ones outside the list too. */
-export const cardOf = (id: string) => [...CATALOGUE, YARD, ...EARLY].find((m) => m.id === id);
+/** Any map by its id, the ones outside the list too. A place with ruins repaired is the same map with those built whole. */
+export function cardOf(id: string): Card | undefined {
+  const { map, ruins } = partsOf(id), card = [...CATALOGUE, YARD, ...EARLY].find((m) => m.id === map); if (!ruins.length) return card?.id === id ? card : undefined; if (!card || !baseOf(id)) return undefined;
+  return { ...card, id, links: undefined, load: async () => { const { default: plan } = await card.load(); return { default: { ...plan, id, build: (k) => { k.mended = new Set(ruins); plan.build(k); } } }; } };
+}

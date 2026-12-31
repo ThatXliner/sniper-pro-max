@@ -10,6 +10,7 @@ import { landing, rail, stairs } from "../../parts/ways";
 import { barrels, campfire, crates, tent } from "../../parts/yard";
 import { church, country, earth, farmhouse, own } from "../drawbridge";
 import { palisade } from "./camp";
+import { along, type Seam } from "./seams";
 
 export const OAK = paint("woodLight", 0xc49c78), RAW = paint("woodLight", 0xd8b890), GOLD = [0xc08a2e, 0xf0e0c0, 0xc08a2e];
 const CANVAS = [0xe0d0ac, 0xc8a884, 0xd8ccb0] as const;
@@ -28,8 +29,8 @@ export function lookout(k: Kit, x: number, z: number, high: number, o: { roof?: 
   });
 }
 /** A run of upright logs from `a` to `b` with a walk behind it to shoot over. Its outside is to your right as you go along it. */
-export function pale(k: Kit, a: [number, number], b: [number, number], ramps: [number, 1 | -1][] = []) {
-  const dx = b[0] - a[0], dz = b[1] - a[1]; place(k, { x: a[0], y: 0, z: a[1], yaw: Math.atan2(-dz, dx) }, () => palisade(k, 0, 0, Math.hypot(dx, dz), 0, ramps));
+export function pale(k: Kit, a: [number, number], b: [number, number], ramps: [number, 1 | -1][] = [], weak: readonly Seam[] = []) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], x = !dz, at = along(weak, x ? "x" : "z", x ? a[1] : a[0]).map((p) => (p - (x ? a[0] : a[1])) * Math.sign(x ? dx : dz)).filter((p) => p > 0 && p < Math.hypot(dx, dz)); place(k, { x: a[0], y: 0, z: a[1], yaw: Math.atan2(-dz, dx) }, () => palisade(k, 0, 0, Math.hypot(dx, dz), 0, ramps, at));
 }
 /** The two posts of a gate and what's across the top, `half` wide either side of the middle. `turned` for one that's gone through along x. */
 export function posts(k: Kit, x: number, z: number, half: number, high: number, turned = false) { place(k, { x, y: 0, z, yaw: turned ? Math.PI / 2 : 0 }, () => { for (const s of [-1, 1]) k.box("wood", s * (half + 0.26), -0.3, 0, 0.5, high + 1.1, 0.5, { tint: 0xa88868 }); k.box("wood", 0, high + 0.2, 0, half * 2 + 2, 0.36, 0.34, { tint: 0xa88868 }); }); }
@@ -42,12 +43,13 @@ export function hearth(k: Kit) {
 export function tents(k: Kit, list: readonly (readonly [number, number, number, "army" | "bell"])[]) { for (const [x, z, yaw, kind] of list) tent(k, [x, 0, z], yaw, { kind, tint: kind === "bell" ? 0xe8dcc0 : k.pick(CANVAS), tint2: 0xc08a2e }); }
 export function stores(k: Kit) { crates(k, [7.2, 0, 21.6], 0.3, 5); barrels(k, [-7.4, 0, 22.4], 4, true); for (let i = 0; i < 6; i++) pole(k, paint("bark", 0xd8c0a8), [-7.6 + (i % 3) * 0.42 + (i > 2 ? 0.2 : 0), 0.2 + (i > 2 ? 0.36 : 0), 33.4], [-7.6 + (i % 3) * 0.42 + (i > 2 ? 0.2 : 0), 0.2 + (i > 2 ? 0.36 : 0), 36], 0.2, true, 8); }
 
+const TREES = [[-31, 58], [28, 61], [-12, 66], [9, 70], [-36, 40], [37, 47]] as const;
 /** One of them as a map. Nobody fights a match on it, so it has no posts for bots and nowhere for a second side to start. */
-export function site(id: string, land: Land, spawns: V3[], build: (k: Kit, land: Land) => void): MapPlan {
+export function site(id: string, land: Land, spawns: V3[], build: (k: Kit, land: Land) => void, /** the trees nearest to it */ trees: readonly (readonly [number, number])[] = TREES): MapPlan {
   return {
     ...own, sky: { ...own.sky, skyScale: 1.9 }, id, sound: { music: "dunes", bed: "quarry" }, bounds: { min: [-55, -5, -81], max: [55, 18, 80] }, wide: { cell: 0.5, roof: 13, reach: 1.5 },
     lanes: [[[0, 0, 40], [0, 0, 10], [0, 0, -40], land.at(0, -72)]], spawns: [spawns, [land.at(-6, -76), land.at(6, -76)]], posts: [], menu: { pos: [-26, 7, -20], look: [2, 2, 22] },
     ambience: [{ cue: "wind", at: [0, 12, 20], radius: 70, gain: 0.45 }],
-    build: (k) => { country(k, land); farmhouse(k); church(k); for (const [x, z] of [[-31, 58], [28, 61], [-12, 66], [9, 70], [-36, 40], [37, 47]] as const) broadleaf(k, land.at(x, z), { h: k.rand(7, 9.5) }); build(k, land); },
+    build: (k) => { country(k, land); farmhouse(k); church(k); for (const [x, z] of trees) broadleaf(k, land.at(x, z), { h: k.rand(7, 9.5) }); build(k, land); },
   };
 }

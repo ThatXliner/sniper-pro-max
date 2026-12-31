@@ -1,4 +1,4 @@
-import { baseOf, HOME, sitesOf } from "./bases";
+import { baseOf, HOME, partsOf, sitesOf } from "./bases";
 import { PARTS } from "./config";
 import { soundKit, type Pack } from "./pack";
 import { GRADES as STEPS, type Kept } from "./works";
@@ -17,7 +17,7 @@ export type Slot = Saved | { at: number } | null;
 const GRADES = STEPS.length, KEY = "sniper-pro-max-runs", WHOSE = "sniper-pro-max-runs-of", SPARE = "sniper-pro-max-runs-spare", number = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
 /** The run in what was read, if it can still be played. */
 export function readRun(x: unknown): Saved | null {
-  const r = x as Saved | null, w = r?.works, s = r?.score; if (!r || !w || !s || !sitesOf(HOME).includes(r.site) || !baseOf(r.site)) return null;
+  const r = x as Saved | null, w = r?.works, s = r?.score; if (!r || !w || !s || typeof r.site !== "string" || !sitesOf(HOME).includes(partsOf(r.site).map) || !baseOf(r.site)) return null;
   if (![r.wave, r.clock, r.killed, r.at, w.money, s.kills, s.heads, s.shots, s.hits, s.longest].every(number) || !Number.isInteger(r.wave) || r.wave > 1e5 || !Array.isArray(w.built) || w.built.length > 100) return null;
   if (!w.built.every((b) => Array.isArray(b) && typeof b[0] === "string" && b[0].length < 32 && Number.isInteger(b[1]) && b[1] > 0 && number(b[2]) && b[2] <= 1)) return null;
   const gear = (Array.isArray(w.gear) ? w.gear : []).filter((g) => Array.isArray(g) && number(g[0]) && Number.isInteger(g[1]) && g[1] >= 0 && g[1] < GRADES && Array.isArray(g[2]) && g[2].length < 100 && g[2].every((p) => PARTS.some((q) => q.id === p))).slice(0, 64), kit = soundKit(r.kit);

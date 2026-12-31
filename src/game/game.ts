@@ -52,7 +52,7 @@ import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
 import { canShoot, chambered, EARLY, loads, pour, POUR, SEAT, type Start } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { Alarm, CROWD, FRESH, PEAL, QUIET, PRESS } from "./alarm";
-import { BREEDS, ZOMBIES, DIRECTOR, Defenses, Horde, REVIVE, baseOf, chargeOf, ground, kindOf, spotsOf, watchFrom, turn, type HordeHooks, type ZombieKind } from "./zombies";
+import { BREEDS, ZOMBIES, DIRECTOR, Defenses, Horde, REVIVE, baseOf, chargeOf, ground, kindOf, spotsOf, watchFrom, turn, type HordeHooks, type ZombieKind, wearOf } from "./zombies";
 import { Undead, lookOf } from "./undead";
 import { Colossi, wreck, wrecked } from "./colossi";
 import { Crowd } from "./crowd";
@@ -65,7 +65,7 @@ import { Closeup, vantage, type Subject } from "./closeup";
 import { MINE, Runs, type Saved } from "./runs";
 import { Growth, type Next } from "./growth";
 import { Lull, settledAt, wanted } from "./settle";
-import { ARMORY_AFTER, WORKS, Works, skyward } from "./works";
+import { ARMORY_AFTER, Works, newOn, skyward } from "./works";
 import { Player, type MoveEvent } from "./player";
 import { AS_MADE, eased, rushFor, speedOf, widen } from "./rush";
 import { DIPS, DRILL, lend, Tutorial, type Cue as Told, type Lesson, type Seen } from "./tutorial";
@@ -192,7 +192,7 @@ export class Game {
     works.resite(base); this.horde?.resite(base, nav); this.scene.remove(this.undead!.group); unload(this.undead!.group); this.undead = new Undead((this.horde?.wards ?? this.wards)!, DIRECTOR.pool); this.scene.add(this.undead.group);
     this.scene.remove(this.builder!.site.group); this.builder!.resite(); this.scene.add(this.builder!.site.group);
     const at = settledAt(walls, nav, p.pos, base.core); if (at.distanceTo(p.pos) > 0.05 || p.move.at === "hook") p.place(at, p.yaw, p.pitch);
-    this.bookmark(); this.outdoors(); this.hud.runText(WORKS.flag.tiers[base.stage - 1]!.name); this.audio.play("levelup", { bus: "ui", gain: 0.7 });
+    this.bookmark(); this.outdoors(); this.hud.runText(newOn(baseOf(was.def.id)!, base)); this.audio.play("levelup", { bus: "ui", gain: 0.7 });
   }
   /** The runs you've put down, and which of them you're playing. */
   readonly runs = new Runs(); /** -1 for one that isn't kept */ file = -1;
@@ -218,7 +218,7 @@ export class Game {
       boom: (at, _breed, by) => this.boomed(at, by), armed: (z) => this.fused(z), fell: (z, at, dir, by, weapon) => { this.bleed(z, z.chest(new THREE.Vector3()), dir, false, true); this.fell(z); if (by === this.self) { this.self.kills++; this.point(0, this.self, z, weapon, false, at.distanceTo(this.player.pos)); } },
       paid: (z, kind, by, soft, called) => this.builder?.works.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1, called),
       mauled: (z) => this.clawed(z), wave: (n) => this.waved(n), lull: () => { this.won(); this.bookmark(); }, heaped: (i, at) => this.heaped(i, at),
-      over: (at) => this.breached("Over the wall", at), ward: (i, w, was) => { if (was > 0 && w.hp <= 0) { this.audio.play("wall_break", { at: w.at, gain: 1.6 }); this.hud.runText(`The ${w.plan.name.toLowerCase()} is down`); } else if (was <= 0 && w.hp > 0) this.hud.runText(`The ${w.plan.name.toLowerCase()} is up`); },
+      over: (at) => this.breached("Over the wall", at), ward: (i, w, was) => { const name = w.plan.name.toLowerCase(); if (was > 0 && w.hp <= 0) { this.audio.play("wall_break", { at: w.at, gain: 1.6 }); this.hud.runText(w.plan.wall ? `There's a hole in the ${name}` : `The ${name} is down`); } else if (was <= 0 && w.hp > 0) this.hud.runText(`The ${name} is ${w.plan.wall ? "whole again" : "up"}`); },
     };
   }
   /** what a run of your own teaches you as it goes, until you know it all */ private ropes: Ropes | null = null;
@@ -1456,7 +1456,7 @@ export class Game {
   /** seconds left when last looked */ private leftWas = 0;
   /** A run of zombies as the HUD shows it, or null for any other match. */
   private runShown(): Parameters<Hud["zombies"]>[0] {
-    const h = this.horde, run = this.live?.run, wards = (h?.wards ?? this.wards)?.list.filter((w) => !w.slight && w.full > 0).map((w) => ({ name: w.plan.name, k: w.hp / w.full })); if (!wards || (!h && !run)) return null;
+    const h = this.horde, run = this.live?.run, wards = (h?.wards ?? this.wards)?.list.filter((w) => !w.slight && w.full > 0 && /* a wall is only worth a look once there's something to do about it */ !(w.plan.wall && wearOf(w.hp, w.full) === "whole")).map((w) => ({ name: w.plan.name, k: w.hp / w.full })); if (!wards || (!h && !run)) return null;
     const name = (id: number) => this.live?.roster.find((x) => x.id === id)?.name ?? "", downs = (run?.down ?? []).map(([id, left, lift]) => ({ name: name(id), left, lift, you: id === this.self.id })), near = this.reach();
     return { wave: h ? h.wave : run!.wave, clock: h ? h.clock : run!.clock, rest: h ? (h.phase.at === "rest" ? h.phase.left : 0) : run!.rest, bars: h ? h.bars : run!.bars, wards, downs, lift: near && !this.gripped && !this.down && this.self.alive ? (this.lifting ? `Helping ${name(near.id)} up` : `Hold <kbd>${this.key("melee")}</kbd> to help ${name(near.id)} up`) : null };
   }

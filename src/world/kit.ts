@@ -257,6 +257,8 @@ export class Kit {
   drawnOnly = false;
   /** true for a map that goes over everything it drew once it's all there, lamps too. Nothing on it is hung so it can swing, or it would be passed over */
   still = false;
+  /** the ruins on it that are built whole */
+  mended: ReadonlySet<string> = new Set();
   private seed = 7;
 
   rand(a = 0, b = 1) {
@@ -276,6 +278,8 @@ export class Kit {
     const { batches, soup } = this; this.batches = into; if (show) this.soup = { pos: [], surface: [], albedo: [], solid: [] };
     try { draw(); } finally { this.batches = batches; this.soup = soup; }
   }
+  /** Builds something else where `was` would have stood, and rolls the dice as often as that would have, so everything after it stays where it was. */
+  instead<T>(was: (k: Kit) => void, now: () => T): T { const aside = new Kit(); aside.seed = this.seed; was(aside); const made = now(); this.seed = aside.seed; return made; }
   /** How many things that move by themselves there are so far, for `carry`. */
   get loose() { return { bells: this.bells.length, hung: this.hung.length, works: this.works.length, panes: this.panes.length, looseThings: this.looseThings.length, hollows: this.hollows.length }; }
   /** Takes the bells, panes, machines, loose things and whatever hangs made since `from` along with whatever else was just drawn and is being moved. */

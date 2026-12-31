@@ -1,3 +1,4 @@
+import { STONE_OUTER, along } from "./drawbridge/seams";
 import type { Kit, MapPlan } from "../kit";
 import { instead } from "../parts/hand";
 import { building, mass, STYLES, type Built, type Style } from "../parts/buildings";
@@ -14,6 +15,7 @@ import { skiff } from "../parts/vehicles";
 import { bridge, landing, mouth, rail, stairs, takeoff, tunnel, wallLamp } from "../parts/ways";
 import { bale, baleStack, barrels, campfire, crates, fence, level, stall, tent } from "../parts/yard";
 import { shade } from "../steelwork";
+import { wholeChurch, wholeFarm } from "./drawbridge/repaired";
 import { cart, gabions, mantlet, palisade, siegeTower, stakes, trebuchet } from "./drawbridge/camp";
 import { ASHLAR, banner, BED, DEEP, DRESSED, drum, hanging, SLABS, WALK, wall } from "./drawbridge/stone";
 
@@ -52,26 +54,35 @@ function clearOfTurret<T>(k: Kit, make: () => T): T {
   const prop = k.prop; let moved = 0; k.prop = (id, x, ...rest) => { prop.call(k, id, id === "barrel_03" && moved++ < 2 ? x + 1.1 : x, ...rest); }; try { return make(); } finally { k.prop = prop; }
 }
 
-function castle(k: Kit): Stones {
-  floor(k);
+/** The gatehouse, and the square towers at the two front corners. */
+export function gatehouse(k: Kit) {
   const slit = { w: 1.1, h: 1.45, sill: 0.95 };
   const gate = building(k, { x0: -8, x1: 8, z0: -1.5, z1: 10.6, floors: 3, style: TOWERS, doors: [["z-", 0, 0, { w: 3.6, h: 3.15, bare: true }], ["z+", 0, 0, { w: 3.6, h: 3.15, bare: true }], ["x-", 1.3, 2, { w: 1.3, bare: true }], ["x+", 1.3, 2, { w: 1.3, bare: true }]], windows: [["z-", -2.4, 2, slit], ["z-", 2.4, 2, slit], ["z+", 0, 1, { w: 1.8, h: 1.7, sill: 0.95 }]], stairs: [{ side: "x-", from: 3.9, toward: "+" }], head: "open", walls: [["z", -2.6, [2]], ["z", 2.6, [3]]], dress: [null, "barracks", "store"], clear: [[-3, 3, -2, 11]] });
   const corner = (s: 1 | -1) => building(k, { x0: s < 0 ? -40 : 31, x1: s < 0 ? -31 : 40, z0: -3.5, z1: 5.5, floors: 3, style: TOWERS, doors: [[s < 0 ? "x+" : "x-", 4, 0, { w: 1.2 }], [s < 0 ? "x+" : "x-", 1.3, 2, { w: 1.2, bare: true }], ["z+", s * 34.7, 2, { w: 1.3, bare: true }]], windows: [["z-", s * 35.5, 1, slit], ["z-", s * 35.5, 2, slit]], stairs: [{ side: "z-", from: s < 0 ? -38.6 : 38.6, toward: s < 0 ? "+" : "-" }], dress: ["store", "barracks", null] }), west = corner(-1), east = corner(1);
   for (const s of [-1, 1]) k.slab("rubbleWall", s * 35.5 - 4.7, s * 35.5 + 4.7, BED - 0.4, -0.02, -3.7, 5.5, { bevel: 0, tint: 0xe8ece0 }); k.slab("rubbleWall", -8.2, 8.2, BED - 0.4, -0.02, -1.7, 2.6, { bevel: 0, tint: 0xe8ece0, draw: { min: [0, 0, 0.018], max: [0, 0, -0.018] } });
+  return { gate, west, east };
+}
+/** The walls between them and round the back. Without a moat there's no drain, no water gate and nothing for a siege tower to stand on. */
+export function curtain(k: Kit, moat = true) {
+  const weakOn = (run: "x" | "z", line: number, half = 0) => along(STONE_OUTER, run, line).filter((p) => !half || p * half > 0);
   const south = [
-    ...wall(k, "z-", 0, -31, -8, { gaps: [[TOWER[0], 3.4]], open: [[-15.5, 5]], gate: { at: -28, w: 2, h: 2.3, sill: BED } }),
-    ...wall(k, "z-", 0, 8, 17.4, { stairs: { from: 9.2, toward: "+" } }), ...wall(k, "z-", 0, 26.6, 31),
+    ...wall(k, "z-", 0, -31, -8, moat ? { gaps: [[TOWER[0], 3.4]], open: [[-15.5, 5]], gate: { at: -28, w: 2, h: 2.3, sill: BED } } : { weak: weakOn("x", 1.3, -1) }),
+    ...wall(k, "z-", 0, 8, 17.4, { stairs: { from: 9.2, toward: "+" } }), ...wall(k, "z-", 0, 26.6, 31, moat ? {} : { weak: weakOn("x", 1.3, 1) }),
   ];
   const sides = [
-    ...wall(k, "x-", -X, 5.5, BACK - DEEP, { gate: { at: 34, w: 3.4, h: 3.5, sill: BED }, stairs: { from: 9.2, toward: "+" }, open: [[45.5, 7]], buttress: [14, 24, 44, 54, 66] }),
-    ...wall(k, "x+", X, 5.5, BACK - DEEP, { gate: { at: 38, w: 2.1, h: 2.6 }, stairs: { from: 62, toward: "-" }, open: [[51, 4]], buttress: [12, 22, 50, 60, 70] }),
-    ...wall(k, "z+", BACK, -X, X, { stairs: { from: -12, toward: "-" }, open: [[0, 2.4]] }),
+    ...wall(k, "x-", -X, 5.5, BACK - DEEP, { ...(moat ? { gate: { at: 34, w: 3.4, h: 3.5, sill: BED }, open: [[45.5, 7]] as [number, number][] } : { weak: weakOn("z", -34.7) }), stairs: { from: 9.2, toward: "+" }, buttress: [14, 24, 44, 54, 66] }),
+    ...wall(k, "x+", X, 5.5, BACK - DEEP, { gate: { at: 38, w: 2.1, h: 2.6 }, stairs: { from: 62, toward: "-" }, ...(moat ? { open: [[51, 4]] as [number, number][] } : { weak: weakOn("z", 34.7) }), buttress: [12, 22, 50, 60, 70] }),
+    ...wall(k, "z+", BACK, -X, X, { stairs: { from: -12, toward: "-" }, ...(moat ? { open: [[0, 2.4]] as [number, number][] } : { weak: weakOn("x", 76.7) }) }),
   ];
   for (const s of [-1, 1]) k.slab(SLABS.surf, Math.min(s * X, s * IN), Math.max(s * X, s * IN), WALK - 0.26, WALK - 0.001, BACK - DEEP, BACK, { bevel: 0, tint: SLABS.tint });
   const drums = [...drum(k, -9.4, -3, 2.9, BED - 0.4, 12.2, [[140, 350]]), ...drum(k, 9.4, -3, 2.9, BED - 0.4, 12.2, [[190, 400]]), ...drum(k, -X, BACK, 3.6, BED - 0.4, 8.4, [[20, 250]]), ...drum(k, X, BACK, 3.6, BED - 0.4, 8.4, [[-70, 160]])];
   // steps from the gatehouse roof up to its round towers, and from the walk to the corner ones
   for (const s of [-1, 1]) { k.box("wood", s * 6.6, 10.5, -0.35, 1.3, 0.85, 1.1, { tint: 0xa88868 }); k.box("slab", s * 33.6, WALK, 75.5, 1.2, 0.7, 1.2, { tint: SLABS.tint }); }
-  breach(k); gateworks(k);
+  return { south, sides, drums };
+}
+function castle(k: Kit): Stones {
+  floor(k); const { gate, west, east } = gatehouse(k), { south, sides, drums } = curtain(k), slit = { w: 1.1, h: 1.45, sill: 0.95 };
+  breach(k); span(k); portcullis(k);
   const K = 12, keep = clearOfTurret(k, () => building(k, { x0: -9, x1: 9, z0: 44, z1: 60, floors: 3, style: KEEP, doors: [["z-", 0, 0, { w: 2.2 }], ["z+", 0, 0, { w: 1.8 }], ["x-", 51.6, 1, { w: 1.5 }], ["z+", 0, 2, { w: 1.5, bare: true }]], windows: [["z-", -4.4, 1, slit], ["z-", 4.4, 2, slit], ["x+", 52, 1, slit]], balconies: [["z-", 0, 1, { w: 1.7 }]], stairs: [{ side: "x+", from: 58.2, toward: "-" }], dress: ["tavern", "home", "barracks"], clear: [[-2, 2, 44, 60]], chimneys: [] }));
   const turrets = ([[-9, 44, 100, 350], [9, 44, 190, 440], [-9, 60, 10, 260], [9, 60, -80, 170]] as const).flatMap(([x, z, a, b]) => drum(k, x, z, 2, 0, K + 1.7, [[a, b]])); drums.push(...turrets.filter((_, i) => i % 2 === 0));
   // the outside stair to the keep's first floor, and the bridge from the wall at the back to its second
@@ -83,7 +94,7 @@ function castle(k: Kit): Stones {
 }
 
 /** The bailey's own ground, laid over a hollow the depth of the moat, so there's room for a drain and a dock under it. */
-function floor(k: Kit) {
+export function floor(k: Kit) {
   const holes = [DOCK, WELL]; for (const [a, b, c, d] of around([-IN, IN, DEEP, BACK - DEEP], holes)) k.slab("gravel", a, b, -0.5, 0, c, d, { bevel: 0, tint: 0xd8dcd4 });
   for (const [a, b, c, d] of [[-4.6, 4.6, 10.6, 44], [-14, -4.6, 33, 42], [4.6, IN, 36.8, 41.4], [-3, 3, 60, 66], [-24, 22, 62.5, 66]] as Rect[]) k.slab("cobble", a, b, -0.02, 0.016, c, d, { bevel: 0, solid: false, tint: 0xf0e4d4 });
   for (const [a, b, c, d] of [[22.5, IN, 9, 26], [-IN, -20, 60, 74], [11.6, 30, 67, 74]] as Rect[]) k.slab("grass", a, b, -0.02, 0.012, c, d, { bevel: 0, solid: false, tint: 0xf4f4dc });
@@ -97,7 +108,7 @@ function floor(k: Kit) {
 }
 
 /** The wall that came down: a heap of it either side to climb, and one tooth left standing in the gap to jump from. */
-function breach(k: Kit) {
+export function breach(k: Kit) {
   const heap = (x: number, z: number) => { const side = clamp(Math.min(x - 13.5, 30.5 - x) / 4.5), run = z < 0.6 ? mix(BED - 0.5, 2.3, clamp((z + 9.4) / 10)) : mix(2.3, -0.45, clamp((z - 1.6) / 7)), foot = z < 0.6 ? BED - 0.5 : -0.45; return mix(foot, run, side * side * (3 - 2 * side)) + (noise(x * 0.9, z * 0.9) - 0.5) * 0.5; };
   k.field("rubble", { x0: 13, z0: -10, step: 1, nx: 18, nz: 20 }, heap, (x, z) => { const v = 0.85 + 0.3 * noise(x / 2, z / 2); return [v * 0.62, v * 0.54, v * 0.42]; }, { skip: (x, z) => Math.max(heap(x, z), heap(x + 1, z + 1), heap(x, z + 1), heap(x + 1, z)) < (z < 0 ? BED - 0.1 : -0.05) });
   k.box(ASHLAR.surf, 22, BED - 0.4, 1.3, 3.4, WALK - BED + 0.4, DEEP, { tint: ASHLAR.tint, bevel: 0.06 }); for (const e of [-1, 1]) takeoff(k, [22 + e * 1.62, 0.3], [22 + e * 1.62, 2.3], WALK); takeoff(k, [17.3, 0.4], [17.3, 2.3], WALK); takeoff(k, [26.7, 0.4], [26.7, 2.3], WALK);
@@ -109,12 +120,15 @@ function breach(k: Kit) {
   for (const [a, b] of [[[17.2, 6.7, 2.4], [19.8, 2.9, 4.6]], [[27, 6.7, 1.8], [25.6, 3, 4.4]]] as [V3, V3][]) beam(k, oak, a, b, 0.24, 0.26);
 }
 
-/** Drawbridge, chains, portcullis and what the porter keeps. */
-function gateworks(k: Kit) {
+/** The drawbridge and its chains. */
+export function span(k: Kit) {
   bridge(k, [0, 0.04, -11.6], [0, 0.04, -1.4], { kind: "plank", w: 4.6, bed: BED }); for (const s of [-1, 1]) { const a: V3 = [s * 2.15, 5.7, -1.6], b: V3 = [s * 2.15, 0.15, -8.6]; const at = (t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t) - 0.35 * 4 * t * (1 - t), mix(a[2], b[2], t)];
     // two links to a stretch: a knock runs down it to the bridge and back
     cable(k, Array.from({ length: 14 }, (_, i) => at(i / 13)), (_, i) => i === 0 || i === 13, (_, _b, j) => { for (const i of [j * 2, j * 2 + 1]) k.box("rust", ...at((i + 0.5) / 26), i % 2 ? 0.13 : 0.05, 0.05, 0.3, { pitch: 0.67, solid: false, bevel: 0, tint: 0x9a9088 }); }, { fast: 9 });
     k.box("limewash", s * 2.15, 5.5, -1.56, 0.5, 0.5, 0.2, { solid: false, tint: STONE }); }
+}
+/** The portcullis, and what the porter keeps. */
+export function portcullis(k: Kit) {
   hung(k, [0, 3.55, -0.4], () => { for (let x = -1.7; x < 1.8; x += 0.425) { k.box("rust", x, 2.45, -0.4, 0.09, 1.1, 0.09, { solid: false, bevel: 0, tint: 0x8a8480 }); k.cyl("rust", x, 2.25, -0.4, 0.01, 0.06, 0.2, 4, { solid: false, tint: 0x8a8480 }); } for (const y of [2.6, 2.95]) k.box("rust", 0, y, -0.4, 3.5, 0.08, 0.06, { solid: false, bevel: 0, tint: 0x8a8480 }); }, { yoke: [0, 1], weight: 1, most: 0.05, dies: 0.9 });
   wallLamp({ k, side: "x+", at: -2.5 }, 6, 2.1, 9); wallLamp({ k, side: "x-", at: 2.5 }, 6, 2.1, 9); for (const s of [-1, 1]) { k.box("wood", s * 1.9, 0, 10.9, 0.12, 3, 1.7, { yaw: s * 0.35, tint: 0x8a6a50 }); }
   k.slab("cobble", -1.8, 1.8, -0.01, 0.03, -1.6, 10.6, { bevel: 0, solid: false, tint: 0xe8dccc });
@@ -156,7 +170,7 @@ function bailey(k: Kit) {
 }
 
 // ---------------------------------------------------------------- the moat and what crosses it
-function moat(k: Kit) {
+export function moat(k: Kit) {
   const y = BED + 0.42, q = MOAT[0] + 0.75; for (const [a, b, c, d] of [[-X - q, X + q, -q, -0.02], [-X - q, -X, 0, BACK + q], [X, X + q, 0, BACK + q], [-X, X, BACK, BACK + q]] as Rect[]) for (let u = c; u < d - 0.1; u += 12) k.slab("river", a, b, y - 0.03, y, u, Math.min(d, u + 12), { solid: false, bevel: 0 });
   reeds(k, land, [[-34, -7.4], [-24, -7.6], [-14, -7.2], [-5, -7.6]], 34, 0.7, 0.8); reeds(k, land, [[42.6, 8], [43, 24], [42.8, 34]], 40, 0.8, 0.9); reeds(k, land, [[-42.8, 6], [-43, 30], [-42.8, 60]], 50, 0.8, 0.9); for (const [x, z, r] of [[8, -4.4, 0.8], [-38.8, 22, 0.8], [39.4, 27, 0.9], [-39, 52, 0.9], [12.8, -6.6, 0.6], [39.6, 56, 0.8]] as const) boulder(k, [x, BED, z], r);
   // the besiegers filled it in to get their tower across
@@ -170,11 +184,15 @@ function moat(k: Kit) {
 
 // ---------------------------------------------------------------- the camp
 interface Works { chapel: Built }
-export function farmhouse(k: Kit) {
+export const farmhouse = (k: Kit) => (k.mended.has("farm") ? k.instead(brokenFarm, () => wholeFarm(k)) : brokenFarm(k));
+export const church = (k: Kit): Built => (k.mended.has("tower") ? k.instead(brokenChurch, () => wholeChurch(k, steeple)) : brokenChurch(k));
+function brokenFarm(k: Kit) {
   const fy = 0.02, farm = paint("rubbleWall", 0xf4ece0); ruin(k, "x", -48.4, -20, -11, fy, 2.9, { m: farm, holes: [{ at: -15.6, w: 1.5, h: 2.2 }] }); ruin(k, "x", -41, -20, -11, fy, 2.2, { m: farm, holes: [{ at: -13, w: 1.6, h: 2.2 }] }); ruin(k, "z", -20, -48.4, -41, fy, 3.4, { m: farm, holes: [{ at: -44.6, w: 1.2, h: 1.2, sill: 1 }] }); ruin(k, "z", -11, -48.4, -41, fy, 1.6, { m: farm, holes: [{ at: -45, w: 1.8, h: 2 }] }); beam(k, paint("wood", 0x5a4a40), [-19.6, 2.9, -47.6], [-12.4, 0.2, -43], 0.24, 0.26); item(k, "hay", -15.5, fy, -41.4, Math.PI);
 }
-export function church(k: Kit): Built {
-  const cy = 1.1, chapel = building(k, { x0: 34.5, x1: 41.5, z0: -58, z1: -50, y: cy, floors: 3, style: { ...STYLES.castle, storey: 3.3, thick: 0.45, wall: paint("rubbleWall", 0xf8f0e4), roof: { kind: "merlons", m: paint("concrete", 0xd8d0c4) } }, doors: [["x-", -53, 0, { w: 1.5 }], ["z+", 38, 0, { w: 1.4 }]], windows: [["z+", 38.6, 1, { w: 1.1, h: 1.5, sill: 0.95 }], ["z+", 36.4, 2, { w: 1.1, h: 1.5, sill: 0.95 }]], stairs: [{ side: "x+", from: -56.8, toward: "+", w: 1.3 }], dress: ["store", "empty", "empty"], head: "open" });
+/** The chapel's tower, which outlived the rest of it. */
+const steeple = (k: Kit, cy: number) => building(k, { x0: 34.5, x1: 41.5, z0: -58, z1: -50, y: cy, floors: 3, style: { ...STYLES.castle, storey: 3.3, thick: 0.45, wall: paint("rubbleWall", 0xf8f0e4), roof: { kind: "merlons", m: paint("concrete", 0xd8d0c4) } }, doors: [["x-", -53, 0, { w: 1.5 }], ["z+", 38, 0, { w: 1.4 }]], windows: [["z+", 38.6, 1, { w: 1.1, h: 1.5, sill: 0.95 }], ["z+", 36.4, 2, { w: 1.1, h: 1.5, sill: 0.95 }]], stairs: [{ side: "x+", from: -56.8, toward: "+", w: 1.3 }], dress: ["store", "empty", "empty"], head: "open" });
+function brokenChurch(k: Kit): Built {
+  const cy = 1.1, chapel = steeple(k, cy);
   const nave = paint("rubbleWall", 0xf8f0e4); ruin(k, "x", -56.6, 23.4, 34.5, cy, 4.6, { m: nave, holes: [{ at: 27, w: 1.1, h: 2, sill: 1.2 }, { at: 31, w: 1.1, h: 2, sill: 1.2 }] }); ruin(k, "x", -50.4, 23.4, 34.5, cy, 3.4, { m: nave, holes: [{ at: 28.6, w: 1.8, h: 2.4 }, { at: 32, w: 1.1, h: 1.6, sill: 1.1 }] }); ruin(k, "z", 23.4, -56.6, -50.4, cy, 5, { m: nave, holes: [{ at: -53.5, w: 1.9, h: 2.8 }] }); k.slab("slab", 23.6, 34.6, cy - 0.3, cy + 0.03, -56.4, -50.6, { bevel: 0, tint: 0xd8d0c4 }); for (const x of [27, 29.6]) for (const z of [-55, -52]) k.box("wood", x, cy + 0.02, z, 0.4, 0.46, 1.9, { tint: 0xa88868, yaw: k.rand(-0.3, 0.3) }); banner(k, [40.9, cy + 9.9, -51], RED, 4);
   return chapel;
 }
