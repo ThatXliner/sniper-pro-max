@@ -191,7 +191,7 @@ export class Game {
     return {
       came: (z, kind) => { this.attire(z, kind); this.rises(z, kind); }, step: (z) => { const breed = breedOf(z); if (breed?.giant) this.colossi?.tread(z, breed); else if (z.pos.distanceTo(this.ear) < 14) this.audio.play("step", { at: z.pos, gain: 1.2, vary: 0.12 }); },
       boom: (at, _breed, by) => this.boomed(at, by), armed: (z) => this.fused(z), fell: (z, at, dir, by, weapon) => { this.bleed(z, z.chest(new THREE.Vector3()), dir, false, true); this.fell(z); if (by === this.self) { this.self.kills++; this.point(0, this.self, z, weapon, false, at.distanceTo(this.player.pos)); } },
-      paid: (z, kind, by, soft) => this.builder?.works.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1),
+      paid: (z, kind, by, soft, called) => this.builder?.works.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1, called),
       mauled: (z) => this.clawed(z), wave: (n) => this.waved(n), lull: () => { this.won(); this.bookmark(); }, heaped: (i, at) => this.heaped(i, at),
       ward: (_i, w, was) => { if (was > 0 && w.hp <= 0) { this.audio.play("wall_break", { at: w.at, gain: 1.6 }); this.hud.runText(`The ${w.plan.name.toLowerCase()} is down`); } else if (was <= 0 && w.hp > 0) this.hud.runText(`The ${w.plan.name.toLowerCase()} is up`); },
     };

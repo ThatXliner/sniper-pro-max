@@ -118,6 +118,8 @@ const TOLL = 30;
 export const DIRECTOR = { first: 40, quick: 18, plateau: 30, crowd: 300, pool: 330, giants: 4 };
 /** Seconds of quiet once a wave is dealt with: long enough to walk the walls, spend what it paid and get back to your spot. */
 export const LULL = 45;
+/** The most waves there can be at once, for somebody who keeps blowing the horn, and seconds before it can be blown again. */
+export const STACK = 5, BREATH = 2;
 /** Seconds into a wave from which a giant that's still about no longer holds up the quiet. */
 const LINGERS = 150;
 /** This few of the small ones left, so many seconds in, stop at nothing: whatever is in their way goes down so many times quicker, so that nobody waits on one that's scratching at a door no one can see. */
@@ -212,7 +214,7 @@ export interface HordeHooks {
   /** something went off there: `breed` carried it */ boom(at: THREE.Vector3, breed: Breed, by: Bot): void;
   /** one of them hit somebody. `dead` is whether that finished them */ mauled(z: Bot, who: Person, h: Hit, dead: boolean): void;
   /** one of them died of something that wasn't a round: a blast, or a turret. `by` is whoever is to thank, or itself */ fell(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor, weapon: string): void;
-  /** one is dead, however it happened, by whoever's hand. `soft` when the hit that did it was to the head or a weak spot */ paid?(z: Bot, kind: ZombieKind, by: Actor, soft: boolean): void;
+  /** one is dead, however it happened, by whoever's hand. `soft` when the hit that did it was to the head or a weak spot */ paid?(z: Bot, kind: ZombieKind, by: Actor, soft: boolean, called: boolean): void;
   /** one is at a defence and about to go off */ armed(z: Bot): void;
   /** one has come, of this kind */ came(z: Bot, kind: ZombieKind): void;
   /** enough of them are on each other's backs to call it a pile: at this defence, or at a wall for -1 */ heaped(ward: number, at: THREE.Vector3): void;
@@ -310,36 +312,46 @@ export class Horde implements Cast {
   private show(dt: number) { for (const z of this.bots) { if (z.alive) animate(z, dt, this.hooks.step); else if (z.rig.root.visible) collapse(z, dt, this.world); } }
   /** Goes on from the quiet after a wave of a run that was put down. */
   resume(wave: number, clock: number, killed: number) { this.wave = wave; this.clock = clock; this.killed = killed; this.phase = { at: "rest", left: LULL }; }
+  /** how many of those still to come up, first in line, came by themselves and not by a horn, the zombies a horn brought, how many waves are on at once, and seconds until another can be called */ private plain = 0; private called = new Set<Bot>(); waves = 0; private breath = 0;
+  /** Whether another wave can be called on top of what's about. */
+  get callable() { return this.waves < STACK && this.breath <= 0; }
+  /** Whether a horn brought this one, for as long as it's up. */
+  summoned(z: Bot) { return this.called.has(z); }
+  /** Brings the next wave on now, whatever is still about from the ones before. */
+  call(): boolean {
+    if (!this.callable) return false; this.breath = BREATH; const p = this.phase; if (p.at === "rest") { this.next(); this.plain = 0; return true; }
+    const { left } = this.tally; this.on = waveOf(++this.wave, Math.max(1, this.people().length), this.place); this.frantic = false; const more = lineup(this.on, this.roll); p.queue.push(...more); p.next = Math.min(p.next, 1); p.age = 0; this.due = this.due - left + (left + more.length); this.waves++; this.hooks.wave(this.wave); return true;
+  }
   /** Brings the waves on. */
   /** the wave that's on, for as many of you as there were when it began */ private on = waveOf(1);
   /** how many there were to kill when it began, any still about from the last one with them */ private due = 0;
   /** How many of this wave there are, and how many of those are still to be dealt with, in the ground or out of it. Nothing between two waves. */
   get tally(): { of: number; left: number } { const p = this.phase; if (p.at === "rest") return { of: 0, left: 0 }; let left = p.queue.length + this.coming.length; for (const z of this.bots) if (z.alive) left++; return { of: this.due, left: Math.min(left, this.due) }; }
-  private next() { this.on = waveOf(++this.wave, Math.max(1, this.people().length), this.place); this.frantic = false; const queue = lineup(this.on, this.roll); this.phase = { at: "wave", queue, next: 0, age: 0 }; this.due = queue.length + this.coming.length + this.bots.reduce((n, z) => n + +z.alive, 0); this.hooks.wave(this.wave); }
+  private next() { this.on = waveOf(++this.wave, Math.max(1, this.people().length), this.place); this.frantic = false; const queue = lineup(this.on, this.roll); this.plain = queue.length; this.waves = 1; this.phase = { at: "wave", queue, next: 0, age: 0 }; this.due = queue.length + this.coming.length + this.bots.reduce((n, z) => n + +z.alive, 0); this.hooks.wave(this.wave); }
   /** only the last few of a wave are left, and they've been about too long */ private frantic = false;
   private direct(dt: number) {
     for (const up of this.coming.splice(0, AT_ONCE)) up();
-    const p = this.phase; let alive = this.coming.length, big = 0; for (const z of this.bots) if (z.alive) { if (standOf(z)) big++; else alive++; }
+    this.breath = Math.max(0, this.breath - dt); const p = this.phase; let alive = this.coming.length, big = 0; for (const z of this.bots) if (z.alive) { if (standOf(z)) big++; else alive++; }
     if (p.at === "rest") { if ((p.left -= dt) > 0) return; this.next(); return; }
     p.age += dt; p.next -= dt;
     // a lot at a time, all out of the same ground, and none until there's room for most of one
     if (p.queue.length && p.next <= 0 && DIRECTOR.crowd - alive >= Math.min(p.queue.length, this.on.surge) * 0.6) { this.surge(p.queue.splice(0, Math.min(this.on.surge, DIRECTOR.crowd - alive))); p.next = this.on.gap; }
     /* the last lot is still on its way up, and nobody has counted them yet */ if (p.queue.length || this.coming.length) return; this.frantic = alive <= STRAYS && p.age > PATIENCE;
     // a giant that's still about after all that time doesn't cost you the quiet
-    if (!alive && (!big || p.age > LINGERS)) { const rest = this.on.rest; this.phase = { at: "rest", left: rest }; this.wards.mend(); this.hooks.lull(rest); }
+    if (!alive && (!big || p.age > LINGERS)) { const rest = this.on.rest; this.phase = { at: "rest", left: rest }; this.waves = 0; this.wards.mend(); this.hooks.lull(rest); }
     else if (p.age > this.on.cap) { this.next(); }
   }
   /** the rest of a crowd that's on its way up, a few a step */ private coming: (() => void)[] = [];
   /** Brings up a lot of them together, in a crowd at one of the places they come from. */
   private surge(kinds: readonly ZombieKind[]) {
     const gates = this.base.gates, [x, y, z] = gates[Math.floor(this.roll() * gates.length)]!, wide = 1 + Math.sqrt(kinds.length) * TIGHT, slow = Math.min(...kinds.map((k) => BREEDS[k]).filter((b) => !b.spots).map((b) => mix(...b.speed, this.on.pace)));
-    for (const kind of kinds) this.coming.push(() => { if (BREEDS[kind].giant) { if (this.bots.reduce((n, b) => n + +(b.alive && !!standOf(b)), 0) < (this.base.stage < STAGE.castle ? FEW : DIRECTOR.giants)) this.raise(kind); return; } const a = this.roll() * Math.PI * 2, d = wide * Math.sqrt(this.roll()), b = this.raise(kind, this.nav.footing(P.set(x + Math.cos(a) * d * 1.5, y, z + Math.sin(a) * d), 8)); if (!b) return; const m = this.minds.get(b)!; m.rise = RISE * (1 + this.roll()); if (Number.isFinite(slow)) m.march = Math.min(m.speed, slow * (0.96 + 0.14 * this.roll())); });
+    for (const kind of kinds) { const called = this.plain-- <= 0, bring = (z: Bot | null) => { if (z && called) this.called.add(z); return z; }; this.coming.push(() => { if (BREEDS[kind].giant) { if (this.bots.reduce((n, b) => n + +(b.alive && !!standOf(b)), 0) < (this.base.stage < STAGE.castle ? FEW : DIRECTOR.giants)) bring(this.raise(kind)); return; } const a = this.roll() * Math.PI * 2, d = wide * Math.sqrt(this.roll()), b = bring(this.raise(kind, this.nav.footing(P.set(x + Math.cos(a) * d * 1.5, y, z + Math.sin(a) * d), 8))); if (!b) return; const m = this.minds.get(b)!; m.rise = RISE * (1 + this.roll()); if (Number.isFinite(slow)) m.march = Math.min(m.speed, slow * (0.96 + 0.14 * this.roll())); }); }
   }
   /** Stands one of a kind up, out at one of the places they come from or at `where`. Null when every body is in use. */
   raise(kind: ZombieKind, where?: THREE.Vector3) {
     // whoever has been dead longest gets up again, so bodies lie where they fell for as long as they can
     let z: Bot | null = null, since = Infinity; for (const b of this.bots) { const m = this.minds.get(b); if (b.alive || (m && (!m.done || (m.breed.giant && this.now < m.fell)))) continue; const t = m?.fell ?? -1; if (t < since) { since = t; z = b; } } if (!z) return null;
-    turn(z, kind); const breed = BREEDS[kind], g = this.base.gates[Math.floor(this.roll() * this.base.gates.length)]!, at = (where && breed.giant ? this.giants.join(z, breed, where.clone()) : where?.clone()) ?? (breed.giant ? this.giants.place(z, breed) : null) ?? this.nav.footing(new THREE.Vector3(g[0] + (this.roll() - 0.5) * 5, g[1], g[2] + (this.roll() - 0.5) * 5), 8), w = waveOf(this.wave, 1, this.place);
+    this.called.delete(z); turn(z, kind); const breed = BREEDS[kind], g = this.base.gates[Math.floor(this.roll() * this.base.gates.length)]!, at = (where && breed.giant ? this.giants.join(z, breed, where.clone()) : where?.clone()) ?? (breed.giant ? this.giants.place(z, breed) : null) ?? this.nav.footing(new THREE.Vector3(g[0] + (this.roll() - 0.5) * 5, g[1], g[2] + (this.roll() - 0.5) * 5), 8), w = waveOf(this.wave, 1, this.place);
     z.life++; z.alive = true; z.hp = breed.hp; z.pos.copy(at); z.vel.set(0, 0, 0); z.yaw = Math.atan2(-(this.base.core[0] - at.x), -(this.base.core[2] - at.z)); z.flinch = z.recoil = z.aim = z.crouch = 0; this.climbs.forget(z); z.credit.settle(z, z); z.wound = null;
     const speed = mix(breed.speed[0], breed.speed[1], w.pace) * (0.92 + 0.16 * this.roll()); this.minds.set(z, { kind, breed, speed, to: at.clone(), look: 0, made: -1, far: this.flow.left(this.nav.at(at.x, at.y, at.z)), floor: at.y, rise: where ? 0 : breed.giant?.rise ?? RISE, risen: breed.giant?.rise ?? RISE, march: speed, prey: null, swing: 0, fuse: -1, dazed: 0, fell: 0, done: false, lane: (this.roll() - 0.5) * 1.4 * this.wits.spread, move: this.gait(kind, this), stuck: 0, lost: 0, last: at.clone(), idle: 0, careful: 0, steps: false });
     if (!this.row.includes(z)) this.row.push(z); this.hooks.came(z, kind); if (this.draws) { z.rig.setVisible(true); animate(z, Infinity, () => {}); } return z;
@@ -393,7 +405,7 @@ export class Horde implements Cast {
   }
   private nudge(z: Bot, m: Mind, x: number, z2: number) { if (this.nav.at(z.pos.x + x, m.floor, z.pos.z + z2, 0.6) >= 0) { z.pos.x += x; z.pos.z += z2; } }
   /** One has died, however it happened: what it carried goes off where it fell. */
-  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now + (m.breed.giant ? 6 : 0); this.killed++; this.climbs.forget(z); /* only the ways in are learnt. Close by they just come, or they would all end up at your back */ if (!m.prey || m.prey.pos.distanceTo(z.pos) > CHARGE) this.wits.mark(z.pos.x, z.pos.z); /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false); if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
+  private died(z: Bot, m: Mind) { m.done = true; m.fell = this.now + (m.breed.giant ? 6 : 0); this.killed++; this.climbs.forget(z); /* only the ways in are learnt. Close by they just come, or they would all end up at your back */ if (!m.prey || m.prey.pos.distanceTo(z.pos) > CHARGE) this.wits.mark(z.pos.x, z.pos.z); /* one caught in a bomber's blast is down to whoever set the bomber off */ let by = z.wound?.by ?? z; if (by !== z && by instanceof Bot && by.team === 1) by = by.wound?.by ?? by; this.hooks.paid?.(z, m.kind, by, softly.get(z) ?? false, this.called.has(z)); if (m.breed.blast) { this.blasts.push({ at: z.pos.clone().setY(z.pos.y + 1), breed: m.breed, by: z, t: CHAIN }); } }
   private slay(z: Bot, at: THREE.Vector3, dir: THREE.Vector3, by: Actor = z, weapon = BREEDS.bomber.weapon) { if (!z.alive) return; z.hurt({ zone: "torso", point: at.clone(), dir, damage: 1e5, from: by, weapon, distance: 0, tags: { ...noTags(), by: "blast" } }); this.hooks.fell(z, at, dir, by, weapon); }
   /** Something goes off at `at`: zombies, defences and anybody standing near take it, less the farther off they are. A bomber's own, and whatever else may be called down on them later. `by` gets the kills.
    * @param breach what a defence right beside it loses; a blast from your own side leaves them alone @param breed what carried it, for whoever shows it */

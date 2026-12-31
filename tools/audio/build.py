@@ -521,6 +521,8 @@ DEAD = lambda n, user, a, d, lo: pk(flt(S(freesound(n, n // 1000, user, "zombies
 for i, (a, d) in enumerate(((.05, 2.4), (11.9, 1.7), (14.26, 3.4), (32.0, 2.37)), 1): out(f"dead_moan{i}", DEAD(245466, 2534855, a, d, 80), -20, 80, i=.03, o=.3)
 for i, (a, d) in enumerate(((3.27, .34), (9.64, .38), (14.61, .58), (22.0, .55)), 1): out(f"dead_grunt{i}", DEAD(181068, 544580, a, d, 80), -16, 80, i=.004, o=.08)
 out("dead_roar", DEAD(245223, 2534855, 0, 3.95, 50), -15, 96, i=.01, o=.6)
+# the horn that calls the next wave: a real one, a shofar (shofar blast medium length two tone) by Sonicsheep, CC0, at the speed it was blown
+out("goat_horn", DEAD(479310, 9802687, 1.42, 2.75, 90), -14, 96, i=.02, o=.35)
 # the last half-minute: a short zap as the title lands, a tesla coil's discharge crackling under the strikes, a Jacob's ladder's sizzle on top
 zap, coil, rung = (pk(freesound(n, g, u, "electric")) for n, g, u in ((136542, 136, 1206321), (415960, 415, 6668765), (449013, 449, 1036771)))
 # the zap by itself, for a live wire that's been hit

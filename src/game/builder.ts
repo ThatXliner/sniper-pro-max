@@ -58,10 +58,10 @@ export class Builder {
     // the key is for this and not the knife from here until it comes up
     if (i.take("melee")) this.busy = true;
     if (this.busy && down && !this.spent) { this.held += dt; if (job && this.held >= HOLD) { this.spent = true; this.held = 0; if (short || job.needs) this.g.audio.play("dry", { bus: "ui" }); else if (this.g.live) this.g.live.build(n, works.levels[n]!, job.what); else works.build(n, works.levels[n]!, job.what, self.id); } }
-    else if (!down) { if (this.busy && this.held > 0 && this.held < TAP && use) { if (works.mount(n)) { if (this.g.live) this.g.live.sit(n, true); else works.sit(n, self.id); } else if (this.g.live) this.g.live.bench(n); else works.bench(n, self.id); } this.held = 0; this.busy = false; }
+    else if (!down) { if (this.busy && this.held > 0 && this.held < TAP && use) { if (works.mount(n)) { if (this.g.live) this.g.live.sit(n, true); else works.sit(n, self.id); } else if (this.g.live) this.g.live.bench(n); else if (works.plots[n]!.kind === "horn") works.blow(n, self.id); else works.bench(n, self.id); } this.held = 0; this.busy = false; }
   }
   /** What a tap does here, if anything. */
-  private use(n: number): string | null { const { kind } = this.works.plots[n]!; if (!this.works.works(n)) return null; return this.works.mount(n) ? (this.works.seats.has(n) ? null : kind === "gun" ? "to climb on" : "to take it over") : kind === "bench" ? "to load up" : null; }
+  private use(n: number): string | null { const { kind } = this.works.plots[n]!; if (!this.works.works(n)) return null; return this.works.mount(n) ? (this.works.seats.has(n) ? null : kind === "gun" ? "to climb on" : "to take it over") : kind === "bench" ? "to load up" : kind === "horn" && this.works.callable ? "to call the next wave, which pays 15% more" : null; }
   /** Whether one of them is close enough that the key had better be a knife. */
   private crowded() { return this.g.zombies().some((z) => z.alive && z.pos.distanceTo(this.g.player.pos) < ELBOWS); }
   private leave() { if (this.g.live) { this.g.live.sit(0, false); this.off = 0.6; } this.works.leave(this.g.self.id); this.step(); }
@@ -103,8 +103,8 @@ export class Builder {
     const { audio, fx, self } = this.g, mine = e.by === self.id;
     if (e.e === "strike") { const level = Math.max(1, this.works.radio), last = FALL.first + shellsOf(e.at, level).length * FALL.gap; this.called = { at: e.at.clone(), wide: this.wide, left: last }; audio.play("whistle", { bus: "ui", gain: 0.8 }); this.g.say(mine ? "Strike on its way" : `${this.g.who(e.by)?.name ?? "A friend"} called a strike`); return; }
     if (e.e === "shell") { fx.trail(A.copy(e.at).setY(e.at.y + 130).clone(), e.at.clone(), 0xa8dcff, 0.55, 0.3, false, 9); fx.explode(e.at.clone(), 1.7); const d = e.at.distanceTo(this.g.player.pos); audio.play(d > 45 ? "blast_far" : "blast", { at: e.at, gain: 2.4, rate: 0.82, vary: 0.08 }); this.g.jolt(1.1 * Math.max(0, 1 - d / 70)); return; }
-    const p = this.works.plots[e.i]; if (!p) return; if (e.e === "bench") { audio.play("mag_in", { at: p.at, gain: 1.1 }); if (mine) { this.g.refill(this.works.levels[e.i]! > 2); audio.play("ready", { bus: "ui" }); } return; }
-    if (mine) audio.play("coin_spill", { bus: "ui", gain: 0.45 }); for (const k of [0, 0.16, 0.3]) audio.play("hammer_hit", { at: p.at, gain: 1.3, delay: k, vary: 0.1 }); audio.play(p.kind === "barricade" || p.kind === "bench" || p.kind === "flag" ? "hit_wood" : "hit_metal", { at: p.at, gain: 1.2, delay: 0.36 });
+    const p = this.works.plots[e.i]; if (!p) return; if (e.e === "horn") { audio.play("goat_horn", { at: p.at, gain: 5, vary: 0.02 }); this.site.toot(e.i); this.g.say(mine ? "The next wave is coming" : `${this.g.who(e.by)?.name ?? "A friend"} called the next wave`); return; } if (e.e === "bench") { audio.play("mag_in", { at: p.at, gain: 1.1 }); if (mine) { this.g.refill(this.works.levels[e.i]! > 2); audio.play("ready", { bus: "ui" }); } return; }
+    if (mine) audio.play("coin_spill", { bus: "ui", gain: 0.45 }); for (const k of [0, 0.16, 0.3]) audio.play("hammer_hit", { at: p.at, gain: 1.3, delay: k, vary: 0.1 }); audio.play(p.kind === "barricade" || p.kind === "bench" || p.kind === "horn" || p.kind === "flag" ? "hit_wood" : "hit_metal", { at: p.at, gain: 1.2, delay: 0.36 });
     if (p.kind === "flag") { /* the server says so before it says how things stand */ const name = WORKS.flag.tiers[this.works.stage - (this.g.live ? 0 : 1)]?.name ?? ""; this.g.say(this.works.grown ? name : `${name} on the way`); audio.play("levelup", { bus: "ui", gain: 0.7 }); }
     fx.puff(p.at.clone().setY(p.at.y + 0.3), 0xc9b99a, 22, 2.4, 0.8);
   }

@@ -19,6 +19,7 @@ export const WORKS: Record<WorkKind, Work> = {
   gun: { size: [0.7, 2.4], tiers: [{ name: "Mounted gun", price: 400, hp: 900, gain: "Climb up and fire it" }, { name: "Heavy mounted gun", price: 1000, hp: 1700, gain: "Hits harder, runs cooler" }] },
   bench: { size: [0.9, 1.2], tiers: [{ name: "Ammo bench", price: 150, hp: 500, gain: "Full magazine, grenades and power" }, { name: "Hot loads", price: 450, hp: 800, gain: "Your rounds hit harder for a while" }, { name: "Armoury", price: 1000, hp: 1300, gain: "Harder still, for longer, and patches you up" }] },
   flag: { size: [0.4, 6], tiers: [{ name: "Palisade", price: 600, hp: 1, gain: "A wall of logs, a lookout and a gun at the gate" }, { name: "Stone walls", price: 3000, hp: 1, gain: "High walls, a radio, and better versions of what you have" }, { name: "Castle", price: 7000, hp: 1, gain: "A moat, a keep and far more to build" }, { name: "Fortified", price: 7000, hp: 1, gain: "The best version of everything" }, { name: "Stronghold", price: 10000, hp: 1, gain: "All you've built stands up to twice as much" }] },
+  horn: { size: [0.6, 1.6], tiers: [{ name: "Goat horn", price: 250, hp: 500, gain: "Call the next wave early. It pays 15% more" }] },
   radio: { size: [0.8, 3], tiers: [{ name: "Radio", price: 900, hp: 700, gain: "Call down orbital strikes" }, { name: "Uplink", price: 1800, hp: 1200, gain: "Bigger strikes, more often" }] },
 };
 /** How far up the flag is once there's a palisade, and so on. */
@@ -33,7 +34,9 @@ export const POT = 100;
 const PAY: Partial<Record<ZombieKind, number>> = { walker: 12, runner: 16, bomber: 35, titan: 150 }, SOFT = 0.5;
 /** The share a turret's kill pays: it does the work, not you. */
 const LAZY = 0.5;
-export const payFor = (kind: ZombieKind, hp: number, soft: boolean, lazy: boolean) => Math.round((PAY[kind] ?? hp / 12) * (soft ? 1 + SOFT : 1) * (lazy ? LAZY : 1));
+export const payFor = (kind: ZombieKind, hp: number, soft: boolean, lazy: boolean, called = false) => Math.round((PAY[kind] ?? hp / 12) * (soft ? 1 + SOFT : 1) * (lazy ? LAZY : 1) * (called ? CALLED : 1));
+/** How many times over a zombie pays that a horn brought. */
+export const CALLED = 1.15;
 /** The share of what a step costs to make good something with nothing left of it. */
 const MENDING = 0.5;
 /** Below this share of its health something wants repairing before anything is added to it. */
@@ -69,7 +72,7 @@ export type Job = { what: "build" | "upgrade" | "repair"; tier: Tier; price: num
 export interface WorksNow { /** the map it stands on, whose spots these are */ site: string; money: number; levels: number[]; /** plot, then who's on it */ seats: [number, number][]; /** seconds until another strike, or 0 */ rest: number; /** plot, then what it's shooting at */ aims: [number, number][]; /** who, then seconds their rounds stay hot, and at which step of a bench */ hot: [number, number, number][] }
 /** What stands and what's in the pot, to be put back another day: each thing by its spot, how far up it is and the share of its health it has. */
 export interface Kept { money: number; built: [id: string, level: number, share: number][] }
-export type WorkEvent = { e: "built" | "upgraded" | "repaired" | "bench"; i: number; by: number } | { e: "strike"; at: THREE.Vector3; by: number } | { e: "shell"; at: THREE.Vector3; by: number };
+export type WorkEvent = { e: "built" | "upgraded" | "repaired" | "bench" | "horn"; i: number; by: number } | { e: "strike"; at: THREE.Vector3; by: number } | { e: "shell"; at: THREE.Vector3; by: number };
 /** Somebody who can build, sit and call. */
 export interface Hand { id: number; pos: THREE.Vector3; up: boolean; actor: Actor }
 
@@ -147,6 +150,10 @@ export class Works {
   leave(id: number) { const i = this.seatOf(id); if (i >= 0) this.seats.delete(i); }
   /** Uses a bench. Whoever shows it fills their pockets. */
   bench(i: number, id: number) { if (this.plots[i]?.kind !== "bench" || !this.works(i) || (this.benched.get(id) ?? 0) > 0) return false; const level = this.levels[i]!, { secs } = BENCH[level - 1]!; this.benched.set(id, BENCH_REST); if (secs) this.hot.set(id, { left: secs, level }); this.tell({ e: "bench", i, by: id }); return true; }
+  /** Whether blowing a horn would bring anything: not while the place is about to change, nor with as many waves about as there can be. */
+  get callable() { return !this.due && (!this.horde || this.horde.callable); }
+  /** Blows a horn: the next wave comes now, on top of whatever is still about. */
+  blow(i: number, id: number) { if (this.plots[i]?.kind !== "horn" || !this.works(i) || !this.callable || !this.horde?.call()) return false; this.tell({ e: "horn", i, by: id }); return true; }
   /** How many times harder somebody's rounds hit just now. */
   times(id: number) { const h = this.hot.get(id); return h ? BENCH[h.level - 1]!.times : 1; }
   /** The best radio that's up: 0 with none. */
@@ -157,7 +164,7 @@ export class Works {
     shellsOf(spot, level).forEach((p, k) => this.falling.push({ at: this.roof(p), t: FALL.first + k * FALL.gap, by })); this.tell({ e: "strike", at: spot, by: by.id }); return true;
   }
   /** One of them is dead. */
-  earn(kind: ZombieKind, hp: number, by: Actor, soft: boolean, self: boolean) { if (!self) this.money += payFor(kind, hp, soft, by === this.crew); }
+  earn(kind: ZombieKind, hp: number, by: Actor, soft: boolean, self: boolean, called = false) { if (!self) this.money += payFor(kind, hp, soft, by === this.crew, called); }
 
   /** One step, for whoever owns the run. @param hands everybody in it */
   step(dt: number, hands: readonly Hand[], roll: () => number = Math.random) {

@@ -9,7 +9,7 @@ import { MOUNTED, RIFLES } from "../src/game/config";
 import type { Rig } from "../src/game/rig";
 import { BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, WORKS, Works, payFor, shellsOf, type WorkEvent } from "../src/game/works";
 import { HOME, sitesOf } from "../src/game/bases";
-import { BREEDS, Horde, baseOf, type HordeHooks } from "../src/game/zombies";
+import { BREATH, BREEDS, Horde, STACK, baseOf, type HordeHooks } from "../src/game/zombies";
 import { TICKS, readUp, type Down } from "../src/net/protocol";
 import { loadMap } from "../src/world/build";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -24,7 +24,7 @@ const someone = (id: number, pos: THREE.Vector3) => ({ id, name: `p${id}`, team:
 
 /** A bare base with nothing coming, and somebody standing in it. */
 const open = (money = POT) => {
-  const me = someone(1, V(0, 0, 24)), told: WorkEvent[] = [], hooks: HordeHooks = { came() {}, heaped() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {}, paid: (z, kind, by, soft) => w.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1) };
+  const me = someone(1, V(0, 0, 24)), told: WorkEvent[] = [], hooks: HordeHooks = { came() {}, heaped() {}, boom() {}, mauled() {}, fell() {}, armed() {}, wave() {}, lull() {}, ward() {}, step() {}, paid: (z, kind, by, soft, called) => w.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1, called) };
   const h = new Horde(base, f.world.apart(), f.nav, () => [me], () => nobody, hooks, () => 0.5, false), w: Works = new Works(base, h.wards, h, (e) => told.push(e)); h.phase = { at: "rest", left: Infinity }; w.money = money;
   const plot = (id: string) => h.wards.list.findIndex((q) => q.plan.id === id), up = (id: string, level = 1): number => { const i = plot(id); if (id !== "flag" && level > 1) up("flag", Math.max(w.stage, NEEDS[level - 1]!)); const had = w.money; w.money = 1e6; while (w.levels[i]! < level) expect(w.build(i, w.levels[i]!, w.job(i)!.what, 1)).toBe(true); w.money = had; return i; };
   const play = (s: number) => { for (let t = 0; t < s; t += STEP) { h.update(STEP); w.step(STEP, [{ id: 1, pos: me.pos, up: true, actor: me }], () => 0.5); } };
@@ -55,6 +55,16 @@ describe("building", () => {
   test("two people asking at once pay once", () => { const { w, plot } = open(1000), i = plot("gate"); expect(w.build(i, 0, "build", 1)).toBe(true); expect(w.build(i, 0, "build", 2)).toBe(false); expect(w.money).toBe(1000 - WORKS.barricade.tiers[0]!.price); });
   test("a broken one is mended before it's made any better, for less than it cost", () => { const { h, w, up } = open(1000), i = up("sentry-yard"); h.wards.hurt(i, 1e5); const j = w.job(i)!; expect(j.what).toBe("repair"); expect(j.price).toBeLessThan(WORKS.sentry.tiers[0]!.price); expect(w.build(i, 1, "repair", 1)).toBe(true); expect(h.wards.standing(i)).toBe(true); expect(w.levels[i]).toBe(1); });
   test("a barricade is solid once it's up and never before, and machines are in nobody's way", () => { const { h, up, plot } = open(), walled = () => h.wards.toll(0, 1.2); expect(walled()).toBe(1); up("gate"); expect(walled()).toBeGreaterThan(1); const n = f.world.blocks.length; up("radio"); expect(f.world.blocks.length).toBe(n); expect(h.wards.list[plot("radio")]!.slight).toBe(true); });
+  test("the horn brings the next wave at once, on top of the one that's on, and what it brings pays more", () => {
+    const { h, w, up, play } = open(), i = up("horn"), pot = () => w.money; h.phase = { at: "rest", left: 40 }; expect(w.blow(i, 1)).toBe(true); expect(h.phase.at).toBe("wave" as never); expect(h.wave).toBe(1); const first = h.tally.of; expect(first).toBeGreaterThan(0);
+    expect(w.blow(i, 1)).toBe(false); play(BREATH + 0.1); expect(w.blow(i, 1)).toBe(true); expect(h.wave).toBe(2); expect(h.tally.of).toBeGreaterThan(first); play(3);
+    const z = h.bots.find((b) => b.alive && h.kindOf(b) === "walker")!; expect(h.summoned(z)).toBe(true); const had = pot(); z.hurt({ zone: "torso", point: z.pos.clone(), dir: V(0, 0, -1), damage: 1e5, from: someone(1, V(0, 0, 24)) as never, weapon: "Scout", distance: 5, tags: noTags() }); play(0.1); expect(pot() - had).toBe(payFor("walker", BREEDS.walker.hp, false, false, true)); expect(payFor("walker", 100, false, false, true)).toBeGreaterThan(payFor("walker", 100, false, false));
+    for (let n = 0; n < STACK + 3; n++) { play(BREATH + 0.1); w.blow(i, 1); } expect(h.waves).toBe(STACK); expect(w.blow(i, 1)).toBe(false); expect(h.wave).toBe(STACK);
+  });
+  test("a wave that comes by itself pays the usual, and one called on top of it doesn't change that", () => {
+    const { h, w, up, play } = open(), i = up("horn"); h.phase = { at: "rest", left: 0.01 }; play(0.1); const first = h.tally.of; w.blow(i, 1); expect(h.tally.of).toBeGreaterThan(first); for (let t = 0; t < 60 && h.bots.filter((b) => b.alive).length <= first; t++) play(1); const list = h.bots.filter((b) => b.alive); expect(list.filter((z) => !h.summoned(z)).length).toBe(first); expect(list.some((z) => h.summoned(z))).toBe(true);
+  });
+  test("the horn is quiet while the place is about to grow", () => { const { h, w, up } = open(); const i = up("horn"); h.phase = { at: "rest", left: 40 }; Object.defineProperty(w, "due", { get: () => "drawbridge" }); expect(w.blow(i, 1)).toBe(false); expect(h.phase.at).toBe("rest"); });
   test("the lull doesn't put up what nobody has paid for", () => { const { h } = open(); h.wards.mend(1); expect(h.wards.list.every((q) => q.plan.id === "flag" || q.hp === 0)).toBe(true); });
   test("every spot has floor under it, and can be reached from there", () => { const { w } = open(); w.plots.forEach((p, i) => { if (i < base.wards.length) return; const d = f.world.cast(p.at.clone().setY(p.at.y + 1), V(0, -1, 0), 3); expect(d && Math.abs(d.point.y - p.at.y), p.name).toBeLessThan(0.15); expect(w.near(p.at), p.name).toBe(i); }); });
 });

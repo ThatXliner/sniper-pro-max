@@ -8,6 +8,10 @@ import { HEIGHT, STAGE, isMachine, type Works } from "./works";
 
 const M = new THREE.Matrix4(), P = new THREE.Vector3(), C = new THREE.Color();
 
+/** The curve of a goat's horn, bell first, how thick it is on the way, and the horn itself, open at the bell. */
+const CURL = new THREE.CatmullRomCurve3([[0, 0.34, -0.95], [0, 0.1, -0.66], [0, -0.03, -0.3], [0, 0, 0.1], [0, 0.16, 0.42], [0, 0.4, 0.6]].map((p) => new THREE.Vector3(...p)));
+const along = (t: number): [THREE.Vector3, number] => [CURL.getPointAt(t), 0.19 * (1 - t) ** 0.85 + 0.028], tangent = (t: number) => CURL.getTangentAt(t);
+const ram = () => { const g = new THREE.TubeGeometry(CURL, 40, 1, 18), p = g.getAttribute("position"), c = new THREE.Vector3(), v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const ring = Math.floor(i / 19), t = ring / 40, [q, r] = along(t); c.copy(CURL.getPointAt(t)); v.fromBufferAttribute(p, i).sub(c).multiplyScalar(r * (1 + 0.05 * Math.sin(ring * 1.9))).add(q); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
 /** What each stands as at each step, in two parts: what's fixed to the floor, and what turns, about the height it turns at. */
 const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; head: THREE.BufferGeometry[] }> = {
   sentry: (s) => ({
@@ -28,6 +32,10 @@ const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; 
   flag: (s) => ({
     foot: [box(1.1, 0.24, 1.1, 0x8b8272, [0, 0.12, 0]), box(0.76, 0.22, 0.76, 0x9a917f, [0, 0.35, 0]), rod(0.06, 4.6 + s, WOOD, [0, 2.7 + s / 2, 0], undefined, 12, 0.045), rod(0.1, 0.12, BRASS, [0, 5.05 + s, 0], undefined, 12, 0.02), ...(s > 1 ? [0, 1, 2, 3].map((k) => rod(0.13, 0.5, BRASS, [Math.sin(k * 1.571 + 0.785) * 0.66, 0.25, Math.cos(k * 1.571 + 0.785) * 0.66])) : []), ...(s > 2 ? bags(1.05, 2, 10) : [])],
     head: Array.from({ length: 9 }, (_, i) => box(0.23, 1 + s * 0.22, 0.02, i % 4 === 3 ? BRASS : s > 2 ? 0x7d1f24 : s > 1 ? 0x2c4a78 : 0xa8873f, [0.16 + i * 0.22, Math.sin(i) * 0.03, Math.sin(i * 0.9) * 0.09], [0, Math.cos(i * 0.9) * -0.35, 0])),
+  }),
+  horn: () => ({
+    foot: [...[-0.42, 0.42].flatMap((x) => [bar(0.05, WOOD, [x - Math.sign(x) * 0.06, 1.32, 0], [x, 0, -0.34]), bar(0.05, WOOD, [x - Math.sign(x) * 0.06, 1.32, 0], [x, 0, 0.34]), rod(0.06, 0.1, BRASS, [x - Math.sign(x) * 0.06, 1.32, 0], [0, 0, Math.PI / 2], 12)]), bar(0.035, WOOD, [-0.4, 0.45, -0.22], [0.4, 0.45, -0.22]), bar(0.035, WOOD, [-0.4, 0.45, 0.22], [0.4, 0.45, 0.22])],
+    head: [rod(0.032, 0.8, WOOD, [0, 0, 0], [0, 0, Math.PI / 2]), bit(ram(), 0x6b4a33, [0, 0.1, 0]), ...[0.12, 0.42, 0.7].map((t) => { const [p, r] = along(t); return bit(new THREE.TorusGeometry(r + 0.008, 0.016, 8, 24).rotateX(Math.atan2(-tangent(t).y, tangent(t).z)), BRASS, [0, p.y + 0.1, p.z]); }), bit(new THREE.TorusGeometry(along(0)[1], 0.014, 8, 28).rotateX(Math.atan2(-tangent(0).y, tangent(0).z)), 0xe8dcc0, [0, along(0)[0].y + 0.1, along(0)[0].z])],
   }),
   radio: (s) => ({
     foot: [box(0.9, 0.08, 0.6, WOOD, [0, 0.72, 0]), ...[-0.38, 0.38].flatMap((x) => [-0.22, 0.22].map((z) => box(0.07, 0.7, 0.07, WOOD, [x, 0.35, z]))), box(0.56, 0.36, 0.34, OLIVE, [-0.1, 0.94, 0]), box(0.5, 0.28, 0.02, DARK, [-0.1, 0.95, 0.175]), ...[-0.26, -0.1, 0.06].map((x) => rod(0.035, 0.03, BRASS, [x, 0.88, 0.19], LIE)), box(0.2, 0.09, 0.02, 0xd8c06a, [-0.1, 1.02, 0.187]), rod(0.04, 0.2, DARK, [0.32, 0.8, 0.06], [0, 0.4, Math.PI / 2]), rod(0.045, 3.2, STEEL, [0.36, 1.6, -0.24]), ...[2.2, 2.6, 3].map((y, i) => bar(0.014, STEEL, [0.36 - 0.34 + i * 0.07, y, -0.24], [0.36 + 0.34 - i * 0.07, y, -0.24], 6)),
@@ -65,6 +73,8 @@ export const EYES = { over: 0.42, back: 0.85 }, EYE = 1.62;
 export const perched = (pitch: number) => { const c = Math.cos(pitch), s = Math.sin(pitch); return { up: EYES.over * c - EYES.back * s, back: EYES.over * s + EYES.back * c }; };
 /** Metres from which a spot with nothing on it shows what could be. */
 const HINT = 9;
+/** Seconds a horn is blown for. */
+const BLAST = 2.7;
 /** Seconds something takes to go up. */
 const RISE = 0.4;
 const ease = (k: number) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
@@ -82,12 +92,15 @@ export class Worksite {
     const flat = new THREE.RingGeometry(0.46, 0.56, 40).rotateX(-Math.PI / 2), none = new THREE.BufferGeometry();
     this.stands = works.plots.map((p, i) => {
       const root = new THREE.Group(), foot = new THREE.Mesh(none, metal), head = new THREE.Mesh(none, metal); root.position.copy(p.at); root.rotation.y = isMachine(p.kind) ? p.yaw : Math.atan2(-works.wards.list[i]!.block.uz, works.wards.list[i]!.block.ux); root.add(foot, head); root.visible = false; const seat = p.kind === "gun" || p.kind === "sentry" ? new THREE.Mesh(shape("stand", stand)!, metal) : null; if (seat) { seat.castShadow = true; seat.layers.enable(LAYER.dynShadow); root.add(seat); }
-      if (p.kind === "radio") { head.position.copy(DISH); head.rotation.x = 0.5; } else head.position.y = p.kind === "flag" ? 5 : HEIGHT[p.kind === "gun" ? "gun" : "sentry"]; head.rotation.order = "YXZ"; for (const m of [foot, head]) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } this.group.add(root); return { root, foot, head, seat, level: 0, up: false, grew: 1, yaw: 0, pitch: 0 };
+      if (p.kind === "radio") { head.position.copy(DISH); head.rotation.x = 0.5; } else head.position.y = p.kind === "flag" ? 5 : p.kind === "horn" ? 1.32 : HEIGHT[p.kind === "gun" ? "gun" : "sentry"]; head.rotation.order = "YXZ"; for (const m of [foot, head]) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } this.group.add(root); return { root, foot, head, seat, level: 0, up: false, grew: 1, yaw: 0, pitch: 0 };
     });
     this.rings = new THREE.InstancedMesh(flat, paint, works.plots.length); this.rings.frustumCulled = false; works.plots.forEach((p, i) => { this.rings.setMatrixAt(i, M.makeTranslation(p.at.x, p.at.y + 0.04, p.at.z)); this.rings.setColorAt(i, C.setHex(0xffffff)); });
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), hot); this.aim = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 32).rotateX(-Math.PI / 2), hot); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 160, 8, 1, true).translate(0, 80, 0), hot); this.ghost = new THREE.Mesh(none, ghost);
     for (const m of [this.ring, this.aim, this.beam, this.ghost]) { m.visible = false; m.frustumCulled = false; } this.group.add(this.rings, this.ring, this.aim, this.beam, this.ghost);
   }
+  /** when each horn was last blown */ private blown = new Map<number, number>();
+  /** Somebody blows one: it tips up and shakes. */
+  toot(i: number) { this.blown.set(i, this.t); }
   /** Where a machine's barrels point from, and the way they point just now. */
   muzzle(i: number, out: THREE.Vector3, dir: THREE.Vector3, long: number) { const s = this.stands[i]!, yaw = s.root.rotation.y + s.yaw; dir.set(-Math.sin(yaw) * Math.cos(s.pitch), Math.sin(s.pitch), -Math.cos(yaw) * Math.cos(s.pitch)); return out.copy(s.root.position).setY(s.root.position.y + s.head.position.y).addScaledVector(dir, long); }
   /** Shows where a strike would land, or is about to, `wide` metres across, or puts the mark away. */
@@ -103,7 +116,7 @@ export class Worksite {
       if (p.kind === "sentry" || p.kind === "gun") {
         const to = up ? look(i) : null; let yaw = s.yaw, pitch = up ? 0 : -0.7; if (to instanceof THREE.Vector3) { P.copy(to).sub(s.root.position); P.y -= s.head.position.y; yaw = Math.atan2(-P.x, -P.z) - s.root.rotation.y; pitch = Math.atan2(P.y, Math.hypot(P.x, P.z)); } else if (to) { yaw = to.yaw - s.root.rotation.y; pitch = to.pitch; } else if (up && p.kind === "sentry") yaw = Math.sin(this.t * 0.5 + i) * 0.7;
         const k = to && p.kind === "gun" ? 1 : 1 - Math.exp(-(to ? 16 : 2.5) * dt); s.yaw += Math.atan2(Math.sin(yaw - s.yaw), Math.cos(yaw - s.yaw)) * k; s.pitch += (pitch - s.pitch) * k; s.head.rotation.set(s.pitch, s.yaw, 0); if (s.seat) { const e = perched(s.pitch); s.seat.rotation.y = s.yaw; s.seat.position.set(Math.sin(s.yaw) * (e.back - EYES.back) * 0.6, s.head.position.y + e.up - EYE - 0.05, Math.cos(s.yaw) * (e.back - EYES.back) * 0.6); s.seat.visible = up; }
-      } else if (p.kind === "radio" && up) s.head.rotation.y = this.t * 0.25; else if (p.kind === "flag") { s.head.position.y = 4.2 + level; s.head.rotation.y = 0.5 + Math.sin(this.t * 0.9) * 0.2; }
+      } else if (p.kind === "horn") { const k = Math.max(0, 1 - (this.t - (this.blown.get(i) ?? -9)) / BLAST); s.head.rotation.x = 0.4 * Math.sin(Math.min(1, k * 1.6) * Math.PI * 0.5) + (k > 0 ? Math.sin(this.t * 60) * 0.012 : 0); } else if (p.kind === "radio" && up) s.head.rotation.y = this.t * 0.25; else if (p.kind === "flag") { s.head.position.y = 4.2 + level; s.head.rotation.y = 0.5 + Math.sin(this.t * 0.9) * 0.2; }
       const d = p.at.distanceTo(from), show = level === 0; if (show && d < nd) { nd = d; near = i; }
       const e = this.rings.instanceMatrix.array as Float32Array, size = show ? 1 : 0; if (e[i * 16] !== size) { e[i * 16] = e[i * 16 + 10] = size; this.rings.instanceMatrix.needsUpdate = true; }
       this.rings.setColorAt(i, show && works.money >= (works.job(i)?.price ?? 1e9) ? C.setRGB(2.2, 1.5, 0.45) : C.setRGB(0.5, 0.48, 0.44));

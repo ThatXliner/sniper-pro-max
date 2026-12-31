@@ -146,6 +146,7 @@ The melee weapons are trimmed, filtered and level-matched from these, all at the
 - [Metal thud](https://freesound.org/s/445775/) by DDT197, CC0: a round into a full one
 - [Metallic Groan](https://freesound.org/s/496836/) by hinchinbrook and [Long Metal creaking](https://freesound.org/s/878048/) by AyaDrevis, both CC0: a container groaning as it sways under a crane
 - [zombie sounds](https://freesound.org/s/245466/) and [zombie roar](https://freesound.org/s/245223/) by Thanra, and [Zombie Vocals - Grunts](https://freesound.org/s/181068/) by lolamadeus, all CC0, at the speed they were recorded: the dead moaning, a titan's roar, and the grunt as one swings at you
+- [shofar blast medium length two tone](https://freesound.org/s/479310/) by Sonicsheep, CC0: the goat horn that calls the next wave of zombies
 - [metal crank groan](https://freesound.org/s/453333/) by kyles, [Running Gear](https://freesound.org/s/315753/) by Vurca, [Metallic Groan](https://freesound.org/s/496836/) by hinchinbrook, [Plastic Grind Mechanism 1_5](https://freesound.org/s/477630/) by Joao_Janz, [Elevator Stalling 2](https://freesound.org/s/439435/) by maxmaxmaxmaxmaxmaxmax and [Thuds](https://freesound.org/s/434876/) by Nic3_one, all CC0, at the speed they were recorded: a dead escalator grinding round one more step
 - [hollow plastic box, dropped](https://freesound.org/s/697092/) and [another](https://freesound.org/s/697091/) by Lemato, both CC0: a shop dummy hitting the floor
 

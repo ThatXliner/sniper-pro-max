@@ -117,7 +117,7 @@ export class Room {
     this.squad.rule(this.rules); this.horde = this.works = this.grows = null; this.downs.clear(); this.left.clear(); const base = this.rules.game === "zombies" ? baseOf(def.id) : undefined; if (!base) return;
     this.horde = new Horde(base, collision, nav, () => this.people.filter((p) => p.alive), () => new Bones(soldier), {
       boom: (at, _breed, by) => this.tell({ t: "boom", id: by.id, p: flat(at) }), armed: (z) => this.tell({ t: "armed", id: z.id }), wave: (n) => this.tell({ t: "wave", n }), lull: (rest) => this.tell({ t: "lull", rest }), ward() {}, step() {}, came() {}, heaped: (w, at) => this.tell({ t: "heap", w, p: flat(at) }),
-      fell: (z, at, dir, by, weapon) => this.kill(by instanceof Guest ? by : z, z, weapon, false, at, dir), paid: (z, kind, by, soft) => this.works?.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1),
+      fell: (z, at, dir, by, weapon) => this.kill(by instanceof Guest ? by : z, z, weapon, false, at, dir), paid: (z, kind, by, soft, called) => this.works?.earn(kind, BREEDS[kind].hp, by, soft, by.team === 1, called),
       mauled: (z, who, h, dead) => { const g = who as Guest; g.hitAt = this.now; this.downs.jolt(g.id); g.send({ t: "hurt", from: z.id, hp: Math.max(0, r2(g.hp)), damage: r2(h.damage), gun: h.weapon, head: false }); if (dead) this.kill(z, g, h.weapon, false, h.point, h.dir); else this.struck(g, h.point, h.dir, false, g); },
     }, Math.random, false);
     this.works = new Works(base, this.horde.wards, this.horde, (e) => this.tell(e.e === "strike" || e.e === "shell" ? { t: e.e, p: flat(e.at), by: e.by } : { t: "work", ...e }), skyward(collision));
@@ -409,7 +409,7 @@ export class Room {
   private work(g: Guest, m: Extract<Up, { t: "build" | "sit" | "bench" | "call" }>) {
     const w = this.works; if (!w || this.rest || !g.alive || g.down) return; if (m.t === "call") { w.call(vec(m.p), g); return; }
     if (m.t === "sit" && !m.on) { w.leave(g.id); return; } if (!w.reaches(m.i, g.pos)) return;
-    if (m.t === "build") w.build(m.i, m.level, m.what as Job["what"], g.id); else if (m.t === "sit") w.sit(m.i, g.id); else w.bench(m.i, g.id);
+    if (m.t === "build") w.build(m.i, m.level, m.what as Job["what"], g.id); else if (m.t === "sit") w.sit(m.i, g.id); else if (w.plots[m.i]!.kind === "horn") w.blow(m.i, g.id); else w.bench(m.i, g.id);
   }
   /** The most a hit of theirs can take in a run: a mounted gun's needs them on it, and hot rounds count for more. */
   private armed(g: Guest, gun: string, zone: Zone, metres: number) { const w = this.works, i = w ? w.seatOf(g.id) : -1; if (gun === MOUNTED.name) return i < 0 ? 0 : MOUNTED.damage[zone] * (w!.mount(i)?.damage ?? 0); return most(gun, zone, metres) * (w?.times(g.id) ?? 1); }
