@@ -135,9 +135,9 @@ const STRAYS = 12, PATIENCE = 110, FRENZY = 25;
 const SETTLE = 15;
 export interface Wave { n: number; /** 0 in the first wave to 1 once they're as fast as they get */ pace: number; /** how many come out of the ground together, and seconds from one lot to the next */ surge: number; gap: number; /** seconds of quiet once it's dealt with, and seconds after which the next comes whether or not it is */ rest: number; cap: number; pack: Record<ZombieKind, number> }
 /** How many of each come in a first wave, in one from `quick`, and in one from `plateau`, for somebody alone: a crowd by then, with enough in it that goes off for one good round to count for a lot. */
-export const SWELL: Record<"walker" | "runner" | "bomber" | "surge" | "gap" | "cap", [number, number, number]> = { walker: [6, 62, 416], runner: [1, 17, 80], bomber: [0, 15, 60], surge: [6, 33, 104], gap: [14, 11, 10], cap: [150, 240, 480] };
+export const SWELL: Record<"walker" | "runner" | "bomber" | "surge" | "gap" | "cap", [number, number, number]> = { walker: [6, 104, 520], runner: [1, 28, 100], bomber: [0, 15, 60], surge: [6, 55, 130], gap: [14, 11, 10], cap: [150, 240, 480] };
 /** How far they go against each place on the way: how near they get to what they are in a wave from `quick`, and from there on to one from `plateau`. As far as a perfect shot who has built nothing else there still holds. */
-export const HOLDS: [pace: number, late: number][] = [[0.9, 0], [0.65, 0], [0.9, 0], [1, 0.2], [1, 0.6], [1, 1]];
+export const HOLDS: [pace: number, late: number][] = [[0.7, 0], [0.45, 0], [1, 0], [1, 0.2], [1, 0.6], [1, 1]];
 /** The most giants standing at once before there's a castle to hold them off from. */
 const FEW = 2;
 /** What wave `n` is for a crew of this many, counting from 1. Past the plateau every wave is the same one. Everybody past the first brings more of them, and brings them closer together. */
