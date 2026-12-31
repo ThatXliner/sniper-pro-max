@@ -18,9 +18,11 @@ type Stream = { el: HTMLAudioElement; gain: GainNode; name: string };
 const CREDITS = credits as Record<string, { title: string; author: string; composer?: string }>;
 /** A place's pool as the deck plays it: a shuffle that passes over a track once it won't load (offline, and never kept). */
 function dealer(pool: Pool): Dealer {
-  const deal = new Shuffle(pool.length), dead = new Set<string>();
+  const id = pool.map((t) => t.name).join();
+  // The track names and their order identify the bag, since it saves track indices.
+  const deal = new Shuffle(pool.length, Math.random, `sniper-pro-max-music-shuffle:${id}`), dead = new Set<string>();
   return {
-    id: pool.map((t) => t.name).join(), size: () => pool.length, miss: (t) => void dead.add(t.key),
+    id, size: () => pool.length, miss: (t) => void dead.add(t.key),
     next: () => { if (dead.size >= pool.length) return null; let t: Track; do t = pool[deal.next()]!; while (dead.has(t.name)); const c = CREDITS[t.name]; return { key: t.name, title: c?.title ?? t.name, by: c?.composer ?? c?.author, played: c?.composer && c.author, open: () => file(t.url) }; },
   };
 }

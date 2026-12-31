@@ -40,14 +40,32 @@ export const POOLS: Record<MusicId, Pool> = {
 /** Deals a pool's tracks out in a shuffled run, then shuffles again, so each is heard before any comes round twice, and never the same one twice in a row. */
 export class Shuffle {
   private left: number[] = []; private last = -1;
-  constructor(private size: number, private random: () => number = Math.random) {}
+  constructor(private size: number, private random: () => number = Math.random, private storageKey?: string) {}
+
+  private restore(key: string) {
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+      if (!Array.isArray(saved) || !saved.length || new Set(saved).size !== saved.length) return;
+      if (!saved.every((i) => Number.isInteger(i) && i >= 0 && i < this.size)) return;
+      [this.last, ...this.left] = saved;
+    } catch { /* Play from memory if storage is blocked or unreadable. */ }
+  }
+
   next(): number {
+    const key = this.storageKey;
+    // Read on each draw so another window can carry on from the latest pick too.
+    if (key) this.restore(key);
     if (!this.left.length) {
       this.left = Array.from({ length: this.size }, (_, i) => i);
       for (let i = this.left.length - 1; i > 0; i--) { const j = Math.floor(this.random() * (i + 1)); [this.left[i], this.left[j]] = [this.left[j]!, this.left[i]!]; }
       // the new run starts where the last one ended, so it's dealt from the other end
       if (this.size > 1 && this.left[this.left.length - 1] === this.last) [this.left[0], this.left[this.left.length - 1]] = [this.left[this.left.length - 1]!, this.left[0]!];
     }
-    return (this.last = this.left.pop()!);
+    this.last = this.left.pop()!;
+    if (key) {
+      try { localStorage.setItem(key, JSON.stringify([this.last, ...this.left])); }
+      catch { this.storageKey = undefined; } // Keep dealing from memory if the saved bag can't be updated.
+    }
+    return this.last;
   }
 }
