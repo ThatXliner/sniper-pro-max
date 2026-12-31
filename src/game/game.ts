@@ -56,11 +56,11 @@ import { BREEDS, ZOMBIES, DIRECTOR, Defenses, Horde, REVIVE, baseOf, chargeOf, g
 import { Undead, lookOf } from "./undead";
 import { Colossi, wreck, wrecked } from "./colossi";
 import { Crowd } from "./crowd";
-import { cling, fist, standOf, unpack } from "./giants";
+import { BLADES, cling, fist, placeOf, standOf, unpack } from "./giants";
 import { Builder } from "./builder";
 import type { Mark, MarkKind } from "./controller";
 import { photograph, type Overhead } from "../engine/overhead";
-import { ROPES, Ropes, type Look, type Run, type Sight } from "./ropes";
+import { ROPES, Ropes, type Look, type Neck, type Run, type Sight } from "./ropes";
 import { Closeup, vantage, type Subject } from "./closeup";
 import { MINE, Runs, type Saved } from "./runs";
 import { Growth, type Next } from "./growth";
@@ -172,7 +172,7 @@ export class Game {
   /** Gives one of them its kind's colours. */
   private attire(b: Bot, kind: ZombieKind) { if (this.looks.get(b.rig) === kind) return; this.looks.set(b.rig, kind); const big = !!BREEDS[kind].giant, glow = BREEDS[kind].glow, { cloth, build } = lookOf(kind, this.zrigs.indexOf(b.rig)); this.crowd?.dress(b.rig, big ? null : { cloth, glow, build }); if (big) { dressActor(b.rig.root, cloth, glow, "actor", undefined, build); wreck(b); } else strip(b.rig.root); wrecked(b, big); }
   /** Puts away what a run of zombies stood up: its defences come out of the map. */
-  private endRun() { this.asking = false; this.usher = USHER; this.alarm = new Alarm(); this.hud.threats([], 0, 0, this.player?.pos); this.unchart(); this.vm.guiding = false; this.bowed = 0; this.hud.root.classList.remove("guiding"); this.shutCounter(false); this.kit = null; this.shopped = false; this.gaze = null; this.hud.gaze(null); this.blew = false; this.felled.clear(); this.ropes = this.course = null; this.dusk?.remove(); this.dusk = null; if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.colossi) { this.scene.remove(this.colossi.group); unload(this.colossi.group); this.colossi = null; } if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
+  private endRun() { this.asking = false; this.usher = USHER; this.alarm = new Alarm(); this.hud.threats([], 0, 0, this.player?.pos); this.unchart(); this.vm.guiding = false; this.bowed = 0; this.hud.root.classList.remove("guiding"); this.shutCounter(false); this.kit = null; this.shopped = false; this.gaze = null; this.hud.gaze(null); this.blew = this.cutDown = false; this.felled.clear(); this.ropes = this.course = null; this.dusk?.remove(); this.dusk = null; if (this.builder) { this.scene.remove(this.builder.site.group); this.builder.close(); this.builder = null; } this.horde?.close(); this.wards?.clear(); this.horde = this.wards = null; if (this.colossi) { this.scene.remove(this.colossi.group); unload(this.colossi.group); this.colossi = null; } if (this.undead) { this.scene.remove(this.undead.group); unload(this.undead.group); this.undead = null; } this.down = this.bled = this.lifting = false; this.fallen = this.rise = 0; this.hud.zombies(null); }
   /** the place a run goes to next, while it's being built, and what holds a wave back for it */ private growth: Growth; private quiet = new Lull(); /** what the way from one to the other is hidden behind, and seconds of it left before it's done */ private dusk: HTMLElement | null = null; private falling = 0;
   /** Has the next place built while there's time, and moves there once it's paid for and nobody is about. The server says when in a live run. */
   private grows(dt: number) {
@@ -228,16 +228,22 @@ export class Game {
   /** Whether the run you're in is teaching you, and a way to have it stop for good. */
   get teaching() { return !!this.ropes; }
   skipTeaching() { this.gaze = null; this.hud.gaze(null); this.ropes = this.course = null; this.settings.ropes = ROPES.map((q) => q.id); saveSettings(this.settings); }
-  /** you've called a wave with the horn this run, and the kinds you've killed one of */ private blew = false; private felled = new Set<ZombieKind>();
+  /** you've called a wave with the horn this run, and the kinds you've killed one of */ private blew = false; private felled = new Set<ZombieKind>(); /** one of them was a giant, with a blade */ private cutDown = false;
   /** seconds a close-up has waited for you to be done aiming */ private patient = 0;
   private taught(dt: number) {
     const h = this.horde, b = this.builder; if (!this.ropes || !h || !b) return; const about = new Set<Sight>(), up = this.standingUp();
-    for (const z of h.bots) if (!z.alive && z.wound?.by === this.self) this.felled.add(h.kindOf(z)); for (const z of up) { about.add(h.kindOf(z)); if (h.climbing(z)) about.add("climber"); }
+    for (const z of h.bots) if (!z.alive && z.wound?.by === this.self) { this.felled.add(h.kindOf(z)); if (breedOf(z)?.giant && BLADES.has(z.wound.weapon)) this.cutDown = true; } for (const z of up) { about.add(h.kindOf(z)); if (h.climbing(z)) about.add("climber"); }
     // stopping the world in the middle of a shot would spoil it, but nobody aims for ever
     const busy = this.seated || this.gripped || this.down || this.drop > 0 || this.fly.busy || this.gadgets.going || this.player.airborne; this.patient = this.ads > 0.1 ? this.patient + dt : 0;
     const where = (k: ZombieKind) => { let best: Bot | null = null; for (const z of up) if (h.kindOf(z) === k && (!best || z.pos.distanceTo(this.player.pos) < best.pos.distanceTo(this.player.pos))) best = z; return best && best.pos.clone(); };
-    this.course = { works: b.works, wave: h.wave, quiet: h.phase.at === "rest", kills: this.self.kills, seated: this.seated, hooks: this.gadgets.kind === "grapple", about, felled: this.felled, blown: this.blew, gun: this.outfit.guns[0].gun.name, hp: this.self.hp, mending: this.self.hp < 100 && b.works.mending(this.player.pos) > 0, shopped: this.shopped, kept: this.file >= 0, free: !busy && (this.ads <= 0.1 || this.patient > PATIENT), where };
+    this.course = { works: b.works, wave: h.wave, quiet: h.phase.at === "rest", kills: this.self.kills, seated: this.seated, hooks: this.gadgets.kind === "grapple", about, felled: this.felled, neck: this.neckNear(up), cut: this.cutDown, blown: this.blew, gun: this.outfit.guns[0].gun.name, hp: this.self.hp, mending: this.self.hp < 100 && b.works.mending(this.player.pos) > 0, shopped: this.shopped, kept: this.file >= 0, free: !busy && (this.ads <= 0.1 || this.patient > PATIENT), where };
     this.ropes.tick(dt, this.course); const look = this.ropes.now?.look; if (look && !this.gaze && !this.counter) this.behold(look);
+  }
+  /** The nearest giant's neck, and what's next on the way to it. */
+  private neckNear(up: readonly Bot[]): Neck | null {
+    const p = this.player, eye = p.eyePos(), big = up.filter((z) => breedOf(z)?.giant).sort((a, b) => a.pos.distanceToSquared(p.pos) - b.pos.distanceToSquared(p.pos))[0]; if (!big) return null; const breed = breedOf(big)!, at = placeOf(big, breed, breed.spots!.findIndex((s) => s.part === "nape"), new THREE.Vector3());
+    const far = at.distanceTo(eye), behind = (at.x - eye.x) * -Math.sin(big.yaw) + (at.z - eye.z) * -Math.cos(big.yaw) > 0, roped = p.move.at === "hook" && this.gadgets.held?.on === big.id;
+    return { at, step: behind ? (roped || far < 2.5 ? "cut" : "behind") : roped ? "roped" : far > 30 ? "far" : "front", grabs: !!breed.giant!.grab };
   }
   /** Every zombie that's all the way out of the ground. */
   private standingUp() { const h = this.horde!; return h.bots.filter((z) => z.alive && h.risen(z)); }
@@ -247,6 +253,7 @@ export class Game {
   private subjects(look: Look): { s: Subject; z?: Bot }[] {
     const b = baseOf(this.world!.def.id)!, v = (a: readonly number[]) => new THREE.Vector3(...(a as [number, number, number])), mid = b.gates.reduce((m, g) => m.add(v(g)), new THREE.Vector3()).divideScalar(b.gates.length), core = v(b.core), out = Math.atan2(-(mid.x - core.x), -(mid.z - core.z));
     if (look === "camp") return [{ s: { at: core.setY(core.y + 5), tall: 34, yaw: out, down: 0.5 } }]; if (look === "gates") return [{ s: /* from behind them, so you see the way they walk too */ { at: mid.lerp(core, 0.12).setY(mid.y + 3), tall: 34, yaw: out, down: 0.42 } }];
+    if (look === "neck") return this.standingUp().filter((z) => breedOf(z)?.giant).sort((a, c) => a.pos.distanceTo(this.player.pos) - c.pos.distanceTo(this.player.pos)).map((z) => ({ z, s: { at: z.rig.j.neck.clone(), tall: 1.3 * breedOf(z)!.scale, yaw: z.yaw + Math.PI, down: 0.12 } }));
     const h = this.horde!; return this.standingUp().filter((z) => (look === "climber" ? h.climbing(z) : h.kindOf(z) === look && !h.climbs.busy(z))).sort((a, c) => a.pos.distanceTo(this.player.pos) - c.pos.distanceTo(this.player.pos)).slice(0, 6).map((z) => {
       const breed = BREEDS[h.kindOf(z)], k = breed.scale, big = !!breed.giant; return { z, s: { at: big ? z.rig.j.pelvis.clone().setY(z.rig.j.pelvis.y + 0.15 * k) : look === "climber" ? z.rig.j.chest.clone() : z.rig.j.chest.clone().setY(z.rig.j.chest.y + 0.08), tall: big ? 2.3 * k : look === "climber" ? 4 : 1.35 * k, yaw: look === "climber" ? z.yaw + 2 : z.yaw, down: big ? -0.12 : look === "climber" ? 0.15 : 0.04 } };
     });
@@ -256,7 +263,8 @@ export class Game {
     const hit = this.world!.collision, up = this.standingUp();
     for (const { s, z } of this.subjects(look)) {
       const shot = vantage(s, (from, to) => hit.clear(from, to) && /* a pile is what there is to see, so nobody in one is in the way */ (look === "climber" || !z || !up.some((o) => o !== z && segSeg(from, to, o.rig.j.pelvis, o.rig.j.head)[0] < 0.55 * BREEDS[this.horde!.kindOf(o)].scale))); if (!shot) continue;
-      this.gaze = { shot: new Closeup(this.cam, shot, STILL_PLEASE.matches), pins: z && look !== "climber" ? this.pinsOn(z, shot.eye) : [] }; this.audio.play("zoom", { bus: "ui", gain: 0.6, rate: 0.7 }); return;
+      const pins = z && look !== "climber" ? this.pinsOn(z, shot.eye) : []; if (look === "neck" && !pins.length) continue;
+      this.gaze = { shot: new Closeup(this.cam, shot, STILL_PLEASE.matches), pins }; this.audio.play("zoom", { bus: "ui", gain: 0.6, rate: 0.7 }); return;
     }
     this.ropes!.later();
   }

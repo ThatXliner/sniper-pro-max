@@ -4,11 +4,13 @@ import { ARMORY_AFTER, type WorkKind, type Works } from "./works";
 import type { ZombieKind } from "./zombies";
 
 /** How a run stands, as far as a lesson needs to know. */
-export interface Run { works: Works; /** the wave that's on or was last, and whether it's quiet */ wave: number; quiet: boolean; kills: number; /** you're at a gun */ seated: boolean; /** you carry a grapple */ hooks: boolean; /** what's out of the ground and on its way */ about: ReadonlySet<Sight>; /** the kinds you've killed one of */ felled: ReadonlySet<ZombieKind>; /** you've used the horn */ blown: boolean; /** the run is kept, for you to carry on with */ kept: boolean; /** there's nothing in your hands a close-up would spoil */ free: boolean; /** the gun you came with */ gun: string; hp: number; /** your health is coming back */ mending: boolean; /** you've had a look round the armory */ shopped: boolean; /** where the nearest of a kind is */ where(kind: ZombieKind): THREE.Vector3 | null }
+export interface Run { works: Works; /** the wave that's on or was last, and whether it's quiet */ wave: number; quiet: boolean; kills: number; /** you're at a gun */ seated: boolean; /** you carry a grapple */ hooks: boolean; /** what's out of the ground and on its way */ about: ReadonlySet<Sight>; /** the kinds you've killed one of */ felled: ReadonlySet<ZombieKind>; /** where the nearest giant's neck is, and how far you've got with getting there */ neck: Neck | null; /** you've killed a giant with a blade */ cut: boolean; /** you've used the horn */ blown: boolean; /** the run is kept, for you to carry on with */ kept: boolean; /** there's nothing in your hands a close-up would spoil */ free: boolean; /** the gun you came with */ gun: string; hp: number; /** your health is coming back */ mending: boolean; /** you've had a look round the armory */ shopped: boolean; /** where the nearest of a kind is */ where(kind: ZombieKind): THREE.Vector3 | null }
+/** The way onto a giant's back: too far off to hook it, in front of it, on a rope to its front, past it, and close enough to cut. */
+export interface Neck { at: THREE.Vector3; step: "far" | "front" | "roped" | "behind" | "cut"; /** it catches people */ grabs: boolean }
 /** Something out there worth a word: a kind, or one of any kind on its way up a wall. */
 export type Sight = ZombieKind | "climber";
 /** What a close-up can be of. */
-export type Look = Sight | "camp" | "gates";
+export type Look = Sight | "camp" | "gates" | "neck";
 /** One thing a run of zombies teaches, the first time there's a use for it. */
 export interface Rope {
   id: string; name: string; say(k: (a: Action) => string, r: Run): string;
@@ -30,6 +32,18 @@ const flag = (w: Works) => { const i = w.plots.findIndex((p, n) => p.kind === "f
 const ruin = (w: Works) => Math.max(free(w, "farm"), free(w, "tower"));
 const at = (w: Works, i: number) => (i < 0 ? null : w.plots[i]!.at);
 
+/** Whether there's a giant to climb, for somebody who can and has met one already. */
+const climbable = (r: Run) => r.hooks && !!r.neck && (r.wave > 9 || r.about.has("behemoth") || r.felled.has("titan"));
+const ONTO: Record<Neck["step"], (k: (a: Action) => string) => string> = {
+  far: () => "It's too far off for your grapple. Let it come closer, or go out and meet it.",
+  front: (k) => `Aim at its head and press ${k("tool")}. The rope pulls you up to it.`,
+  roped: (k) => `Look up over its shoulder and press ${k("jump")} to fly past its head.`,
+  behind: (k) => `You're behind it. Turn round, aim at the glow on its neck and press ${k("tool")}.`,
+  cut: (k) => `Look at the glow and press ${k("melee")} to cut it.`,
+};
+/** What its hands do to somebody on the way up. */
+const hands = (k: (a: Action) => string, n: Neck | null) => (n?.grabs ? `Stay out of its hands! Get caught and it eats you, unless you cut yourself free with ${k("melee")}.` : "Stay clear of its hands. They hit hard.");
+
 /** Meeting each of them for the first time. */
 const sights = (rows: readonly [Sight, string, string, () => string][]): Rope[] => rows.map(([look, name, lore, say]) => ({ id: `see-${look}`, look, name, lore, say, ready: (r) => r.about.has(look) }));
 
@@ -45,10 +59,12 @@ export const ROPES: readonly Rope[] = [
     ["climber", "They climb", "Put up a wall and they'll use each other for a ladder.", () => "Shoot one on its way up and it falls. Kill the ones at the bottom and the whole pile comes down."],
     ["walker", "Walker", "Slow, and in no hurry. It never tires and it never turns back.", () => "Aim for the head. It drops them fastest and pays the most."],
   ]),
+  { id: "see-neck", look: "neck", name: "Its neck", ready: climbable, lore: "It can knock down a wall, and it can't reach its own back.", say: (k, r) => `One cut here kills it. Grapple onto its head with ${k("tool")}, fly over it, hook the neck from behind and cut with ${k("melee")}. ${hands(k, r.neck)}` },
   { id: "titan", meets: "titan", name: "Bring down the titan", ready: (r) => r.about.has("titan"), done: (r) => r.felled.has("titan"), say: () => "Shots bounce off its hide. Hit the parts that glow: its chest, its shoulders and the back of its neck." },
-  { id: "behemoth", meets: "behemoth", name: "Bring down the behemoth", ready: (r) => r.about.has("behemoth"), done: (r) => r.felled.has("behemoth"), say: (k, r) => `Shoot its glowing knees and it falls on the crowd.${r.hooks ? ` Or grapple up with ${k("tool")} and cut the back of its neck with ${k("melee")}.` : ""} When a hand comes for you, move.` },
+  { id: "behemoth", meets: "behemoth", name: "Bring down the behemoth", ready: (r) => r.about.has("behemoth"), done: (r) => r.felled.has("behemoth"), say: () => "Shoot its glowing knees and it falls on the crowd. When a hand comes for you, move." },
   { id: "bomber", meets: "bomber", name: "Stop a bomber", ready: (r) => r.about.has("bomber"), done: (r) => r.felled.has("bomber"), spot: (r) => r.where("bomber"), say: () => "Shoot its red charge to blow up whatever is beside it. Its head pays more." },
   { id: "heal", urgent: true, name: "You don't heal by yourself", ready: (r) => r.hp < (r.quiet ? 70 : 30) && !!mend(r.works), done: (r) => r.mending, spot: (r) => mend(r.works), say: (_k, r) => (up(r.works, "medbay") >= 0 ? "Stand by the med bay until you're patched up." : "Stand by the campfire and it comes back, very slowly. A med bay heals you much faster.") },
+  { id: "neck", urgent: true, name: "Cut its neck", ready: climbable, done: (r) => r.cut, spot: (r) => (r.neck && r.neck.step !== "cut" ? r.neck.at.clone().setY(r.neck.at.y - 1.9) : null), say: (k, r) => { const step = r.neck?.step ?? "far"; return `${ONTO[step](k)}${step === "cut" ? "" : ` ${hands(k, r.neck)}`}`; } },
   { id: "set", name: "You're stuck with this set", ready: (r) => r.works.cleared < ARMORY_AFTER, reads: 9, say: (_k, r) => `The ${r.gun} and everything else you brought is all you get for now. Clear wave ${ARMORY_AFTER} and you can build an armory, which is the only place to change it.` },
   { id: "board", name: "Board up a gap", ready: (r) => free(r.works, "barricade") >= 0, done: (r) => has(r.works, "barricade"), spot: (r) => at(r.works, free(r.works, "barricade")), say: (k) => `They walk in through the gaps in the fence. Go to one and hold ${k("melee")} to board it up.` },
   { id: "shoot", name: "Shoot for money", ready: (r) => r.about.size > 0, done: (r) => r.kills >= 3, say: () => "Every kill pays, and a headshot pays more. The bar at the top fills up as the wave dies. Once it's full you get some quiet to build in." },

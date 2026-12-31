@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import * as THREE from "three";
-import { ROPES, Ropes, type Run, type Sight } from "../src/game/ropes";
+import { ROPES, Ropes, type Neck, type Run, type Sight } from "../src/game/ropes";
 import { baseOf } from "../src/game/bases";
 import { Works } from "../src/game/works";
 import { Defenses, type ZombieKind } from "../src/game/zombies";
@@ -10,7 +10,7 @@ const STEP = 1 / 20;
 const LOOKS = ROPES.filter((q) => q.look).map((q) => q.id);
 const camp = (had: string[] = [], known = [...LOOKS, "set", ...had]) => {
   const base = baseOf("drawbridge-camp")!, works = new Works(base, new Defenses(base.wards)), knows = new Set(known), learnt: string[] = [], said: string[] = [];
-  const run = { works, wave: 0, quiet: true, kills: 0, seated: false, hooks: true, about: new Set<Sight>(), felled: new Set<ZombieKind>(), blown: false, gun: "Scout", hp: 100, mending: false, shopped: false, kept: true, free: true, where: () => null }, ropes = new Ropes(knows, (id) => { knows.add(id); learnt.push(id); });
+  const run = { works, wave: 0, quiet: true, kills: 0, seated: false, hooks: true, about: new Set<Sight>(), felled: new Set<ZombieKind>(), neck: null as Neck | null, cut: false, blown: false, gun: "Scout", hp: 100, mending: false, shopped: false, kept: true, free: true, where: () => null }, ropes = new Ropes(knows, (id) => { knows.add(id); learnt.push(id); });
   const play = (s: number) => { for (let t = 0; t < s; t += STEP) { ropes.tick(STEP, run); const id = ropes.now?.id; if (id && said.at(-1) !== id) said.push(id); } };
   const build = (kind: string) => { const i = works.plots.findIndex((p) => p.kind === kind); works.money = 1e5; expect(works.build(i, works.levels[i]!, works.job(i)!.what, 1)).toBe(true); works.money = 0; };
   return { works, run, ropes, learnt, said, play, build };
@@ -69,5 +69,12 @@ describe("a first run of zombies teaches itself", () => {
   test("the armory comes up once it can be built, then what it's for", () => {
     const c = camp(ROPES.filter((q) => q.id !== "armory" && q.id !== "shop").map((q) => q.id)); c.works.money = 5000; c.works.past = 4; c.play(4); expect(c.ropes.now).toBeNull();
     c.works.past = 5; c.play(1); expect(c.ropes.now?.id).toBe("armory"); c.build("armory"); c.play(4); expect(c.ropes.now?.id).toBe("shop"); c.run.shopped = true; c.play(0.2); expect(c.learnt).toEqual(["armory", "shop"]);
+  });
+  test("cutting a neck is taught step by step once you've met a giant, to somebody with a grapple", () => {
+    const at = new THREE.Vector3(0, 5, -20), c = camp(["board", "shoot", "see-neck"]), words = () => c.ropes.now!.say((a) => `[${a}]`, c.run as Run); c.run.quiet = false; c.run.wave = 8; c.run.about.add("titan"); c.run.neck = { at, step: "front", grabs: false }; c.play(2); expect(c.ropes.now?.id).toBe("titan");
+    c.run.felled.add("titan"); c.play(5); expect(c.ropes.now?.id).toBe("neck"); expect(words()).toContain("[tool]"); expect(c.ropes.now!.spot!(c.run as Run)).toBeInstanceOf(THREE.Vector3);
+    c.run.neck = { at, step: "roped", grabs: false }; expect(words()).toContain("[jump]"); c.run.neck = { at, step: "behind", grabs: false }; expect(words()).toContain("[tool]"); c.run.neck = { at, step: "cut", grabs: false }; expect(words()).toContain("[melee]"); expect(c.learnt).not.toContain("neck"); c.run.cut = true; c.play(0.1); expect(c.learnt).toContain("neck");
+    c.run.neck = { at, step: "front", grabs: true }; expect(ROPES.find((q) => q.id === "neck")!.say((a) => `[${a}]`, c.run as Run)).toContain("eats you"); expect(ROPES.find((q) => q.id === "see-neck")!.say((a) => `[${a}]`, c.run as Run)).toContain("eats you");
+    const d = camp(["board", "shoot"], ["see-camp", "see-gates", "see-titan", "titan", "set", "board", "shoot", "saved"]); d.run.hooks = false; d.run.wave = 12; d.run.about.add("titan"); d.run.neck = { at, step: "front", grabs: false }; d.play(5); expect(d.said).toEqual([]); d.run.hooks = true; d.play(1); expect(d.ropes.now?.look).toBe("neck");
   });
 });
