@@ -21,7 +21,7 @@ const base = baseOf("drawbridge")!, V = (x: number, y: number, z: number) => new
 let f: Field, soldier: THREE.Object3D;
 beforeAll(async () => { f = await field(); soldier = (await new GLTFLoader().parseAsync(await Bun.file("public/models/soldier.glb").arrayBuffer(), "")).scene; });
 const nobody = { setVisible() {}, startRagdoll() {}, root: { visible: false }, falling: false } as unknown as Rig;
-const someone = (id: number, pos: THREE.Vector3) => ({ id, name: `p${id}`, team: 0, human: true, alive: true, down: false, pos, vel: V(0, 0, 0), head: (o: THREE.Vector3) => o.copy(pos).setY(pos.y + 1.62), chest: (o: THREE.Vector3) => o.copy(pos).setY(pos.y + 1.2), trace: () => null, hurt: () => false }) as unknown as Person;
+const someone = (id: number, pos: THREE.Vector3) => ({ id, name: `p${id}`, team: 0, human: true, alive: true, down: false, pos, vel: V(0, 0, 0), eye: (o: THREE.Vector3) => o.copy(pos).setY(pos.y + 1.62), head: (o: THREE.Vector3) => o.copy(pos).setY(pos.y + 1.62), chest: (o: THREE.Vector3) => o.copy(pos).setY(pos.y + 1.2), trace: () => null, hurt: () => false }) as unknown as Person;
 
 /** How many times the flag has to go up to make a place of that sort. */
 const timesTo = (stage: number) => WORKS.flag.tiers.findIndex((t) => t.stage! >= stage) + 1;
@@ -89,7 +89,7 @@ describe("building", () => {
 describe("machines", () => {
   test("a turret brings down what it can see and pays half for it", () => { const { h, w, up, play } = open(0); up("sentry-yard"); h.raise("walker", h.nav.footing(V(3, 0, 27), 4)); play(6); expect(h.killed).toBe(1); expect(w.money).toBe(payFor("walker", 100, false, true)); });
   test("a castle with everything on it falls if nobody lifts a finger", () => {
-    const { me, h, w, up } = open(0); let hp = 100, t = 0; me.pos.copy(h.nav.footing(V(...base.perch), 3)); me.hurt = (x: Hit) => { hp -= x.damage; return hp <= 0 ? !(me.alive = false) : false; }; base.wards.forEach((q) => up(q.id, 3)); base.fixtures.forEach((q) => { if (q.kind === "sentry") up(q.id, 3); });
+    const { me, h, w, up } = open(0); let hp = 100, t = 0; me.pos.copy(h.nav.footing(V(...base.perch), 3)); me.hurt = (x: Hit) => { hp -= x.damage; return hp <= 0 ? !(me.alive = false) : false; }; base.wards.forEach((q) => up(q.id, 3)); base.fixtures.forEach((q) => { if (q.kind === "sentry" || q.kind === "gun") up(q.id, 3); });
     h.phase = { at: "rest", left: 1 }; for (; t < 1800 && me.alive; t += STEP) { h.update(STEP); w.step(STEP, [], () => 0.5); } expect(me.alive).toBe(false); expect(h.wave).toBeGreaterThan(3);
   });
   test("a bomber wears down whatever it goes off beside", () => { const { h, up, play } = open(), i = up("bench-yard"), full = h.wards.list[i]!.hp; h.raise("bomber", h.nav.footing(V(-4, 0, 20), 4)); play(10); expect(h.wards.list[i]!.hp).toBeLessThan(full); });
@@ -102,6 +102,27 @@ describe("machines", () => {
   test("a turret stops shooting for whoever climbs onto it, and goes back to it when they're off, down or gone", () => {
     const { me, h, w, up } = open(0), i = up("sentry-yard"), at = h.nav.footing(V(3, 0, 27), 4), step = (s: number, up = true) => { for (let t = 0; t < s; t += STEP) w.step(STEP, [{ id: 1, pos: w.plots[i]!.at, up, actor: me }], () => 0.5); }, z = h.raise("titan", at)!, shot = (s: number, up = true) => { const had = z.hp; step(s, up); return had - z.hp; };
     expect(shot(2)).toBeGreaterThan(0); expect(w.sit(i, 1)).toBe(true); expect(shot(3)).toBe(0); expect(w.aims.has(i)).toBe(false); w.leave(1); expect(shot(2)).toBeGreaterThan(0); w.sit(i, 1); expect(shot(1)).toBe(0); expect(shot(2, false)).toBeGreaterThan(0); expect(w.seats.size).toBe(0);
+  });
+  test("the heavy gun only covers its post after the automation upgrade, including after loading a run", () => {
+    const { me, h, w, up } = open(0), i = up("gun-gate", 2), target = h.nav.footing(V(0, 0, -28), 4), z = h.raise("walker", target)!;
+    const hands = [{ id: me.id, pos: w.plots[i]!.at, up: true, actor: me }];
+    const step = () => w.step(STEP, hands, () => 0.5);
+    const hp = z.hp, price = WORKS.gun.tiers[2]!.price;
+    step(); expect(z.hp).toBe(hp); expect(w.aims.has(i)).toBe(false);
+    w.money = price;
+    expect(w.job(i)?.needs).toBe(STAGE.fortified);
+    expect(w.build(i, 2, "upgrade", me.id)).toBe(false);
+    up("flag", timesTo(STAGE.fortified));
+    expect(w.build(i, 2, "upgrade", me.id)).toBe(true);
+    expect(w.money).toBe(0);
+    step(); expect(z.hp).toBeLessThan(hp); expect(w.aims.get(i)).toBe(z.id);
+    const restored = open(0);
+    restored.w.restore(w.kept);
+    expect(restored.w.levels[i]).toBe(3);
+    restored.h.raise("walker", target);
+    restored.play(4);
+    expect(restored.h.killed).toBe(1);
+    expect(restored.w.money).toBe(payFor("walker", BREEDS.walker.hp, false, true));
   });
   test("one turret takes one of you, and one of you takes one turret", () => { const { w, up } = open(), i = up("sentry-yard"), g = up("gun-gate"); expect(w.sit(i, 1)).toBe(true); expect(w.sit(i, 2)).toBe(false); expect(w.sit(g, 1)).toBe(false); expect(w.sit(g, 2)).toBe(true); });
   test("somebody at a turret beats the turret at every step, and a mounted gun beats them both", () => { const by = (m: (typeof MOUNT.gun)[number]) => (MOUNTED.damage.torso * m.damage) / m.cycle, gun = Math.min(...MOUNT.gun.map(by)); MOUNT.sentry.forEach((m, k) => { expect(by(m)).toBeGreaterThan(SENTRY[k]!.damage * SENTRY[k]!.rate * 1.5); expect(by(m)).toBeLessThan(gun); }); });
@@ -177,6 +198,37 @@ describe("in a room", () => {
   test("two going for one turret get one seat, and it looks after itself again once they go down", async () => {
     const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, i = plot("sentry-yard"); w.money = 1e5; for (const p of [a!, b!]) put(p.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); room.hear(a!.g, { t: "sit", i, on: true }); room.hear(b!.g, { t: "sit", i, on: true }); expect(w.seatOf(a!.g.id)).toBe(i); expect(w.seatOf(b!.g.id)).toBe(-1);
     const z = room.horde!.raise("titan", room.horde!.nav.footing(V(3, 0, 27), 4))!, had = z.hp; wait(1); expect(z.hp).toBe(had); room.hear(a!.g, { t: "ouch", from: a!.g.id, damage: 100, gun: "Frag", head: false, dead: true }); wait(1.5); expect(w.seatOf(a!.g.id)).toBe(-1); expect(z.hp).toBeLessThan(had);
+  });
+  test("an automated heavy gun covers its post in co-op and hands over to the player who climbs on", async () => {
+    const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, h = room.horde!, i = plot("gun-gate");
+    w.money = 1e5;
+    const flag = plot("flag"), wave = h.wave;
+    h.wave = 99;
+    expect(w.build(flag, w.raised, "upgrade", a!.g.id)).toBe(true);
+    h.wave = wave;
+    expect(w.stage).toBe(STAGE.fortified);
+    put(a!.g, i);
+    for (const level of [0, 1, 2]) room.hear(a!.g, { t: "build", i, level, what: level ? "upgrade" : "build" });
+    const z = h.raise("titan", h.nav.footing(V(0, 0, -28), 4))!, hp = z.hp;
+    wait(0.5);
+    expect(z.hp).toBeLessThan(hp);
+    const snap = b!.of("snap").at(-1)!.z!.works;
+    expect(snap.levels[i]).toBe(3);
+    expect(snap.aims).toContainEqual([i, z.id]);
+    room.hear(a!.g, { t: "sit", i, on: true });
+    const seated = z.hp;
+    wait(0.5);
+    expect(w.seatOf(a!.g.id)).toBe(i);
+    expect(z.hp).toBe(seated);
+    expect(b!.of("snap").at(-1)!.z!.works.aims).toEqual([]);
+    room.hear(a!.g, { t: "sit", i, on: false });
+    wait(0.5);
+    expect(z.hp).toBeLessThan(seated);
+    const beforeWreck = z.hp;
+    h.wards.hurt(i, 1e5);
+    wait(0.5);
+    expect(z.hp).toBe(beforeWreck);
+    expect(w.aims.has(i)).toBe(false);
   });
   test("a friend's strike lands for everybody, and nobody can call one from too far off", async () => {
     const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, r = plot("radio"); w.money = 1e5; put(a!.g, r); room.hear(a!.g, { t: "build", i: r, level: 0, what: "build" }); const { x, y, z } = b!.g.pos; room.hear(b!.g, { t: "call", p: [x, y, z - STRIKE_REACH - 5] }); expect(a!.of("strike").length).toBe(0); expect(w.rest).toBe(0);

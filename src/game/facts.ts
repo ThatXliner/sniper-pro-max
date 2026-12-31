@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Collision } from "../engine/world";
 import { segSeg } from "./actor";
 import { MOUNTED } from "./config";
-import { ARM, BENCH, BENCH_REST, CALLED, GRADES, MEDBAY, MOUNT, SENTRY, STRIKE, WORKS, isRuin, isWall, pivotOf, reaching, type WorkKind, type Works } from "./works";
+import { ARM, BENCH, BENCH_REST, CALLED, GRADES, MEDBAY, MOUNT, STRIKE, WORKS, isRuin, isWall, pivotOf, reaching, type WorkKind, type Works } from "./works";
 
 /** One line of what something does at a step. `now` is null for what only the next step has, and `next` where it stays as it is. */
 export interface Fact { name: string; now: string | null; next: string | null }
@@ -28,8 +28,12 @@ const n = (x: number) => (Math.round(x * 10) / 10).toLocaleString("en-US");
 /** What something does at step `l`, by name, in the same order at every step. */
 function does(kind: WorkKind, l: number): [string, string][] {
   const out: [string, string][] = [], k = l - 1, tier = WORKS[kind].tiers[k]; if (!tier) return out;
-  if (kind === "sentry") { const s = SENTRY[k]!; out.push(["Damage a second", n(s.damage * s.rate)], ["Reach", `${s.reach} m`]); }
-  if (kind === "gun") { const m = MOUNT.gun[k]!; out.push(["Damage a second", n((MOUNTED.damage.torso * m.damage) / m.cycle)], ["Fires for", `${n(m.heat)} s`], ["Cools down in", `${n(m.cool)} s`]); }
+  if (kind === "sentry") { const s = MOUNT.sentry[k]!.auto!; out.push(["Damage a second", n(s.damage * s.rate)], ["Reach", `${s.reach} m`]); }
+  if (kind === "gun") {
+    const m = MOUNT.gun[k]!;
+    out.push(["Damage a second", n((MOUNTED.damage.torso * m.damage) / m.cycle)], ["Fires for", `${n(m.heat)} s`], ["Cools down in", `${n(m.cool)} s`]);
+    if (m.auto) out.push(["Unmanned damage a second", n(m.auto.damage * m.auto.rate)], ["Unmanned reach", `${m.auto.reach} m`]);
+  }
   if (kind === "bench") { const b = BENCH[k]!; if (b.secs) out.push(["Your damage", `${n(b.times)}x`], ["Lasts", `${b.secs} s`]); out.push(["Ready again in", `${BENCH_REST} s`]); }
   if (kind === "horn") out.push(["Money from that wave", `+${Math.round((CALLED - 1) * 100)}%`]);
   if (kind === "armory") out.push(["Best your guns get", `${n(GRADES[l]!.times)}x damage`]);
@@ -44,7 +48,8 @@ export function closer(w: Works, i: number): Closer {
   const facts = [...new Set([...will.keys(), ...was.keys()])].map((f): Fact => { const a = was.get(f) ?? null, b = will.get(f) ?? null; return { name: f, now: a, next: a === b ? null : b }; }), left = Math.ceil((100 * ward.hp) / Math.max(1, ward.full));
   const state = !l || kind === "flag" || isRuin(kind) || left >= 100 ? null : left <= 0 ? "Broken" : `Damaged, ${left}% left`;
   const first = job && !fixing ? (job.wave ? `Once you've cleared wave ${job.wave}` : job.needs ? `After ${reaching(job.needs).name.toLowerCase()}` : null) : null;
-  return { name: kind === "flag" ? "Flag" : kind === "barricade" || isWall(kind) ? name : (here ?? to)!.name, about: ABOUT[kind], state, facts, next: to && (kind !== "flag" || job) ? { name: to.name, gain: to.gain, price: to.price, first } : null };
+  const about = kind === "gun" && w.mount(i)?.auto ? "Covers you while the seat is empty. Climb on to take over and fire faster." : ABOUT[kind];
+  return { name: kind === "flag" ? "Flag" : kind === "barricade" || isWall(kind) ? name : (here ?? to)!.name, about, state, facts, next: to && (kind !== "flag" || job) ? { name: to.name, gain: to.gain, price: to.price, first } : null };
 }
 
 /** How far off (m) the health of something damaged starts to fade, and where it's gone. */

@@ -10,7 +10,7 @@ import { MOUNTED, type Rifle } from "./config";
 import type { Fx } from "./fx";
 import type { Player } from "./player";
 import { Spotting } from "./spotting";
-import { FALL, MOUNT, SENTRY, STRIKE, WORKS, isRuin, isWall, reaching, shellsOf, type Mount, type Works, type WorkEvent, pivotOf } from "./works";
+import { FALL, MOUNT, STRIKE, WORKS, isRuin, isWall, reaching, shellsOf, type Mount, type Works, type WorkEvent, pivotOf } from "./works";
 import type { Ward } from "./zombies";
 import { EYE, Worksite, perched } from "./worksite";
 import { closer, faced } from "./facts";
@@ -73,7 +73,7 @@ export class Builder {
     this.stared = i === this.eyed ? this.stared + dt : 0; this.eyed = i; if (!able) this.about = -1; else if (i >= 0 && this.stared >= STARE) { this.about = i; this.away = 0; } else if (i !== this.about && (this.away += dt) > LINGER) this.about = -1;
   }
   /** What a tap does here, if anything. */
-  private use(n: number): string | null { const { kind } = this.works.plots[n]!; if (!this.works.works(n)) return null; return this.works.mount(n) ? (this.works.seats.has(n) ? null : kind === "gun" ? "to climb on" : "to take it over") : kind === "bench" ? (this.works.levels[n]! > 1 ? "for full ammo and rounds that hit harder" : "to fill your ammo and grenades") : kind === "armory" ? "to change what you carry" : kind === "horn" && this.works.callable ? "to call the next wave, which pays 15% more" : null; }
+  private use(n: number): string | null { const { kind } = this.works.plots[n]!; if (!this.works.works(n)) return null; const mount = this.works.mount(n); return mount ? (this.works.seats.has(n) ? null : mount.auto ? "to take it over" : "to climb on") : kind === "bench" ? (this.works.levels[n]! > 1 ? "for full ammo and rounds that hit harder" : "to fill your ammo and grenades") : kind === "armory" ? "to change what you carry" : kind === "horn" && this.works.callable ? "to call the next wave, which pays 15% more" : null; }
   /** Whether one of them is close enough that the key had better be a knife. */
   private crowded() { return this.g.zombies().some((z) => z.alive && z.pos.distanceTo(this.g.player.pos) < ELBOWS); }
   private leave() { if (this.g.live) { this.g.live.sit(0, false); this.off = 0.6; } this.works.leave(this.g.self.id); this.step(); }
@@ -99,8 +99,17 @@ export class Builder {
     this.site.update(dt, g.player.pos, (i) => { const id = works.aims.get(i), z = id === undefined ? undefined : g.who(id); if (z) return z.chest(A).clone(); const at = works.seats.get(i); if (at === undefined) return null; if (at === g.self.id) return this.off > 0 ? null : g.player; const b = g.who(at); return b ? { yaw: b.yaw, pitch: b.pitch } : null; });
     // the owner of the run decides what a turret hits; this is only the sight and sound of it
     for (const [i, id] of works.aims) {
-      const z = g.who(id), s = SENTRY[(works.levels[i] ?? 1) - 1]; if (!z?.alive || !s || !works.works(i)) continue; let t = (this.shots.get(i) ?? 0) - dt;
-      if (t <= 0) { t = Math.max(t, -0.05) + 1 / s.rate; const from = this.site.muzzle(i, A, D, 1.05), to = z.chest(new THREE.Vector3()), near = from.distanceTo(g.player.eyePos(B)); g.fx.trail(from.clone(), to, 0xffc877, 0.02, 0.06, false, 5); if (near < 60) g.fx.muzzle(from.clone(), D.clone(), 0.55); g.audio.play("shot_burst", { at: from.clone(), gain: 0.45, over: `turret${i}`, vary: 0.05 }); } this.shots.set(i, t);
+      const z = g.who(id), s = works.mount(i)?.auto;
+      if (!z?.alive || !s || !works.works(i)) continue;
+      let t = (this.shots.get(i) ?? 0) - dt;
+      if (t <= 0) {
+        t = Math.max(t, -0.05) + 1 / s.rate;
+        const heavy = works.plots[i]!.kind === "gun", from = this.site.muzzle(i, A, D, heavy ? 1.65 : 1.05), to = z.chest(new THREE.Vector3()), near = from.distanceTo(g.player.eyePos(B));
+        g.fx.trail(from.clone(), to, 0xffc877, 0.02, 0.06, false, 5);
+        if (near < 60) g.fx.muzzle(from.clone(), D.clone(), heavy ? 0.8 : 0.55);
+        g.audio.play(heavy ? MOUNTED.sound.shot : "shot_burst", { at: from.clone(), gain: 0.45, rate: heavy ? MOUNTED.sound.pitch : 1, over: `turret${i}`, vary: 0.05 });
+      }
+      this.shots.set(i, t);
     }
     this.gazing(dt); this.draw();
   }

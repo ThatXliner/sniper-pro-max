@@ -13,6 +13,18 @@ test("a bench says what it's for, and what the next step does to your rounds", (
   const { w, plot } = camp(), i = plot("bench"); put(w, i, 1); const c = closer(w, i); expect(c.about).toContain("hit harder"); expect(c.next?.name).toBe(WORKS.bench.tiers[1]!.name); expect(c.facts.find((f) => f.name === "Your damage")).toEqual({ name: "Your damage", now: null, next: `${BENCH[1].times}x` });
   put(w, i, 2); expect(closer(w, i).facts.find((f) => f.name === "Lasts")).toEqual({ name: "Lasts", now: `${BENCH[1].secs} s`, next: `${BENCH[2].secs} s` });
 });
+test("a heavy gun shows the automation upgrade and the unmanned stats after it's built", () => {
+  const { w, plot } = camp(), i = plot("gun");
+  put(w, i, 2);
+  const heavy = closer(w, i);
+  expect(heavy.next?.name).toBe("Automated heavy gun");
+  expect(heavy.facts).toContainEqual({ name: "Unmanned reach", now: null, next: "46 m" });
+  put(w, i, 3);
+  const automated = closer(w, i);
+  expect(automated.about).toContain("while the seat is empty");
+  expect(automated.facts).toContainEqual({ name: "Unmanned reach", now: "46 m", next: null });
+  expect(automated.next).toBeNull();
+});
 test("everything has something to say at every step, and the last one has nothing after it", () => {
   const { w } = camp(); w.plots.forEach((p, i) => { if (p.kind === "flag") return; const { tiers } = WORKS[p.kind]; for (let l = 0; l <= tiers.length; l++) { if (l) put(w, i, l); else w.levels[i] = 0; const c = closer(w, i); expect(c.about.length).toBeGreaterThan(10); expect(c.next?.name).toBe(tiers[l]?.name); expect(JSON.stringify(c)).not.toMatch(/NaN|undefined|Infinity/); } });
 });

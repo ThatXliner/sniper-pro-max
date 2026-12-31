@@ -21,7 +21,11 @@ export const WORKS: Record<WorkKind, Work> = {
   logs: { size: [0, 0], tiers: [{ name: "Palisade", price: 300, hp: 5500, gain: "Keeps them out" }] },
   stone: { size: [0, 0], tiers: [{ name: "Stone wall", price: 800, hp: 9000, gain: "Keeps them out" }] },
   sentry: { size: [0.5, 2.2], tiers: [{ name: "Turret", price: 400, hp: 600, gain: "Shoots by itself" }, { name: "Twin turret", price: 800, hp: 1000, gain: "Two barrels" }, { name: "Quad turret", price: 1600, hp: 1600, gain: "Four barrels" }] },
-  gun: { size: [0.7, 2.4], tiers: [{ name: "Mounted gun", price: 400, hp: 900, gain: "Climb up and fire it" }, { name: "Heavy mounted gun", price: 1000, hp: 1700, gain: "Hits harder, runs cooler" }] },
+  gun: { size: [0.7, 2.4], tiers: [
+    { name: "Mounted gun", price: 400, hp: 900, gain: "Climb up and fire it" },
+    { name: "Heavy mounted gun", price: 1000, hp: 1700, gain: "Hits harder, runs cooler" },
+    { name: "Automated heavy gun", price: 2400, hp: 1700, gain: "Covers you while the seat is empty" },
+  ] },
   bench: { size: [0.9, 1.2], tiers: [{ name: "Ammo bench", price: 150, hp: 500, gain: "Full magazine, grenades and power" }, { name: "Hot loads", price: 450, hp: 800, gain: "Your rounds hit harder for a while" }, { name: "Powder store", price: 1000, hp: 1300, gain: "Harder still, and for longer" }] },
   horn: { size: [0.6, 1.6], tiers: [{ name: "Goat horn", price: 250, hp: 500, gain: "Call the next wave early. It pays 15% more" }] },
   armory: { size: [1.1, 2], tiers: [{ name: "Armory", price: 500, after: 5, hp: 700, gain: "Buy guns and attachments, and make your guns hit harder" }, { name: "Gunsmith", price: 1200, hp: 1100, gain: "Your guns can be made to hit harder still" }, { name: "Master gunsmith", price: 2500, hp: 1600, gain: "The best your guns can get" }] },
@@ -104,9 +108,18 @@ export const hung = (kind: WorkKind, over: boolean | undefined, out: THREE.Vecto
 /** The same out in the world. */
 export const pivotOf = (p: Plot, out: THREE.Vector3) => hung(p.kind, p.over, out).applyAxisAngle(SKY, p.yaw).add(p.at);
 /** What a gun does for whoever sits at it: how far it multiplies `MOUNTED`'s damage, seconds between rounds, seconds of fire that overheat it, and seconds until it's cold again. */
-export interface Mount { damage: number; cycle: number; heat: number; cool: number }
+export interface Mount { damage: number; cycle: number; heat: number; cool: number; auto?: AutoFire }
+interface AutoFire { damage: number; rate: number; reach: number }
 /** At each step. A turret does more with somebody at it than it does alone, and less than a gun made for it. */
-export const MOUNT: Record<"gun" | "sentry", readonly Mount[]> = { gun: [{ damage: 1, cycle: 0.065, heat: 6, cool: 3 }, { damage: 1.5, cycle: 0.065, heat: 11, cool: 2.6 }], sentry: [{ damage: 0.7, cycle: 0.17, heat: 7, cool: 3 }, { damage: 0.75, cycle: 0.11, heat: 8, cool: 3 }, { damage: 0.85, cycle: 0.08, heat: 9, cool: 2.8 }] };
+const HEAVY: Mount = { damage: 1.5, cycle: 0.065, heat: 11, cool: 2.6 };
+export const MOUNT: Record<"gun" | "sentry", readonly Mount[]> = {
+  gun: [{ damage: 1, cycle: 0.065, heat: 6, cool: 3 }, HEAVY, { ...HEAVY, auto: { ...SENTRY[2], damage: 32 } }],
+  sentry: [
+    { damage: 0.7, cycle: 0.17, heat: 7, cool: 3, auto: SENTRY[0] },
+    { damage: 0.75, cycle: 0.11, heat: 8, cool: 3, auto: SENTRY[1] },
+    { damage: 0.85, cycle: 0.08, heat: 9, cool: 2.8, auto: SENTRY[2] },
+  ],
+};
 /** What a bench does at each step: how many times harder your rounds hit, for how many seconds. */
 export const BENCH = [{ times: 1, secs: 0 }, { times: 2.3, secs: 40 }, { times: 3, secs: 75 }] as const;
 /** Seconds before the same person can use a bench again. */
@@ -132,6 +145,27 @@ export type WorkEvent = { e: "built" | "upgraded" | "repaired" | "bench" | "horn
 export interface Hand { id: number; pos: THREE.Vector3; up: boolean; actor: Actor }
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
+/** Find the nearest visible zombie, ordering candidates only when the nearest is behind cover. */
+function nearestVisible(h: Horde, from: THREE.Vector3, reach: number, last: Bot | null): Bot | null {
+  const limit = reach * reach;
+  let nearest: Bot | null = null, best = limit;
+  for (const z of h.bots) {
+    if (!z.alive) continue;
+    const d = z.pos.distanceToSquared(from);
+    if (d < best) { nearest = z; best = d; }
+  }
+  if (!nearest || h.sees(from, nearest)) return nearest;
+  const lastDistance = last?.alive ? last.pos.distanceToSquared(from) : Infinity;
+  const visible = last && last !== nearest && lastDistance < limit && h.sees(from, last) ? last : null;
+  const near = h.bots.filter((z) => {
+    if (z === nearest || !z.alive) return false;
+    const d = z.pos.distanceToSquared(from);
+    return visible ? d <= lastDistance : d < limit;
+  })
+    .sort((a, b) => a.pos.distanceToSquared(from) - b.pos.distanceToSquared(from));
+  return near.find((z) => z === visible || h.sees(from, z)) ?? null;
+}
+
 /** Every plot of a base: its barricades, then everything else. */
 const plotsOf = (base: Base): Plot[] => [...base.wards.map((w): Plot => ({ kind: w.wall?.of ?? "barricade", name: w.name, at: new THREE.Vector3(...w.at), yaw: w.yaw })), ...base.fixtures.map((f): Plot => ({ kind: f.kind, name: f.name, at: new THREE.Vector3(...f.at), yaw: f.yaw, over: f.over }))];
 /** Where shells of a strike called on `at` come down. The place throws the dice, so every screen agrees. */
@@ -143,7 +177,7 @@ export function shellsOf(at: THREE.Vector3, level: number): THREE.Vector3[] {
 /** The money, what's been built with it and what that does. It runs beside a `Horde` on whichever side owns the run, and only keeps `now` up to date anywhere else. */
 export class Works {
   money = POT; readonly plots: Plot[]; readonly levels: number[]; readonly seats = new Map<number, number>(); /** what each turret is shooting at, by plot */ readonly aims = new Map<number, number>(); /** whose rounds are hot, for how much longer and from which step */ readonly hot = new Map<number, { left: number; level: number }>(); rest = 0;
-  /** seconds until each may use a bench again */ private benched = new Map<number, number>(); private falling: { at: THREE.Vector3; t: number; by: Actor }[] = []; private guns = new Map<number, { z: Bot | null; look: number; cool: number }>();
+  /** seconds until each may use a bench again */ private benched = new Map<number, number>(); private falling: { at: THREE.Vector3; t: number; by: Actor }[] = []; private guns = new Map<number, { from: THREE.Vector3; z: Bot | null; look: number; cool: number }>();
   /** what each has bought at the armory */ readonly gear = new Map<number, { grade: number; bought: Set<string> }>(); /** waves dealt with, where the run is owned somewhere else */ past = 0;
   /** who a turret's kills are down to */ private crew: Actor; private flag = -1; private ruined: [ruin: Ruin, plot: number][] = [];
   constructor(private base: Base, readonly wards: Defenses, private horde: Horde | null = null, private tell: (e: WorkEvent) => void = () => {}, /** makes good the ground a strike is called on */ private roof: (p: THREE.Vector3) => THREE.Vector3 = (p) => p) {
@@ -211,8 +245,14 @@ export class Works {
   /** Whether somebody at `p` could have a hand on plot `i`. */
   reaches(i: number, p: THREE.Vector3) { const q = this.plots[i]; return !!q && Math.abs(q.at.y - p.y) < 4 && Math.min(q.at.distanceTo(p), this.wards.gap(i, p)) < REACH + LOOSE; }
   seatOf(id: number) { for (const [i, who] of this.seats) if (who === id) return i; return -1; }
-  /** Gets onto a mounted gun, or takes over a turret, which stops looking after itself until you're off it again. One of you at a time. */
-  sit(i: number, id: number) { if (!this.plots[i] || !this.mount(i) || !this.works(i) || this.seats.has(i) || this.seatOf(id) >= 0) return false; this.seats.set(i, id); return true; }
+  /** Takes a seat and gives its controls to the player. One of you at a time. */
+  sit(i: number, id: number) {
+    if (!this.plots[i] || !this.mount(i) || !this.works(i) || this.seats.has(i) || this.seatOf(id) >= 0) return false;
+    this.seats.set(i, id);
+    this.aims.delete(i);
+    this.guns.delete(i);
+    return true;
+  }
   leave(id: number) { const i = this.seatOf(id); if (i >= 0) this.seats.delete(i); }
   /** Uses a bench. Whoever shows it fills their pockets. */
   bench(i: number, id: number) { if (this.plots[i]?.kind !== "bench" || !this.works(i) || (this.benched.get(id) ?? 0) > 0) return false; const level = this.levels[i]!, { secs } = BENCH[level - 1]!; this.benched.set(id, BENCH_REST); if (secs) this.hot.set(id, { left: secs, level }); this.tell({ e: "bench", i, by: id }); return true; }
@@ -256,14 +296,24 @@ export class Works {
     for (const [i, id] of this.seats) { const h = hands.find((x) => x.id === id); if (!h?.up || !this.works(i) || h.pos.distanceTo(this.plots[i]!.at) > REACH + LOOSE) this.seats.delete(i); }
     const level = this.radio || 1, s = STRIKE[level - 1]!;
     for (let k = this.falling.length - 1; k >= 0; k--) { const f = this.falling[k]!; if ((f.t -= dt) > 0) continue; this.falling.splice(k, 1); this.tell({ e: "shell", at: f.at, by: f.by.id }); this.horde?.blast(V.copy(f.at).setY(f.at.y + 1.2).clone(), s.radius, s.damage, f.by, 0, undefined, "Orbital strike"); }
-    if (this.horde) this.plots.forEach((p, i) => { if (p.kind === "sentry") this.watch(i, dt, roll); });
+    if (this.horde) this.plots.forEach((p, i) => {
+      if (p.kind !== "sentry" && p.kind !== "gun") return;
+      const auto = MOUNT[p.kind][this.levels[i]! - 1]?.auto;
+      if (auto) this.watch(i, auto, dt, roll);
+    });
   }
-  /** One turret: it looks for the nearest it can see, stays on it until it's down, and shoots. */
-  private watch(i: number, dt: number, roll: () => number) {
-    if (!this.works(i) || this.seats.has(i)) { this.aims.delete(i); this.guns.delete(i); return; } const h = this.horde!, s = SENTRY[this.levels[i]! - 1]!; let g = this.guns.get(i); if (!g) this.guns.set(i, (g = { z: null, look: 0, cool: 0 }));
-    const from = pivotOf(this.plots[i]!, V); g.cool = Math.max(g.cool - dt, -dt);
+  /** Rechecks nearby zombies periodically and shoots at the nearest one it can see. */
+  private watch(i: number, s: AutoFire, dt: number, roll: () => number) {
+    if (!this.works(i) || this.seats.has(i)) { this.aims.delete(i); this.guns.delete(i); return; }
+    const h = this.horde!;
+    let g = this.guns.get(i);
+    if (!g) this.guns.set(i, (g = { from: pivotOf(this.plots[i]!, new THREE.Vector3()), z: null, look: 0, cool: 0 }));
+    const { from } = g;
+    g.cool = Math.max(g.cool - dt, -dt);
     if ((g.look -= dt) <= 0 || (g.z && !g.z.alive)) {
-      g.look = 0.3 + roll() * 0.1; const near = h.bots.filter((z) => z.alive && z.pos.distanceTo(from) < s.reach).sort((a, b) => a.pos.distanceToSquared(from) - b.pos.distanceToSquared(from)); g.z = near.find((z) => h.sees(from, z)) ?? null; if (g.z) this.aims.set(i, g.z.id); else this.aims.delete(i);
+      g.look = 0.3 + roll() * 0.1;
+      g.z = nearestVisible(h, from, s.reach, g.z);
+      if (g.z) this.aims.set(i, g.z.id); else this.aims.delete(i);
     }
     const z = g.z; if (!z?.alive || g.cool > 0) return; g.cool += 1 / s.rate; const soft = h.mark(from, z, W), at = W.clone(), dir = at.clone().sub(from).normalize();
     if (z.hurt({ zone: soft ? "head" : "torso", part: soft ? "core" : undefined, point: at, dir, damage: s.damage, from: this.crew, weapon: "Turret", distance: at.distanceTo(from), tags: noTags() })) h.dropped(z, at, dir, this.crew, "Turret");
