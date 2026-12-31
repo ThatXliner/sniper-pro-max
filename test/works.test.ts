@@ -7,7 +7,7 @@ import { settledAt } from "../src/game/settle";
 import type { Hit, Person } from "../src/game/actor";
 import { MOUNTED, RIFLES } from "../src/game/config";
 import type { Rig } from "../src/game/rig";
-import { ARMORY_AFTER, GRADES, BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, WORKS, Works, payFor, shellsOf, type WorkEvent } from "../src/game/works";
+import { ARMORY_AFTER, GRADES, BENCH, BENCH_REST, FALL, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, STRIKE_REACH, WORKS, Works, payFor, shellsOf, type WorkEvent } from "../src/game/works";
 import { HOME, sitesOf } from "../src/game/bases";
 import { BREATH, BREEDS, Horde, STACK, baseOf, type HordeHooks } from "../src/game/zombies";
 import { TICKS, readUp, type Down } from "../src/net/protocol";
@@ -149,6 +149,10 @@ describe("in a room", () => {
   test("two going for one turret get one seat, and it looks after itself again once they go down", async () => {
     const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, i = plot("sentry-yard"); w.money = 1e5; for (const p of [a!, b!]) put(p.g, i); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); room.hear(a!.g, { t: "sit", i, on: true }); room.hear(b!.g, { t: "sit", i, on: true }); expect(w.seatOf(a!.g.id)).toBe(i); expect(w.seatOf(b!.g.id)).toBe(-1);
     const z = room.horde!.raise("titan", room.horde!.nav.footing(V(3, 0, 27), 4))!, had = z.hp; wait(1); expect(z.hp).toBe(had); room.hear(a!.g, { t: "ouch", from: a!.g.id, damage: 100, gun: "Frag", head: false, dead: true }); wait(1.5); expect(w.seatOf(a!.g.id)).toBe(-1); expect(z.hp).toBeLessThan(had);
+  });
+  test("a friend's strike lands for everybody, and nobody can call one from too far off", async () => {
+    const { room, people: [a, b], wait, put, plot } = await start(2), w = room.works!, r = plot("radio"); w.money = 1e5; put(a!.g, r); room.hear(a!.g, { t: "build", i: r, level: 0, what: "build" }); const { x, y, z } = b!.g.pos; room.hear(b!.g, { t: "call", p: [x, y, z - STRIKE_REACH - 5] }); expect(a!.of("strike").length).toBe(0); expect(w.rest).toBe(0);
+    room.hear(b!.g, { t: "call", p: [0, 0, -40] }); room.hear(a!.g, { t: "call", p: [0, 0, -40] }); wait(4); for (const p of [a!, b!]) { expect(p.of("strike").length).toBe(1); expect(p.of("shell").length).toBe(STRIKE[0].shells); }
   });
   test("strikes and benches are the room's to give", async () => {
     const { room, people: [a], wait, put, plot } = await start(1), w = room.works!, r = plot("radio"), b = plot("bench-yard"); w.money = 1e5; room.hear(a!.g, { t: "call", p: [0, 0, -40] }); expect(a!.of("strike").length).toBe(0);

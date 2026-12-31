@@ -76,6 +76,8 @@ export const BENCH_REST = 20;
 /** Orbital strikes: seconds until another, seconds from the call until the first lands, how many land, how far they scatter, how far each reaches and what it does. */
 export const STRIKE = [{ rest: 90, shells: 6, spread: 8, radius: 8, damage: 480 }, { rest: 80, shells: 11, spread: 12, radius: 9, damage: 640 }] as const;
 export const FALL = { first: 2.4, gap: 0.14 };
+/** Metres from whoever calls one that it can come down. */
+export const STRIKE_REACH = 220;
 
 // ---------------------------------------------------------------- a base as it's being built
 
@@ -194,9 +196,9 @@ export class Works {
   }
   /** The best radio that's up: 0 with none. */
   get radio() { let best = 0; this.plots.forEach((p, i) => { if (p.kind === "radio" && this.works(i)) best = Math.max(best, this.levels[i]!); }); return best; }
-  /** Calls a strike down on `at`. */
+  /** Calls a strike down on `at`, if there's a radio, it's time for another, and that's not too far off. */
   call(at: THREE.Vector3, by: Actor) {
-    const level = this.radio; if (!level || this.rest > 0) return false; this.rest = STRIKE[level - 1]!.rest; const spot = this.roof(at.clone());
+    const level = this.radio; if (!level || this.rest > 0 || at.distanceTo(by.pos) > STRIKE_REACH) return false; this.rest = STRIKE[level - 1]!.rest; const spot = this.roof(at.clone());
     shellsOf(spot, level).forEach((p, k) => this.falling.push({ at: this.roof(p), t: FALL.first + k * FALL.gap, by })); this.tell({ e: "strike", at: spot, by: by.id }); return true;
   }
   /** One of them is dead. */

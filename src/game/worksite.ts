@@ -96,7 +96,7 @@ const ease = (k: number) => 1 + 2.2 * (k - 1) ** 3 + 1.2 * (k - 1) ** 2;
 interface Stand { root: THREE.Group; foot: THREE.Mesh; head: THREE.Mesh; /** what whoever is at it stands on */ seat: THREE.Mesh | null; level: number; up: boolean; grew: number; yaw: number; pitch: number }
 /** What's been built as it stands in the world, the spots where more could go, and the mark where a strike is about to fall. It reads the works and changes nothing. */
 export class Worksite {
-  readonly group = new THREE.Group(); private stands: Stand[]; private rings: THREE.InstancedMesh; private ring: THREE.Mesh; private aim: THREE.Mesh; private beam: THREE.Mesh; private t = 0; private shown = -1; private stages: THREE.Group[] = []; private fire: THREE.MeshBasicMaterial;
+  readonly group = new THREE.Group(); private stands: Stand[]; private rings: THREE.InstancedMesh; private ring: THREE.Mesh; private beam: THREE.Mesh; private t = 0; private shown = -1; private stages: THREE.Group[] = []; private fire: THREE.MeshBasicMaterial;
   private ghost: THREE.Mesh; private made: THREE.Material[];
   constructor(private works: Works) {
     const metal = lit(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.25, side: THREE.DoubleSide }), "prop"), glow = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...o }), paint = glow({ color: 0xffffff, opacity: 0.8 }), hot = glow({ color: 0xff5a2a, opacity: 0.85, side: THREE.DoubleSide, depthTest: false }), ghost = glow({ color: 0xffd27a, opacity: 0.2 }); this.fire = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); this.made = [metal, paint, hot, ghost, this.fire];
@@ -109,16 +109,16 @@ export class Worksite {
       if (p.kind === "radio") { head.position.copy(DISH); head.rotation.x = 0.5; } else head.position.y = p.kind === "flag" ? 5 : p.kind === "horn" ? 1.32 : HEIGHT[p.kind === "gun" ? "gun" : "sentry"]; head.rotation.order = "YXZ"; for (const m of [foot, head]) { m.castShadow = true; m.layers.enable(LAYER.dynShadow); } this.group.add(root); return { root, foot, head, seat, level: 0, up: false, grew: 1, yaw: 0, pitch: 0 };
     });
     this.rings = new THREE.InstancedMesh(flat, paint, works.plots.length); this.rings.frustumCulled = false; works.plots.forEach((p, i) => { this.rings.setMatrixAt(i, M.makeTranslation(p.at.x, p.at.y + 0.04, p.at.z)); this.rings.setColorAt(i, C.setHex(0xffffff)); });
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), hot); this.aim = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.6, 32).rotateX(-Math.PI / 2), hot); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 160, 8, 1, true).translate(0, 80, 0), hot); this.ghost = new THREE.Mesh(none, ghost);
-    for (const m of [this.ring, this.aim, this.beam, this.ghost]) { m.visible = false; m.frustumCulled = false; } this.group.add(this.rings, this.ring, this.aim, this.beam, this.ghost);
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), hot); this.beam = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 160, 8, 1, true).translate(0, 80, 0), hot); this.ghost = new THREE.Mesh(none, ghost);
+    for (const m of [this.ring, this.beam, this.ghost]) { m.visible = false; m.frustumCulled = false; } this.group.add(this.rings, this.ring, this.beam, this.ghost);
   }
   /** when each horn was last blown */ private blown = new Map<number, number>();
   /** Somebody blows one: it tips up and shakes. */
   toot(i: number) { this.blown.set(i, this.t); }
   /** Where a machine's barrels point from, and the way they point just now. */
   muzzle(i: number, out: THREE.Vector3, dir: THREE.Vector3, long: number) { const s = this.stands[i]!, yaw = s.root.rotation.y + s.yaw; dir.set(-Math.sin(yaw) * Math.cos(s.pitch), Math.sin(s.pitch), -Math.cos(yaw) * Math.cos(s.pitch)); return out.copy(s.root.position).setY(s.root.position.y + s.head.position.y).addScaledVector(dir, long); }
-  /** Shows where a strike would land, or is about to, `wide` metres across, or puts the mark away. */
-  mark(at: THREE.Vector3 | null, wide = 0, called = false) { for (const m of [this.ring, this.aim, this.beam]) m.visible = !!at; if (!at) return; for (const m of [this.ring, this.aim, this.beam]) m.position.copy(at).setY(at.y + 0.12); this.beam.visible = called; this.ring.scale.setScalar(wide * (called ? 1 : 0.97 + 0.03 * Math.sin(this.t * 6))); }
+  /** Shows where a strike is about to land, `wide` metres from its middle to its edge, or puts the mark away. */
+  mark(at: THREE.Vector3 | null, wide = 0) { for (const m of [this.ring, this.beam]) { m.visible = !!at; if (at) m.position.copy(at).setY(at.y + 0.12); } this.ring.scale.setScalar(wide || 1); }
   /** @param from where you are @param look the way each gun with somebody on it points, by plot, and where each turret's mark is */
   update(dt: number, from: THREE.Vector3, look: (i: number) => { yaw: number; pitch: number } | THREE.Vector3 | null) {
     this.t += dt; const { works } = this; this.stages.forEach((g, i) => (g.visible = works.stage >= STAGE.castle + i)); this.fire.color.setScalar(blaze(this.t)); let near = -1, nd = HINT;
@@ -139,5 +139,5 @@ export class Worksite {
     if (near !== this.shown) { this.shown = near; this.ghost.visible = near >= 0; if (near >= 0) { const s = this.stands[near]!, p = works.plots[near]!, w = works.wards.list[near]!; this.ghost.position.copy(s.root.position); this.ghost.rotation.copy(s.root.rotation); this.ghost.geometry = isMachine(p.kind) ? shape(`${p.kind}ghost`, () => { const g = part(p.kind as Machine, 1, "foot")!.clone(), h = part(p.kind as Machine, 1, "head")?.clone(); return h ? [g, h.translate(0, HEIGHT[p.kind === "gun" ? "gun" : "sentry"], 0)] : [g]; })! : shape(`ghost${near}`, () => [box(w.plan.wide * 2, w.plan.tall, 0.2, 0xffffff, [0, w.plan.tall / 2, 0])])!; } }
     if (near >= 0) (this.ghost.material as THREE.MeshBasicMaterial).opacity = 0.2 + 0.07 * Math.sin(this.t * 3);
   }
-  drop() { this.rings.dispose(); for (const m of this.made) m.dispose(); for (const m of [this.rings, this.ring, this.aim, this.beam]) m.geometry.dispose(); }
+  drop() { this.rings.dispose(); for (const m of this.made) m.dispose(); for (const m of [this.rings, this.ring, this.beam]) m.geometry.dispose(); }
 }

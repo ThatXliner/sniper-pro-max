@@ -65,7 +65,7 @@ export const ROPES: readonly Rope[] = [
   { id: "upgrade", name: "Make something stronger", ready: (r) => r.quiet && r.wave > 1 && better(r.works) >= 0, done: (r) => r.works.plots.some((p, i) => p.kind !== "flag" && r.works.levels[i]! > 1), spot: (r) => at(r.works, better(r.works)), say: (k) => `What you've built can be built up. Hold ${k("melee")} there to improve it.` },
   { id: "flag", name: "Raise the flag", ready: (r) => r.works.stage === 0 && flag(r.works) >= 0, done: (r) => r.works.stage > 0, spot: (r) => at(r.works, flag(r.works)), say: (k) => `You can afford a proper wall. Hold ${k("melee")} at the flag, and the camp grows as soon as it's quiet. What you've built comes with you.` },
   { id: "radio", name: "Put up a radio", ready: (r) => r.quiet && free(r.works, "radio") >= 0, done: (r) => has(r.works, "radio"), spot: (r) => at(r.works, free(r.works, "radio")), say: (k) => `With a radio you can call strikes down on the crowd. Hold ${k("melee")} at the marker to build it.` },
-  { id: "strike", name: "Call an orbital strike", ready: (r) => !r.quiet && r.works.radio > 0 && r.works.rest <= 0, done: (r) => r.works.radio > 0 && r.works.rest > 0, say: (k) => `Hold ${k("strike")}, look at the crowd and let go. Stand well back.` },
+  { id: "strike", name: "Call an orbital strike", ready: (r) => !r.quiet && r.works.radio > 0 && r.works.rest <= 0, done: (r) => r.works.radio > 0 && r.works.rest > 0, say: (k) => `Hold ${k("strike")} to look down at the controller. Move the ring onto the crowd and press ${k("fire")}. They keep coming while you do.` },
 ];
 /** Seconds a lesson has to itself. After that it makes way for another there's a use for, and stays until there is one. */
 const STAYS = 25;

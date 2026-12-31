@@ -17,6 +17,7 @@ import { screen } from "../engine/pipeline";
 import { grab } from "./passage";
 import { HAUL, haul } from "./wall";
 import { Murk } from "./shade";
+import { Controller } from "./controller";
 
 const v = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const ease = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
@@ -66,8 +67,9 @@ export class ViewModel {
   private models = new Map<string, Promise<GunModel>>(); private shown = ""; /** where the gun ends behind your hand, and how much height it wants on the loadout screen */ private rear = 0.36; private tall = 0.46;
   private blade: THREE.Object3D | null = null; /** when the weapon in hand comes forward and when it goes back */ private cut: Knife["window"] = [0, 1]; /** a bottle's broken neck, shown instead of it */ private stub: THREE.Object3D | null = null; /** how far through the drink and flip, or -1 */ private drink = -1; /** the neck, on its own */ private flung: { vel: THREE.Vector3; spin: THREE.Vector3 } | null = null; private style: Style = "blade"; private pinned: { kind: NadeId | "drink"; mesh: THREE.Object3D } | null = null; /** how far through a can you are, from 0 to 1, or less than 0 with none */ sip = -1; private raise = 0; private tossed = 9; /** your free hand and a wall of ice: 0 while you choose where, then seconds since you called it up. Null with neither */ calls: number | null = null; private calling = 0; /** how far through a trip in the dark you are, in seconds, or less than 0 */ trip = -1; private murk = new Murk(); private took = grab(9); private lastVel = v(); private beam = new THREE.Mesh(new THREE.CylinderGeometry(0.0009, 0.0009, 1, 6).rotateX(Math.PI / 2).translate(0, 0, -0.5), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.35, depthWrite: false }));
   readonly muzzle = v(); /** where a flintlock's priming goes off */ readonly pan = v(); readonly eject = v(); readonly offHand = v(); readonly laser = v();
-  constructor() { this.root.add(this.holder, this.murk.mesh); this.beam.frustumCulled = false; }
-  async init() { const [h, g] = await Promise.all([loadHands(), loadGear()]); this.gear = g; this.hands = { R: new Glove(h.right, 1), L: new Glove(h.left, -1), sleeveR: h.sleeveR, sleeveL: h.sleeveL }; this.holder.add(this.hands.R.root, this.hands.L.root, h.sleeveR, h.sleeveL); }
+  /** what a strike is aimed on, whether it's in your hands instead of the gun, and how far up it is */ readonly controller = new Controller(); guiding = false; private brought = 0;
+  constructor() { this.root.add(this.holder, this.murk.mesh); this.holder.add(this.controller.root); this.beam.frustumCulled = false; }
+  async init() { const [h, g] = await Promise.all([loadHands(), loadGear()]); this.gear = g; this.hands = { R: new Glove(h.right, 1), L: new Glove(h.left, -1), sleeveR: h.sleeveR, sleeveL: h.sleeveL }; this.holder.add(this.hands.R.root, this.hands.L.root, h.sleeveR, h.sleeveL); this.controller.fit(this.hands.R, this.hands.L); }
   /** Your character's jacket, as far as you can see it. */
   wear(cloth: number) { this.hands?.sleeveR.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined; m?.color?.set(cloth).multiplyScalar(0.7); }); }
   /** Swap to a knife. The gun stays loaded underneath. */
@@ -152,9 +154,9 @@ export class ViewModel {
   private run = new Glide(9); private stride = new Glide(9); private low = new Glide(12); private fall = new Glide(15); private wall = new Glide(10); private climb = new Glide(12); private dive = new Glide(8); private nudge = new Spring(260, 20); private tilt = new Spring(230, 15); private squeeze = 0; private was = { move: "ground", hidden: true };
   /** The gun you just put away, falling out of sight while the next one comes up. */
   private gone: { root: THREE.Object3D; box: THREE.Group; t: number } | null = null;
-  private drop() { const g = this.gone; if (!g) return; this.gone = null; g.box.removeFromParent(); if (g.root.parent === g.box) g.root.removeFromParent(); if (this.gun?.root === g.root && !g.root.parent) this.holder.add(g.root); }
-  private away(dt: number, cut: boolean) {
-    const g = this.gun; if (cut && g && g.root.parent === this.holder && g.root.visible && !this.was.hidden) { this.drop(); const box = new THREE.Group(); box.position.copy(this.holder.position); box.quaternion.copy(this.holder.quaternion); this.root.add(box); box.add(g.root); this.gone = { root: g.root, box, t: 0 }; }
+  private drop() { const g = this.gone; if (!g) return; this.gone = null; g.box.removeFromParent(); if (g.root.parent === g.box) g.root.removeFromParent(); if (g.root === this.controller.root) g.root.visible = false; if ((this.gun?.root === g.root || g.root === this.controller.root) && !g.root.parent) this.holder.add(g.root); }
+  private away(dt: number, cut: boolean, root = this.gun?.root) {
+    if (cut && root && root.parent === this.holder && root.visible && !this.was.hidden) { this.drop(); const box = new THREE.Group(); box.position.copy(this.holder.position); box.quaternion.copy(this.holder.quaternion); this.root.add(box); box.add(root); this.gone = { root, box, t: 0 }; }
     const o = this.gone; if (!o) return; if (o.root.parent !== o.box) { this.drop(); return; } o.t += dt; const u = o.t / 0.13; o.box.position.y -= dt * (0.9 + 4.6 * u); o.box.position.x += dt * 0.3; o.box.rotation.x -= dt * 3.4; o.box.rotation.z += dt * 1.6; if (u >= 1) this.drop();
   }
   /** Swings the bipod's legs, if the gun has one, down while it's braced and back up along the barrel when it isn't. */
@@ -171,6 +173,7 @@ export class ViewModel {
     this.root.position.copy(cam.position); this.root.quaternion.copy(cam.quaternion); this.root.visible = !hidden;
     this.cam.aspect = cam.aspect; this.lens += ((picture(r) ? 50 : 44) - this.lens) * (1 - Math.exp(-14 * dt)); this.cam.fov = THREE.MathUtils.lerp(58, this.lens, ads); this.cam.near = 0.01; this.cam.updateProjectionMatrix(); shared.uVmProj.value.copy(this.cam.projectionMatrix);
     const last = this.act, fresh = act.kind !== last.kind || ("t" in act && "t" in last && act.t < last.t - 1e-6), from = fresh || !("t" in last) ? -1 : last.t; this.act = { ...act }; if (fresh) this.script = act.kind === "idle" ? null : scriptFor(r, act.kind, this.lasts(r, act.kind), this.clip);
+    if (this.guiding || this.brought > 0) { const first = this.brought === 0; if (this.guiding) { this.away(dt, first); this.stir(dt, cam, p, 0, sprinting, hidden); this.guide(dt, p, g, first); this.finish(dt, cam, p, first, g); this.was = { move: p.move.at, hidden }; return; } this.lower(g); }
     this.away(dt, (fresh && act.kind === "draw") || (!!this.blade && g.root.visible)); this.stir(dt, cam, p, ads, sprinting && act.kind === "idle", hidden);
     this.raise += ((this.pinned ? 1 : 0) - this.raise) * (1 - Math.exp(-13 * dt)); this.tossed += dt; this.took = grab(this.trip < 0 ? 9 : this.trip); this.calling += ((this.calls === null ? 0 : 1 - ads) - this.calling) * (1 - Math.exp(-15 * dt)); const lift = Math.max(this.raise, this.took.up, this.calling);
     if (this.blade) { this.knife(dt, p, act, look); this.finish(dt, cam, p, fresh); this.was = { move: p.move.at, hidden }; return; }
@@ -207,6 +210,16 @@ export class ViewModel {
     const off2 = this.run.v; this.squeeze *= Math.exp(-16 * dt); if (!s || act.kind === "bolt" || act.kind === "draw") { R.curl[0]! += 0.16 * this.squeeze - 0.2 * off2; R.curl[1]! += 0.42 * this.squeeze - 0.36 * off2; R.curl[2]! += 0.2 * this.squeeze - 0.15 * off2; }
     this.finish(dt, cam, p, fresh && !still, g); this.was = { move: p.move.at, hidden };
   }
+
+  /** The controller in both hands, up in front of you from below, with a thumb on the button. */
+  private guide(dt: number, p: Player, g: GunModel, first: boolean) {
+    const { controller: c } = this, { R, L } = this.want; if (c.root.parent !== this.holder) this.drop(); this.brought = Math.min(1, this.brought + dt / 0.3); const low = 1 - OUT(this.brought), T = shared.uTime.value, w = this.stride.v, a = p.gait; if (first) { this.nudge.rest(); this.tilt.rest(); }
+    c.root.visible = true; g.root.visible = this.gone?.root === g.root; if (this.blade) this.blade.visible = false; if (this.stub) this.stub.visible = false; this.beam.scale.z = 0.001; const kp = this.nudge.step(dt), kr = this.tilt.step(dt);
+    this.holder.position.set(Math.cos(a * 0.5) * 0.004 * w, -0.03 - 0.34 * low + Math.sin(a - 0.35) * 0.004 * w + p.dip * 0.04 - this.fall.v * 0.0016 + Math.sin(T * 1.4) * 0.0012, -0.335 + 0.05 * low).add(kp); this.holder.rotation.set(-0.1 - 0.8 * low + kr.x * 0.1 + Math.sin(T * 1.4 - 0.7) * 0.002, 0, Math.cos(a * 0.5 - 0.6) * 0.006 * w + kr.z * 0.1, "YXZ");
+    if (c.holds) { copy(R, c.holds.R); copy(L, c.holds.L); R.curl[19]! += 0.14 * c.pressed; R.curl[20]! += 0.16 * c.pressed; }
+  }
+  /** It drops out of your hands and they go back to what they had. */
+  private lower(g: GunModel) { this.away(0, true, this.controller.root); this.brought = 0; if (this.gone?.root !== this.controller.root) this.controller.root.visible = false; g.root.visible = !this.blade; if (this.blade) this.blade.visible = true; }
 
   /** Every way of moving, each on a glide of its own so none of them starts or stops with a jerk. */
   private stir(dt: number, cam: THREE.PerspectiveCamera, p: Player, ads: number, sprinting: boolean, hidden: boolean) {
@@ -395,7 +408,7 @@ export class ViewModel {
       sleeve.position.copy(wrist).addScaledVector(lies, 0.045); /* reaching up a long barrel shows where the sleeve would end */ sleeve.scale.z = Math.max(1, (far * 1.15 + 0.12) / 0.36); sleeve.quaternion.setFromUnitVectors(v(0, 0, 1), lies);
     };
     set(R, sm.R, h.R, h.sleeveR, 1); set(L, sm.L, h.L, h.sleeveL, -1);
-    if (this.style === "bottle") this.seatBottle(h.R.root.quaternion, dt);
+    if (this.style === "bottle" && !this.guiding) this.seatBottle(h.R.root.quaternion, dt);
     { this.holder.updateMatrix(); const hand = TMP.pos.set(0, 0.01, -0.03).applyQuaternion(h.L.root.quaternion).add(h.L.root.position).applyMatrix4(this.holder.matrix); this.murk.put(this.trip, hand, screen.tint); shared.uVmGone.value.set(hand.x, hand.y, hand.z, gone); shared.uVmInk.value.set(screen.tint.r, screen.tint.g, screen.tint.b, ink); }
     this.root.updateMatrixWorld(true);
     // the gun has its own lens; push its marker points through both so effects line up with the picture

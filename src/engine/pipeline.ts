@@ -535,6 +535,8 @@ export class Pipeline {
 
   private holds = 0; /** the picture is standing still */ get held() { return this.holds > 0; }
   /** times the card, for whoever asks it to */ readonly clock: CardClock;
+  /** How often each dot of the picture is looked at, to smooth its edges. */
+  get samples() { return this.quality.smoothing; }
   /** Nothing new is drawn until this is over, or the page would wait for whatever isn't ready yet. */
   async hold<T>(until: () => Promise<T>) { this.holds++; try { return await until(); } finally { this.holds--; } }
   /** Somewhere to draw what nobody should see. While it's in use every pass takes part, also those the settings leave out. */ private aside: THREE.WebGLRenderTarget | null = null; private spare = new THREE.WebGLRenderTarget(16, 16, { depthBuffer: false });
