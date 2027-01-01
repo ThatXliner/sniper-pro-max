@@ -158,6 +158,32 @@ function match(difficulty: Difficulty, at: THREE.Vector3, map = MAPS[0]!, sizes:
   return { squad, me, rounds, run, kill, coming, thrown, nades, cues, shots, hits, there, clock, world, nav, farm: (n: number) => { for (let i = 0; i < n; i++) { run(0.6); const b = squad.bots.find((x) => x.alive); if (b) kill(b); } } };
 }
 const nest = v(...MAPS[0]!.lanes[0]![1]!);
+test("Pro Max reports travel locally twice, losing precision and keeping the original time", () => seeded(77, () => {
+  const m = match("promax", nest, MAPS[0], [0, 0]);
+  m.there.seen = false;
+  const put = (x: number) => m.squad.put(1, v(0, 0, x - 30), 0);
+  const source = put(0), near = put(20), far = put(40), outside = put(60), solo = put(10);
+  solo.skill = DIFFICULTY.sweaty;
+  m.run(0.1);
+  const at = m.me.pos.clone();
+  m.squad["call"](source, m.me, at);
+  m.me.pos.x += 40;
+  expect(near.report).toBeNull();
+  expect(m.run(1.3, () => !!near.report)).toBe(true);
+  expect(near.report!.at.distanceTo(at)).toBeCloseTo(1);
+  expect(far.report).toBeNull();
+  m.run(1.3);
+  expect(far.report!.at.distanceTo(at)).toBeGreaterThan(2.9);
+  expect(far.report!.t).toBe(near.report!.t);
+  expect(m.squad["word"](far, m.me.id)?.seen).toBeFalsy();
+  expect(solo.report).toBeNull();
+  m.run(1.3);
+  expect(outside.report).toBeNull();
+  m.run(4);
+  expect(near.report).toBeNull();
+  expect(far.report).toBeNull();
+}));
+
 test("an experienced bot checks both sides of an empty last-known position, then moves on", () => seeded(50, () => {
   const m = match("sweaty", nest, MAPS[0], [0, 1]);
   const b = m.squad.enemies[0]!;
@@ -781,6 +807,19 @@ describe("smoke", () => {
     let at: THREE.Vector3 | undefined; for (let i = 0; i < nav.x.length && !at; i += 7) { const p = v(nav.x[i]!, nav.y[i]!, nav.z[i]!); if (open(p)) at = p; }
     const m = match(d, away, def, [0, 0]), b = m.squad.put(1, at!, 0); m.run(0.5); return { m, b, at: at! };
   };
+  test("a witnessed death, a hit and a near miss build on each other", () => {
+    const { m, b, at } = lone("normal");
+    const mate = m.squad.put(1, at.clone().add(v(0, 0, -6)), 0);
+    m.kill(mate); m.run(0.025);
+    const witnessed = b.fear.level;
+    expect(witnessed).toBeGreaterThan(0);
+    b.hurt({ zone: "torso", point: b.pos, dir: v(0, 0, 1), damage: 10, from: m.me, weapon: "Intervention", distance: 30, tags: null! });
+    const hit = b.fear.level;
+    expect(hit).toBeGreaterThan(witnessed);
+    const from = b.chest(v(0, 0, 0)).add(v(0, 0.35, -4));
+    m.squad.heard(m.me, from, v(0, 0, 1), 0, 0.1);
+    expect(b.fear.level).toBeGreaterThan(hit);
+  });
   test("smoke going up in front of them, or popping close behind, gets watched; far behind them it doesn't", () => {
     for (const [dz, noticed] of [[-9, true], [9, true], [40, false]] as const) { const { m, b, at } = lone("normal"), cloud = at.clone().add(v(0, 0, dz)); m.squad.fog(cloud, 0); m.run(0.6); expect([dz, !!b.mind && b.mind.at.distanceTo(cloud) < 6]).toEqual([dz, noticed]); }
   });
@@ -870,6 +909,21 @@ function quietPost(d: Difficulty) {
   m.run(0.5);
   return { m, b };
 }
+
+test("a cautious bot cuts a peek short and waits behind cover before trying again", () => {
+  const { m, b } = quietPost("normal");
+  if (b.brain.do !== "peek") throw new Error("expected a quiet peek");
+  b.brain.until = m.clock.t + 0.3 * b.skill.peek;
+  b.chase = true;
+  for (let i = 0; i < 3; i++) b.fear.feel("hit");
+  m.run(0.1);
+  expect(b.chase).toBe(false);
+  expect(b.brain.do as string).toBe("hide");
+  m.run(0.8);
+  expect(b.brain.do as string).toBe("hide");
+  m.run(0.5);
+  expect(b.brain.do as string).toBe("peek");
+});
 
 /** A death in front of a free teammate close enough to act on it. */
 function tradeTrials(d: Difficulty, trials: number) {
