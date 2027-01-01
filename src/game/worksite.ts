@@ -17,6 +17,8 @@ const along = (t: number): [THREE.Vector3, number] => [CURL.getPointAt(t), 0.19 
 const ram = () => { const g = new THREE.TubeGeometry(CURL, 40, 1, 18), p = g.getAttribute("position"), c = new THREE.Vector3(), v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const ring = Math.floor(i / 19), t = ring / 40, [q, r] = along(t); c.copy(CURL.getPointAt(t)); v.fromBufferAttribute(p, i).sub(c).multiplyScalar(r * (1 + 0.05 * Math.sin(ring * 1.9))).add(q); p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; };
 /** Stone, timber and tools, put down where a ruin is about to be made good. */
 const materials = () => ({ foot: [...[[-0.5, 0, 0], [0.02, 0, 0.04], [0.5, 0, -0.03], [-0.24, 0.3, 0.02], [0.27, 0.3, 0]].map(([x, y, z], i) => box(0.48, 0.29, 0.34, i % 2 ? 0xcfc4b0 : 0xb9ae9a, [x!, y! + 0.15, z! - 0.3], [0, (i - 2) * 0.05, 0])), ...[0, 1, 2, 3].map((i) => box(1.9, 0.09, 0.2, WOOD, [0.1, 0.05 + (i > 1 ? 0.1 : 0), 0.25 + (i % 2) * 0.24], [0, i * 0.03, 0])), box(0.3, 0.14, 0.16, DARK, [-0.24, 0.67, -0.28], [0, 0.5, 0]), rod(0.02, 0.6, WOOD, [-0.24, 0.72, -0.28], [Math.PI / 2, 0.5, 0], 8)], head: [] });
+/** Joins the wall arm to the footing on the battlements. */
+const wallPost = () => [rod(0.115, 1.36, STEEL, [0, 0.98, 0]), rod(0.18, 0.11, DARK, [0, 0.4, 0]), rod(0.145, 0.12, BRASS, [0, 1.6, 0])];
 /** What each stands as at each step, in two parts: what's fixed to the floor, and what turns, about the height it turns at. */
 const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; head: THREE.BufferGeometry[] }> = {
   sentry: (s) => ({
@@ -30,16 +32,16 @@ const SHAPES: Record<Machine, (step: number) => { foot: THREE.BufferGeometry[]; 
       ...(s > 2 ? [box(0.2, 0.16, 0.24, DARK, [0.43, 0.32, -0.3]), rod(0.065, 0.09, BRASS, [0.43, 0.32, -0.42], LIE), rod(0.044, 0.035, 0x65c4af, [0.43, 0.32, -0.466], LIE)] : [])],
   }),
   bucket: () => ({
-    foot: [box(0.62, 0.22, 0.53, WOOD, [0, 0.11, 0]), box(0.48, 0.14, 0.44, STEEL, [0, 0.29, 0])],
+    foot: [box(0.62, 0.22, 0.53, WOOD, [0, 0.11, 0]), box(0.48, 0.14, 0.44, STEEL, [0, 0.29, 0]), ...wallPost()],
     head: [
       bit(new THREE.CylinderGeometry(0.44, 0.31, 0.64, 12, 1, true), STEEL, [0, 0.16, 0]),
-      rod(0.32, 0.06, DARK, [0, -0.14, 0]), rod(0.41, 0.02, 0x629da4, [0, 0.31, 0]),
+      rod(0.32, 0.06, DARK, [0, -0.14, 0]), rod(0.39, 0.02, 0x629da4, [0, 0.31, 0]),
       bit(new THREE.TorusGeometry(0.44, 0.035, 6, 16), DARK, [0, 0.48, 0], [Math.PI / 2, 0, 0]),
       rod(0.045, 1, BRASS, [0, 0.05, 0], [0, 0, Math.PI / 2]),
     ],
   }),
   grenade: () => ({
-    foot: [box(0.58, 0.28, 0.52, OLIVE, [0, 0.17, 0]), box(0.61, 0.05, 0.55, DARK, [0, 0.33, 0])],
+    foot: [box(0.58, 0.28, 0.52, OLIVE, [0, 0.17, 0]), box(0.61, 0.05, 0.55, DARK, [0, 0.33, 0]), ...wallPost()],
     head: [
       box(0.48, 0.35, 0.64, OLIVE, [0, -0.04, 0.09]), rod(0.15, 0.78, STEEL, [0, 0.04, -0.42], LIE),
       rod(0.17, 0.2, DARK, [0, 0.04, -0.79], LIE), rod(0.093, 0.022, IRON, [0, 0.04, -0.895], LIE),
