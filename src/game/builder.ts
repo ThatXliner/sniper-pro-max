@@ -93,7 +93,7 @@ export class Builder {
   muzzle(id: number): THREE.Vector3 | null { const i = this.works.seatOf(id); return i < 0 ? null : this.site.muzzle(i, new THREE.Vector3(), B, 1.4); }
   /** Everything that moves by itself. */
   update(dt: number) {
-    const { works, g } = this, run = g.live?.run; if (run && run !== this.told) { this.told = run; works.past = run.rest > 0 ? run.wave : run.wave - 1; works.adopt(run.works, run.wards); } else if (!g.live) works.step(dt, [{ id: g.self.id, pos: g.player.pos, up: g.self.alive, actor: g.self }]);
+    const { works, g } = this, run = g.live?.run; if (run && run !== this.told) { this.told = run; works.past = run.cleared; works.adopt(run.works, run.wards); } else if (!g.live) works.step(dt, [{ id: g.self.id, pos: g.player.pos, up: g.self.alive, actor: g.self }]);
     if (this.called && (this.called.left -= dt) <= 0) this.called = null; this.site.mark(this.called?.at ?? null, this.called?.wide);
     if (this.old && --this.old.frames < 0) this.letGo();
     this.site.update(dt, g.player.pos, (i) => { const id = works.aims.get(i), z = id === undefined ? undefined : g.who(id); if (z?.alive) return z.chest(A).clone(); const at = works.seats.get(i); if (at === undefined) return null; if (at === g.self.id) return this.off > 0 ? null : g.player; const b = g.who(at); return b ? { yaw: b.yaw, pitch: b.pitch } : null; });

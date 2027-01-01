@@ -10,6 +10,7 @@ import { Rig } from "../src/game/rig";
 import { BREEDS, DIRECTOR, Defenses, Downs, Horde, LEAVES, LULL, MEND, REVIVE, STACK, baseOf, lineup, sizeAt, chargeOf, powder, spotsOf, watchFrom, waveOf, type WaveBar, type HordeHooks, type ZombieKind } from "../src/game/zombies";
 import { BREAK, TICKS, type Down } from "../src/net/protocol";
 import { STAGE } from "../src/game/works";
+import { standOf } from "../src/game/giants";
 import { fresh } from "../src/net/rules";
 import { loadMap } from "../src/world/build";
 import { PERFECT, field, survive, type Field } from "../tools/zombies";
@@ -115,7 +116,49 @@ describe("the defences", () => {
   });
   test("a finished bar goes and the ones stacked on it stay", () => {
     const h = horde([stander(f.nav.footing(V(0, 0, 20), 6))]); h.phase = { at: "rest", left: 0 }; play(h, 2.5); expect(h.call()).toBe(true); const [one, two] = h.bars; expect([one!.n, two!.n]).toEqual([1, 2]); expect(one!.up).toBe(one!.of); expect(two!.up).toBe(0);
-    for (const z of h.bots) z.alive = false; play(h, STEP); expect(h.bars[0]).toMatchObject({ n: 1, dead: one!.of }); play(h, LEAVES + 0.1); expect(h.bars.map((b) => b.n)).toEqual([2]); expect(h.bars[0]!.of).toBe(two!.of);
+    expect(h.cleared).toBe(0);
+    for (const z of h.bots) z.alive = false; play(h, STEP); expect(h.cleared).toBe(1); expect(h.bars[0]).toMatchObject({ n: 1, dead: one!.of }); play(h, LEAVES + 0.1); expect(h.bars.map((b) => b.n)).toEqual([2]); expect(h.bars[0]!.of).toBe(two!.of);
+  });
+  test("a wave that times out stays unfinished until its surviving zombies die", () => {
+    const h = horde([stander(V(0, 0, 20))]);
+    h.phase = { at: "rest", left: 0 };
+    play(h, 2.5);
+    const first = h.bars[0]!;
+    expect(first.up).toBe(first.of);
+    const phase = h.phase as Horde["phase"];
+    if (phase.at !== "wave") throw new Error("Expected an active wave");
+    phase.age = waveOf(1, 1, h.place).cap + 1;
+    const survivors = h.bots.filter((z) => z.alive);
+    play(h, STEP);
+    expect(h.wave).toBe(2);
+    expect(h.cleared).toBe(0);
+    for (const z of survivors) z.alive = false;
+    play(h, STEP);
+    expect(h.cleared).toBe(1);
+  });
+  test("a lull settles the final kill before saving", () => {
+    const me = stander(V(0, 0, 20));
+    let paid = 0, saved = 0;
+    const h = horde([me], { paid: () => paid++, lull: () => { saved = paid; } });
+    h.phase = { at: "rest", left: 0 };
+    play(h, 2.5);
+    const first = h.bars[0]!;
+    expect(first.up).toBe(first.of);
+    for (const z of h.bots) if (z.alive) z.alive = false;
+    play(h, STEP);
+    expect(saved).toBe(first.of);
+  });
+  test("a quiet checkpoint restores the giant's health and damaged limbs", () => {
+    const h = horde([stander(V(0, 0, 20))]), z = h.raise("behemoth", V(12, 0, -60))!;
+    z.hp -= 321;
+    z.yaw = 0.75;
+    standOf(z)!.knees[0] -= 200;
+    standOf(z)!.wrists[1] = 0;
+    const restored = horde([stander(V(0, 0, 20))]);
+    restored.resume(14, 600, 450, JSON.parse(JSON.stringify(h.keptGiants)));
+    expect(restored.keptGiants).toEqual(h.keptGiants);
+    expect(restored.keptGiants).toMatchObject([{ kind: "behemoth", wrists: [700, 0] }]);
+    expect(restored.cleared).toBe(14);
   });
   test("a giant has a head of its own, and one there was no room for has it taken off", () => {
     const h = horde([stander(f.nav.footing(V(0, 0, 20), 6))]); for (let i = 0; i < DIRECTOR.giants; i++) h.raise("titan"); h.wave = 28; h.phase = { at: "rest", left: 0 }; play(h, STEP); const bar = h.bars[0]!, big = (b = h.bars[0]!) => b.heads.filter((x) => x[1]); expect(big(bar).slice(0, DIRECTOR.giants)).toEqual(Array.from({ length: DIRECTOR.giants }, (_, i) => [i, 1])); expect(big(bar).length).toBeGreaterThan(DIRECTOR.giants);

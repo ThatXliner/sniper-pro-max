@@ -18,6 +18,16 @@ const vec = (v: readonly number[]) => new THREE.Vector3(v[0], v[1], v[2]), mix =
 
 export const ZOMBIES = ["walker", "runner", "bomber", "titan", "behemoth"] as const;
 export type ZombieKind = (typeof ZOMBIES)[number];
+/** A giant still outside when the run was put down. */
+export interface KeptGiant {
+  kind: "titan" | "behemoth";
+  at: [number, number, number];
+  yaw: number;
+  hp: number;
+  knees?: [number, number];
+  wrists?: [number, number];
+  called: boolean;
+}
 /** A soft place on a body: which joint it sits on, how far out in front of it and above it, and how big it is, all for a body of ordinary size. */
 export interface Spot { joint: Joint; out: number; up: number; r: number; /** what it does when it gives, on a giant. Without one it wears the whole body down */ part?: Part }
 /** One kind of zombie. Speeds are metres a second in the first wave and once the waves are as fast as they get. */
@@ -350,21 +360,44 @@ export class Horde implements Cast {
     this.now += dt; const up = this.standing();
     // with nobody on their feet, before the first of you is in or while the only one has paused, they all wait
     if (!up.length) { for (const z of this.bots) z.vel.set(0, 0, 0); if (this.draws) this.show(dt); return; }
-    this.clock += dt; this.frame++; this.wits.update(dt); this.wards.tick(dt); this.climbs.update(dt, up); const key = this.wards.version + this.wits.version; this.route(key); this.direct(dt);
+    this.clock += dt; this.frame++; this.wits.update(dt); this.wards.tick(dt); this.climbs.update(dt, up); const key = this.wards.version + this.wits.version; this.route(key); const lull = this.direct(dt);
     this.giants.tick(dt); let alive = 0; for (const z of this.bots) { const m = this.minds.get(z); if (!m) continue; if (z.alive) { alive++; this.think(z, m, up, dt); } else { if (!m.done) this.died(z, m); if (m.breed.giant) this.giants.fall(z, m.breed, dt); } }
     this.most = Math.max(this.most, alive); this.apart();
     // one a step, the one that's waited longest: a lot of them caught together go off one after another
     for (const b of this.blasts) b.t -= dt; const b = this.blasts[0]; if (b && b.t <= 0) { this.blasts.shift(); const p = powder(this.wave); this.blast(b.at, p.radius, p.damage, b.by, b.breed.blast!.breach, b.breed); }
     if (this.draws) this.show(dt);
+    if (lull !== undefined) this.hooks.lull(lull);
   }
   /** Works on one of the two ways a step: the walls' every fifth, and whenever the other has nothing left to do. */
   private route(key: number) { const main = () => this.flow.aim(this.climbs.goals, this.core, key), walls = () => this.climbs.walls.length > 0 && this.walls.aim(this.climbs.walls, this.core, key, true); if (this.frame % 5) main() || walls(); else walls() || main(); }
   private show(dt: number) { for (const z of this.bots) { if (z.alive) animate(z, dt, this.hooks.step); else if (z.rig.root.visible) collapse(z, dt, this.world); } }
   /** Goes on from the quiet after a wave of a run that was put down. */
-  resume(wave: number, clock: number, killed: number) { this.wave = wave; this.clock = clock; this.killed = killed; this.phase = { at: "rest", left: LULL }; }
+  resume(wave: number, clock: number, killed: number, giants: readonly KeptGiant[] = []) {
+    this.wave = wave; this.clock = clock; this.killed = killed; this.phase = { at: "rest", left: LULL };
+    for (const saved of giants) {
+      const z = this.raise(saved.kind, vec(saved.at));
+      if (!z) continue;
+      z.hp = saved.hp; z.yaw = saved.yaw;
+      const st = standOf(z)!;
+      if (saved.knees) st.knees = [...saved.knees];
+      if (saved.wrists) st.wrists = [...saved.wrists];
+      if (saved.called) this.called.add(z);
+    }
+  }
+  get keptGiants(): KeptGiant[] {
+    return this.bots.flatMap((z) => {
+      const m = z.alive ? this.minds.get(z) : undefined;
+      if (m?.kind !== "titan" && m?.kind !== "behemoth") return [];
+      const st = standOf(z)!;
+      return [{ kind: m.kind, at: [z.pos.x, m.rise > 0 ? m.floor : z.pos.y, z.pos.z], yaw: z.yaw, hp: z.hp,
+        ...(m.breed.giant?.knee && { knees: [...st.knees] }), ...(m.breed.giant?.wrist && { wrists: [...st.wrists] }), called: this.called.has(z) }];
+    });
+  }
   /** the zombies a horn brought, how many waves are on at once, and seconds until another can be called */ private called = new Set<Bot>(); waves = 0; private breath = 0;
   /** Whether another wave can be called on top of what's about. */
   get callable() { return this.waves < STACK && this.breath <= 0; }
+  /** Waves finished, including ones that finished while another was still running. */
+  get cleared() { return this.wave - this.waves; }
   /** Whether a horn brought this one, for as long as it's up. */
   summoned(z: Bot) { return this.called.has(z); }
   /** Brings the next wave on now, whatever is still about from the ones before. */
@@ -380,18 +413,25 @@ export class Horde implements Cast {
   /** Lines up the next wave. Whoever is about from a wave that has no bar any more goes on this one's, at the front, already up. */
   private muster(called: boolean): Buried[] {
     const w = (this.on = waveOf(++this.wave, Math.max(1, this.people().length), this.place)); this.frantic = false; const kinds = lineup(w, this.roll), { lots } = this;
-    this.count(); while (lots.length >= STACK) lots.splice(Math.max(0, lots.findIndex((l) => !l.due && !l.alive)), 1);
+    this.count();
     const lot: Lot = { n: w.n, of: kinds.length, due: kinds.length, alive: 0, called, heads: [], done: 0 };
     for (const z of this.bots) { const m = this.minds.get(z); if (!m || !z.alive || (m.lot && lots.includes(m.lot))) continue; m.lot = lot; if (sizeOf(m.kind)) lot.heads.push([lot.of - lot.due, sizeOf(m.kind)]); lot.of++; }
     const from = lot.of - lot.due; lots.push(lot);
     return kinds.map((kind, i) => { if (i % w.surge === 0) lot.heads.push([from + i, 0]); if (!sizeOf(kind)) return { kind, lot }; const head: Head = [from + i, sizeOf(kind)]; lot.heads.push(head); return { kind, lot, head }; });
   }
   /** Brings a wave on after the quiet, or once the last one has had long enough. */
-  private next(called = false) { this.phase = { at: "wave", queue: this.muster(called), next: 0, age: 0 }; this.waves = 1; this.hooks.wave(this.wave); }
+  private next(called = false) { this.phase = { at: "wave", queue: this.muster(called), next: 0, age: 0 }; this.waves++; this.hooks.wave(this.wave); }
   /** only the last few of a wave are left, and they've been about too long */ private frantic = false;
   private direct(dt: number) {
     for (const up of this.coming.splice(0, AT_ONCE)) up();
-    if (this.lots.length) { this.count(); for (const l of this.lots) if (!l.due && !l.alive) l.done += dt; if (this.lots.some((l) => l.done > LEAVES)) this.lots = this.lots.filter((l) => l.done <= LEAVES); }
+    if (this.lots.length) {
+      this.count(); this.waves = 0;
+      for (const l of this.lots) {
+        if (l.due || l.alive) this.waves++;
+        else l.done += dt;
+      }
+      if (this.lots.some((l) => l.done > LEAVES)) this.lots = this.lots.filter((l) => l.done <= LEAVES);
+    }
     this.breath = Math.max(0, this.breath - dt); const p = this.phase; let alive = this.coming.length, big = 0; for (const z of this.bots) if (z.alive) { if (standOf(z)) big++; else alive++; }
     if (p.at === "rest") { if ((p.left -= dt) > 0) return; this.next(); return; }
     p.age += dt; p.next -= dt;
@@ -399,8 +439,8 @@ export class Horde implements Cast {
     if (p.queue.length && p.next <= 0 && DIRECTOR.crowd - alive >= Math.min(p.queue.length, this.on.surge) * 0.6) { this.surge(p.queue.splice(0, Math.min(this.on.surge, DIRECTOR.crowd - alive))); p.next = this.on.gap; }
     /* the last lot is still on its way up, and nobody has counted them yet */ if (p.queue.length || this.coming.length) return; this.frantic = alive <= STRAYS && p.age > PATIENCE;
     // a giant that's still about after all that time doesn't cost you the quiet
-    if (!alive && (!big || p.age > LINGERS)) { const rest = this.on.rest; this.phase = { at: "rest", left: rest }; this.waves = 0; /* it isn't of a wave that's over */ for (const m of this.minds.values()) m.lot = null; this.wards.mend(); this.hooks.lull(rest); }
-    else if (p.age > this.on.cap) { this.next(); }
+    if (!alive && (!big || p.age > LINGERS)) { const rest = this.on.rest; this.phase = { at: "rest", left: rest }; this.waves = 0; /* it isn't of a wave that's over */ for (const m of this.minds.values()) m.lot = null; this.wards.mend(); return rest; }
+    else if (p.age > this.on.cap && this.waves < STACK) { this.next(); }
   }
   /** the rest of a crowd that's on its way up, a few a step */ private coming: (() => void)[] = [];
   /** Brings up a lot of them together, in a crowd at one of the places they come from. */

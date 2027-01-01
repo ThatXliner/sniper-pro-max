@@ -2,10 +2,11 @@ import { baseOf, HOME, partsOf, sitesOf } from "./bases";
 import { GUNS, PARTS } from "./config";
 import { soundKit, type Pack } from "./pack";
 import { GRADES as STEPS, type Kept } from "./works";
+import { BREEDS, DIRECTOR, type KeptGiant } from "./zombies";
 
 /** A run put down between two waves. */
 export interface Saved {
-  /** the map it stands on, and the last wave dealt with */ site: string; wave: number; clock: number; killed: number; works: Kept; /** what you were carrying */ kit?: Pack;
+  /** the map it stands on, and the last wave dealt with */ site: string; wave: number; clock: number; killed: number; giants?: KeptGiant[]; works: Kept; /** what you were carrying */ kit?: Pack;
   /** what the end of a run shows of how you shot */ score: { kills: number; heads: number; shots: number; hits: number; longest: number }; /** when, in milliseconds */ at: number;
 }
 /** How many runs are kept side by side. Friends can come into any of them. */
@@ -15,14 +16,31 @@ export const MINE = 1;
 /** What a place holds: a run, when the one in it was cleared out, or nothing yet. When it was cleared is kept so another computer's older copy doesn't bring it back. */
 export type Slot = Saved | { at: number } | null;
 const GRADES = STEPS.length, KEY = "sniper-pro-max-runs", WHOSE = "sniper-pro-max-runs-of", SPARE = "sniper-pro-max-runs-spare", number = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
+/** Validate the giants that can be carried across a lull. */
+function readGiants(x: unknown): KeptGiant[] | null {
+  if (!Array.isArray(x) || x.length > DIRECTOR.giants) return null;
+  const giants: KeptGiant[] = [];
+  for (const g of x as KeptGiant[]) {
+    if (!g || (g.kind !== "titan" && g.kind !== "behemoth")) return null;
+    const { hp, giant } = BREEDS[g.kind];
+    if (!Array.isArray(g.at) || g.at.length !== 3 || !g.at.every((n) => typeof n === "number" && Math.abs(n) < 1e4)
+      || !Number.isFinite(g.yaw) || !number(g.hp) || g.hp === 0 || g.hp > hp || typeof g.called !== "boolean") return null;
+    const limbs = (pair: unknown, max: number) => Array.isArray(pair) && pair.length === 2 && pair.every((n) => number(n) && n <= max);
+    if (g.kind === "behemoth" && (!limbs(g.knees, giant!.knee!) || !limbs(g.wrists, giant!.wrist!))) return null;
+    giants.push({ kind: g.kind, at: [...g.at], yaw: g.yaw, hp: g.hp, called: g.called,
+      ...(g.kind === "behemoth" && { knees: [...g.knees!], wrists: [...g.wrists!] }) });
+  }
+  return giants;
+}
 /** The run in what was read, if it can still be played. */
 export function readRun(x: unknown): Saved | null {
   const r = x as Saved | null, w = r?.works, s = r?.score; if (!r || !w || !s || typeof r.site !== "string" || !sitesOf(HOME).includes(partsOf(r.site).map) || !baseOf(r.site)) return null;
   if (![r.wave, r.clock, r.killed, r.at, w.money, s.kills, s.heads, s.shots, s.hits, s.longest].every(number) || !Number.isInteger(r.wave) || r.wave > 1e5 || !Array.isArray(w.built) || w.built.length > 100) return null;
   if (!w.built.every((b) => Array.isArray(b) && typeof b[0] === "string" && b[0].length < 32 && Number.isInteger(b[1]) && b[1] > 0 && number(b[2]) && b[2] <= 1)) return null;
   const gear = (Array.isArray(w.gear) ? w.gear : []).filter((g) => Array.isArray(g) && number(g[0]) && Number.isInteger(g[1]) && g[1] >= 0 && g[1] < GRADES && Array.isArray(g[2]) && g[2].length < 100 && g[2].every((p) => PARTS.some((q) => q.id === p) || GUNS.some((q) => q.id === p))).slice(0, 64), kit = soundKit(r.kit);
+  const giants = r.giants === undefined ? undefined : readGiants(r.giants); if (giants === null) return null;
   // only what a run is made of, since other people's computers are sent it
-  return { site: r.site, wave: r.wave, clock: r.clock, killed: r.killed, works: { money: w.money, built: w.built.map(([id, level, share]) => [id, level, share]), gear: gear.map(([id, grade, parts]) => [id, grade, [...parts]]) }, ...(kit && { kit }), score: { kills: s.kills, heads: s.heads, shots: s.shots, hits: s.hits, longest: s.longest }, at: r.at };
+  return { site: r.site, wave: r.wave, clock: r.clock, killed: r.killed, ...(giants && { giants }), works: { money: w.money, built: w.built.map(([id, level, share]) => [id, level, share]), gear: gear.map(([id, grade, parts]) => [id, grade, [...parts]]) }, ...(kit && { kit }), score: { kills: s.kills, heads: s.heads, shots: s.shots, hits: s.hits, longest: s.longest }, at: r.at };
 }
 /** Every place there is, from what was stored or sent. */
 export const readSlots = (x: unknown): Slot[] => Array.from({ length: SLOTS }, (_, i) => { const s: unknown = Array.isArray(x) ? x[i] : null, at = (s as Slot)?.at; return readRun(s) ?? (number(at) && !(s as Saved).works ? { at } : null); });

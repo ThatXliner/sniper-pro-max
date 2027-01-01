@@ -201,7 +201,7 @@ export class Game {
   /** Puts the run down as it stands, in the quiet between waves. The middle of a wave is never kept: that goes back to how things were before it. */
   private bookmark() {
     const l = this.live, own = l?.keeping && l.run?.rest ? this.runs.all[l.berth!] : null; /* in a room the server says how the run stands, but not what you carry */ if (own && this.kit) this.runs.put(l!.berth!, { ...own, kit: this.kit, at: Date.now() });
-    const h = this.horde, b = this.builder; if (!h?.wave || !b || !this.between) return; this.runs.put(this.file, { site: this.world!.def.id, wave: h.wave, clock: h.clock, killed: h.killed, works: b.works.kept, kit: this.kit ?? undefined, score: this.shooting, at: Date.now() });
+    const h = this.horde, b = this.builder; if (!h?.wave || !b || !this.between) return; this.runs.put(this.file, { site: this.world!.def.id, wave: h.wave, clock: h.clock, killed: h.killed, giants: h.keptGiants, works: b.works.kept, kit: this.kit ?? undefined, score: this.shooting, at: Date.now() });
   }
   private get shooting(): Saved["score"] { const { kills, heads, shots, hits, longest } = this.score; return { kills, heads, shots, hits, longest }; }
   /** The run of yours that a room is playing has moved on, or is over. */
@@ -212,7 +212,7 @@ export class Game {
   /** Opens the way in for them once the wave has been dealt with for a moment. */
   private ushers(dt: number) { if (!this.asking) return; if (!this.between) { this.usher = USHER; return; } if ((this.usher -= dt) <= 0) { this.asking = false; /* not in the middle of a frame, which still needs what this puts away */ queueMicrotask(() => this.onQuiet()); } }
   /** Takes up the run in the slot being played, if there's one on this ground. */
-  private takeUp() { const r = this.runs.all[this.file]; if (!r || r.site !== this.world!.def.id) return; this.horde!.resume(r.wave, r.clock, r.killed); this.builder!.works.restore(r.works); Object.assign(this.score, r.score); this.self.kills = r.score.kills; }
+  private takeUp() { const r = this.runs.all[this.file]; if (!r || r.site !== this.world!.def.id) return; this.horde!.resume(r.wave, r.clock, r.killed, r.giants); this.builder!.works.restore(r.works); Object.assign(this.score, r.score); this.self.kills = r.score.kills; }
   /** What the horde does that you see or hear. A live run is told the same things by the server. */
   private runHooks(): HordeHooks {
     return {

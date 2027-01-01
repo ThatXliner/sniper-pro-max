@@ -9,7 +9,7 @@ import { MOUNTED, RIFLES } from "../src/game/config";
 import type { Rig } from "../src/game/rig";
 import { ARMORY_AFTER, GRADES, GUN_PRICE, BENCH, BENCH_REST, FALL, GRENADE_TURRET, MOUNT, NEEDS, POT, SENTRY, STAGE, STRIKE, STRIKE_REACH, WORKS, Works, newOn, payFor, isWall, pivotOf, shellsOf, type WorkEvent } from "../src/game/works";
 import { HOME, RUINS, siteOf, sitesOf } from "../src/game/bases";
-import { BREATH, BREEDS, Defenses, Horde, STACK, baseOf, waveOf, type HordeHooks } from "../src/game/zombies";
+import { BREATH, BREEDS, Defenses, Horde, STACK, baseOf, waveOf, type HordeHooks, type KeptGiant } from "../src/game/zombies";
 import { MINE } from "../src/game/runs";
 import { TICKS, readUp, type Down, type Up } from "../src/net/protocol";
 import { loadMap } from "../src/world/build";
@@ -329,6 +329,16 @@ describe("in a room", () => {
     const h = room.horde!, w = room.works!; expect(room.ground.def.id).toBe("drawbridge-walls"); expect([h.wave, w.money, w.stage, a!.g.kills]).toEqual([9, 1234, 2, 77]); h.phase = { at: "rest", left: 1e6 }; wait(0.1); expect(a!.runs()).toEqual([]);
     const i = w.plots.findIndex((p) => p.kind === "sentry"); a!.g.pos.copy(w.plots[i]!.at); room.hear(a!.g, { t: "build", i, level: 0, what: "build" }); expect(a!.runs().length).toBe(1); expect(a!.runs()[0]).toMatchObject({ site: "drawbridge-walls", wave: 9, works: { money: 834 } }); expect(b!.runs()).toEqual([]);
     fall(); expect(a!.runs().at(-1)).toBeNull(); expect(b!.runs()).toEqual([]); wait(12); expect(room.lobby).toBe(true); await go(); expect(room.ground.def.id).toBe("drawbridge-camp"); expect(room.horde!.wave).toBe(0);
+  });
+  test("a co-op checkpoint carries living giants through the save protocol", async () => {
+    const giants: KeptGiant[] = [{ kind: "titan", at: [12, 0, -60], yaw: 0.75, hp: 1200, called: true }];
+    const { room, people: [a], go } = await lobby(["a", "b"]);
+    room.hear(a!.g, readUp(JSON.stringify({ t: "keep", on: true, run: { ...saved, giants } }))!);
+    await go();
+    const w = room.works!, i = w.plots.findIndex((p) => p.kind === "sentry");
+    a!.g.pos.copy(w.plots[i]!.at);
+    room.hear(a!.g, { t: "build", i, level: 0, what: "build" });
+    expect(a!.runs().at(-1)?.giants).toEqual(giants);
   });
   test("a saved run with friends brings its worn walls and its ruins", async () => {
     const run = { ...saved, site: "drawbridge-ring+tower+farm", works: { ...saved.works, built: [["flag", 2, 1], ["logs-w", 1, 0.3], ["logs-back", 1, 0], ["gun-farm", 1, 1]] as [string, number, number][] } }, { room, people: [a], go } = await lobby(["a", "b"]); room.hear(a!.g, readUp(JSON.stringify({ t: "keep", on: true, run }))!); await go();

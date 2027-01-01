@@ -238,7 +238,7 @@ export class Works {
   /** Whether it's up and in one piece enough to use. */
   works(i: number) { return this.levels[i]! > 0 && this.wards.standing(i); }
   /** Waves dealt with so far. */
-  get cleared() { return this.horde ? this.horde.wave - this.horde.waves : this.past; }
+  get cleared() { return this.horde ? this.horde.cleared : this.past; }
   /** What money can do for this plot now, or null when it's as good as it gets. */
   job(i: number): Job | null {
     const w = this.wards.list[i]!, l = this.levels[i]!, { tiers } = WORKS[this.plots[i]!.kind], here = tiers[l - 1], next = tiers[l], early = next?.after && this.cleared < next.after ? { wave: next.after } : {}, share = here ? w.hp / w.full : 1;

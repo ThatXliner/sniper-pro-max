@@ -225,7 +225,7 @@ export class Room {
   private start() {
     if (!this.lobby || !this.people.length || !playable(this.rules) || !this.ready) return; this.lobby = false; this.score = [0, 0]; this.clock = this.quiet = this.rest = 0; this.arena();
     for (const g of this.people) { g.kills = g.assists = g.deaths = g.heads = 0; g.alive = g.paused = g.down = g.out = false; g.diedAt = -Infinity; g.hp = 100; g.heard = g.played = this.now; g.thrown = []; g.decoy = null; }
-    this.keeper = this.horde && this.plan?.on ? { g: this.owner!, me: this.owner!.me, gone: null } : null; const run = this.keeper && this.plan!.run; if (run) { this.horde!.resume(run.wave, run.clock, run.killed); this.works!.restore(run.works); this.pass(MINE, this.owner!.id); for (const g of this.people) this.claim(g); this.owner!.kills = run.score.kills; this.owner!.heads = run.score.heads; }
+    this.keeper = this.horde && this.plan?.on ? { g: this.owner!, me: this.owner!.me, gone: null } : null; const run = this.keeper && this.plan!.run; if (run) { this.horde!.resume(run.wave, run.clock, run.killed, run.giants); this.works!.restore(run.works); this.pass(MINE, this.owner!.id); for (const g of this.people) this.claim(g); this.owner!.kills = run.score.kills; this.owner!.heads = run.score.heads; }
     for (const g of this.people) this.welcome(g);
   }
   /** Hands what one number has bought at the armory to another. */
@@ -235,7 +235,7 @@ export class Room {
   /** Sends the run as it stands to whoever keeps it, in the quiet between waves. The middle of a wave is never kept: that goes back to how things were before it. */
   private keep() {
     const h = this.horde, w = this.works, k = this.keeper; if (!k || k.gone !== null || !h?.wave || !w || this.rest || h.phase.at !== "rest") return;
-    k.g.send({ t: "kept", run: readRun({ site: this.ground.def.id, wave: h.wave, clock: h.clock, killed: h.killed, works: { ...w.kept, gear: (w.kept.gear ?? []).flatMap(([id, grade, parts]): NonNullable<Kept["gear"]> => { const g = this.people.find((p) => p.id === id); return !g ? [[id, grade, parts]] : g === k.g ? [[MINE, grade, parts]] : g.me[0] ? [[tagOf(g.me[0]), grade, parts]] : []; }) }, score: { kills: k.g.kills, heads: k.g.heads, shots: 0, hits: 0, longest: 0 }, at: Date.now() })! });
+    k.g.send({ t: "kept", run: readRun({ site: this.ground.def.id, wave: h.wave, clock: h.clock, killed: h.killed, giants: h.keptGiants, works: { ...w.kept, gear: (w.kept.gear ?? []).flatMap(([id, grade, parts]): NonNullable<Kept["gear"]> => { const g = this.people.find((p) => p.id === id); return !g ? [[id, grade, parts]] : g === k.g ? [[MINE, grade, parts]] : g.me[0] ? [[tagOf(g.me[0]), grade, parts]] : []; }) }, score: { kills: k.g.kills, heads: k.g.heads, shots: 0, hits: 0, longest: 0 }, at: Date.now() })! });
   }
   /** The match is over and the break has run out: everyone goes back to deciding what the next one is. */
   private toLobby() { this.horde?.close(); this.horde = this.works = null; this.lobby = true; this.rest = 0; this.bullets.clear(); for (const g of this.people) g.alive = false; this.tell({ t: "lobby" }); this.tell({ t: "seats", seats: this.seats() }); /* a run ends somewhere else than the next one begins */ if (!this.ready) { this.post(); void this.lay(); } }
@@ -444,7 +444,7 @@ export class Room {
     // whoever is up moves themselves, and says where to
     for (const g of this.people) if (g.down) g.pos.copy(settledAt(this.world, ground.nav, g.pos, base.core)); this.tell({ t: "site", map: ground.def.id }); this.keep();
   }
-  private runNow(h: Horde): Run { const p = h.phase; return { wave: h.wave, rest: p.at === "rest" ? r2(p.left) : 0, clock: r2(h.clock), bars: h.bars, wards: h.wards.list.map((w) => Math.round(w.hp)), down: [...this.downs.list].map(([id, f]) => [id, r2(f.left), r2(f.lift), f.by ?? 0]), gone: [...this.downs.gone], big: h.bots.flatMap((b) => { const st = b.alive ? standOf(b) : undefined; return st ? [pack(b.id, st)] : []; }), works: this.works!.now }; }
+  private runNow(h: Horde): Run { const p = h.phase; return { wave: h.wave, cleared: h.cleared, rest: p.at === "rest" ? r2(p.left) : 0, clock: r2(h.clock), bars: h.bars, wards: h.wards.list.map((w) => Math.round(w.hp)), down: [...this.downs.list].map(([id, f]) => [id, r2(f.left), r2(f.lift), f.by ?? 0]), gone: [...this.downs.gone], big: h.bots.flatMap((b) => { const st = b.alive ? standOf(b) : undefined; return st ? [pack(b.id, st)] : []; }), works: this.works!.now }; }
   /** Somebody spends, climbs up, loads up or calls a strike. */
   private work(g: Guest, m: Extract<Up, { t: "build" | "sit" | "bench" | "call" | "buy" }>) {
     const w = this.works; if (!w || this.rest || !g.alive || g.down) return; if (m.t === "call") { w.call(vec(m.p), g); return; }
