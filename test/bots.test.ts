@@ -331,6 +331,19 @@ test("one that meets you in the open dodges or takes cover, and the chill ones d
   // and still dodges most of the time it meets you in the open
   expect(at.sharp.share).toBeGreaterThan(0.6);
 });
+test("more nerve never means less fight, including mixed public lobbies", () => {
+  for (const skill of [DIFFICULTY.normal, DIFFICULTY.sharp]) {
+    for (let level = 1; level <= GROWN; level++) {
+      const current = seasoned(skill, level);
+      const fights = Array.from({ length: 101 }, (_, i) => own(current, i / 100).fight);
+      expect(fights).toEqual(fights.toSorted((a, b) => a - b));
+    }
+  }
+  const lobby = LOBBY.map(({ level, share }) => ({ skill: DIFFICULTY[level], share }));
+  const { squad } = match("normal", away, MAPS[0], [0, 0], DIFFICULTY.normal, lobby);
+  const fights = Array.from({ length: 100 }, (_, i) => squad["deal"](i / 100, 1).fight);
+  expect(fights).toEqual(fights.toSorted((a, b) => a - b));
+});
 test("normal bots aren't all alike: some never dodge, most dodge half-heartedly, and a few are sweats who know every move", () => {
   for (const [level, calm, sweaty] of [[1, 0.25, 0.1], [GROWN, 0.15, 0.2]] as const) {
     const n = seasoned(DIFFICULTY.normal, level), bots = Array.from({ length: 1000 }, (_, i) => own(n, i / 1000)), share = (f: (s: BotSkill) => boolean) => bots.filter(f).length / bots.length, fancy = (s: BotSkill) => s.moves.includes("chain") && s.moves.includes("hop");

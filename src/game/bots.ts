@@ -266,8 +266,15 @@ export class Squad implements Cast {
   }
   /** Each side's bots spread their tempers evenly, so even a few of them have their share of sweats. */
   private nerves: [number, number] = [Math.random(), Math.random()];
-  /** Which skill a bot with this nerve gets: the lobby's shares first, then the squad's own. */
-  private deal(nerve: number, team: 0 | 1): BotSkill { let n = nerve; for (const { skill, share } of this.lobby) { if (n < share) return own(skill, n / share); n -= share; } return own(this.skills[team], n / (1 - this.lobby.reduce((t, l) => t + l.share, 0))); }
+  /** Reserve the highest nerve values for the lobby's strongest players. */
+  private deal(nerve: number, team: 0 | 1): BotSkill {
+    let upper = 1;
+    for (const { skill, share } of this.lobby) {
+      upper -= share;
+      if (nerve >= upper) return own(skill, (nerve - upper) / share);
+    }
+    return own(this.skills[team], nerve / upper);
+  }
   private dress(b: Bot) { const r = this.room; if (r) { b.ruled = (g) => ruled(g, r); b.strike = (h) => strike(r, h.zone, h.weapon, h.damage); } }
   /** Plays by a private room's rules from now on. */
   rule(r: Rules) { this.room = r; this.gravity = r.gravity / 100; this.legs = r.feet === "own" ? "classic" : r.feet; for (const b of this.bots) this.dress(b); }
