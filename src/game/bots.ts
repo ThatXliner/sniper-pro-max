@@ -34,6 +34,7 @@ type Brain =
   | { do: "hide"; post: Post; until: number }
   | { do: "peek"; post: Post; until: number; /** where to lean out to, and whether it crouches there */ at: THREE.Vector3; low: boolean; /** steps out fast */ keen?: boolean; /** how its legs mean to get it there */ how?: Exit }
   | { do: "bait"; post: Post; /** shows a shoulder here until `back` */ at: THREE.Vector3; back: number; /** then waits this long for a shot. Once one comes it's when to swing */ until: number; taken: boolean }
+  | { do: "search"; yaw: number; until: number }
   | { do: "think" }
   /** put here by hand, so it stays */
   | { do: "stand" }
@@ -806,6 +807,17 @@ export class Squad implements Cast {
     this.release(b); b.brain = { do: "travel", path, i: 0, post: null, stuck: 0, hunt: l.at.clone() }; l.until = this.now + 12; return true;
   }
 
+  /** After checking an empty corner, sweep either side before giving up. */
+  private finishHunt(b: Bot, at: THREE.Vector3, rush: boolean) {
+    b.lost = null;
+    if (b.sighting && b.sighting.at.distanceToSquared(at) < 1) b.sighting = null;
+    if (rush || !this.craft(b)?.read) {
+      b.brain = { do: "think" };
+      return;
+    }
+    b.brain = { do: "search", yaw: Math.atan2(b.pos.x - at.x, b.pos.z - at.z), until: this.now + 1.6 };
+  }
+
   /** Steps out of cover. `keen` means now, and all the way. */
   private out(b: Bot, post: Post, keen = false) {
     // sometimes a quick look, sometimes a long one, not always as far out or as tall
@@ -829,7 +841,12 @@ export class Squad implements Cast {
     else if (br.do === "think") { if (this.pathBudget-- > 0) this.plan(b); }
     else if (br.do === "stand") { if (b.home!.at.distanceTo(b.pos) > 1.5) b.brain = { do: "think" }; }
     else if (br.do === "travel" && br.after !== undefined && (!after || (br.revenge && b.grudge !== br.revenge) || this.swept(b, after, br.after, !br.revenge))) b.brain = { do: "think" };
-    else if (br.do === "travel" && br.hunt && !b.seen && br.hunt.distanceTo(b.pos) < 6 && this.world.clear(b.rig.j.head, this.h.set(br.hunt.x, br.hunt.y + 1.2, br.hunt.z), -1, b.team)) { b.lost = null; b.brain = { do: "think" }; }
+    else if (br.do === "search") {
+      if (b.seen || this.now >= br.until) b.brain = { do: "think" };
+    }
+    else if (br.do === "travel" && br.hunt && !b.seen && br.hunt.distanceTo(b.pos) < 6 &&
+      this.world.clear(b.rig.j.head, this.h.set(br.hunt.x, br.hunt.y + 1.2, br.hunt.z), -1, b.team) &&
+      !this.hooks.smoked(b.rig.j.head, this.h)) this.finishHunt(b, br.hunt, !!br.rush);
     else if (br.do === "duel") {
       const t = b.target; if (!t || !b.seen || b.reload > 0 || this.now > br.until) { if (!t || !b.lost || !this.bolt(b, b.lost.at)) b.brain = { do: "think" }; }
       else {
@@ -908,11 +925,15 @@ export class Squad implements Cast {
       b.focus.shake(1); ty = wary ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : m && (sp < 3.5 || b.mind!.until - this.now < 3) ? Math.atan2(-(m.x - b.pos.x), -(m.z - b.pos.z)) : sp > 0.8 ? Math.atan2(-b.vel.x, -b.vel.z) + (b.brain.do === "travel" && b.brain.walk ? /* a stroll is for looking about */ Math.sin(this.now * 0.9 + b.id) * 0.6 : 0)
         // it never knows where you really are: it watches the last place it has word of, or sweeps the far end of the map
         : last ? Math.atan2(-(last.x - b.pos.x), -(last.z - b.pos.z)) : (b.home?.yaw ?? (b.team === 1 ? Math.PI : 0)) + Math.sin(this.now * 0.6 + b.id) * 0.8;
+      if (br.do === "search" && !m) {
+        const side = b.id % 2 === 0 ? 1 : -1;
+        ty = br.yaw + side * (br.until - this.now > 0.8 ? 0.95 : -0.95);
+      }
       if (wary && last) {
         const eye = b.rig.j.head;
         tp = Math.atan2(last.y + 1.2 - eye.y, Math.hypot(last.x - eye.x, last.z - eye.z));
       }
-      b.aim += ((b.reload > 0 ? 0 : b.brain.do === "peek" || m || wary ? 0.85 : 0) - b.aim) * (1 - Math.exp(-6 * dt));
+      b.aim += ((b.reload > 0 ? 0 : br.do === "peek" || m || wary ? 0.85 : br.do === "search" ? 0.5 : 0) - b.aim) * (1 - Math.exp(-6 * dt));
       // a fresh cloud it means to shoot into gets its sight and its rounds, which go as wide as its aim does
       if (b.fog && this.now < b.fog.until && b.fog.fire && b.fog.left > 0 && b.reload <= 0) { fog = b.fog; const v = this.d.copy(fog.at).setY(fog.at.y + 1.2).sub(b.rig.j.head); far = v.length(); ty = Math.atan2(-v.x, -v.z); tp = Math.atan2(v.y, Math.hypot(v.x, v.z)); on = true; b.aim = Math.max(b.aim, 0.9); }
     }

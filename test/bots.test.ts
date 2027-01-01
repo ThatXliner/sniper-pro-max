@@ -158,6 +158,25 @@ function match(difficulty: Difficulty, at: THREE.Vector3, map = MAPS[0]!, sizes:
   return { squad, me, rounds, run, kill, coming, thrown, nades, cues, shots, hits, there, clock, world, nav, farm: (n: number) => { for (let i = 0; i < n; i++) { run(0.6); const b = squad.bots.find((x) => x.alive); if (b) kill(b); } } };
 }
 const nest = v(...MAPS[0]!.lanes[0]![1]!);
+test("an experienced bot checks both sides of an empty last-known position, then moves on", () => seeded(50, () => {
+  const m = match("sweaty", nest, MAPS[0], [0, 1]);
+  const b = m.squad.enemies[0]!;
+  m.there.seen = false;
+  m.run(3);
+  const clue = b.pos.clone().add(v(0, 0, 0.1));
+  b.lost = { at: clue, until: 10 };
+  b.brain = { do: "travel", path: [], i: 0, post: null, stuck: 0, hunt: clue };
+  m.run(1 / 40);
+  expect(b.brain).toMatchObject({ do: "search" });
+  expect(b.lost).toBeNull();
+  m.run(0.75);
+  const first = b.yaw;
+  m.run(0.75);
+  expect(b.brain).toMatchObject({ do: "search" });
+  expect(Math.cos(b.yaw - first)).toBeLessThan(0.7);
+  m.run(0.2);
+  expect(b.brain).not.toMatchObject({ do: "search" });
+}));
 describe("a camper's spot", () => {
   test("only the victim goes back after one death, until there's word the camper moved", () => {
     const skill = { ...DIFFICULTY.normal, spite: 1, fight: 1, mixed: undefined };
