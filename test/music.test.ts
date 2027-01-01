@@ -9,10 +9,11 @@ import sources from "../tools/audio/music.json";
 const seeded = (seed: number) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
 describe("music shuffle", () => {
-  test("never plays the same track twice in a row, and plays every track before any comes round again", () => {
-    for (const size of [2, 3, 4, 5]) for (let seed = 1; seed < 40; seed++) {
+  test("plays every track once per bag and keeps two tracks between repeats when the pool allows", () => {
+    for (const size of [2, 3, 4, 5, 6, 7, 8]) for (let seed = 1; seed < 40; seed++) {
       const deal = new Shuffle(size, seeded(seed)), picks = Array.from({ length: size * 12 }, () => deal.next());
       for (let i = 1; i < picks.length; i++) expect(picks[i]).not.toBe(picks[i - 1]);
+      if (size >= 3) for (let i = 2; i < picks.length; i++) expect(picks[i]).not.toBe(picks[i - 2]);
       for (let run = 0; run < picks.length; run += size) expect(new Set(picks.slice(run, run + size)).size).toBe(size);
     }
   });
@@ -23,7 +24,7 @@ describe("music shuffle", () => {
     const orders = new Set(Array.from({ length: 20 }, (_, seed) => { const deal = new Shuffle(4, seeded(seed + 1)); return [deal.next(), deal.next(), deal.next(), deal.next()].join(); }));
     expect(orders.size).toBeGreaterThan(3);
   });
-  test("menu launches finish the same bag and never open with the previous track", () => {
+  test("menu launches finish the same bag and keep two tracks between repeats", () => {
     const storage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
     const saved = new Map<string, string>();
     Object.defineProperty(globalThis, "localStorage", {
@@ -31,7 +32,8 @@ describe("music shuffle", () => {
       value: { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) },
     });
     const random = Math.random;
-    Math.random = () => 0.99;
+    let roll = 0.99;
+    Math.random = () => roll;
     try {
       const launch = () => {
         let opening: string | undefined;
@@ -42,10 +44,14 @@ describe("music shuffle", () => {
         return opening;
       };
       const names = POOLS.menu.map((t) => t.name).sort();
-      const first = names.map(launch), second = names.map(launch);
+      const first = names.map(launch);
+      // The old refill would open with the second-to-last track from the first bag.
+      roll = 0.2;
+      const second = names.map(launch);
       expect([...first].sort()).toEqual(names);
       expect([...second].sort()).toEqual(names);
-      expect(second[0]).not.toBe(first.at(-1));
+      const picks = [...first, ...second];
+      for (let i = 2; i < picks.length; i++) expect(new Set(picks.slice(i - 2, i + 1)).size).toBe(3);
     } finally {
       Math.random = random;
       if (storage) Object.defineProperty(globalThis, "localStorage", storage);

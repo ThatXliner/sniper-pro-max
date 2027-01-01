@@ -37,35 +37,55 @@ export const POOLS: Record<MusicId, Pool> = {
 };
 
 
-/** Deals a pool's tracks out in a shuffled run, then shuffles again, so each is heard before any comes round twice, and never the same one twice in a row. */
+/** Deals each track once per bag and keeps at least two other tracks between repeats when the pool allows. */
 export class Shuffle {
-  private left: number[] = []; private last = -1;
-  constructor(private size: number, private random: () => number = Math.random, private storageKey?: string) {}
+  private left: number[] = [];
+  private recent: number[] = [];
+  private readonly gap: number;
+
+  constructor(private size: number, private random: () => number = Math.random, private storageKey?: string) {
+    this.gap = Math.min(2, size - 1);
+  }
 
   private restore(key: string) {
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
-      if (!Array.isArray(saved) || !saved.length || new Set(saved).size !== saved.length) return;
-      if (!saved.every((i) => Number.isInteger(i) && i >= 0 && i < this.size)) return;
-      [this.last, ...this.left] = saved;
+      if (!Array.isArray(saved) || saved.length !== 2) return;
+      const [recent, left] = saved;
+      const valid = (tracks: unknown): tracks is number[] => Array.isArray(tracks) && new Set(tracks).size === tracks.length &&
+        tracks.every((i) => Number.isInteger(i) && i >= 0 && i < this.size);
+      if (!valid(recent) || recent.length > this.gap || !valid(left)) return;
+      this.recent = recent;
+      this.left = left;
     } catch { /* Play from memory if storage is blocked or unreadable. */ }
+  }
+
+  private refill() {
+    const unpicked = Array.from({ length: this.size }, (_, i) => i);
+    const order: number[] = [];
+    while (unpicked.length) {
+      // Each new pick moves the previous bag's tracks one step further back.
+      const blocked = this.recent.slice(Math.max(0, this.recent.length + order.length - this.gap));
+      const eligible = unpicked.filter((i) => !blocked.includes(i));
+      const pick = eligible[Math.floor(this.random() * eligible.length)]!;
+      order.push(pick);
+      unpicked.splice(unpicked.indexOf(pick), 1);
+    }
+    this.left = order.reverse();
   }
 
   next(): number {
     const key = this.storageKey;
     // Read on each draw so another window can carry on from the latest pick too.
     if (key) this.restore(key);
-    if (!this.left.length) {
-      this.left = Array.from({ length: this.size }, (_, i) => i);
-      for (let i = this.left.length - 1; i > 0; i--) { const j = Math.floor(this.random() * (i + 1)); [this.left[i], this.left[j]] = [this.left[j]!, this.left[i]!]; }
-      // the new run starts where the last one ended, so it's dealt from the other end
-      if (this.size > 1 && this.left[this.left.length - 1] === this.last) [this.left[0], this.left[this.left.length - 1]] = [this.left[this.left.length - 1]!, this.left[0]!];
-    }
-    this.last = this.left.pop()!;
+    if (!this.left.length) this.refill();
+    const pick = this.left.pop()!;
+    this.recent.push(pick);
+    if (this.recent.length > this.gap) this.recent.shift();
     if (key) {
-      try { localStorage.setItem(key, JSON.stringify([this.last, ...this.left])); }
+      try { localStorage.setItem(key, JSON.stringify([this.recent, this.left])); }
       catch { this.storageKey = undefined; } // Keep dealing from memory if the saved bag can't be updated.
     }
-    return this.last;
+    return pick;
   }
 }
