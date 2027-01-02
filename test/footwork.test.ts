@@ -84,9 +84,10 @@ describe("what they do with them", () => {
     expect(KINDS.reduce((a, k) => a + (t[k] ?? 0), 0)).toBeGreaterThan(10);
   });
 
-  test("Normal ones on Flow get about slower than Sharp ones, and don't slide down every straight", async () => {
+  test("Normal and Sharp use their fastest Flow moves sparingly", async () => {
     const [n, s] = await Promise.all([normal, sharp].map(async (first, i) => [await first, ...await others[i]!].reduce((sum, r) => sum + r.ratio, 0) / 3));
-    expect(n).toBeLessThan(s! * 0.6);
+    expect(n).toBeLessThan(0.025);
+    expect(s).toBeLessThan(0.025);
   });
 
   test("with Flow legs in your settings, they run along walls too", async () => {

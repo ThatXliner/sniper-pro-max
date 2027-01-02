@@ -53,7 +53,7 @@ for (const map of await pick(only)) {
       // how far off they are about where you are, from all they've seen and heard, once a second while you're up there
       if (me.alive && kills >= 1 && (ticks++ % 40) === 0) { const s = (squad as unknown as { intel(team: number, id: number): { at: THREE.Vector3 } | null }).intel(1, me.id); if (s) { known++; off.push(s.at.distanceTo(perch)); } else off.push(Infinity); }
       // what each bot life did about the perch, once there was something to do something about
-      if (kills >= 3) for (const b of squad.bots) { if (!b.alive) continue; const key = `${b.id}:${b.life}`, br = b.brain; if ((br.do === "peek" || br.do === "hide") && b.mind && b.mind.at.distanceTo(perch) < 10) held.set(key, (held.get(key) ?? 0) + STEP); const acted = (br.do === "travel" && br.after !== undefined) || (held.get(key) ?? 0) > 3 || smoked.has(b); lives.set(key, (lives.get(key) ?? false) || acted); }
+      if (kills >= 3) for (const b of squad.bots) { if (!b.alive) continue; const key = `${b.id}:${b.life}`, br = b.brain; if ((br.do === "peek" || br.do === "hide") && b.memory.mind && b.memory.mind.at.distanceTo(perch) < 10) held.set(key, (held.get(key) ?? 0) + STEP); const acted = (br.do === "travel" && br.after !== undefined) || (held.get(key) ?? 0) > 3 || smoked.has(b); lives.set(key, (lives.get(key) ?? false) || acted); }
       for (const b of squad.bots) if (!b.alive) smoked.delete(b);
     }
     const acted = [...lives.values()].filter(Boolean).length;

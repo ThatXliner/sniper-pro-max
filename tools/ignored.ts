@@ -33,22 +33,22 @@ for (const level of levels.split(",")) {
     let n = 0, missed = 0; const { world, nav } = worlds.get("dunes")!, at = (i: number) => v(nav.x[i]!, nav.y[i]!, nav.z[i]!);
     for (let i = 0; i < nav.x.length && n < N; i += 13) {
       const a = at(i), ang = (i * 2.399) % 6.283, j = nav.nearest(a.clone().add(v(Math.cos(ang) * 25, 0, Math.sin(ang) * 25)), 0.5); if (j < 0) continue; const p = at(j); if (Math.abs(a.y - p.y) > 3 || ![0.6, 1].every((h) => world.clear(a.clone().setY(a.y + 1.6), p.clone().setY(p.y + h)))) continue;
-      const s = setup("dunes", skill, [0, 0]), yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z)) + THREE.MathUtils.degToRad(10), b = s.squad.put(1, a, yaw); b.wear({ id: "ak47", parts: {}, paint: 0 }); b.mind = { at: a.clone().add(v(-Math.sin(yaw) * 32, 0, -Math.cos(yaw) * 32)), until: 99 };
+      const s = setup("dunes", skill, [0, 0]), yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z)) + THREE.MathUtils.degToRad(10), b = s.squad.put(1, a, yaw); b.wear({ id: "ak47", parts: {}, paint: 0 }); b.memory.mind = { at: a.clone().add(v(-Math.sin(yaw) * 32, 0, -Math.cos(yaw) * 32)), until: 99 };
       s.run(1.5); s.tall.h = crouched ? 1.05 : 1.62; s.me.pos.copy(p); let saw = false; for (let t = 0; t < 2 && !saw; t += STEP) { s.squad.update(STEP); saw = b.target === s.me; } n++; if (!saw) missed++;
     }
     row[crouched ? "in view, crouched" : "in view, standing"] = pc(missed, n);
   }
   let hit = 0, numb = 0, beside = 0, blank = 0, told = 0, deaf = 0; const cone = Math.atan(Math.tan(THREE.MathUtils.degToRad(VIEW / 2)) * 16 / 9) + THREE.MathUtils.degToRad(20);
   for (let k = 0; k < N; k++) {
-    const s = setup("souk", skill, [0, 8]); s.run(6); const b = s.squad.bots.find((x) => x.alive && !x.target && !x.mind); if (!b) continue;
+    const s = setup("souk", skill, [0, 8]); s.run(6); const b = s.squad.bots.find((x) => x.alive && !x.target && !x.memory.mind); if (!b) continue;
     const back = b.pos.clone().add(v(Math.sin(b.yaw) * 15, 1, Math.cos(b.yaw) * 15)), was = b.pos.clone(), brain = b.brain; kill(b, s.me, back, 30); s.run(round(skill)); hit++;
     if (!(off(b, back) < 1 || b.brain !== brain && (b.brain.do === "hide" || (b.brain.do === "travel" && b.brain.bolt)) || b.pos.distanceTo(was) > 3.5 && b.brain !== brain)) numb++;
   }
   let alone = 0, lone = 0;
   for (let k = 0; k < N * 4; k++) {
     // every other try nobody says a word, so what's left is the death itself
-    const quiet = k % 2 === 1, s = setup("souk", skill, [0, 8]); s.run(6); if (quiet) (s.squad as unknown as { say(go: () => void): void }).say = () => {}; const d = s.squad.bots.find((x) => x.alive && s.squad.bots.some((o) => o !== x && o.alive && !o.target && o.pos.distanceTo(x.pos) < 30)); if (!d) continue;
-    const ang = k * 2.399, from = d.pos.clone().add(v(Math.cos(ang) * 25, 0, Math.sin(ang) * 25)), mates = s.squad.bots.filter((o) => o !== d && o.alive && !o.target && !o.mind && o.pos.distanceTo(d.pos) < 30).map((o) => ({ o, near: o.pos.distanceTo(d.pos) < 15 && off(o, d.pos) < cone && s.world.clear(o.head(v(0, 0, 0)), d.chest(v(0, 0, 0))), brain: o.brain, at: o.pos.clone() }));
+    const quiet = k % 2 === 1, s = setup("souk", skill, [0, 8]); s.run(6); if (quiet) s.squad.say = () => {}; const d = s.squad.bots.find((x) => x.alive && s.squad.bots.some((o) => o !== x && o.alive && !o.target && o.pos.distanceTo(x.pos) < 30)); if (!d) continue;
+    const ang = k * 2.399, from = d.pos.clone().add(v(Math.cos(ang) * 25, 0, Math.sin(ang) * 25)), mates = s.squad.bots.filter((o) => o !== d && o.alive && !o.target && !o.memory.mind && o.pos.distanceTo(d.pos) < 30).map((o) => ({ o, near: o.pos.distanceTo(d.pos) < 15 && off(o, d.pos) < cone && s.world.clear(o.head(v(0, 0, 0)), d.chest(v(0, 0, 0))), brain: o.brain, at: o.pos.clone() }));
     kill(d, s.me, from); s.run(2);
     for (const m of mates) { const did = off(m.o, from) < 0.8 || (m.o.brain !== m.brain && m.o.pos.distanceTo(m.at) > 2); if (quiet) { if (m.near) { lone++; if (!did) alone++; } } else if (m.near) { beside++; if (!did) blank++; } else { told++; if (!did) deaf++; } }
   }

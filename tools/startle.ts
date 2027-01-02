@@ -23,7 +23,7 @@ for (const level of levels.split(",") as Difficulty[]) {
     const me = { id: 1, name: "You", team: 0, human: true, alive: true, kills: 0, deaths: 0, heads: 0, notice: 0, decoy: null, pos: v(0, -60, 0), vel: v(0, 0, 0), eye: (o: THREE.Vector3) => o.copy(me.pos).setY(me.pos.y + 1.62), head: (o: THREE.Vector3) => me.eye(o), chest: (o: THREE.Vector3) => o.copy(me.pos).setY(me.pos.y + 1.17), trace: () => null, hurt: () => false } as unknown as Person;
     const hooks: SquadHooks = { shot() {}, arm() {}, nade() {}, burst() {}, hit() {}, cue() {}, step() {}, smoked: () => false }, bullets = new Bullets(world, { impact() {}, trail() {} } as unknown as Fx, () => [], () => v(0, -999, 0), { onHit() {}, onImpact() {}, onNearMiss() {}, smokeOnLine: () => false });
     const squad = new Squad(map!, world, nav, DIFFICULTY[level], () => [me], bullets, hooks, () => new Bones(), [0, 8]); for (let t = 0; t < 6; t += STEP) squad.update(STEP);
-    const b = squad.bots.find((x) => x.alive && !x.target && !x.mind); if (!b) continue;
+    const b = squad.bots.find((x) => x.alive && !x.target && !x.memory.mind); if (!b) continue;
     const ang = k * 2.399, from = b.pos.clone().add(v(Math.cos(ang) * 8, 1.5, Math.sin(ang) * 8)), was = b.brain; n++;
     squad.heard(me, from, from.clone().sub(b.pos).setY(0).normalize(), 40, 0.95);
     const was0 = off(b, from); let looked = false; for (let t = 0; t < 1.5; t += STEP) { squad.update(STEP); looked ||= off(b, from) < Math.max(0.7, was0 - 1); }

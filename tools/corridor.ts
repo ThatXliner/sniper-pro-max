@@ -35,13 +35,13 @@ for (const level of levels.split(",")) {
       const squad = new Squad(map!, world, nav, skill, () => [me], bullets, hooks, () => new Bones(), [0, 0]), bot = squad.put(1, a, how === "back" ? Math.atan2(side.x, side.z) : facing); bot.wear({ id: "ak47", parts: {}, paint: 0 });
       for (let w = 0; w < 1.5; w += STEP) squad.update(STEP);
       // it walks or runs down the street at you, or stands with its back to it looking away
-      if (how === "back") { bot.mind = { at: a.clone().addScaledVector(side, -40), until: 99 }; } else { bot.home = null; bot.brain = { do: "travel", path: [a.clone().addScaledVector(dir, RUN)], i: 0, post: null, stuck: 0, walk: how === "stroll" }; }
+      if (how === "back") { bot.memory.mind = { at: a.clone().addScaledVector(side, -40), until: 99 }; } else { bot.home = null; bot.brain = { do: "travel", path: [a.clone().addScaledVector(dir, RUN)], i: 0, post: null, stuck: 0, walk: how === "stroll" }; }
       const way = how === "back" ? dir.clone() : dir.clone().negate(), from = a.clone().add(side).addScaledVector(way, -RUN); me.pos.copy(from); me.vel.copy(way).multiplyScalar(SPEED);
       let passed = Infinity; n++;
-      let noticed = false, ran = false, was = null as typeof bot.flick; const watched = bot.mind;
+      let noticed = false, ran = false, was = null as typeof bot.flick; const watched = bot.memory.mind;
       for (; t < Math.min(passed, RUN * 2 / SPEED) + 3 && shot < 0 && !ran; t += STEP) {
         if (me.pos.distanceTo(from) < RUN * 2) me.pos.addScaledVector(me.vel, STEP); else me.vel.set(0, 0, 0); squad.update(STEP); if (passed === Infinity && me.pos.clone().sub(bot.pos).dot(way) > 0) passed = t;
-        noticed ||= !!bot.target || !!bot.flick || bot.mind !== watched; ran ||= shot < 0 && bot.brain.do === "travel" && !!bot.brain.scared;
+        noticed ||= !!bot.target || !!bot.flick || bot.memory.mind !== watched; ran ||= shot < 0 && bot.brain.do === "travel" && !!bot.brain.scared;
         // a look round that has just ended: how long it took, and how far off where you stand now it came to rest
         if (was?.to && !bot.flick) { flicks.push(was.dur); const c = me.pos, a = Math.atan2(-(c.x - bot.pos.x), -(c.z - bot.pos.z)) - bot.yaw; landed.push(Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) * 180 / Math.PI); }
         was = bot.flick && bot.flick.to ? { ...bot.flick } : was?.to && !bot.flick ? null : was;

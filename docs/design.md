@@ -18,13 +18,15 @@ The owner's standing decisions about how Sniper Pro Max plays, sounds and looks.
 
 ## Bots
 
+See [How the bots work](bots.md) for the state machine, personality distribution, memory lifetimes and teamwork diagrams.
+
 **Difficulty changes decisions, never mechanics.** A bot plays like a person holding the same gun: its rounds have the gun's real speed, drop and damage, and it moves only in ways a player can, at the same speeds, acceleration and stamina. Levels tune reaction time, aim error, settle time, peeking, pushing, grenade choices and `craft`. Express a difference as a decision (when to strafe, stand or peek), never as a bot-only number. Bots use your legs setting. Tactics should come from the situation, not be done for their own sake.
 
 **Teamwork is for Sweaty Pro Max.** Sweaty bots can use every movement trick and take openings on their own. Pro Max bots share sightings, trade kills, and cover each other on flanks. Reacting to a shot they hear or going back after a camper can happen at lower levels.
 
-**Stillness sets difficulty.** How often bots stand still is what the player feels most. Satisfaction comes from popping heads, and constant dodging takes that away more than aim or reactions do. When a level feels too hard or too easy, tune `fight`, `mixed` and `steady` in `config.ts` and the duel `still` pause in `bots.ts` before touching aim or reaction. Each bot has its own fight value (most 0.5–0.7, about one in five sweaty) and strafes to its own `beat`, so its movement can be read and countered: calm bots keep the beat within a few percent, sweaty ones break it by up to half.
+**Stillness sets difficulty.** Most Normal bots plant their feet and take short side steps during a fight. The aggressive minority and higher levels strafe more often. Tune the mix of fight values in `config.ts` and the duel pause in `src/game/bots/brain.ts` to adjust how often they move.
 
-**Baseline.** Normal should be easy to hit yet dangerous. Commit 4467c2d4 is the reference: later bot work reports Normal's numbers (time to first shot, sprint/walk/still shares, the scripted player's kills per death) against it and flags drift nobody asked for. `bun tools/fidget.ts` measures how restless bots are.
+**Baseline.** Sharp uses the Normal profile from commit 00965f2a. Use that commit to compare shot timing and movement after AI changes. Normal should be easier to track, while Chill should notice a clear target in time to shoot back. Compare time to first shot, movement shares and the scripted player's kills per death. `bun tools/fidget.ts` measures how restless bots are.
 
 **Close up, every bot reacts.** A bot you're right on top of (knifing it from behind, meeting it on a staircase) tries to shoot you, at every level including Chill. Lower levels react slower, never not at all. Bots panic and run up close only when they have nothing to fire. Running feet behind a bot add up until it's sure to hear them; a chased bot runs for cover about three times in four at no fight, and fights back more the more fight it has. Being ignored at point-blank breaks the feeling that bots are people.
 

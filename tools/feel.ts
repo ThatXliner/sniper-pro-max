@@ -28,7 +28,7 @@ for (const map of await pick(maps)) {
         if (!b.alive) { const e = open.get(k); if (e) { dropped[bin(e.range)]!++; open.delete(k); } continue; }
         if (!lives.has(k)) { lives.add(k); guns.set(b.held.id, (guns.get(b.held.id) ?? 0) + 1); }
         ticks++; const sp = Math.hypot(b.vel.x, b.vel.z); speed += sp; if (sp > WALK * 1.1) run++; else if (sp >= 0.3) walk++; if (b.move !== "ground") moves.set(b.move, (moves.get(b.move) ?? 0) + 1);
-        if (sp < 0.3) { stillTicks++; const s = `${b.brain.do}${b.seen ? "+seen" : ""}`; still.set(s, (still.get(s) ?? 0) + 1); const knows = b.target || (b.lost && b.lost.until > t) || b.mind; if (!knows && b.brain.do !== "hide") idleOpen++; }
+        if (sp < 0.3) { stillTicks++; const s = `${b.brain.do}${b.seen ? "+seen" : ""}`; still.set(s, (still.get(s) ?? 0) + 1); const knows = b.target || (b.memory.lost && b.memory.lost.until > t) || b.memory.mind; if (!knows && b.brain.do !== "hide") idleOpen++; }
         const view = b.seen && b.target === (me as unknown), eye = b.rig.j.head; d.copy(me.chest(v)).sub(eye).normalize(); const facing = b.view(v, 0).angleTo(d) < 0.26;
         const shot = (mag.get(k) ?? b.mag) > b.mag; mag.set(k, b.mag);
         let e = open.get(k);

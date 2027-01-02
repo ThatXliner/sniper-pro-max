@@ -28,7 +28,7 @@ for (const level of levels.split(",")) {
     const spots = pairs(d), took: number[] = []; let never = 0;
     for (let k = 0; k < +trials && spots.length; k++) {
       const [a, p] = spots[k % spots.length]!, me = person(), squad = squadOf(skill, me, [0, 0]), yaw = Math.atan2(-(p.x - a.x), -(p.z - a.z)) + OFF * (k % 2 ? 1 : -1), b = squad.put(1, a, yaw);
-      b.wear({ id: "ak47", parts: {}, paint: 0 }); b.mind = { at: a.clone().add(v(-Math.sin(yaw) * 40, 0, -Math.cos(yaw) * 40)), until: 99 }; for (let w = 0; w < 1.5; w += STEP) squad.update(STEP); me.pos.copy(p);
+      b.wear({ id: "ak47", parts: {}, paint: 0 }); b.memory.mind = { at: a.clone().add(v(-Math.sin(yaw) * 40, 0, -Math.cos(yaw) * 40)), until: 99 }; for (let w = 0; w < 1.5; w += STEP) squad.update(STEP); me.pos.copy(p);
       const away = p.clone().sub(a).setY(0).normalize(); let t = 0, next = 0; for (; t < 8 && b.target !== me; t += STEP) { if (firing && t >= next) { next += 1; squad.heard(me, me.eye(v(0, 0, 0)), away, 40, 0.95); } squad.update(STEP); }
       if (b.target === me) took.push(t); else never++;
     }
@@ -40,7 +40,7 @@ for (const level of levels.split(",")) {
     let n = 0, looked = 0; const when: number[] = [];
     for (let k = 0; k < +trials; k++) {
       const me = person(), squad = squadOf(skill, me, [0, 8]); for (let t = 0; t < 6; t += STEP) squad.update(STEP);
-      const b = squad.bots.find((x) => x.alive && !x.target && !x.mind && !x.flick); if (!b) continue;
+      const b = squad.bots.find((x) => x.alive && !x.target && !x.memory.mind && !x.flick); if (!b) continue;
       // from behind it, out of its view
       const ang = b.yaw + (k % 2 ? 2.6 : -2.6), D = typeof how === "number" ? how : 45, from = b.pos.clone().add(v(-Math.sin(ang) * D, 1.5, -Math.cos(ang) * D)), head = b.head(v(0, 0, 0));
       const dir = typeof how === "number" ? from.clone().sub(b.pos).setY(0).normalize() : head.clone().add(v(Math.cos(b.yaw), 0, -Math.sin(b.yaw))).sub(from).normalize();

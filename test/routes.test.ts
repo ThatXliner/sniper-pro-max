@@ -8,9 +8,9 @@ function pass(routes: Routes, who: { deaths: number }, t: number, z = 0, directi
   for (let i = 0; i <= 4; i++) routes.observe(who, pos.setX((i - 2) * direction), t + i * 0.15, life);
 }
 
-test("only Sharp and above learn, including the calmer bots in a mixed lobby", () => {
+test("only Sweaty and Pro Max learn routes", () => {
   for (const level of LEVELS) for (const nerve of [0, 0.99]) {
-    expect(!!own(seasoned(DIFFICULTY[level], 30), nerve).routes).toBe(["sharp", "sweaty", "promax"].includes(level));
+    expect(!!own(seasoned(DIFFICULTY[level], 30), nerve).routes).toBe(["sweaty", "promax"].includes(level));
   }
 });
 

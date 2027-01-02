@@ -70,6 +70,8 @@ That starts the game and its live server. `bun test` runs the tests, which take 
 
 It's written in TypeScript with [three.js](https://threejs.org), and Bun runs the live server. [Working on Sniper Pro Max](docs/developing.md) says which file to change for what, how live games and highlights work, and how to rebuild the maps' lighting.
 
+The [bot architecture guide](docs/bots.md) shows how bots spot you, learn your routes and coordinate a flank.
+
 ## Credits
 
 The music is by Kevin MacLeod. The sounds, scans and recorded movement come from many generous people, all listed in [CREDITS.md](CREDITS.md) with their licenses.
