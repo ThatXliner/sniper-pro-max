@@ -181,7 +181,7 @@ const own = {
 /** Out through one's own ground, and in through the other side's. */
 const over = (a: V3[], b: V3[]): V3[] => [...a, ...b.map((p) => plan.twinOf(p)).reverse()];
 const field: MapPlan = {
-  id: "combine", ...lit("highNoon", 1.45), sound: { music: "dunes", bed: "dunes" },
+  id: "combine", ...lit("highNoon", 1.45), sound: { music: "country", bed: "dunes" },
   bounds: { min: [-SIDE, -4.6, -END], max: [SIDE, 32, END] },
   wide: { cell: 1, roof: 26, reach: 2.2 },
   lanes: plan.lanes(over(own.road, own.road), over(own.east, own.west), over(own.brook, own.brook), over(own.wheat, own.wheat)),

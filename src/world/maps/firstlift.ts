@@ -241,7 +241,7 @@ const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse
 
 const firstlift: MapPlan = {
   ...lit("highNoon", 1.35, { exposure: 0.42, fogTint: [0.94, 0.98, 1.05], saturation: 1.12, haze: 0.0007, fogDensity: 0.0016 }),
-  id: "firstlift", sound: { music: "quarry", bed: "dunes" },
+  id: "firstlift", sound: { music: "alpine", bed: "dunes" },
   bounds: { min: [-X, -13, -Z], max: [X, 27, Z] },
   wide: { cell: 1, roof: 20, reach: 2.2 },
   lanes: [

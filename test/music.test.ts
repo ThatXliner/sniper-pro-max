@@ -85,6 +85,11 @@ describe("music pools", () => {
       expect(poolFor(plan.sound.music).map((t) => t.name)).toContain(`music_${classical}`);
     }
   });
+  test("Scriabin's early étude is exclusive to Evensong", () => {
+    const etude = "music_scriabin_etude_2_1";
+    const scores = Object.entries(POOLS).filter(([, score]) => score.some((t) => t.name === etude));
+    expect(scores.map(([id]) => id)).toEqual(["evensong"]);
+  });
   test("Mars can play on Sweaty or darker maps, and only Big Ear plays Symmetry", async () => {
     const { default: castle } = await cardOf("drawbridge")!.load();
     const tracks = (id: keyof typeof POOLS, dramatic: boolean) => poolFor(id, dramatic).map((t) => t.name);

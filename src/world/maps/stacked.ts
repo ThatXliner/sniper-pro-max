@@ -321,7 +321,7 @@ function fights(b: Homes) {
 /** Down to the middle in one's own half, then the same way out through the other. */
 const across = (l: V3[]): V3[] => [...l, ...l.map(([x, y, z]): V3 => [x, y, -z]).reverse()];
 const stacked: MapPlan = {
-  ...lit("tropical", -1.25, { exposure: 0.66 }), id: "stacked", sound: { music: "souk", bed: "rooftops" },
+  ...lit("tropical", -1.25, { exposure: 0.66 }), id: "stacked", sound: { music: "coast", bed: "rooftops" },
   bounds: { min: [-26, -1.6, -56], max: [26, 28, 56] },
   wide: { cell: 0.5, roof: 12.6, reach: 1.1 },
   lanes: plan.lanes(

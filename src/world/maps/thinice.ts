@@ -185,7 +185,7 @@ const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse
 const OVER: V3[] = [[12.6, 0.02, 0], [8, deck(8) + 0.03, 0], [5.6, deck(5.6), 1.2], [0, deck(0), 1.4], [-3.6, deck(-3.6), 0.4], [-6, deck(-6), 1.9], [-10.4, 0, 1.95]], RIGHT: V3[] = [[13.4, 0, 27.6], [11, 0, 22], [10.8, 0, 14], [12, 0, 7.6], [16.4, 0, 7.4], [17.6, 0, 3.6], [17.6, 0, 1]], LEFT: V3[] = [[-13.4, 0, 26], [-11, 0, 20], [-11, 0, 13], [-10.6, 0, 7]], turned = (p: V3) => plan.twinOf(p);
 const mood = lit("morning", 1.25, { exposure: 0.8, fogTint: [0.94, 1, 1.1], gain: [1, 1, 1.02], lift: [0, 0.004, 0.012], saturation: 1.06 });
 const thinice: MapPlan = {
-  id: "thinice", ...mood, sky: { ...mood.sky, sunColor: [10.6, 9.9, 8.7] }, sound: { music: "souk", bed: "rooftops" },
+  id: "thinice", ...mood, sky: { ...mood.sky, sunColor: [10.6, 9.9, 8.7] }, sound: { music: "alpine", bed: "rooftops" },
   bounds: { min: [-BACK - 0.5, ICE - 1.4, -END - 0.5], max: [BACK + 0.5, 11.5, END + 0.5] },
   wide: { cell: 0.5, roof: 8, reach: 1 },
   lanes: [...plan.lanes(

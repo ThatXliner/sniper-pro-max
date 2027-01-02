@@ -123,7 +123,7 @@ function middle(k: Kit) {
 const l = (pts: V2[]): V3[] => pts.map(([x, z]) => g(x, z)), turned = (p: V3[]) => p.map((q) => plan.twinOf(q)).reverse();
 const START: V2[] = [[4, 128], [10, 121], [12, 100]], WEST: V2[] = [[-24, 128], [-40, 112], [-66, 104], [-81, 92], [-81.6, 70], [-81, 48], [-80.6, 24], [-81, 0]], EAST: V2[] = [[26, 128], [40, 120], [44, 100], [68, 92], [80.8, 84], [81.6, 60], [81, 40], [80, 20], [79.6, 0]];
 const overburden: MapPlan = {
-  id: "overburden", sound: { music: "dunes", bed: "quarry" },
+  id: "overburden", sound: { music: "quarry", bed: "quarry" },
   bounds: { min: [-HALF[0], FLOOR - 4, -HALF[1]], max: [HALF[0], 26, HALF[1]] },
   ...lit("highNoon", 1.5, { haze: 0.0011, fogTint: [1.02, 0.99, 0.95] }),
   wide: { cell: 1, roof: 14, reach: 2.2 },

@@ -139,7 +139,7 @@ function fights(p: Built, b: Built) {
 const mirror = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const mood = lit("highNoon", 1.0, { exposure: 0.56, fogTint: [0.94, 1, 1.08], saturation: 1.08 });
 const coldhalt: MapPlan = {
-  id: "coldhalt", ...mood, sound: { music: "quarry", bed: "dunes" },
+  id: "coldhalt", ...mood, sound: { music: "alpine", bed: "dunes" },
   bounds: { min: [-SIDE - 0.5, -1.6, -END - 0.5], max: [SIDE + 0.5, 19, END + 0.5] },
   wide: { cell: 0.6, roof: 14, reach: 1.25 },
   lanes: plan.lanes(

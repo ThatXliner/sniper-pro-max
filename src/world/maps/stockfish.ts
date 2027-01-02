@@ -242,7 +242,7 @@ function fights(b: Built[], v: Built[]) {
 const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()], on = (x: number, z: number): V3 => at(x, z);
 const stockfish: MapPlan = {
   ...lit("morning", 1.25, { saturation: 1.14 }),
-  id: "stockfish", sound: { music: "dunes", bed: "freighter" },
+  id: "stockfish", sound: { music: "harbor", bed: "freighter" },
   bounds: { min: [-X, -4, -Z], max: [X, 27, Z] },
   wide: { cell: 1, roof: 20, reach: 2.2 },
   lanes: [

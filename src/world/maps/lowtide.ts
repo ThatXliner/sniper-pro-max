@@ -230,7 +230,7 @@ const SAND: V3[] = [[36, 0, 119], [36, 0, 100], [34, 0, 84], [22, 0, 68], [14, 0
 const REEF: V3[] = [[52, 0, 119], [70, 0, 108], [79, 0, 84], [77, 0, 62], [71, 0, 36], [73, 0, 14], [70, 0, 0]].map(([x, , z]) => land.at(x!, z!));
 const INNER: V3[] = [[24, 0, 119], [2, 0, 104], [-16, 0, 86], [-23, 0, 66], [-15, 0, 46], [-19, 0, 24], [-17, 0, 0]].map(([x, , z]) => land.at(x!, z!));
 const lowtide: MapPlan = {
-  id: "lowtide", sound: { music: "dunes", bed: "dunes" },
+  id: "lowtide", sound: { music: "coast", bed: "dunes" },
   bounds: { min: [X[0], -2.6, -Z], max: [X[1], 26, Z] }, ...lit("tropical", 1.4),
   wide: { cell: 0.75, roof: 17, reach: 2.2 },
   lanes: plan.lanes(...[RUNWAY, BEACH, SAND, REEF, INNER].map((l) => [...l, ...l.slice(0, -1).map((p) => plan.twinOf(p)).reverse()])),

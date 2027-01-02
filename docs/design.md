@@ -85,6 +85,8 @@ Measure with `tools/grapple-sweep.ts`, `tools/grapple-aim.ts` and `tools/grapple
 
 Save the soundtrack's most dramatic pieces for Sweaty, Sweaty Pro Max, or maps whose atmosphere can carry them. Quiet Please, Curtain Call and Evensong each have a rotation built around classical music. Mars is a rare extra on Quiet Please in matches with a score or time limit, more likely at the next song change in a close finish. Big Ear keeps Symmetry for itself. Zombies has a score paced to the waves.
 
+Give each place a score that suits its setting. Describe that score's instruments, rhythm and mood in the prompts used to match the player's own music. Use the soundtrack as a reference when checking the prompts and keep the built-in rotations curated by ear.
+
 Build gun and effect sounds from real CC0 or CC BY recordings of the thing itself. Never synthesize them or pitch another gun down. A sampler-style fill (the same instrument's nearest real note, moved at most two semitones) is fine. For musical cues the chord's shape matters, not its key.
 
 Exception: the .50 shot (`shot_fifty`, Barrett and BFG 50) is a pitched-down rifle over a thump, because it has more depth. The BFG 50 uses slowed `shot_fifty` with 30% of the old muffled mix under it.

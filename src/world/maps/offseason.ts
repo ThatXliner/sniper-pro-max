@@ -208,7 +208,7 @@ const BACKE: V3[] = [[23, 0, 63], [23, 0, 54], [26, 0, 43], [25, 0, 28], [28, 0,
 const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const mood = lit("morning", 1.35);
 const offseason: MapPlan = {
-  id: "offseason", sound: { music: "rooftops", bed: "rooftops" },
+  id: "offseason", sound: { music: "fairground", bed: "rooftops" },
   bounds: { min: [-W, -2, -L], max: [W, 32, L] }, ...mood,
   wide: { cell: 0.5, roof: 12, reach: 1.5 },
   lanes: plan.lanes(across(MID), [...BACKW, ...BACKE.map((p) => plan.twinOf(p)).reverse()], [...BACKE, [34.2, 0, 6], [34.2, 0, -6], ...BACKW.map((p) => plan.twinOf(p)).reverse()]),

@@ -6,23 +6,30 @@ export interface Vibe { intensity: number; prompts: readonly string[] }
 export type VibeId = MusicId;
 /** By music, so a playlist for a score and its vibe are found by the same name. Changing a prompt means running `bun tools/vibe-prompts.ts`. */
 export const VIBES: Record<VibeId, Vibe> = {
-  menu: { intensity: 0.35, prompts: ["calm chill electronic music", "relaxed lo-fi beat"] },
-  annex: { intensity: 0.65, prompts: ["tense suspenseful dark electronic music", "cold industrial techno"] },
-  lastorders: { intensity: 0.6, prompts: ["calm chill electronic music", "fast energetic drum and bass"] },
+  menu: { intensity: 0.4, prompts: ["relaxed instrumental lounge jazz", "soft melodic electronic music"] },
+  annex: { intensity: 0.53, prompts: ["dark downtempo electronic beat with atmospheric pads and restrained drums", "brooding instrumental electronica with a pulsing arpeggio"] },
+  lastorders: { intensity: 0.55, prompts: ["instrumental 1980s synthwave with analog keyboards and drum machines", "retro electronic dance music with pulsing synthesizer bass"] },
   bigear: { intensity: 0.4, prompts: ["eerie ambient space music", "alien synth drones"] },
-  readingroom: { intensity: 0.35, prompts: ["calm chill electronic music", "eerie ambient space music"] },
-  curtaincall: { intensity: 0.45, prompts: ["epic orchestral adventure soundtrack"] },
-  evensong: { intensity: 0.35, prompts: ["calm chill electronic music", "relaxed lo-fi beat"] },
-  dunes: { intensity: 0.5, prompts: ["middle eastern desert music with oud", "wide cinematic desert soundtrack"] },
-  freighter: { intensity: 0.75, prompts: ["heavy industrial metal music", "dark pounding drums"] },
-  quarry: { intensity: 0.55, prompts: ["epic orchestral adventure soundtrack", "rock music with heavy guitar"] },
-  rooftops: { intensity: 0.85, prompts: ["fast energetic drum and bass", "urban hip hop beat"] },
-  zombies: { intensity: 0.8, prompts: ["epic orchestral adventure soundtrack", "dark pounding drums"] },
-  zombiesLate: { intensity: 0.9, prompts: ["dark pounding drums", "tense suspenseful dark electronic music"] },
-  armory: { intensity: 0.35, prompts: ["calm chill electronic music", "relaxed lo-fi beat"] },
-  souk: { intensity: 0.6, prompts: ["arabic music with percussion and oud", "busy middle eastern market music"] },
+  readingroom: { intensity: 0.28, prompts: ["quiet solo classical piano with delicate flowing arpeggios", "gentle baroque keyboard music played softly on a grand piano"] },
+  curtaincall: { intensity: 0.42, prompts: ["elegant European classical chamber music with strings and piano", "expressive solo classical piano recital with flowing melodic phrases"] },
+  evensong: { intensity: 0.33, prompts: ["solemn romantic classical piano with soft resonant chords", "slow contemplative solo piano classical music"] },
+  dunes: { intensity: 0.5, prompts: ["instrumental Middle Eastern desert music with oud and hand drums", "sparse cinematic western desert music with plucked strings"] },
+  freighter: { intensity: 0.62, prompts: ["dark industrial instrumental with low mechanical percussion", "tense electronic soundtrack with heavy drums and brooding bass"] },
+  quarry: { intensity: 0.55, prompts: ["driving instrumental rock with a gritty electric guitar riff", "instrumental action music with rhythmic guitar and drums"] },
+  rooftops: { intensity: 0.45, prompts: ["jazzy spy music with a walking bass line and syncopated percussion", "groovy instrumental jazz funk with brushed drums and guitar"] },
+  siege: { intensity: 0.57, prompts: ["dramatic classical orchestra with marching drums and low brass", "medieval instrumental folk and orchestral strings"] },
+  alpine: { intensity: 0.4, prompts: ["spacious melodic ambient instrumental with soft piano and slow synth pads", "calm atmospheric instrumental with a sparse gentle pulse"] },
+  country: { intensity: 0.38, prompts: ["quiet acoustic instrumental folk with soft guitar and piano", "pastoral instrumental music with a warm gentle melody"] },
+  coast: { intensity: 0.4, prompts: ["relaxed bossa nova with acoustic guitar and light Latin percussion", "laid-back instrumental lounge jazz with warm saxophone"] },
+  harbor: { intensity: 0.4, prompts: ["moody slow instrumental jazz with a lone saxophone and soft drums", "sparse dark ambient soundtrack with low drifting tones"] },
+  fairground: { intensity: 0.5, prompts: ["playful comedy instrumental with bouncy electronic synths and a jaunty drum machine", "light instrumental swing jazz with brushed drums and an upbeat bassline"] },
+  lanterns: { intensity: 0.4, prompts: ["gentle East Asian instrumental music with plucked zither and wooden flute", "soft melodic acoustic music with light percussion"] },
+  ruins: { intensity: 0.42, prompts: ["eerie low ambient drones and slow hand percussion in an ancient temple", "dark ritual percussion and sparse atmospheric instrumental"] },
+  zombies: { intensity: 0.65, prompts: ["heroic orchestral action music with strings brass and battle drums", "cinematic adventure music building into a triumphant theme"] },
+  zombiesLate: { intensity: 0.73, prompts: ["ominous dark cinematic trailer music with relentless pounding percussion", "heavy suspenseful orchestral music with low brass and distorted bass"] },
+  armory: { intensity: 0.5, prompts: ["quirky playful electronic music with a bouncy bassline and drum machine", "lighthearted electronic shop music with retro synthesizers"] },
+  souk: { intensity: 0.52, prompts: ["arabic music with percussion and oud", "busy middle eastern market music"] },
 };
-/** `music_souk` is the souk's; anything else is the menu's. */
 
 /** What the player says a song is, which beats anything the game works out. */
 export type Mood = "calm" | "mixed" | "intense";

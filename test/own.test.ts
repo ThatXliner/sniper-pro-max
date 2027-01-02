@@ -61,7 +61,7 @@ test("your music: silence measures without breaking", () => { const f = listen(n
 
 const unit = (v: number[]) => { const n = Math.hypot(...v); return Float32Array.from(v, (x) => x / n); };
 test("your music: songs near the map's intensity fit it best", () => {
-  const songs: Heard[] = [{ id: 1, intensity: 0.1 }, { id: 2, intensity: 0.85 }, { id: 3 }], f = fits(songs, "rooftops");
+  const songs: Heard[] = [{ id: 1, intensity: 0.1 }, { id: 2, intensity: 0.85 }, { id: 3 }], f = fits(songs, "zombiesLate");
   expect(f.get(2)!).toBeGreaterThan(f.get(1)!); expect(fits(songs, "menu").get(1)!).toBeGreaterThan(fits(songs, "menu").get(2)!); expect(f.get(3)).toBe(0.5);
 });
 test("your music: your own tag beats what the game heard, and the sound model too", () => {

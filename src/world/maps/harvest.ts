@@ -296,7 +296,7 @@ function fights(h: Fort, f: Farm, nave: Built) {
 
 const Y = (x: number, z: number): V3 => land.at(x, z), H = (x: number, z: number): V3 => [x, HILL, z], F = (x: number, z: number): V3 => [x, FARM, z];
 const harvest: MapPlan = {
-  id: "harvest", ...lit("golden", 1.35, { exposure: 1.02, saturation: 1.03, fogDensity: 0.003 }), sound: { music: "souk", bed: "dunes" },
+  id: "harvest", ...lit("golden", 1.35, { exposure: 1.02, saturation: 1.03, fogDensity: 0.003 }), sound: { music: "country", bed: "dunes" },
   bounds: { min: [-SIDE, -2.4, -END], max: [SIDE, 22, END] },
   wide: { cell: 0.5, roof: 17, reach: 1.5 },
   lanes: plan.lanes(

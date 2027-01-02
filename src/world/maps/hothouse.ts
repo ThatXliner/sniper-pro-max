@@ -262,7 +262,7 @@ const ROUND: V3[] = [[-10, UP, 27], [-9.4, UP, 24], [-15, UP, 22], [-15, 0, 17],
 const OVER: V3[] = [[-8, UP, 28], [-9.4, UP, 24], [-15, UP, 22], [-15, 0, 17], [-20, 0, 12], [-20.4, 0, 6.2], [-19.4, 0, 6.05], [-13, G, 6.05], [-12.4, G, 2], [-12, G, 0], [-9.2, G, 0], [-9.2, G, 8], [-6.4, G, 8], [0, G, 8.2], [9.2, G, 8.2], [9.2, G, 0]], DOWN: V3[] = [[0, UP, 28], [0, UP, 21], [0, 0, 17], [0, 0, 10], [-3, 0, 8.2], [-9.2, 0, 7], [-9.2, 0, 0]];
 
 const hothouse: MapPlan = {
-  sky: { ...MOODS.morning.sky, sunAzimuth: 1.25, sunColor: [10, 9.3, 8.4], skyScale: 1.35 }, look: { ...MOODS.morning.look, exposure: 1, fogDensity: 0.005, shafts: 1.3, fogTint: [0.96, 1, 1.05], gain: [0.96, 1, 1.05] }, id: "hothouse", sound: { music: "annex", bed: "quarry" },
+  sky: { ...MOODS.morning.sky, sunAzimuth: 1.25, sunColor: [10, 9.3, 8.4], skyScale: 1.35 }, look: { ...MOODS.morning.look, exposure: 1, fogDensity: 0.005, shafts: 1.3, fogTint: [0.96, 1, 1.05], gain: [0.96, 1, 1.05] }, id: "hothouse", sound: { music: "country", bed: "quarry" },
   bounds: { min: [-SIDE - 1, -2.3, -END - 1], max: [SIDE + 1, 16, END + 1] },
   wide: { cell: 0.5, roof: 8, reach: 1 },
   lanes: plan.lanes(join(MAIN, MAIN), join(WET, DRY), join(ROUND, BACK), join(OVER, DOWN)),

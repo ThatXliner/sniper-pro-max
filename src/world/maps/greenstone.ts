@@ -103,7 +103,7 @@ function fights(s: Lookouts) {
 const there = (...l: (V2 | V3)[]): V3[] => { const w = (p: V2 | V3, s: number): V3 => (p.length === 2 ? land.at(p[0], p[1] * s) : [p[0], p[1], p[2] * s]); return [...l.map((p) => w(p, 1)), ...[...l].reverse().map((p) => w(p, -1))]; }, on = (x: number, z: number) => land.at(x, z);
 const rim = (a: number, r = 9.6): V3 => [POOL[0] + Math.cos(a) * r, shelf(a), POOL[2] + Math.sin(a) * r], HOLE = 37, own = lit("tropical", 1.75, { exposure: 0.76 });
 const greenstone: MapPlan = {
-  ...own, sky: { ...own.sky, skyScale: 1.7 }, id: "greenstone", sound: { music: "dunes", bed: "souk" }, water: "calm",
+  ...own, sky: { ...own.sky, skyScale: 1.7 }, id: "greenstone", sound: { music: "ruins", bed: "souk" }, water: "calm",
   bounds: { min: [-EDGE, -10, -END], max: [EDGE, 22, END] }, wide: { cell: 0.5, roof: 12.6, reach: 1.5 },
   lanes: [
     there([0, 73], [0, 0, 66], [0, 2, 59.2], [0, TOP, 44.9], [0, TOP, 41.6], [0, 6, 33], [0, 0.06, 23], [2, 0.06, 15.4], [0, 0.05, 6]),

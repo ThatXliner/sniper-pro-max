@@ -240,7 +240,7 @@ const WEST: V3[] = [[-9, TEMPLE, 52], [-15, TEMPLE, 46.4], [-15, 0, 40], [-15, 0
 const HIGH: V3[] = [[-9.4, TEMPLE, 52], [-11.6, TEMPLE, 50.8], [-11.6, 6.2, 44.4], [-11, tiles(6, 0.45, 2), 38], [-9.4, tiles(6, 0.45, 3.6), 33], [-9.4, tiles(6, 0.45, 3.6), 38], [-11.6, 6.2, 44.4], [-11.6, TEMPLE, 50.8], [-15, TEMPLE, 46.4], [-15, 0, 40], [-14, 0, 27], [-7.8, 0, 27], [0, 0, 27], [0, 0, 14], [0, 0, 0]];
 const { sky } = MOODS.dusk, look = { ...MOODS.dusk.look, fogTint: [0.9, 0.98, 1.12] as V3, gain: [0.93, 1.04, 1.07] as V3 };
 const paperlanterns: MapPlan = {
-  id: "paperlanterns", sound: { music: "rooftops", bed: "rooftops" },
+  id: "paperlanterns", sound: { music: "lanterns", bed: "rooftops" },
   bounds: { min: [-26, -1.5, -58], max: [26, 17, 58] }, sky, look,
   wide: { cell: 0.5, roof: 12, reach: 1 },
   lanes: plan.lanes(across(STREET), across(FLATS), [...WEST, ...EAST.map((p) => plan.twinOf(p)).reverse()], across(HIGH)),

@@ -22,20 +22,29 @@ export function libraryMarsChance(you: number, them: number, { goal, limit }: { 
 }
 
 /** Music a map can play over its own bed and rooms. */
-export type PlaceMusic = ScoreId | "bigear" | "lastorders" | "readingroom" | "curtaincall" | "evensong";
+export type PlaceMusic = ScoreId | "bigear" | "lastorders" | "readingroom" | "curtaincall" | "evensong"
+  | "siege" | "alpine" | "country" | "coast" | "harbor" | "fairground" | "lanterns" | "ruins";
 /** Every map plays from the pool of its music. */
 export const SCORES: Record<PlaceMusic, Pool> = {
-  dunes: pool("finding_the_balance", "tabuk", "desert_of_lost_souls", "old_road", "mars"),
-  souk: pool("ibn_al_noor", "return_of_the_mummy", "snake_lady", "old_road"),
+  dunes: pool("finding_the_balance", "tabuk", "return_of_the_mummy", "old_road", "mars"),
+  souk: pool("ibn_al_noor", "return_of_the_mummy", "desert_city", "old_road"),
   quarry: pool("beauty_flow", "simulacra", "industrial_cinematic", "severe_tire_damage", "cut_and_run", "mars"),
   rooftops: pool("bossa_antigua", "spy_glass", "spy_groove", "dances_and_dames"),
-  annex: pool("mesmerize", "crypto", "static_motion", "exit_the_premises"),
+  annex: pool("mesmerize", "crypto", "static_motion", "exit_the_premises", "desert_of_lost_souls"),
   lastorders: pool("electric_dreams", "cyborg_ninja", "voltaic"),
   bigear: pool("orion_300xb", "echoes_of_time", "spacial_winds", "symmetry", "uranus", "neptune"),
   readingroom: pool("beauty_flow", "prelude_in_c", "clair_de_lune", "goldberg_aria", "scriabin_prelude_67_1", "fifth_symphony"),
-  curtaincall: pool("ibn_al_noor", "gymnopedie", "clair_de_lune", "goldberg_aria", "danse_macabre", "symphony_40", "summer", "scriabin_etude_8_12"),
-  evensong: pool("beauty_flow", "moonlight", "prelude_in_c", "gymnopedie", "bald_mountain"),
-  freighter: pool("rising_tide", "stormfront", "night_on_the_docks", "dark_fog"),
+  curtaincall: pool("gymnopedie", "clair_de_lune", "goldberg_aria", "prelude_in_c", "danse_macabre", "symphony_40", "summer", "scriabin_etude_8_12"),
+  evensong: pool("beauty_flow", "moonlight", "prelude_in_c", "gymnopedie", "scriabin_etude_2_1", "bald_mountain"),
+  freighter: pool("rising_tide", "stormfront", "cut_and_run", "dark_fog", "industrial_cinematic"),
+  siege: pool("old_road", "dark_fog", "moonlight", "mars", "fifth_symphony", "bald_mountain"),
+  alpine: pool("beauty_flow", "floating_cities", "mesmerize", "finding_the_balance"),
+  country: pool("finding_the_balance", "old_road", "gymnopedie", "goldberg_aria", "clair_de_lune"),
+  coast: pool("bossa_antigua", "night_on_the_docks", "dances_and_dames", "floating_cities"),
+  harbor: pool("dark_fog", "finding_the_balance", "night_on_the_docks", "beauty_flow", "stormfront"),
+  fairground: pool("bossa_antigua", "dances_and_dames", "robobozo", "snake_lady", "spy_groove"),
+  lanterns: pool("mesmerize", "floating_cities", "old_road", "beauty_flow"),
+  ruins: pool("old_road", "dark_fog", "cipher", "floating_cities", "bald_mountain"),
 };
 /** A run of zombies plays its own music, whatever map it's on: big and heroic at first, darker once the waves come as fast as they get, and the armory's while you're at its counter. */
 export type RunMusic = "zombies" | "zombiesLate" | "armory";
@@ -47,7 +56,7 @@ export const POOLS: Record<MusicId, Pool> = {
   zombies: pool("terminus", "vanguard", "goliath", "escape_velocity"),
   zombiesLate: pool("eyes_in_the_void", "juggernaut", "uprising"),
   armory: pool("robobozo"),
-  menu: pool("desert_city", "floating_cities", "cipher", "gymnopedie", "goldberg_aria", "moonlight", "scriabin_etude_2_1"),
+  menu: pool("desert_city", "floating_cities", "cipher", "bossa_antigua", "dances_and_dames", "night_on_the_docks", "gymnopedie", "electric_dreams"),
 };
 
 const DRAMATIC_TRACKS = new Set(pool(

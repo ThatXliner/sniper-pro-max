@@ -177,7 +177,7 @@ const g = (x: number, z: number): V3 => [x, land.y(x, z), z], over = (l: V3[]): 
 /** Up the south stair. */
 const climb = (): V3[] => { const { wind } = TOWER, up = Array.from({ length: 10 }, (_, i): V3 => { const t = i / 9, a = Math.PI / 2 + 0.1 + t * wind * Math.PI * 2; return [Math.cos(a) * 2, base + rise * t, Math.sin(a) * 2]; }); return up; };
 const lamproom: MapPlan = {
-  id: "lamproom", sound: { music: "quarry", bed: "freighter" }, bounds: { min: [-WEST - 0.6, -5.6, -END - 0.8], max: [EAST + 0.6, 21, END + 0.8] },
+  id: "lamproom", sound: { music: "harbor", bed: "freighter" }, bounds: { min: [-WEST - 0.6, -5.6, -END - 0.8], max: [EAST + 0.6, 21, END + 0.8] },
   sky: { ...MOODS.highNoon.sky, sunAzimuth: 1.35 }, look: { ...MOODS.highNoon.look, exposure: 0.74, haze: 0.0012 },
   wide: { cell: 0.5, roof: 13, reach: 1 },
   lanes: plan.lanes(

@@ -245,7 +245,7 @@ function fights(s: Stones, c: Works) {
 export const own = lit("morning", 1.8, { exposure: 0.84, lift: [0.006, 0.011, 0.018], fogDensity: 0.0016, haze: 0.0009 });
 const lane = (...l: V3[]) => l, out = (...l: V2[]) => l.map(([x, z]) => land.at(x, z));
 const drawbridge: MapPlan = {
-  ...own, sky: { ...own.sky, skyScale: 1.9 }, id: "drawbridge", sound: { music: "dunes", bed: "quarry" },
+  ...own, sky: { ...own.sky, skyScale: 1.9 }, id: "drawbridge", sound: { music: "siege", bed: "quarry" },
   bounds: { min: [-EDGE, -5, CAMP], max: [EDGE, 18, BACK + 2] },
   wide: { cell: 0.5, roof: 13, reach: 1.5 },
   lanes: [

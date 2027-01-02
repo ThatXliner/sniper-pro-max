@@ -136,7 +136,7 @@ function fights(hall: Built) {
 /** Up the middle, then the same the other way out. */
 const over = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse()];
 const fairground: MapPlan = {
-  id: "fairground", sound: { music: "rooftops", bed: "rooftops" }, bounds: { min: [-W - 0.6, -1.4, -END - 0.6], max: [W + 0.6, 15.5, END + 0.6] },
+  id: "fairground", sound: { music: "fairground", bed: "rooftops" }, bounds: { min: [-W - 0.6, -1.4, -END - 0.6], max: [W + 0.6, 15.5, END + 0.6] },
   ...MOODS.dusk, look: { ...MOODS.dusk.look, exposure: 1.42 }, wide: { cell: 0.5, roof: 9.5, reach: 1 },
   lanes: plan.lanes(
     over([[5, 0, 31.6], [6.4, 0, 26.4], [7, 0, 20], [6.6, 0, 12], [6, 0, 3]]),

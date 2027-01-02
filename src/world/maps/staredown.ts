@@ -237,7 +237,7 @@ const across = (l: V3[]): V3[] => [...l, ...l.map((p) => plan.twinOf(p)).reverse
 const LEFT: V3[] = [...OUTBACK, [-13.4, 0, 72.5], [-13.3, 0, 54], [-20, 0, 50.2], [WX, 0, 53], [WX, PATH, 43.6], [WX, PATH, 24], [WX, PATH, 11]], RIGHT: V3[] = [[7, 0, 79], [13.3, 0, 73], [13.3, 0, 52], [22, 0, 48.6], [32.6, 0, 47], [36.3, POST[1], 33.6], [35.4, POST[1], 26.4], [33.3, PATH, 9.6], [33, PATH, 0]];
 const mood = lit("highNoon", 1.45, { exposure: 0.6, fogDensity: 0.0022, fogHeight: 11, haze: 0.0011, shafts: 0.6 });
 const staredown: MapPlan = {
-  ...mood, id: "staredown", sound: { music: "quarry", bed: "dunes" },
+  ...mood, id: "staredown", sound: { music: "siege", bed: "dunes" },
   bounds: { min: [-46, -11, -86], max: [46, 33, 86] },
   wide: { cell: 0.5, roof: 17, reach: 1.7 },
   lanes: plan.lanes(
