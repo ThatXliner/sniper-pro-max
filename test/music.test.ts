@@ -88,9 +88,10 @@ describe("music pools", () => {
   test("Mars can play on Sweaty or darker maps, and only Big Ear plays Symmetry", async () => {
     const { default: castle } = await cardOf("drawbridge")!.load();
     const tracks = (id: keyof typeof POOLS, dramatic: boolean) => poolFor(id, dramatic).map((t) => t.name);
-    expect(tracks("readingroom", playsDramaticMusic("readingroom", "normal"))).not.toContain("music_mars");
-    expect(tracks("readingroom", playsDramaticMusic("readingroom", "sharp"))).not.toContain("music_mars");
-    for (const level of ["sweaty", "promax"] as const) expect(tracks("readingroom", playsDramaticMusic("readingroom", level))).toContain("music_mars");
+    expect(tracks("readingroom", true)).not.toContain("music_mars");
+    expect(tracks("quarry", playsDramaticMusic("quarry", "normal"))).not.toContain("music_mars");
+    expect(tracks("quarry", playsDramaticMusic("quarry", "sharp"))).not.toContain("music_mars");
+    for (const level of ["sweaty", "promax"] as const) expect(tracks("quarry", playsDramaticMusic("quarry", level))).toContain("music_mars");
     expect(tracks(castle.sound.music, playsDramaticMusic(castle.id, "normal"))).toContain("music_mars");
     expect(Object.entries(POOLS).filter(([, score]) => score.some((t) => t.name === "music_symmetry")).map(([id]) => id)).toEqual(["bigear"]);
   });
@@ -101,18 +102,18 @@ describe("music pools", () => {
       pause() {}
       removeAttribute() {}
     } });
-    Math.random = () => 0.8;
+    Math.random = () => 0.99;
     try {
       const gain = { gain: { value: 0, cancelScheduledValues() {}, setTargetAtTime() {} }, connect() {}, disconnect() {} };
       const ctx = { currentTime: 0, createGain: () => gain, createMediaElementSource: () => ({ connect() {} }) };
       const deck = new Deck(ctx as unknown as AudioContext, gain as unknown as GainNode);
       deck.pause();
       const audio: Audio = Object.assign(Object.create(Audio.prototype), { wanted: {}, mine: { active: false }, deck });
-      audio.playMusic("readingroom", true);
+      audio.playMusic("quarry", true);
       expect(audio.playback).toMatchObject({ kind: "paused", tune: { key: "music_mars" } });
-      audio.playMusic("readingroom");
+      audio.playMusic("quarry");
       const now = audio.playback;
-      expect(now).toMatchObject({ kind: "paused", tune: { key: "music_scriabin_prelude_67_1" } });
+      expect(now).toMatchObject({ kind: "paused", tune: { key: "music_cut_and_run" } });
       audio.control("previous");
       expect(audio.playback).toBe(now);
     } finally {

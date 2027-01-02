@@ -22,7 +22,7 @@ export const SCORES: Record<PlaceMusic, Pool> = {
   annex: pool("mesmerize", "crypto", "static_motion", "exit_the_premises"),
   lastorders: pool("electric_dreams", "cyborg_ninja", "voltaic"),
   bigear: pool("orion_300xb", "echoes_of_time", "spacial_winds", "symmetry", "uranus", "neptune"),
-  readingroom: pool("beauty_flow", "prelude_in_c", "clair_de_lune", "goldberg_aria", "scriabin_prelude_67_1", "mars", "fifth_symphony"),
+  readingroom: pool("beauty_flow", "prelude_in_c", "clair_de_lune", "goldberg_aria", "scriabin_prelude_67_1", "fifth_symphony"),
   curtaincall: pool("ibn_al_noor", "gymnopedie", "clair_de_lune", "goldberg_aria", "danse_macabre", "symphony_40", "summer", "scriabin_etude_8_12"),
   evensong: pool("beauty_flow", "moonlight", "prelude_in_c", "gymnopedie", "bald_mountain"),
   freighter: pool("rising_tide", "stormfront", "night_on_the_docks", "dark_fog"),
