@@ -83,7 +83,7 @@ Measure with `tools/grapple-sweep.ts`, `tools/grapple-aim.ts` and `tools/grapple
 
 ## Sound
 
-Save the soundtrack's most dramatic pieces for Sweaty, Sweaty Pro Max, or maps whose atmosphere can carry them. Quiet Please, Curtain Call and Evensong each have a rotation built around classical music. Big Ear keeps Symmetry for itself. Zombies has a score paced to the waves.
+Save the soundtrack's most dramatic pieces for Sweaty, Sweaty Pro Max, or maps whose atmosphere can carry them. Quiet Please, Curtain Call and Evensong each have a rotation built around classical music. Mars is a rare extra on Quiet Please in matches with a score or time limit, more likely at the next song change in a close finish. Big Ear keeps Symmetry for itself. Zombies has a score paced to the waves.
 
 Build gun and effect sounds from real CC0 or CC BY recordings of the thing itself. Never synthesize them or pitch another gun down. A sampler-style fill (the same instrument's nearest real note, moved at most two semitones) is fine. For musical cues the chord's shape matters, not its key.
 

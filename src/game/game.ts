@@ -52,7 +52,7 @@ import { BEAT, HEARD, boltTime, type Act, type Cue, type Deed } from "./manner";
 import { canShoot, chambered, EARLY, loads, pour, POUR, SEAT, type Start } from "./reload";
 import { PRACTICE, Respawn } from "./respawn";
 import { Alarm, CROWD, FRESH, PEAL, QUIET, PRESS } from "./alarm";
-import { playsDramaticMusic, type MusicId } from "../engine/music";
+import { libraryMarsChance, LIBRARY_MARS, playsDramaticMusic, type MusicId } from "../engine/music";
 import { BREEDS, ZOMBIES, DIRECTOR, Defenses, Horde, REVIVE, baseOf, chargeOf, ground, kindOf, spotsOf, watchFrom, turn, type HordeHooks, type ZombieKind, wearOf } from "./zombies";
 import { Undead, lookOf } from "./undead";
 import { Colossi, wreck, wrecked } from "./colossi";
@@ -303,10 +303,19 @@ export class Game {
   private shutCounter(back = true) { const c = this.counter; if (!c) return; this.counter = null; c.panel.drop(); this.hud.root.classList.remove("shopping"); if (back) { void this.input.lock(); this.runMusic(); } }
   /** A run's music: the armory's at its counter, and the darker pool once the waves come as fast as they get. */
   private runMusic() { if (!this.builder) return; const wave = this.horde?.wave ?? this.live?.run?.wave ?? 0, id: MusicId = this.counter ? "armory" : wave >= DIRECTOR.quick ? "zombiesLate" : "zombies"; if (this.audio.musicOn !== id) this.audio.playMusic(id); }
+  private playedMars = false;
+  /** The shuffle asks here when it needs a new track, using the score at that moment. */
+  private readonly libraryBonus = () => {
+    if (this.playedMars || Math.random() >= libraryMarsChance(this.you, this.them, this.rules, this.clock)) return;
+    this.playedMars = true;
+    return LIBRARY_MARS;
+  };
   private matchMusic() {
     const map = this.world!.def;
     const level = this.live ? this.live.rules?.skill : this.warm ? undefined : this.level;
-    this.audio.playMusic(map.sound.music, playsDramaticMusic(map.id, level));
+    const { goal, limit } = this.rules;
+    const bonus = map.id === "readingroom" && !this.timeless && (goal > 0 || limit > 0) ? this.libraryBonus : undefined;
+    this.audio.playMusic(map.sound.music, playsDramaticMusic(map.id, level), bonus);
   }
   /** Keeps the counter up to date, and closes it if you can't be at it any more. */
   private tendCounter() {
@@ -597,6 +606,7 @@ export class Game {
   leaveOther() { if (this.live && this.live.game !== this.wanted) { this.live.close(); this.live = null; } }
 
   start() {
+    this.playedMars = false;
     this.kept?.(); this.wrap(); this.land(); const live = this.live, s = this.settings, w = this.world!, skill = this.warm ? DIFFICULTY.normal : seasoned(DIFFICULTY[this.level], levelFor(this.xp())); this.trained = this.level; this.killcam.ready(w); this.diedAt = null; this.endRun(); const zed = this.zombies ? baseOf(w.def.id) : undefined, saved = live ? (live.keeping ? this.runs.all[live.berth!] : null) : this.runs.all[this.file]; if (zed) this.kit = ((live || saved?.site === w.def.id) && saved?.kit) || kitOf(s); /* bots that stand still for you aren't highlights, and no tape has room for a horde */ this.reel.begin(w.def.id, w.stamp, !practice(this.mode) && !zed); this.shutBox();
     this.score = new Score(practice(this.mode) || this.warm || !!zed); if (live && saved) Object.assign(this.score, saved.score); this.you = this.them = 0; this.clock = 0; this.hud.reset(); this.killer = this.nemesis = null; this.marks.clear(); this.pinged = -9; this.fizz.clear(); this.lit.clear(); this.mess.clear(); this.tethers.clear(); this.punch.clear(); this.thump.still(); this.bite.still(); this.powder.clear(); this.bells.clear(); this.panes.clear(); this.stirs.clear(); this.waders.clear(); this.fixtures.clear(); this.loose.clear(); this.cracks.clear(); this.pipe.smoke.forEach((q) => (q.w = 0));
     this.scene.remove(this.gadgets.group); unload(this.gadgets.group); this.gadgets.still(); this.shades.off(); Object.assign(screen, { blink: 0, veil: null }); this.gadgets = new Gadgets(w.collision, this.pipe, this.fx, this.kitted.tool, this.shade); this.scene.add(this.gadgets.group); this.gadgets.onEvent = (e, at) => this.onGadget(e, at); this.gadgets.onBlast = (k, at, cooked) => this.onBlast(k, at, cooked); this.gadgets.onStep = (from) => this.squad.dropDecoy(this.self, from); this.back = null; this.deaf = 0;

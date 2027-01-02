@@ -17,13 +17,21 @@ const STREAMED = /^(music|amb)_/;
 type Stream = { el: HTMLAudioElement; gain: GainNode; name: string };
 const CREDITS = credits as Record<string, { title: string; author: string; composer?: string }>;
 /** A place's pool as the deck plays it: a shuffle that passes over a track once it won't load (offline, and never kept). */
-function dealer(pool: Pool): Dealer {
+function dealer(pool: Pool, bonus?: () => Track | undefined): Dealer {
   const id = pool.map((t) => t.name).join();
   // The track names and their order identify the bag, since it saves track indices.
   const deal = new Shuffle(pool.length, Math.random, `sniper-pro-max-music-shuffle:${id}`), dead = new Set<string>();
   return {
-    id, size: () => pool.length, miss: (t) => void dead.add(t.key),
-    next: () => { if (dead.size >= pool.length) return null; let t: Track; do t = pool[deal.next()]!; while (dead.has(t.name)); const c = CREDITS[t.name]; return { key: t.name, title: c?.title ?? t.name, by: c?.composer ?? c?.author, played: c?.composer && c.author, open: () => file(t.url) }; },
+    id: bonus ? `bonus:${id}` : id,
+    size: () => pool.length + (bonus ? 1 : 0),
+    miss: (t) => { if (pool.some((pick) => pick.name === t.key)) dead.add(t.key); },
+    next: () => {
+      if (dead.size >= pool.length) return null;
+      let t = bonus?.();
+      while (!t || dead.has(t.name)) t = pool[deal.next()]!;
+      const c = CREDITS[t.name];
+      return { key: t.name, title: c?.title ?? t.name, by: c?.composer ?? c?.author, played: c?.composer && c.author, open: () => file(t.url) };
+    },
   };
 }
 const groups = new Map<string, string[]>();
@@ -70,14 +78,14 @@ export class Audio {
   private last = new Map<string, number>(); private voices = 0; /** hears every sound the game asks for */ ear: ((v: Voice) => void) | null = null; dipped: ((delay: number, to: number) => void) | null = null; /** how clearly you hear, from 0 to 1 */ clear = 1; /** the game makes no sound of its own while a clip is on */ hush = false;
   private bed: Stream | null = null; /** the music player, made with the first click */ private deck: Deck | null = null;
   /** sounds this player picked to override the defaults */ readonly own = new Map<Slot, Own>();
-  private vol = 0.8; private music = 0.45; private wanted: { music?: { id: MusicId; dramatic: boolean }; bed?: string | null; places?: readonly Emitter[] } = {}; private places: Places | null = null;
+  private vol = 0.8; private music = 0.45; private wanted: { music?: { id: MusicId; dramatic: boolean; bonus?: () => Track | undefined }; bed?: string | null; places?: readonly Emitter[] } = {}; private places: Places | null = null;
   private space: Space = SPACES.souk; private shut = 0; private walls: Walls = SOME_WALLS; private irs = new Map<IrName, AudioBuffer>(); private asked: Promise<Map<IrName, AudioBuffer>> | null = null; private cast: Cast | null = null; private probe = new Probe();
 
   constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
 
   /** the player's own songs, which take the place of the built-in score while they're on */ readonly mine = new MyMusic();
   /** Applies a change to the player's music at once, whatever the score was playing. */
-  remix() { const music = this.wanted.music; if (music) this.playMusic(music.id, music.dramatic); }
+  remix() { const music = this.wanted.music; if (music) this.playMusic(music.id, music.dramatic, music.bonus); }
   /** The music player's state: what's on, and whether it's playing. */
   get playback(): Playback { return this.deck?.state ?? { kind: "silent" }; }
   /** Hear every change to `playback`. Return false to stop hearing. */
@@ -173,9 +181,9 @@ export class Audio {
   /** The music last asked for. */
   get musicOn(): MusicId | undefined { return this.wanted.music?.id; }
   /** Plays the player's own songs or shuffles through the eligible tracks. The same pool carries on playing. */
-  playMusic(id: MusicId, dramatic = false) {
-    this.wanted.music = { id, dramatic }; if (!this.deck) return;
-    if (this.mine.active) { this.mine.aim(id); this.deck.serve(this.mine.dealer); } else this.deck.serve(dealer(poolFor(id, dramatic)));
+  playMusic(id: MusicId, dramatic = false, bonus?: () => Track | undefined) {
+    this.wanted.music = { id, dramatic, bonus }; if (!this.deck) return;
+    if (this.mine.active) { this.mine.aim(id); this.deck.serve(this.mine.dealer); } else this.deck.serve(dealer(poolFor(id, dramatic), bonus));
   }
   playBed(name: string | null) { this.wanted.bed = name; if (this.away) name = null; if (!this.ctx || (this.bed?.name ?? null) === name) return; this.drop(this.bed, 0.6); this.bed = name === null ? null : this.stream({ name, url: `/audio/${name}.webm` }, this.desk.bed, 0.8, BED); }
   /** The places in this map that sound from where they are; an empty list, or none, is the flat bed alone. */

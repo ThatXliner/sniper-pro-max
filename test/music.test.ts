@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { Audio } from "../src/engine/audio";
 import { Deck, type Dealer } from "../src/engine/deck";
-import { playsDramaticMusic, poolFor, POOLS, SCORES, Shuffle } from "../src/engine/music";
+import { libraryMarsChance, LIBRARY_MARS, playsDramaticMusic, poolFor, POOLS, SCORES, Shuffle } from "../src/engine/music";
 import { cardOf } from "../src/world/catalogue";
 import sources from "../tools/audio/music.json";
 
@@ -94,6 +94,32 @@ describe("music pools", () => {
     for (const level of ["sweaty", "promax"] as const) expect(tracks("quarry", playsDramaticMusic("quarry", level))).toContain("music_mars");
     expect(tracks(castle.sound.music, playsDramaticMusic(castle.id, "normal"))).toContain("music_mars");
     expect(Object.entries(POOLS).filter(([, score]) => score.some((t) => t.name === "music_symmetry")).map(([id]) => id)).toEqual(["bigear"]);
+  });
+  test("Mars becomes more likely only when Quiet Please is close to a finish", () => {
+    const rules = { goal: 50, limit: 300 };
+    expect(libraryMarsChance(0, 0, rules, 0)).toBe(0.01);
+    expect(libraryMarsChance(19, 18, rules, 239)).toBe(0.01);
+    expect(libraryMarsChance(19, 18, rules, 240)).toBe(0.15);
+    expect(libraryMarsChance(46, 44, rules, 200)).toBe(0.15);
+    expect(libraryMarsChance(46, 30, rules, 290)).toBe(0.01);
+    expect(libraryMarsChance(0, 0, { goal: 1, limit: 30 }, 0)).toBe(0.01);
+  });
+  test("a bonus is considered at each new track without consuming the regular shuffle", () => {
+    let dealt!: Dealer;
+    let close = false;
+    const audio: Audio = Object.assign(Object.create(Audio.prototype), {
+      wanted: {}, mine: { active: false }, deck: { serve: (d: Dealer) => { dealt = d; } },
+    });
+    audio.playMusic("readingroom", false, () => close ? LIBRARY_MARS : undefined);
+    const first = dealt.next()?.key;
+    close = true;
+    const bonus = dealt.next()!;
+    expect(bonus.key).toBe("music_mars");
+    dealt.miss?.(bonus);
+    close = false;
+    const pool = poolFor("readingroom");
+    const rest = pool.slice(1).map(() => dealt.next()?.key);
+    expect(new Set([first, ...rest])).toEqual(new Set(pool.map((t) => t.name)));
   });
   test("Previous cannot bring Mars back after lowering the bot level", () => {
     const original = Object.getOwnPropertyDescriptor(globalThis, "Audio");

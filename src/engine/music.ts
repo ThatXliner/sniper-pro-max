@@ -11,6 +11,16 @@ export type Pool = readonly Track[];
 const track = (name: string): Track => ({ name, url: `/audio/${name}.webm` });
 const pool = (...names: string[]): Pool => names.map((n) => track(`music_${n}`));
 
+/** A rare extra for Quiet Please, outside its regular shuffle. */
+export const LIBRARY_MARS = track("music_mars");
+
+export function libraryMarsChance(you: number, them: number, { goal, limit }: { goal: number; limit: number }, clock: number) {
+  const lead = Math.max(you, them);
+  const nearGoal = lead > 0 && goal > 0 && goal - lead <= Math.ceil(goal / 10);
+  const nearTime = limit > 0 && limit - clock <= Math.min(60, limit / 5);
+  return Math.abs(you - them) <= 2 && (nearGoal || nearTime) ? 0.15 : 0.01;
+}
+
 /** Music a map can play over its own bed and rooms. */
 export type PlaceMusic = ScoreId | "bigear" | "lastorders" | "readingroom" | "curtaincall" | "evensong";
 /** Every map plays from the pool of its music. */
