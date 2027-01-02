@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync } from "node:fs";
 import { Audio } from "../src/engine/audio";
-import type { Dealer } from "../src/engine/deck";
-import { POOLS, Shuffle } from "../src/engine/music";
+import { Deck, type Dealer } from "../src/engine/deck";
+import { playsDramaticMusic, poolFor, POOLS, SCORES, Shuffle } from "../src/engine/music";
+import { cardOf } from "../src/world/catalogue";
 import sources from "../tools/audio/music.json";
 
 /** A random that's the same every run. */
@@ -70,5 +71,54 @@ describe("music pools", () => {
     for (const name of names) { expect(existsSync(`public/audio/${name}.webm`)).toBe(true); expect(name in sources).toBe(true); }
     for (const [name, s] of Object.entries(sources)) { expect(names.has(name)).toBe(true); expect(s.sha256).toMatch(/^[0-9a-f]{64}$/); expect(s.license).toMatch(/^(CC BY [\d.]+|CC0 1\.0|Public domain)$/); expect(s.author.length).toBeGreaterThan(0); }
     for (const f of readdirSync("public/audio").filter((f) => f.startsWith("music_"))) expect(names.has(f.replace(/\.webm$/, ""))).toBe(true);
+  });
+  test("regular matches keep enough tracks to shuffle and can play the downloaded track", () => {
+    for (const id of Object.keys(SCORES) as (keyof typeof SCORES)[]) {
+      expect(poolFor(id).length).toBeGreaterThanOrEqual(3);
+      expect(poolFor(id)).toContain(SCORES[id][0]!);
+    }
+  });
+  test("the library, opera house and abbey have their own classical rotations", async () => {
+    for (const [map, classical] of [["readingroom", "prelude_in_c"], ["curtaincall", "goldberg_aria"], ["evensong", "moonlight"]] as const) {
+      const { default: plan } = await cardOf(map)!.load();
+      expect(plan.sound.music).toBe(map);
+      expect(poolFor(plan.sound.music).map((t) => t.name)).toContain(`music_${classical}`);
+    }
+  });
+  test("Mars can play on Sweaty or darker maps, and only Big Ear plays Symmetry", async () => {
+    const { default: castle } = await cardOf("drawbridge")!.load();
+    const tracks = (id: keyof typeof POOLS, dramatic: boolean) => poolFor(id, dramatic).map((t) => t.name);
+    expect(tracks("readingroom", playsDramaticMusic("readingroom", "normal"))).not.toContain("music_mars");
+    expect(tracks("readingroom", playsDramaticMusic("readingroom", "sharp"))).not.toContain("music_mars");
+    for (const level of ["sweaty", "promax"] as const) expect(tracks("readingroom", playsDramaticMusic("readingroom", level))).toContain("music_mars");
+    expect(tracks(castle.sound.music, playsDramaticMusic(castle.id, "normal"))).toContain("music_mars");
+    expect(Object.entries(POOLS).filter(([, score]) => score.some((t) => t.name === "music_symmetry")).map(([id]) => id)).toEqual(["bigear"]);
+  });
+  test("Previous cannot bring Mars back after lowering the bot level", () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, "Audio");
+    const random = Math.random;
+    Object.defineProperty(globalThis, "Audio", { configurable: true, value: class extends EventTarget {
+      pause() {}
+      removeAttribute() {}
+    } });
+    Math.random = () => 0.8;
+    try {
+      const gain = { gain: { value: 0, cancelScheduledValues() {}, setTargetAtTime() {} }, connect() {}, disconnect() {} };
+      const ctx = { currentTime: 0, createGain: () => gain, createMediaElementSource: () => ({ connect() {} }) };
+      const deck = new Deck(ctx as unknown as AudioContext, gain as unknown as GainNode);
+      deck.pause();
+      const audio: Audio = Object.assign(Object.create(Audio.prototype), { wanted: {}, mine: { active: false }, deck });
+      audio.playMusic("readingroom", true);
+      expect(audio.playback).toMatchObject({ kind: "paused", tune: { key: "music_mars" } });
+      audio.playMusic("readingroom");
+      const now = audio.playback;
+      expect(now).toMatchObject({ kind: "paused", tune: { key: "music_scriabin_prelude_67_1" } });
+      audio.control("previous");
+      expect(audio.playback).toBe(now);
+    } finally {
+      Math.random = random;
+      if (original) Object.defineProperty(globalThis, "Audio", original);
+      else Reflect.deleteProperty(globalThis, "Audio");
+    }
   });
 });

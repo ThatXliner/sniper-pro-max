@@ -336,7 +336,7 @@ const LEFT: V3[] = [[-5, 0, 50.5], [-1.6, 0, 47], [-9.6, 0, 40], [-11.4, 0, 33],
 const HIGH: V3[] = [[-10, 0, 48], [-12.6, 0, 44], [-12, 0, 33], [-17.6, 0, 29.4], [-19, 0, 29.2], [-24.6, WALK, 29.2], [-24, WALK, 27], [-14, WALK, 26.8], [-13.6, WALK, 20.7], [-6.4, TOP, 20.7], [-6.2, TOP, 9], [-6.1, TOP, 5.6], [-3, TOP, 3], [0, TOP, 3.4]], AISLE: V3[] = [[8, 0, 51], [1.6, 0, 47], [7.8, 0, 37], [10.65, 0, 32], [10.65, 0, 28.6], [9, 0, 20], [9, 0, 9], [10, 0, 2]], ALURE: V3[] = [[12, 0, 48], [22, 0, 47], [24.2, 0, 39], [24.2, WALL, 31.4], [24.2, WALL, 20], [24.2, WALL, 9.6], [24.2, 0, 2.6]];
 
 const evensong: MapPlan = {
-  sky: { ...MOODS.golden.sky, sunAzimuth: 1.15, skyScale: 1.1 }, look: { ...MOODS.golden.look, exposure: 0.95, lift: [0.004, 0.007, 0.016] }, id: "evensong", sound: { music: "quarry", bed: "souk" },
+  sky: { ...MOODS.golden.sky, sunAzimuth: 1.15, skyScale: 1.1 }, look: { ...MOODS.golden.look, exposure: 0.95, lift: [0.004, 0.007, 0.016] }, id: "evensong", sound: { music: "evensong", bed: "souk" },
   bounds: { min: [-SIDE - 1.6, -2.3, -END - 1.6], max: [SIDE + 1.6, 19, END + 1.6] },
   wide: { cell: 0.5, roof: 15, reach: 1.15 },
   lanes: plan.lanes(join(MAIN, MAIN), join(LEFT, RIGHT), join(HIGH, HIGH), join(AISLE, AISLE), join(ALURE, LEFT)),

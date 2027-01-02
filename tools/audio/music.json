@@ -207,15 +207,6 @@
     "license": "CC BY 4.0",
     "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300031"
   },
-  "music_mountain_king": {
-    "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Hall%20of%20the%20Mountain%20King.mp3",
-    "sha256": "2e73e3525158b1ec0ff2b1abe30bbe01d8871823880f2c2327fbe04b349f5e43",
-    "title": "Hall of the Mountain King",
-    "composer": "Edvard Grieg",
-    "author": "Kevin MacLeod",
-    "license": "CC BY 4.0",
-    "page": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200072"
-  },
   "music_danse_macabre": {
     "url": "https://incompetech.com/music/royalty-free/mp3-royaltyfree/Danse%20Macabre.mp3",
     "sha256": "783bf8f40dc8c9cc4382594017831d0c435cfcbed6b7f64ef1959ab4d839371c",
@@ -315,15 +306,6 @@
     "author": "Musopen Symphony",
     "license": "Public domain",
     "page": "https://commons.wikimedia.org/wiki/File:Mozart_-_Symphony_No._40_in_G_minor,_K550_-_I._Molto_allegro_(Musopen_Symphony).flac"
-  },
-  "music_pathetique": {
-    "url": "https://upload.wikimedia.org/wikipedia/commons/2/2f/Tchaikovsky_-_Symphony_No._6_in_B_minor%2C_Op._74_%27Path%C3%A9tique%27_-_III._Allegro_molto_vivace_%28Musopen_Symphony%29.flac",
-    "sha256": "20c62b1d6a98c8821887532b53ba42dcddc0d2fe2b131c350acef6dd7f083b8d",
-    "title": "Symphony No. 6, III. Allegro molto vivace",
-    "composer": "Pyotr Ilyich Tchaikovsky",
-    "author": "Musopen Symphony",
-    "license": "Public domain",
-    "page": "https://commons.wikimedia.org/wiki/File:Tchaikovsky_-_Symphony_No._6_in_B_minor,_Op._74_'Pathétique'_-_III._Allegro_molto_vivace_(Musopen_Symphony).flac"
   },
   "music_moonlight": {
     "url": "https://upload.wikimedia.org/wikipedia/commons/4/48/Ludwig_van_Beethoven_-_sonata_no._14_in_c_sharp_minor_%27moonlight%27%2C_op._27_no._2_-_i._adagio_sostenuto.ogg",

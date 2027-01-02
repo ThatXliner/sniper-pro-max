@@ -36,7 +36,7 @@ export class Deck {
   /** Plays from this dealer from now on. The same music asked for again carries on. */
   serve(d: Dealer, fade = 1.2) {
     if (this.dealer?.id === d.id) { if (this.now.kind === "silent") this.deal(fade, 0.6); return; }
-    this.dealer = d; this.back = []; this.failed = 0; this.deal(fade, 0.6);
+    this.dealer = d; this.back = []; this.failed = 0; this.deal(fade, 0.6, false);
   }
   /** Nothing to play any more. */
   stop() { this.dealer = null; this.back = []; this.drop(0.6); this.set({ kind: "silent" }); }
@@ -66,9 +66,9 @@ export class Deck {
   }
 
   private set(p: Playback) { this.now = p; this.onChange?.(); }
-  private deal(fade: number, out: number) {
+  private deal(fade: number, out: number, remember = true) {
     const t = this.dealer?.next() ?? null; if (!t) { this.drop(out); this.set({ kind: "silent" }); return; }
-    this.start(t, fade, out, true);
+    this.start(t, fade, out, remember);
   }
   /** Plays `t`, coming in over `fade` while the song before goes out over `out`, or holds it ready if you've paused. */
   private start(t: Tune, fade: number, out: number, remember: boolean) {

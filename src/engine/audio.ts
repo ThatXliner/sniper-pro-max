@@ -5,7 +5,7 @@ import { NEAR, OCCLUDE_FROM, bend, ringBeside, shade, travel } from "./acoustics
 import { Places, type Emitter } from "./ambience";
 import { MyMusic } from "./mymusic";
 import credits from "../../tools/audio/music.json";
-import { POOLS, Shuffle, type MusicId, type Pool, type Track } from "./music";
+import { poolFor, Shuffle, type MusicId, type Pool, type Track } from "./music";
 import { Deck, type Dealer, type Playback } from "./deck";
 import { forget, keep, kept, level, measureBuffer, SLOTS, type Own, type Slot } from "./own";
 import type { Leg } from "../game/bells";
@@ -70,14 +70,14 @@ export class Audio {
   private last = new Map<string, number>(); private voices = 0; /** hears every sound the game asks for */ ear: ((v: Voice) => void) | null = null; dipped: ((delay: number, to: number) => void) | null = null; /** how clearly you hear, from 0 to 1 */ clear = 1; /** the game makes no sound of its own while a clip is on */ hush = false;
   private bed: Stream | null = null; /** the music player, made with the first click */ private deck: Deck | null = null;
   /** sounds this player picked to override the defaults */ readonly own = new Map<Slot, Own>();
-  private vol = 0.8; private music = 0.45; private wanted: { music?: MusicId; bed?: string | null; places?: readonly Emitter[] } = {}; private places: Places | null = null;
+  private vol = 0.8; private music = 0.45; private wanted: { music?: { id: MusicId; dramatic: boolean }; bed?: string | null; places?: readonly Emitter[] } = {}; private places: Places | null = null;
   private space: Space = SPACES.souk; private shut = 0; private walls: Walls = SOME_WALLS; private irs = new Map<IrName, AudioBuffer>(); private asked: Promise<Map<IrName, AudioBuffer>> | null = null; private cast: Cast | null = null; private probe = new Probe();
 
   constructor() { void kept().then((all) => all.forEach(([slot, o]) => this.own.set(slot, o))).catch((e) => console.warn("own sounds", e)); }
 
   /** the player's own songs, which take the place of the built-in score while they're on */ readonly mine = new MyMusic();
   /** Applies a change to the player's music at once, whatever the score was playing. */
-  remix() { if (this.wanted.music) this.playMusic(this.wanted.music); }
+  remix() { const music = this.wanted.music; if (music) this.playMusic(music.id, music.dramatic); }
   /** The music player's state: what's on, and whether it's playing. */
   get playback(): Playback { return this.deck?.state ?? { kind: "silent" }; }
   /** Hear every change to `playback`. Return false to stop hearing. */
@@ -102,7 +102,7 @@ export class Audio {
     const deck = (this.deck = new Deck(c, this.musicBus)); deck.onChange = () => this.told();
     const ms = navigator.mediaSession; if (ms) for (const [a, f] of [["play", () => deck.play()], ["pause", () => deck.pause()], ["nexttrack", () => deck.next()], ["previoustrack", () => deck.previous()]] as const) try { ms.setActionHandler(a, f); } catch { /* not this browser */ }
     this.mine.onGone = (keys) => { const p = deck.state; if (!this.mine.active) this.remix(); else if (p.kind !== "silent" && keys.includes(p.tune.key)) deck.next(); };
-    if (this.wanted.music) this.playMusic(this.wanted.music); if (this.wanted.bed) this.playBed(this.wanted.bed); if (this.wanted.places) this.ambience(this.wanted.places); void this.furnish();
+    this.remix(); if (this.wanted.bed) this.playBed(this.wanted.bed); if (this.wanted.places) this.ambience(this.wanted.places); void this.furnish();
     await Promise.all((cues as string[]).filter((n) => !STREAMED.test(n)).map(async (n) => {
       const hit = SLOTS.find(({ slot }) => slot === n);
       try {
@@ -170,12 +170,12 @@ export class Audio {
   }
   private stream({ name, url }: Track, bus: GainNode, fade: number, level = 1, loop = true): Stream { const c = this.ctx!, el = new window.Audio(file(url)); el.loop = loop; const g = gain(c, 0); g.gain.setTargetAtTime(level, c.currentTime, fade); c.createMediaElementSource(el).connect(g).connect(bus); void el.play().catch(() => {}); return { el, gain: g, name }; }
   private drop(t: Stream | null, fade: number) { if (!t || !this.ctx) return; t.gain.gain.cancelScheduledValues(this.ctx.currentTime); t.gain.gain.setTargetAtTime(0, this.ctx.currentTime, fade); setTimeout(() => { t.el.pause(); t.el.removeAttribute("src"); t.gain.disconnect(); }, fade * 5000); }
-  /** Plays the music for a place or the menu: the player's own songs when they're on, or else a shuffle through the place's pool (`POOLS` in `./music`). Asking for what's already on carries on with it. */
   /** The music last asked for. */
-  get musicOn(): MusicId | undefined { return this.wanted.music; }
-  playMusic(id: MusicId) {
-    this.wanted.music = id; if (!this.deck) return;
-    if (this.mine.active) { this.mine.aim(id); this.deck.serve(this.mine.dealer); } else this.deck.serve(dealer(POOLS[id]));
+  get musicOn(): MusicId | undefined { return this.wanted.music?.id; }
+  /** Plays the player's own songs or shuffles through the eligible tracks. The same pool carries on playing. */
+  playMusic(id: MusicId, dramatic = false) {
+    this.wanted.music = { id, dramatic }; if (!this.deck) return;
+    if (this.mine.active) { this.mine.aim(id); this.deck.serve(this.mine.dealer); } else this.deck.serve(dealer(poolFor(id, dramatic)));
   }
   playBed(name: string | null) { this.wanted.bed = name; if (this.away) name = null; if (!this.ctx || (this.bed?.name ?? null) === name) return; this.drop(this.bed, 0.6); this.bed = name === null ? null : this.stream({ name, url: `/audio/${name}.webm` }, this.desk.bed, 0.8, BED); }
   /** The places in this map that sound from where they are; an empty list, or none, is the flat bed alone. */

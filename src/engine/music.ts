@@ -1,6 +1,7 @@
 // Which music plays where. Each place has a few tracks, and a match shuffles through them; see `Audio.playMusic`.
 // The files are cut by `tools/audio/music.py` from the tracks pinned in `tools/audio/music.json`, which says who made each and under what licence.
 import type { ScoreId } from "./space";
+import type { Difficulty } from "../game/config";
 
 /** One piece of music: the file it streams from, and the name it goes by in `public/audio`. */
 export interface Track { name: string; url: string }
@@ -10,18 +11,21 @@ export type Pool = readonly Track[];
 const track = (name: string): Track => ({ name, url: `/audio/${name}.webm` });
 const pool = (...names: string[]): Pool => names.map((n) => track(`music_${n}`));
 
-/** Music a map can play: a score's, or one of a place's own over a score's bed and rooms, as Big Ear plays its own over the quarry's and Last Orders its neon over Blue Hour's. */
-export type PlaceMusic = ScoreId | "bigear" | "lastorders";
+/** Music a map can play over its own bed and rooms. */
+export type PlaceMusic = ScoreId | "bigear" | "lastorders" | "readingroom" | "curtaincall" | "evensong";
 /** Every map plays from the pool of its music. */
 export const SCORES: Record<PlaceMusic, Pool> = {
-  dunes: pool("finding_the_balance", "tabuk", "desert_of_lost_souls", "old_road", "summer", "clair_de_lune"),
+  dunes: pool("finding_the_balance", "tabuk", "desert_of_lost_souls", "old_road", "mars"),
   souk: pool("ibn_al_noor", "return_of_the_mummy", "snake_lady", "old_road"),
-  quarry: pool("beauty_flow", "simulacra", "industrial_cinematic", "severe_tire_damage", "cut_and_run", "mars", "fifth_symphony"),
-  rooftops: pool("bossa_antigua", "spy_glass", "spy_groove", "dances_and_dames", "danse_macabre", "symphony_40"),
-  annex: pool("mesmerize", "crypto", "static_motion", "symmetry", "exit_the_premises", "mountain_king", "prelude_in_c", "scriabin_prelude_67_1"),
+  quarry: pool("beauty_flow", "simulacra", "industrial_cinematic", "severe_tire_damage", "cut_and_run", "mars"),
+  rooftops: pool("bossa_antigua", "spy_glass", "spy_groove", "dances_and_dames"),
+  annex: pool("mesmerize", "crypto", "static_motion", "exit_the_premises"),
   lastorders: pool("electric_dreams", "cyborg_ninja", "voltaic"),
-  bigear: pool("orion_300xb", "echoes_of_time", "spacial_winds", "uranus", "neptune"),
-  freighter: pool("rising_tide", "stormfront", "night_on_the_docks", "dark_fog", "bald_mountain", "pathetique", "scriabin_etude_8_12"),
+  bigear: pool("orion_300xb", "echoes_of_time", "spacial_winds", "symmetry", "uranus", "neptune"),
+  readingroom: pool("beauty_flow", "prelude_in_c", "clair_de_lune", "goldberg_aria", "scriabin_prelude_67_1", "mars", "fifth_symphony"),
+  curtaincall: pool("ibn_al_noor", "gymnopedie", "clair_de_lune", "goldberg_aria", "danse_macabre", "symphony_40", "summer", "scriabin_etude_8_12"),
+  evensong: pool("beauty_flow", "moonlight", "prelude_in_c", "gymnopedie", "bald_mountain"),
+  freighter: pool("rising_tide", "stormfront", "night_on_the_docks", "dark_fog"),
 };
 /** A run of zombies plays its own music, whatever map it's on: big and heroic at first, darker once the waves come as fast as they get, and the armory's while you're at its counter. */
 export type RunMusic = "zombies" | "zombiesLate" | "armory";
@@ -36,6 +40,21 @@ export const POOLS: Record<MusicId, Pool> = {
   menu: pool("desert_city", "floating_cities", "cipher", "gymnopedie", "goldberg_aria", "moonlight", "scriabin_etude_2_1"),
 };
 
+const DRAMATIC_TRACKS = new Set(pool(
+  "mars", "fifth_symphony", "summer", "bald_mountain", "scriabin_etude_8_12", "danse_macabre",
+  "symphony_40", "uranus", "industrial_cinematic", "simulacra", "stormfront",
+).map((t) => t.name));
+
+// Several maps share a score. Give the bigger cues to the places that suit them.
+const DRAMATIC_MAPS = new Set(["drawbridge", "staredown", "freighter", "nightcrane", "rustbelt", "overburden"]);
+
+export function playsDramaticMusic(map: string, level?: Difficulty) {
+  return level === "sweaty" || level === "promax" || DRAMATIC_MAPS.has(map);
+}
+
+export function poolFor(id: MusicId, dramatic = false): Pool {
+  return dramatic ? POOLS[id] : POOLS[id].filter((t) => !DRAMATIC_TRACKS.has(t.name));
+}
 
 /** Deals each track once per bag and keeps at least two other tracks between repeats when the pool allows. */
 export class Shuffle {
