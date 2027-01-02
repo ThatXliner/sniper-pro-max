@@ -733,8 +733,10 @@ let sharpTrace: { worst: number; baited: boolean } | undefined;
 function sharpMatch() {
   return sharpTrace ??= seeded(1, () => {
     const m = match("sharp", nest), last = new Map<Bot, { at: THREE.Vector3; t: number }>();
-    let worst = 0;
+    let worst = 0, fired = 0;
     m.run(60, () => {
+      // Holding still to fire at the test's invulnerable player is active combat.
+      for (; fired < m.shots.length; fired++) last.delete(m.shots[fired]!.b);
       for (const b of m.squad.bots) {
         const l = last.get(b);
         if (!b.alive || b.brain.do === "hide" || b.brain.do === "peek" || !l || l.at.distanceTo(b.pos) > 0.4) {

@@ -7,7 +7,7 @@ import type { Player } from "../src/game/player";
 import { type GunAct, ViewModel } from "../src/game/viewmodel";
 
 // the real guns and hands, without the pictures on them
-const files = spyOn(gltf, "loadAsync").mockImplementation(async (url) => gltf.parseAsync(await Bun.file(`public${url.split("?")[0]}`).arrayBuffer(), "")), pictures = spyOn(THREE.TextureLoader.prototype, "load").mockImplementation((_, done) => { const t = new THREE.Texture<HTMLImageElement>(); done?.(t); return t; });
+const files = spyOn(gltf, "loadAsync").mockImplementation(async (url) => gltf.parseAsync(await Bun.file(`public${url.split("?")[0]}`).arrayBuffer(), "")), pictures = spyOn(THREE.ImageLoader.prototype, "load").mockImplementation((_, done) => { const image = {} as HTMLImageElement; done?.(image); return image; });
 afterAll(() => { files.mockRestore(); pictures.mockRestore(); });
 
 const D = 1 / 60, GUNS = [...RIFLES, ...SIDEARMS], cam = new THREE.PerspectiveCamera(80, 16 / 9, 0.05, 500), vm = new ViewModel();
